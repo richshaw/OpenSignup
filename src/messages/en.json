@@ -457,11 +457,13 @@
         "empty": "No items yet.",
         "newItem": "Type a new item",
         "newItemLabel": "New option name",
-        "count": "{length, number, ::group-off}/{max, number, ::group-off}{atMax, select, yes { · max} other {}}",
         "add": "Add",
-        "maxLength": "Up to {max, number, ::group-off} characters",
         "full": "A list holds up to {max, number, ::group-off} items.",
         "addToList": "Add to list"
+      },
+      "length": {
+        "count": "{length, number, ::group-off}/{max, number, ::group-off}{atMax, select, yes { · max} other {}}",
+        "maxLength": "Up to {max, number, ::group-off} characters"
       },
       "fields": {
         "label": "Fields",

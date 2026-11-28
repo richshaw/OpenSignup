@@ -62,6 +62,7 @@ export function EnumPicker({
   lang,
 }: EnumPickerProps) {
   const t = useTranslations('organizer.build.list');
+  const tLength = useTranslations('organizer.build.length');
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
@@ -208,7 +209,7 @@ export function EnumPicker({
                     className={`whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
                   >
                     {showCount
-                      ? t('count', {
+                      ? tLength('count', {
                           length: draft.length,
                           max: CHOICE_MAX_LENGTH,
                           atMax: atLengthLimit ? 'yes' : 'no',
@@ -228,7 +229,7 @@ export function EnumPicker({
                 </button>
               </div>
               <span id={lengthHintId} className="sr-only">
-                {t('maxLength', { max: CHOICE_MAX_LENGTH })}
+                {tLength('maxLength', { max: CHOICE_MAX_LENGTH })}
               </span>
             </>
           ) : options.length >= MAX_CHOICES ? (
