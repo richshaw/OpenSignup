@@ -1,8 +1,8 @@
 /**
  * Every on-screen name "Put a signup on your website" relies on. The article prints them and its
  * walkthrough (tests/e2e/help/put-a-signup-on-your-website.spec.ts) finds them by the same
- * strings, so renaming one on screen fails that test until it's changed here.
- * No imports: the Playwright runner loads this file too.
+ * strings, so renaming one of these on screen fails that test until it is changed here, and the
+ * article changes with it. No imports: the Playwright runner loads this file too.
  */
 export const UI = {
   // The page that lists the organizer's signups.
@@ -33,8 +33,10 @@ export const UI = {
  * a reworded message fails it until the name, and the article, change with
  * it. Null for a name whose text isn't in the catalog.
  */
-export type FromCatalog = string | { key: string; values: Readonly<Record<string, string>> };
-export const FROM_CATALOG = {
+type FromCatalog = string | { key: string; values: Readonly<Record<string, string>> };
+export const FROM_CATALOG: {
+  readonly [Name in keyof typeof UI]: FromCatalog | readonly FromCatalog[] | null;
+} = {
   yourSignups: 'organizer.dashboard.title',
   share: 'organizer.share.button',
   copyLink: 'organizer.share.copyLink',
@@ -48,9 +50,4 @@ export const FROM_CATALOG = {
   putItOnYourWebsite: null,
   copyMessage: 'organizer.share.copyMessage',
   shareOnPhone: 'organizer.share.shareMenu',
-} as const satisfies {
-  readonly [Name in keyof typeof UI]:
-    | FromCatalog
-    | readonly FromCatalog[]
-    | null;
 };
