@@ -37,15 +37,11 @@ test.describe('help: put a signup on your website', () => {
 
     // The link way: copy the link from the panel.
     await panel.getByRole('button', { name: UI.copyLink }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain(`/s/${signup.slug}`);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`/s/${signup.slug}`);
 
     // The sheet itself: copy the code #1064 adds to the panel.
     await panel.getByRole('button', { name: UI.copyCode }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('<iframe');
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('<iframe');
     const code = await page.evaluate(() => navigator.clipboard.readText());
     expect(code).toContain(`title="${signup.title}"`);
     expect(code).toContain('width="100%"');
@@ -53,16 +49,12 @@ test.describe('help: put a signup on your website', () => {
 
     // The short message way: copy the message from the panel.
     await panel.getByRole('button', { name: UI.copyMessage }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain(signup.title);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(signup.title);
 
     // The copy button beside Public link, after closing the panel.
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await header.getByRole('button', { name: UI.copyPublicLink }).click();
-    await expect
-      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain(`/s/${signup.slug}`);
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`/s/${signup.slug}`);
   });
 });
