@@ -64,7 +64,7 @@ export function PutASignupOnYourWebsite() {
             </p>
           </Step>
           <Step>
-            <p>Paste the code into your site's HTML or code block.</p>
+            <p>Paste the code into your site&apos;s HTML or code block.</p>
             <Note>
               <p>People sign up on the sheet without leaving your website.</p>
             </Note>
@@ -86,7 +86,7 @@ export function PutASignupOnYourWebsite() {
           </Step>
           <Step>
             <p>
-              On most phones, <Ui>{UI.shareOnPhone}</Ui> is there instead. It opens your phone's
+              On most phones, <Ui>{UI.shareOnPhone}</Ui> is there instead. It opens your phone&apos;s
               share menu, with the message and the link.
             </p>
           </Step>
@@ -94,17 +94,17 @@ export function PutASignupOnYourWebsite() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">What doesn't work</h2>
+        <h2 className="text-xl font-semibold tracking-tight">What doesn&apos;t work</h2>
         <ul className="list-disc space-y-2 pl-6">
           <li>
             <p>
-              A site builder's 'embed' block, given a plain link, shows the link, not the sheet.
+              A site builder&apos;s &ldquo;embed&rdquo; block, given a plain link, shows the link, not the sheet.
               Paste the code instead.
             </p>
           </li>
           <li>
             <p>
-              Some site plans strip iframe code. If the sheet does not show, check your site's
+              Some site plans strip iframe code. If the sheet does not show, check your site&apos;s
               plan.
             </p>
           </li>
