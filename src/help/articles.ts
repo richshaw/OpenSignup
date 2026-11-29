@@ -54,6 +54,13 @@ export const HELP_ARTICLES = [
     description:
       'Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it.',
   },
+  {
+    slug: 'put-a-signup-on-your-website',
+    title: 'Put a signup on your website',
+    summary: 'Put a signup on your website: a link, the sign-up sheet, or a short message.',
+    description:
+      'Put a signup on your website: link to it, show the sign-up sheet itself, or send a short message — and what to avoid.',
+  },
 ] as const satisfies readonly HelpArticleMeta[];
 
 export type HelpSlug = (typeof HELP_ARTICLES)[number]['slug'];
