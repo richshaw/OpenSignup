@@ -108,28 +108,8 @@ export function InlineFieldForm({
         </button>
       </div>
 
-      <label className="mb-2.5 block">
-        {/* A count near the limit, on the caption's own line, so a box that
-            stops taking characters (or a paste cut short by maxLength)
-            explains itself without moving anything. It isn't read out on
-            every keystroke: the box is described by the fixed limit, as the
-            list picker's new-item box is. */}
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.name')}</span>
-          <span
-            aria-hidden="true"
-            data-testid="name-count"
-            className={`whitespace-nowrap text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
-          >
-            {showCount
-              ? t('length.count', {
-                  length: name.length,
-                  max: LABEL_MAX_LENGTH,
-                  atMax: atLengthLimit ? 'yes' : 'no',
-                })
-              : ''}
-          </span>
-        </span>
+      <label className="mb-1.5 block">
+        <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.name')}</span>
         <input
           ref={nameRef}
           value={name}
@@ -150,6 +130,26 @@ export function InlineFieldForm({
           aria-describedby={lengthHintId}
           className="mt-0.5 w-full rounded-md border border-surface-sunk bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
         />
+        {/* A count near the limit, under the box at its right edge, as the
+            list picker's new-item box has it, so a box that stops taking
+            characters (or a paste cut short by maxLength) explains itself.
+            Its row is there from the moment the form opens and holds a blank
+            until the count shows, so nothing moves while someone types. It
+            isn't read out on every keystroke: the box is described by the
+            fixed limit. */}
+        <span
+          aria-hidden="true"
+          data-testid="name-count"
+          className={`block whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
+        >
+          {showCount
+            ? t('length.count', {
+                length: name.length,
+                max: LABEL_MAX_LENGTH,
+                atMax: atLengthLimit ? 'yes' : 'no',
+              })
+            : '\u00a0'}
+        </span>
         <span id={lengthHintId} className="sr-only">
           {t('length.maxLength', { max: LABEL_MAX_LENGTH })}
         </span>

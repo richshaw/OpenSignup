@@ -465,9 +465,11 @@ describe('InlineFieldForm — name length', () => {
     const count = screen.getByTestId('name-count');
     expect(count.getAttribute('aria-hidden')).toBe('true');
 
+    expect(count.textContent).toBe('\u00a0');
+
     fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_COUNT_FROM - 1) } });
     expect(screen.getByTestId('name-count')).toBe(count);
-    expect(count.textContent).toBe('');
+    expect(count.textContent).toBe('\u00a0');
 
     fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_COUNT_FROM) } });
     expect(screen.getByTestId('name-count')).toBe(count);
@@ -503,12 +505,16 @@ describe('InlineFieldForm — name length', () => {
     );
   });
 
-  it('puts the count on the caption line, beside Name, not under the box', () => {
+  it('puts the count under the box at its right edge, as the list picker does', () => {
     renderForm({ mode: 'create' });
+    const input = screen.getByLabelText('Field name');
     const count = screen.getByTestId('name-count');
     const caption = screen.getByText('Name', { selector: 'span' });
-    expect(count.parentElement).toBe(caption.parentElement);
-    expect(count.parentElement!.className).toContain('justify-between');
+    expect(count.parentElement).toBe(input.parentElement);
+    expect(caption.parentElement).toBe(input.parentElement);
+    expect(input.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(count.className).toContain('text-right');
+    expect(count.className).toContain('block');
   });
 
   it.each(modes)(
