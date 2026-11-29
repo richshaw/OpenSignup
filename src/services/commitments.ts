@@ -1257,10 +1257,9 @@ async function slotStateAfterCancel(
   // Its signup was deleted since the edit link was checked.
   if (!row) return 'signupClosed';
   if (whyNotTakingPlaces(row.signup, row)) {
-    // A slot closed in a signup that is closed too reads as the signup
-    // closed, which says more: the same rules, with the slot's own left out.
-    const signupShut = whyNotTakingPlaces(row.signup, { status: 'open', slotAt: null });
-    return signupShut ? 'signupClosed' : 'slotClosed';
+    // A slot closed in a signup that is shut too reads as the signup closed,
+    // which says more.
+    return signupShutReason(row.signup) ? 'signupClosed' : 'slotClosed';
   }
   if (row.capacity === null) return 'open';
   // What `commitToSlot` checks a sign-up against.
