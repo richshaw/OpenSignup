@@ -12,6 +12,7 @@ import { commitmentEditUrl } from '@/lib/links';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
 import { shortenToLimit } from '@/lib/shorten';
 import { INSTANCE_NAME } from '@/lib/site-config';
+import { withSiteName } from '@/lib/tab-title';
 import { trimSlugTail } from '@/lib/slug';
 import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
 import { getOwnCommitmentsForSignup } from '@/services/commitments';
@@ -30,7 +31,7 @@ type PageParams = { params: Promise<{ slug: string }> };
 // title template only to the segments below the layout's own, and this page
 // shares its segment with that layout (./layout.tsx), so it writes the site
 // name in itself, the way the template does for every other page.
-const tabTitle = (title: string) => ({ absolute: `${title} · ${INSTANCE_NAME}` });
+const tabTitle = (title: string) => ({ absolute: withSiteName(title, INSTANCE_NAME) });
 
 /**
  * Sends a link with punctuation after its slug ("…/s/team-snacks-a7vc8.", as
