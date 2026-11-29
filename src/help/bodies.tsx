@@ -16,10 +16,15 @@ import {
   CloseOrReopenASignup,
   UI as closeOrReopenASignupUi,
 } from './articles/close-or-reopen-a-signup';
+import {
+  PutASignupOnYourWebsite,
+  UI as putASignupOnYourWebsiteUi,
+} from './articles/put-a-signup-on-your-website';
 import { FROM_CATALOG as createAndPublishFromCatalog } from './articles/create-and-publish-a-signup.ui';
 import { FROM_CATALOG as connectAnAiAssistantFromCatalog } from './articles/connect-an-ai-assistant.ui';
 import { FROM_CATALOG as takeSomeoneOffASlotFromCatalog } from './articles/take-someone-off-a-slot.ui';
 import { FROM_CATALOG as closeOrReopenASignupFromCatalog } from './articles/close-or-reopen-a-signup.ui';
+import { FROM_CATALOG as putASignupOnYourWebsiteFromCatalog } from './articles/put-a-signup-on-your-website.ui';
 
 export interface HelpBody {
   Body: ComponentType;
@@ -52,5 +57,10 @@ export const HELP_BODIES: Record<HelpSlug, HelpBody> = {
     Body: CloseOrReopenASignup,
     ui: closeOrReopenASignupUi,
     fromCatalog: closeOrReopenASignupFromCatalog,
+  },
+  'put-a-signup-on-your-website': {
+    Body: PutASignupOnYourWebsite,
+    ui: putASignupOnYourWebsiteUi,
+    fromCatalog: putASignupOnYourWebsiteFromCatalog,
   },
 };
