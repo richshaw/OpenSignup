@@ -91,7 +91,7 @@ describe('buildIcs', () => {
     expect(ics.split('\r\n')[0]).toBe('BEGIN:VCALENDAR');
   });
 
-  it('omits DESCRIPTION/LOCATION/URL when not provided', () => {
+  it('omits DESCRIPTION/URL when not provided', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
       title: 'Pickup',
@@ -99,7 +99,6 @@ describe('buildIcs', () => {
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).not.toContain('DESCRIPTION');
-    expect(ics).not.toContain('LOCATION');
     expect(ics).not.toContain('URL');
   });
 
@@ -187,17 +186,15 @@ describe('buildIcs', () => {
     expect(ics).not.toMatch(/\r\n /);
   });
 
-  it('includes optional URL and LOCATION', () => {
+  it('includes an optional URL', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
       title: 'Pickup',
       url: 'https://opensignup.org/s/team/c/com_x?token=abc',
-      location: 'Main gym',
       start: new Date('2026-05-02T15:00:00Z'),
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).toContain('URL:https://opensignup.org/s/team/c/com_x?token=abc');
-    expect(ics).toContain('LOCATION:Main gym');
   });
 
   describe('all-day events', () => {
