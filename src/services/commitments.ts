@@ -990,7 +990,6 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
     .select({
       id: commitments.id,
       slotId: commitments.slotId,
-      participantId: commitments.participantId,
       status: commitments.status,
       quantity: commitments.quantity,
       notes: commitments.notes,

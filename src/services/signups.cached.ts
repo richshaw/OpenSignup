@@ -3,7 +3,11 @@ import { getDb } from '@/db/client';
 import { ServiceException, serviceError } from '@/lib/errors';
 import type { Actor } from '@/lib/policy';
 import { err, ok } from '@/lib/result';
-import { committedBySlot } from '@/services/commitments';
+import {
+  committedBySlot,
+  howCommitmentsEnded,
+  listCommitmentsForSignup,
+} from '@/services/commitments';
 import { getPublicSignup, getSignupForOrganizer, getSignupRowBySlug } from '@/services/signups';
 
 /**
@@ -34,6 +38,24 @@ export const loadCommittedBySlotForOrganizer = cache(async (actor: Actor, signup
   const loaded = await loadSignupForOrganizer(actor, signupId);
   if (!loaded.ok) return loaded;
   return ok(await committedBySlot(getDb(), loaded.value.id));
+});
+
+/**
+ * The Responses tab's sign-ups, and how each cancelled one ended, for a page
+ * that already loads the signup through `loadSignupForOrganizer`. Like
+ * `loadCommittedBySlotForOrganizer`, it goes through that cached read, so the
+ * guard runs and the signup isn't read twice, and reads only once it has
+ * succeeded.
+ */
+export const loadResponsesForOrganizer = cache(async (actor: Actor, signupId: string) => {
+  const loaded = await loadSignupForOrganizer(actor, signupId);
+  if (!loaded.ok) return loaded;
+  const signup = loaded.value;
+  const [commitments, ended] = await Promise.all([
+    listCommitmentsForSignup(getDb(), signup.id),
+    howCommitmentsEnded(getDb(), signup),
+  ]);
+  return ok({ signup, commitments, ended });
 });
 
 /**

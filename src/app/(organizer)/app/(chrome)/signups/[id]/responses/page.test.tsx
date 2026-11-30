@@ -50,32 +50,30 @@ vi.mock('@/auth/session', () => ({
   toActor: () => ({ kind: 'anonymous' }),
 }));
 vi.mock('@/services/signups.cached', () => ({
-  loadSignupForOrganizer: async () => ({
+  loadResponsesForOrganizer: async () => ({
     ok: true,
     value: {
-      id: 'sig_1',
-      workspaceId: 'ws_1',
-      status: stored.status,
-      settings: stored.signupLocale ? { locale: stored.signupLocale } : {},
-      fields: [{ ref: 'what', label: 'What', fieldType: 'text' }, ...stored.moreFields],
-      slots: [
-        {
-          id: 'slot_fruit',
-          ref: 'fruit',
-          values: { what: 'Fruit and water', ...stored.moreValues },
-        },
-        // Nothing written in it yet, so it goes by its ref.
-        { id: 'slot_blank', ref: 'slot-2', values: {} },
-      ],
+      signup: {
+        id: 'sig_1',
+        workspaceId: 'ws_1',
+        status: stored.status,
+        settings: stored.signupLocale ? { locale: stored.signupLocale } : {},
+        fields: [{ ref: 'what', label: 'What', fieldType: 'text' }, ...stored.moreFields],
+        slots: [
+          {
+            id: 'slot_fruit',
+            ref: 'fruit',
+            values: { what: 'Fruit and water', ...stored.moreValues },
+          },
+          // Nothing written in it yet, so it goes by its ref.
+          { id: 'slot_blank', ref: 'slot-2', values: {} },
+        ],
+      },
+      commitments: stored.commitments,
+      ended: stored.ended,
     },
   }),
 }));
-vi.mock('@/services/commitments', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/services/commitments')>()),
-  listCommitmentsForSignup: async () => stored.commitments,
-  howCommitmentsEnded: async () => stored.ended,
-}));
-vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
 vi.mock('../actions', () => ({ removeCommitmentAction: vi.fn() }));
 // A submit button shows its loading label only while its form is pending,

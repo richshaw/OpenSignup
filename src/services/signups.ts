@@ -45,7 +45,7 @@ import {
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot } from './commitments';
+import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
@@ -313,6 +313,25 @@ export async function getSignupForOrganizer(
       ? { ...row, slots: signupSlots, fields, committedBySlot: filled }
       : { ...row, slots: signupSlots, fields },
   );
+}
+
+/**
+ * What the responses CSV holds: the signup with its fields and slots, its
+ * sign-ups, and how each cancelled one ended. The guard runs first, then the
+ * four reads go out together, so it costs the same two rounds as
+ * `getSignupForOrganizer` with no third.
+ */
+export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: string) {
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  const row = loaded.value;
+  const [fields, slots, commitments, ended] = await Promise.all([
+    listFieldsForSignup(db, signupId),
+    listSlotsForSignup(db, signupId),
+    listCommitmentsForSignup(db, signupId),
+    howCommitmentsEnded(db, row),
+  ]);
+  return ok({ signup: row, fields, slots, commitments, ended });
 }
 
 /** The signup's activity log, newest first, at most `limit` rows. */

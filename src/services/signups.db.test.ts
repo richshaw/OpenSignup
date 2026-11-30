@@ -29,6 +29,7 @@ import {
   findDraftForOrganizer,
   getPublicSignup,
   getSignupForOrganizer,
+  getResponsesForOrganizer,
   getSignupRowBySlug,
   listActivity,
   listSignupSummariesForWorkspace,
@@ -753,6 +754,47 @@ describe('signups service (db)', () => {
       try {
         await expect(
           listActivity(otherFx.db, otherFx.actor, created.value.id, 100),
+        ).rejects.toMatchObject({ serviceError: { code: 'forbidden' } });
+      } finally {
+        await teardownWorkspace(otherFx.db, otherFx.workspaceId, otherFx.organizerId);
+      }
+    });
+  });
+
+  describe('getResponsesForOrganizer', () => {
+    it('returns the signup, its fields and slots, and no sign-ups yet', async () => {
+      const created = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput('Rsvp'));
+      if (!created.ok) throw new Error('setup failed');
+
+      const r = await getResponsesForOrganizer(fx.db, fx.actor, created.value.id);
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.value.signup.id).toBe(created.value.id);
+      expect(r.value.fields.length).toBeGreaterThan(0);
+      expect(r.value.slots.length).toBeGreaterThan(0);
+      expect(r.value.commitments).toEqual([]);
+      expect(r.value.ended.size).toBe(0);
+    });
+
+    it('returns not_found for a deleted signup', async () => {
+      const created = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput('Gone'));
+      if (!created.ok) throw new Error('setup failed');
+      const gone = await deleteSignup(fx.db, fx.actor, created.value.id);
+      if (!gone.ok) throw new Error('setup failed');
+
+      const r = await getResponsesForOrganizer(fx.db, fx.actor, created.value.id);
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe('not_found');
+    });
+
+    it('refuses an organizer from another workspace', async () => {
+      const created = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput('Mine'));
+      if (!created.ok) throw new Error('setup failed');
+
+      const otherFx = await setupWorkspace();
+      try {
+        await expect(
+          getResponsesForOrganizer(otherFx.db, otherFx.actor, created.value.id),
         ).rejects.toMatchObject({ serviceError: { code: 'forbidden' } });
       } finally {
         await teardownWorkspace(otherFx.db, otherFx.workspaceId, otherFx.organizerId);
