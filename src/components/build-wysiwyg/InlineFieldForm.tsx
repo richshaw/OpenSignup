@@ -5,7 +5,13 @@ import { ArrowLeft } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { InlineNote } from '@/components/ui/inline-note';
 import { FIELD_TYPE_META } from '../build-shared/fieldTypes';
-import { FIELD_TYPES, configFor, type FieldType } from '@/schemas/slot-field-basics';
+import {
+  FIELD_TYPES,
+  LABEL_COUNT_FROM,
+  LABEL_MAX_LENGTH,
+  configFor,
+  type FieldType,
+} from '@/schemas/slot-field-basics';
 import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import type { BuildField } from '../build-shared/useBuildState';
@@ -60,6 +66,9 @@ export function InlineFieldForm({
   const reminderTitleId = useId();
   const reminderHelpId = useId();
   const reminderNoteId = useId();
+  const lengthHintId = useId();
+  const showCount = name.length >= LABEL_COUNT_FROM;
+  const atLengthLimit = name.length >= LABEL_MAX_LENGTH;
 
   // Only one date field per signup carries the reminder. Creating a field
   // never shows the control: the server anchors the first date field itself.
@@ -72,7 +81,8 @@ export function InlineFieldForm({
   }, []);
 
   const save = () => {
-    const trimmed = name.trim() || defaults.name;
+    // The box stops at the limit; the cut covers a value set some other way.
+    const trimmed = (name.trim() || defaults.name).slice(0, LABEL_MAX_LENGTH);
     // When the type changes on an existing field, reset its config to the
     // type's default. Enum options land via the inline EnumPicker, not here:
     // the server schema requires choices.min(1), so an enum field starts with
@@ -98,11 +108,12 @@ export function InlineFieldForm({
         </button>
       </div>
 
-      <label className="mb-2.5 block">
+      <label className="mb-1.5 block">
         <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.name')}</span>
         <input
           ref={nameRef}
           value={name}
+          maxLength={LABEL_MAX_LENGTH}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -116,8 +127,32 @@ export function InlineFieldForm({
           }}
           placeholder={t('fieldForm.namePlaceholder')}
           aria-label={t('fieldForm.nameLabel')}
+          aria-describedby={lengthHintId}
           className="mt-0.5 w-full rounded-md border border-surface-sunk bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
         />
+        {/* A count near the limit, under the box at its right edge, as the
+            list picker's new-item box has it, so a box that stops taking
+            characters (or a paste cut short by maxLength) explains itself.
+            Its row is there from the moment the form opens and holds a blank
+            until the count shows, so nothing moves while someone types. It
+            isn't read out on every keystroke: the box is described by the
+            fixed limit. */}
+        <span
+          aria-hidden="true"
+          data-testid="name-count"
+          className={`block whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
+        >
+          {showCount
+            ? t('length.count', {
+                length: name.length,
+                max: LABEL_MAX_LENGTH,
+                atMax: atLengthLimit ? 'yes' : 'no',
+              })
+            : '\u00a0'}
+        </span>
+        <span id={lengthHintId} className="sr-only">
+          {t('length.maxLength', { max: LABEL_MAX_LENGTH })}
+        </span>
       </label>
 
       <div className="mb-2.5">

@@ -457,11 +457,13 @@
         "empty": "Noch keine Optionen.",
         "newItem": "Neue Option",
         "newItemLabel": "Name der neuen Option",
-        "count": "{length, number}/{max, number}{atMax, select, yes { · Maximum} other {}}",
         "add": "Hinzufügen",
-        "maxLength": "Höchstens {max, number} Zeichen",
         "full": "Eine Auswahl kann höchstens {max, number} Optionen haben.",
         "addToList": "Option hinzufügen"
+      },
+      "length": {
+        "count": "{length, number}/{max, number}{atMax, select, yes { · max.} other {}}",
+        "maxLength": "Höchstens {max, number} Zeichen"
       },
       "fields": {
         "label": "Felder",

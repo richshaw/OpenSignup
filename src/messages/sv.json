@@ -396,11 +396,13 @@
         "empty": "Inga alternativ ännu.",
         "newItem": "Skriv ett nytt alternativ",
         "newItemLabel": "Namn på det nya alternativet",
-        "count": "{length, number}/{max, number}{atMax, select, yes { · max} other {}}",
         "add": "Lägg till",
-        "maxLength": "Högst {max, number} tecken",
         "full": "En lista rymmer högst {max, number} alternativ.",
         "addToList": "Lägg till i listan"
+      },
+      "length": {
+        "count": "{length, number}/{max, number}{atMax, select, yes { · max} other {}}",
+        "maxLength": "Högst {max, number} tecken"
       },
       "fields": {
         "label": "Fält",
