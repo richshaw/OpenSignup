@@ -5,10 +5,11 @@ import { signOutOrganizer } from '@/auth/sign-out';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { INSTANCE_NAME } from '@/lib/site-config';
+import { withSiteName } from '@/lib/tab-title';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerTranslator(localeOfOrganizer(await getOrganizerSession()), 'organizer.chrome');
-  return { title: { default: t('tabTitle'), template: `%s · ${INSTANCE_NAME}` } };
+  return { title: { default: t('tabTitle'), template: withSiteName('%s', INSTANCE_NAME) } };
 }
 
 export default async function OrganizerLayout({

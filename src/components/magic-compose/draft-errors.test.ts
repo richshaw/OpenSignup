@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mapMagicComposeError } from '@/app/api/signups/magic-compose/errors';
+import { magicComposeFailure } from '@/app/api/signups/magic-compose/errors';
 import { MAGIC_COMPOSE_BUCKET } from '@/lib/magic-compose/limits';
 import type { MagicComposeError } from '@/lib/magic-compose/llm-client';
 import type { FollowUp } from '@/lib/magic-compose/questions';
@@ -78,19 +78,6 @@ describe('explainDraftFailure', () => {
     });
   });
 
-  // The route's answer for each failure of the AI provider, as it builds it.
-  const failure = (llm: MagicComposeError) => {
-    const mapped = mapMagicComposeError(llm);
-    return {
-      code: mapped.code,
-      message: mapped.message,
-      details: {
-        llmErrorCode: llm.code,
-        ...mapped.details,
-        ...(llm.status !== undefined ? { upstreamStatus: llm.status } : {}),
-      },
-    };
-  };
   const PROVIDER: MagicComposeError[] = [
     { code: 'timeout', message: 'x' },
     { code: 'upstream', message: 'x', status: 401 },
@@ -105,7 +92,7 @@ describe('explainDraftFailure', () => {
   it.each(PROVIDER)(
     'words the provider failure $code $status as the route did, never with its message',
     (llm) => {
-      const sent = failure(llm);
+      const sent = magicComposeFailure(llm);
       const text = sent.message;
       expect(explain(500, sent)).toEqual({ kind: 'message', text });
       expect(explain(500, { ...sent, message: 'Server words' })).toEqual({
@@ -209,7 +196,7 @@ describe('explainDraftFailure', () => {
       text: `organizer.compose.errors.${key} in sv`,
     });
     expect(said(429, provider(600))).toEqual(own('busy'));
-    expect(PROVIDER.map((llm) => said(500, failure(llm)))).toEqual(
+    expect(PROVIDER.map((llm) => said(500, magicComposeFailure(llm)))).toEqual(
       [
         'timeout',
         'apiKey',
@@ -221,7 +208,7 @@ describe('explainDraftFailure', () => {
         'shape',
       ].map(own),
     );
-    const timeout = failure({ code: 'timeout', message: 'x' });
+    const timeout = magicComposeFailure({ code: 'timeout', message: 'x' });
     expect(said(500, timeout, { followUp: answered })).toEqual(own('timeoutWithAnswers'));
     expect(said(500, { code: 'internal', details: { reason: 'draft_invalid' } })).toEqual(
       own('draftInvalid'),
@@ -241,12 +228,12 @@ describe('explainDraftFailure', () => {
   });
 
   it('says only to try again when a call with answers times out', () => {
-    const timeout = failure({ code: 'timeout', message: 'x' });
+    const timeout = magicComposeFailure({ code: 'timeout', message: 'x' });
     expect(explain(500, timeout, { followUp: answered })).toEqual({
       kind: 'message',
       text: 'AI drafting timed out. Try again.',
     });
-    const unavailable = failure({ code: 'upstream', message: 'x', status: 503 });
+    const unavailable = magicComposeFailure({ code: 'upstream', message: 'x', status: 503 });
     expect(explain(500, unavailable, { followUp: answered })).toEqual({
       kind: 'message',
       text: 'AI provider is unavailable right now (HTTP 503). Try again.',

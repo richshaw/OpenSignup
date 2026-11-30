@@ -43,8 +43,8 @@ export function normalizeLoginCode(raw: string): string | null {
   return new RegExp(`^\\d{${LOGIN_CODE_LENGTH}}$`).test(digits) ? digits : null;
 }
 
-export function hashLoginCode(email: string, code: string, secret = getEnv().AUTH_SECRET): string {
-  return createHmac('sha256', secret)
+export function hashLoginCode(email: string, code: string): string {
+  return createHmac('sha256', getEnv().AUTH_SECRET)
     .update(`${normalizeEmail(email)}:${code}`)
     .digest('hex');
 }
@@ -53,9 +53,9 @@ function encryptionKey(secret: string): Buffer {
   return Buffer.from(hkdfSync('sha256', secret, 'opensignup-login-code', 'callback-url', 32));
 }
 
-export function encryptCallbackUrl(url: string, secret = getEnv().AUTH_SECRET): string {
+export function encryptCallbackUrl(url: string): string {
   const iv = randomBytes(12);
-  const cipher = createCipheriv('aes-256-gcm', encryptionKey(secret), iv);
+  const cipher = createCipheriv('aes-256-gcm', encryptionKey(getEnv().AUTH_SECRET), iv);
   const body = Buffer.concat([cipher.update(url, 'utf8'), cipher.final()]);
   return [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64url')).join('.');
 }
