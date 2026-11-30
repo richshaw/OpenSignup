@@ -51,7 +51,7 @@ describe('summarizeResponses', () => {
   it('prints large counts without a separator, as before', () => {
     const rows = Array.from({ length: 1234 }, (_, i) => ({
       id: `c${i}`,
-      status: i < 1000 ? 'cancelled' : 'confirmed',
+      status: i < 1000 ? ('cancelled' as const) : ('confirmed' as const),
     }));
     expect(text(summarizeResponses(rows, new Map(), english))).toBe(
       '234 sign-ups · 1000 cancelled',
