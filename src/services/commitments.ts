@@ -1,7 +1,11 @@
 import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { activity } from '@/db/schema/activity';
-import { commitments, type Commitment as CommitmentRow } from '@/db/schema/commitments';
+import {
+  commitments,
+  type Commitment as CommitmentRow,
+  type CommitmentStatus,
+} from '@/db/schema/commitments';
 import {
   participantEmailColumns,
   participantEmailKey,
@@ -47,7 +51,7 @@ type OwnCommitment = PublicCommitment & {
  * The edit page says a `cancelled` one was cancelled, moved or removed, and
  * gives `no_show` its not-found page.
  */
-export const ACTIVE_COMMITMENT_STATUSES: readonly CommitmentRow['status'][] = [
+export const ACTIVE_COMMITMENT_STATUSES: readonly CommitmentStatus[] = [
   'confirmed',
   'tentative',
   'waitlist',
@@ -60,10 +64,7 @@ export const isActiveCommitment = inArray(commitments.status, [...ACTIVE_COMMITM
  * a cancelled one holds nothing. Every capacity check, and every count of
  * places taken that a page shows, goes by this.
  */
-export const PLACE_HOLDING_STATUSES: readonly CommitmentRow['status'][] = [
-  'confirmed',
-  'tentative',
-];
+export const PLACE_HOLDING_STATUSES: readonly CommitmentStatus[] = ['confirmed', 'tentative'];
 export const holdsPlace = inArray(commitments.status, [...PLACE_HOLDING_STATUSES]);
 
 /**
@@ -1004,6 +1005,12 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
 }
 
 /**
+ * How a cancelled commitment ended when it was not the participant's own
+ * cancel: `removed` by an organizer, or `moved` to another slot.
+ */
+export type CommitmentEnding = 'removed' | 'moved';
+
+/**
  * How each of a signup's cancelled commitments came to be cancelled, when it
  * was not the participant's own cancel: `removed` by an organizer
  * (`removeCommitment`'s `commitment.removed` row), or `moved`, the old one of a
@@ -1015,7 +1022,7 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
 export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
-): Promise<Map<string, 'removed' | 'moved'>> {
+): Promise<Map<string, CommitmentEnding>> {
   const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.removed'
     then ${activity.payload}->>'commitmentId' else ${activity.payload}->>'from' end`;
   const rows = await db
@@ -1028,7 +1035,7 @@ export async function howCommitmentsEnded(
         inArray(activity.eventType, ['commitment.removed', 'commitment.swapped']),
       ),
     );
-  const out = new Map<string, 'removed' | 'moved'>();
+  const out = new Map<string, CommitmentEnding>();
   for (const r of rows) {
     if (!r.commitmentId) continue;
     out.set(r.commitmentId, r.eventType === 'commitment.removed' ? 'removed' : 'moved');
@@ -1043,9 +1050,9 @@ export async function howCommitmentsEnded(
  * plain `cancelled` is the participant's own cancel.
  */
 export function shownCommitmentStatus(
-  c: { id: string; status: string },
-  ended: ReadonlyMap<string, 'removed' | 'moved'>,
-): string {
+  c: { id: string; status: CommitmentStatus },
+  ended: ReadonlyMap<string, CommitmentEnding>,
+): CommitmentStatus | CommitmentEnding {
   return c.status === 'cancelled' ? (ended.get(c.id) ?? c.status) : c.status;
 }
 

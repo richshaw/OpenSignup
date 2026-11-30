@@ -5,10 +5,12 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 
+import type { CommitmentStatus } from '@/db/schema/commitments';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
+import type { CommitmentEnding } from '@/services/commitments';
 
 // Unit tests have no server environment. The instance sets no language.
 // English comes from the catalog; any other language answers with the key it
@@ -23,7 +25,7 @@ type Commitment = {
   slotId: string;
   participantName: string;
   participantEmail: string | null;
-  status: string;
+  status: CommitmentStatus;
   quantity: number;
 };
 
@@ -33,7 +35,7 @@ type Commitment = {
 const stored = vi.hoisted(() => ({
   status: 'open',
   commitments: [] as Commitment[],
-  ended: new Map<string, 'removed' | 'moved'>(),
+  ended: new Map<string, CommitmentEnding>(),
   /** The language stored on the organizer's account. */
   organizerLocale: null as string | null,
   /** The language stored on the signup, its participants'. */
