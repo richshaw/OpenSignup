@@ -5,7 +5,7 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { publicSignupPath } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';

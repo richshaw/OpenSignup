@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { suggestEmail } from '@/lib/email-suggest';
 import { buildIcs, calendarFileName } from '@/lib/ics';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -611,7 +612,7 @@ export default function CommitDialog({
                 {error.seeAlternatives ? (
                   <div className="mt-2 space-y-1 text-xs">
                     <a
-                      href={`/s/${slug}`}
+                      href={publicSignupPath(slug)}
                       className="inline-block rounded bg-white px-2 py-1 underline"
                     >
                       {t('seeAlternatives')}
