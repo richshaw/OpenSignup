@@ -1,5 +1,6 @@
 import { getEnv } from './env';
 import { signupTabPath } from './organizer-paths';
+import { commitmentApiPath, publicSignupPath } from './participant-paths';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -15,11 +16,6 @@ export function link(href: string, method: Method = 'GET'): LinkObject {
 /** `path` (starting with `/`) on this site, whether or not the configured origin ends in a slash. */
 function absoluteUrl(path: string): string {
   return `${getEnv().NEXT_PUBLIC_APP_URL.replace(/\/$/, '')}${path}`;
-}
-
-/** A signup's public page, as a path: what Your signups shows under its title. */
-export function publicSignupPath(slug: string): string {
-  return `/s/${slug}`;
 }
 
 export function publicSignupUrl(slug: string): string {
@@ -38,7 +34,7 @@ export function previewPageUrl(signupId: string): string {
 
 /** A sign-up's edit page path, relative so a redirect stays on the origin the person came in on. */
 export function commitmentEditPath(slug: string, commitmentId: string, token: string): string {
-  return `/s/${slug}/c/${encodeURIComponent(commitmentId)}?token=${encodeURIComponent(token)}`;
+  return `${publicSignupPath(slug)}/c/${encodeURIComponent(commitmentId)}?token=${encodeURIComponent(token)}`;
 }
 
 export function commitmentEditUrl(slug: string, commitmentId: string, token: string): string {
@@ -59,7 +55,7 @@ export function commitmentLinks(
   links: { edit: LinkObject; self: LinkObject; cancel: LinkObject };
 } {
   const editUrl = commitmentEditUrl(slug, commitmentId, token);
-  const self = `/api/commitments/${commitmentId}?token=${token}`;
+  const self = commitmentApiPath(commitmentId, token);
   return {
     editUrl,
     links: { edit: link(editUrl), self: link(self), cancel: link(self, 'DELETE') },
@@ -85,7 +81,7 @@ export function unsubscribePath(
   status?: UnsubscribeStatus,
 ): string {
   const query = optOutQuery(participantId, token);
-  return `/s/${slug}/unsubscribe?${status ? `${query}&${status}` : query}`;
+  return `${publicSignupPath(slug)}/unsubscribe?${status ? `${query}&${status}` : query}`;
 }
 
 /** Human-visible link: lands on a confirm page, opts out only on submit. */

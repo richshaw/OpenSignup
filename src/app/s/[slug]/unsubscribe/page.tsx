@@ -7,6 +7,7 @@ import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup } from '@/i18n/locale';
 import { unsubscribePath } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { previewReminderOptOut } from '@/services/reminder-optout';
 import { requestedSignupLocale } from '../signup-locale';
 import { SignupStateMessage } from '../state-message';
@@ -161,7 +162,10 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
           the button above, too close for two targets this small (WCAG 2.2,
           2.5.8 Target Size), once their labels lined up.
         */}
-        <a href={`/s/${target.signupSlug}`} className="block w-fit text-sm text-brand underline">
+        <a
+          href={publicSignupPath(target.signupSlug)}
+          className="block w-fit text-sm text-brand underline"
+        >
           {t('back')}
         </a>
       </Shell>
@@ -187,7 +191,7 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
           {t('stop')}
         </button>
         <a
-          href={`/s/${target.signupSlug}`}
+          href={publicSignupPath(target.signupSlug)}
           className="rounded-lg border border-surface-sunk px-5 py-2 font-medium transition hover:bg-surface-sunk/40"
         >
           {t('keep')}

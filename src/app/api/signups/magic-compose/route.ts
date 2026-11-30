@@ -30,7 +30,7 @@ import { fitDraftText } from '@/lib/magic-compose/fit-text';
 import { PROMPT_MAX_LENGTH } from '@/lib/magic-compose/limits';
 import { persistDraft } from '@/lib/magic-compose/persist';
 import { answeredNothing, type FollowUp } from '@/lib/magic-compose/questions';
-import { mapMagicComposeError } from './errors';
+import { magicComposeFailure, requestCancelled } from './errors';
 import { buildDraftPreview } from './preview';
 import { recordAnswered, recordAsked, type FollowUpOutcome } from './telemetry';
 import { signupTabPath } from '@/lib/organizer-paths';
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
         );
         if (req.signal.aborted) {
           await recordFailed(db, actor, workspaceId, 'aborted');
-          return fail(serviceError('internal', 'request cancelled'));
+          return fail(requestCancelled());
         }
       }
     }
@@ -260,17 +260,7 @@ export async function POST(req: NextRequest) {
     if (!raw.ok) {
       log.warn({ llmError: raw.error }, 'magic-compose generation failed');
       await recordFailed(db, actor, workspaceId, raw.error.code);
-      const mapped = mapMagicComposeError(raw.error);
-      const details: Record<string, unknown> = {
-        llmErrorCode: raw.error.code,
-        ...(mapped.details ?? {}),
-      };
-      if (raw.error.status !== undefined) details.upstreamStatus = raw.error.status;
-      // Intentionally NOT shipping raw.error.upstreamBody to the client — it
-      // can contain provider stack traces, internal hostnames, and account
-      // identifiers that bypass pino's redaction. Server log.warn above keeps
-      // the body for operators.
-      return fail(serviceError(mapped.code, mapped.message, { details }));
+      return fail(magicComposeFailure(raw.error));
     }
 
     // A title or description over its limit is cut down rather than failing
@@ -349,7 +339,7 @@ export async function POST(req: NextRequest) {
         'magic-compose request aborted before persistence',
       );
       await recordFailed(db, actor, workspaceId, 'aborted');
-      return fail(serviceError('internal', 'request cancelled'));
+      return fail(requestCancelled());
     }
 
     const persisted = await persistDraft(db, actor, workspaceId, draft.data, {

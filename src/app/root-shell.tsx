@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { openGraphLocale, type CatalogLocale } from '@/i18n/config';
 import { SHARE_IMAGES } from '@/lib/seo';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
+import { withSiteName } from '@/lib/tab-title';
 import { inter } from './fonts';
 import './globals.css';
 
@@ -37,7 +38,7 @@ export const rootMetadata: Metadata = {
   metadataBase: new URL(APP_ORIGIN),
   title: {
     default: INSTANCE_NAME,
-    template: `%s · ${INSTANCE_NAME}`,
+    template: withSiteName('%s', INSTANCE_NAME),
   },
   description: DESCRIPTION,
   applicationName: INSTANCE_NAME,

@@ -4,6 +4,16 @@ import { signups } from './signups';
 import { slots } from './slots';
 import { workspaces } from './workspaces';
 
+/** Every status a commitment can be stored with. */
+export const COMMITMENT_STATUSES = [
+  'confirmed',
+  'tentative',
+  'waitlist',
+  'cancelled',
+  'no_show',
+] as const;
+export type CommitmentStatus = (typeof COMMITMENT_STATUSES)[number];
+
 export const commitments = pgTable(
   'commitments',
   {
@@ -28,8 +38,7 @@ export const commitments = pgTable(
      * layer sums active commitment quantities against capacity instead.
      */
     position: integer('position').notNull(),
-    status: text('status').notNull().default('confirmed'),
-    // confirmed | tentative | waitlist | cancelled | no_show
+    status: text('status').$type<CommitmentStatus>().notNull().default('confirmed'),
     quantity: integer('quantity').notNull().default(1),
     notes: text('notes').notNull().default(''),
     // notes_visibility (only ever its default, 'public') and payment_id (never

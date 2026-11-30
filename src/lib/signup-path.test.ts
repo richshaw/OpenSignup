@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slugFromSignupPath } from './signup-path';
+import { isSlug, slugFromSignupPath } from './signup-path';
 import { toSlug } from './slug';
 
 describe('slugFromSignupPath', () => {
@@ -40,4 +40,19 @@ describe('slugFromSignupPath', () => {
   ])('finds no slug in %j', (path) => {
     expect(slugFromSignupPath(path)).toBeNull();
   });
+});
+
+describe('isSlug', () => {
+  it('accepts every slug toSlug makes', () => {
+    for (const title of ['Snack duty', 'Smørrebrød & kaffe', '2026!', 'x'.repeat(200)]) {
+      expect(isSlug(toSlug(title, { suffix: true }))).toBe(true);
+    }
+  });
+
+  it.each(['', 'Snack-Duty', 'snack duty', 'snack%2Dduty', 'snack.rsc', 'snack/duty'])(
+    'refuses %j',
+    (s) => {
+      expect(isSlug(s)).toBe(false);
+    },
+  );
 });
