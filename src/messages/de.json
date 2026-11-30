@@ -462,7 +462,7 @@
         "addToList": "Option hinzufügen"
       },
       "length": {
-        "count": "{length, number}/{max, number}{atMax, select, yes { · Maximum} other {}}",
+        "count": "{length, number}/{max, number}{atMax, select, yes { · max.} other {}}",
         "maxLength": "Höchstens {max, number} Zeichen"
       },
       "fields": {

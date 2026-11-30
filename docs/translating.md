@@ -1274,6 +1274,10 @@ lines means changing that list, and the other way round.
   "Rolle festlegen").
 - **Leave out _Aufgabe_ where the sentence can do without it**, as Swedish
   does with _pass_: "Wähl etwas anderes.", "Das ist inzwischen voll."
+- **A short form stays short.** Where English abbreviates, German uses its
+  own usual short form, not the full word: "max." for a box's count at its
+  limit ("80/80 · max.", where English and Swedish write "max"), "z. B." for
+  "e.g.", "usw." for "etc.".
 - **Numbers.** `{n, number}`, so "1.234". The same few as Swedish keep
   `::group-off`: the share message, a year, an HTTP status.
 - **Punctuation.** „…“ for a quotation; a spaced en dash (–) inside a
