@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MagicComposeError, MagicComposeErrorCode } from '@/lib/magic-compose/llm-client';
 import type { MagicComposeDraft } from '@/lib/magic-compose/prompt';
 import { magicComposeToTemplate } from '@/lib/magic-compose/to-template';
-import { mapMagicComposeError } from './errors';
+import { magicComposeFailure, mapMagicComposeError, requestCancelled } from './errors';
 import { buildDraftPreview } from './preview';
 
 const CASES: Array<{ code: MagicComposeErrorCode; expectedHttp: number; expectedCode: string }> = [
@@ -65,6 +65,53 @@ describe('mapMagicComposeError', () => {
   it('omits details on rate_limited without retryAfterSeconds', () => {
     const mapped = mapMagicComposeError({ code: 'rate_limited', message: 'x' });
     expect(mapped.details).toBeUndefined();
+  });
+});
+
+describe('magicComposeFailure', () => {
+  it('adds the provider error code and HTTP status to the mapped details, in that order', () => {
+    const reply = magicComposeFailure({
+      code: 'rate_limited',
+      message: 'x',
+      status: 429,
+      retryAfterSeconds: 30,
+    });
+    expect(reply.code).toBe('rate_limited');
+    expect(reply.message).toBe(
+      mapMagicComposeError({ code: 'rate_limited', message: 'x', retryAfterSeconds: 30 }).message,
+    );
+    expect(reply.details).toEqual({
+      llmErrorCode: 'rate_limited',
+      retryAfterSeconds: 30,
+      upstreamStatus: 429,
+    });
+    expect(Object.keys(reply.details ?? {})).toEqual([
+      'llmErrorCode',
+      'retryAfterSeconds',
+      'upstreamStatus',
+    ]);
+  });
+
+  it('leaves upstreamStatus out when the provider gave none', () => {
+    expect(magicComposeFailure({ code: 'timeout', message: 'x' }).details).toEqual({
+      llmErrorCode: 'timeout',
+    });
+  });
+
+  it("never sends the provider's response body", () => {
+    const reply = magicComposeFailure({
+      code: 'upstream',
+      message: 'x',
+      status: 500,
+      upstreamBody: 'internal host db-7.example.com',
+    });
+    expect(JSON.stringify(reply)).not.toContain('db-7');
+  });
+
+  it('words a cancelled draft the same as the cancelled reply the route sends itself', () => {
+    const { code, message } = magicComposeFailure({ code: 'aborted', message: 'x' });
+    expect({ code, message }).toEqual(requestCancelled());
+    expect(requestCancelled()).toEqual({ code: 'internal', message: 'request cancelled' });
   });
 });
 

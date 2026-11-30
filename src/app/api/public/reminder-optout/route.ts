@@ -35,19 +35,14 @@ export async function GET(request: Request) {
   const participantId = url.searchParams.get('p') ?? '';
   const token = url.searchParams.get('token') ?? '';
   const target = await previewReminderOptOut(getDb(), participantId, token);
-  if (!target.ok) {
-    // No slug to send them to, so let the page decide which invalid-link state
-    // to show. Keep `p` and `token`: without them it says "This link is
-    // incomplete" and tells a person whose signup was deleted to open the very
-    // link they just opened. With them it runs the same preview, fails the same
-    // way, and says "This link isn't valid". A link that really lacked them
-    // still arrives without them and is still called incomplete.
-    return Response.redirect(new URL(unsubscribePath('-', participantId, token), url.origin), 302);
-  }
-  return Response.redirect(
-    new URL(unsubscribePath(target.value.signupSlug, participantId, token), url.origin),
-    302,
-  );
+  // With no slug to send them to, '-' lets the page decide which invalid-link
+  // state to show. Keep `p` and `token`: without them it says "This link is
+  // incomplete" and tells a person whose signup was deleted to open the very
+  // link they just opened. With them it runs the same preview, fails the same
+  // way, and says "This link isn't valid". A link that really lacked them
+  // still arrives without them and is still called incomplete.
+  const slug = target.ok ? target.value.signupSlug : '-';
+  return Response.redirect(new URL(unsubscribePath(slug, participantId, token), url.origin), 302);
 }
 
 /**
@@ -107,15 +102,16 @@ export async function POST(request: Request) {
       );
 
     try {
+      const db = getDb();
       await consumeRateLimit(
-        getDb(),
+        db,
         RateLimits.reminderOptOutPerIp,
         ipSubject(extractClientIp(request.headers)),
       );
 
       const result = turningOn
-        ? await optInToReminders(getDb(), participantId, token)
-        : await optOutOfReminders(getDb(), participantId, token);
+        ? await optInToReminders(db, participantId, token)
+        : await optOutOfReminders(db, participantId, token);
       if (!result.ok) {
         if (fromConfirmPage && fallbackSlug)
           return toPage(fallbackSlug, turningOn ? 'error=on' : 'error=off');

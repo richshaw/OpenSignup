@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { SiteFooter } from '@/components/site-footer';
 import { StateCard } from '@/components/state-card';
 import { INSTANCE_NAME } from '@/lib/site-config';
+import { withSiteName } from '@/lib/tab-title';
 import { NOT_FOUND_PAGE } from './not-found-message';
 import { RootShell, rootMetadata, rootViewport } from './root-shell';
 
 export const metadata: Metadata = {
   ...rootMetadata,
-  title: `${NOT_FOUND_PAGE.tabTitle} · ${INSTANCE_NAME}`,
+  title: withSiteName(NOT_FOUND_PAGE.tabTitle, INSTANCE_NAME),
 };
 export const viewport = rootViewport;
 

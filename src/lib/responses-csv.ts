@@ -1,6 +1,7 @@
 import type { Translator } from '@/i18n/translator';
 import { commitmentStatusLabel } from '@/lib/commitment-status-label';
-import { shownCommitmentStatus } from '@/services/commitments';
+import type { CommitmentStatus } from '@/db/schema/commitments';
+import { shownCommitmentStatus, type CommitmentEnding } from '@/services/commitments';
 import type { LabelledField } from '@/lib/slot-label';
 
 /**
@@ -32,13 +33,13 @@ export interface ResponsesCsvInput {
     slotId: string;
     participantName: string;
     participantEmail: string | null;
-    status: string;
+    status: CommitmentStatus;
     quantity: number;
     notes: string | null;
     createdAt: Date;
   }[];
   /** `howCommitmentsEnded`: which cancelled ones an organizer removed or moved. */
-  ended: ReadonlyMap<string, 'removed' | 'moved'>;
+  ended: ReadonlyMap<string, CommitmentEnding>;
 }
 
 /** The columns after the fields', named in the translator's language. */
