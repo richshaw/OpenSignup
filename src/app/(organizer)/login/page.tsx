@@ -13,6 +13,7 @@ import { signInLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { RateLimits, chargeRateLimit, ipSubject } from '@/lib/rate-limit';
 import { INSTANCE_NAME } from '@/lib/site-config';
+import { withSiteName } from '@/lib/tab-title';
 import { EmailSchema } from '@/schemas/common';
 import { codeRefusal } from './code-refusal';
 import { LoginForm, type CodeActionResult, type LoginActionResult } from './login-form';
@@ -26,7 +27,10 @@ import { requestMagicLink } from './request-magic-link';
 // name in itself, the way the template does for every other page.
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerTranslator(signInLocale(), 'auth');
-  return { title: { absolute: `${t('tabTitle')} · ${INSTANCE_NAME}` }, robots: { index: false } };
+  return {
+    title: { absolute: withSiteName(t('tabTitle'), INSTANCE_NAME) },
+    robots: { index: false },
+  };
 }
 
 // Force dynamic so the layout's and generateMetadata's signInLocale() (→ getEnv())
