@@ -2,7 +2,6 @@ export interface IcsEventInput {
   uid: string;
   title: string;
   description?: string;
-  location?: string;
   url?: string;
   /**
    * The organizer's wall-clock time pinned to UTC, which is what
@@ -140,7 +139,6 @@ export function buildIcs(input: IcsEventInput): string {
     `SUMMARY:${escapeText(input.title)}`,
   ];
   if (input.description) rawLines.push(`DESCRIPTION:${escapeText(input.description)}`);
-  if (input.location) rawLines.push(`LOCATION:${escapeText(input.location)}`);
   if (input.url) rawLines.push(`URL:${stripBreaks(input.url)}`);
   rawLines.push('END:VEVENT', 'END:VCALENDAR');
 
