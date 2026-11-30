@@ -6,6 +6,7 @@
 import type { Metadata, MetadataRoute } from 'next';
 import { HELP_ARTICLES } from '@/help/articles';
 import { openGraphLocale } from '@/i18n/config';
+import { withSiteName } from '@/lib/tab-title';
 
 /**
  * Public, indexable routes that belong in `sitemap.xml`. `''` is the landing
@@ -54,8 +55,7 @@ export function pageMetadata(page: {
   /** The title already contains the site name, so use it as-is. */
   absoluteTitle?: boolean;
 }): Metadata {
-  // The same text the root layout's title template puts in <title>.
-  const fullTitle = page.absoluteTitle ? page.title : `${page.title} · ${page.siteName}`;
+  const fullTitle = page.absoluteTitle ? page.title : withSiteName(page.title, page.siteName);
   return {
     title: page.absoluteTitle ? { absolute: page.title } : page.title,
     description: page.description,
