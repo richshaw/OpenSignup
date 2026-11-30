@@ -1,12 +1,9 @@
 import { Download } from 'lucide-react';
-import { getDb } from '@/db/client';
 import { requireOrganizerSession, toActor } from '@/auth/session';
-import { loadSignupForOrganizer } from '@/services/signups.cached';
+import { loadResponsesForOrganizer } from '@/services/signups.cached';
 import {
   ACTIVE_COMMITMENT_STATUSES,
   PLACE_HOLDING_STATUSES,
-  howCommitmentsEnded,
-  listCommitmentsForSignup,
   shownCommitmentStatus,
 } from '@/services/commitments';
 import { trackOrganizerView } from '@/lib/view-tracker';
@@ -25,9 +22,9 @@ type PageParams = { params: Promise<{ id: string }> };
 export default async function ResponsesTab({ params }: PageParams) {
   const { id } = await params;
   const session = await requireOrganizerSession();
-  const result = await loadSignupForOrganizer(toActor(session), id);
+  const result = await loadResponsesForOrganizer(toActor(session), id);
   if (!result.ok) return null;
-  const sig = result.value;
+  const { signup: sig, commitments, ended } = result.value;
   await trackOrganizerView({
     actor: toActor(session),
     signupId: sig.id,
@@ -35,10 +32,6 @@ export default async function ResponsesTab({ params }: PageParams) {
     eventType: 'signup.editor_opened',
     payload: { section: 'responses' },
   });
-  const [commitments, ended] = await Promise.all([
-    listCommitmentsForSignup(getDb(), id),
-    howCommitmentsEnded(getDb(), sig),
-  ]);
   // Most signups are one spot per person, and a column of 1s is noise. Show
   // Spots only when someone holds more than one, as the confirmation email
   // does. Cancelled rows keep their quantity but no longer hold anything, so

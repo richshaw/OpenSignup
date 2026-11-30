@@ -5,6 +5,8 @@ import { ok } from '@/lib/result';
 
 const getSignupForOrganizer = vi.fn();
 const committedBySlot = vi.fn();
+const listCommitmentsForSignup = vi.fn();
+const howCommitmentsEnded = vi.fn();
 const getSignupRowBySlug = vi.fn();
 const getPublicSignup = vi.fn();
 
@@ -41,11 +43,14 @@ vi.mock('@/services/signups', () => ({
 }));
 vi.mock('@/services/commitments', () => ({
   committedBySlot: (...args: unknown[]) => committedBySlot(...args),
+  listCommitmentsForSignup: (...args: unknown[]) => listCommitmentsForSignup(...args),
+  howCommitmentsEnded: (...args: unknown[]) => howCommitmentsEnded(...args),
 }));
 
 const {
   loadCommittedBySlotForOrganizer,
   loadPublicSignup,
+  loadResponsesForOrganizer,
   loadSignupForOrganizer,
   loadSignupRowBySlug,
 } = await import('./signups.cached');
@@ -96,6 +101,38 @@ describe('loadSignupForOrganizer', () => {
     const result = await loadCommittedBySlotForOrganizer(actor, 'sig_theirs');
     expect(result.ok).toBe(false);
     expect(committedBySlot).not.toHaveBeenCalled();
+  });
+});
+
+describe('loadResponsesForOrganizer', () => {
+  beforeEach(() => {
+    getSignupForOrganizer.mockReset();
+    listCommitmentsForSignup.mockReset().mockResolvedValue([]);
+    howCommitmentsEnded.mockReset().mockResolvedValue(new Map());
+  });
+
+  it('reads no sign-ups for a signup in another workspace', async () => {
+    refuseAsForeignWorkspace();
+    const result = await loadResponsesForOrganizer(actor, 'sig_theirs');
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'not_found', message: 'signup not found' },
+    });
+    expect(listCommitmentsForSignup).not.toHaveBeenCalled();
+    expect(howCommitmentsEnded).not.toHaveBeenCalled();
+  });
+
+  it('shares the signup read with the layout, so a request reads the signup once', async () => {
+    const signup = { id: 'sig_1', workspaceId: 'ws_mine' };
+    getSignupForOrganizer.mockResolvedValue(ok(signup));
+    // The signup layout's read, then the Responses page's.
+    await loadSignupForOrganizer(actor, 'sig_1');
+    const result = await loadResponsesForOrganizer(actor, 'sig_1');
+
+    expect(getSignupForOrganizer).toHaveBeenCalledTimes(1);
+    expect(listCommitmentsForSignup).toHaveBeenCalledWith(expect.anything(), 'sig_1');
+    expect(howCommitmentsEnded).toHaveBeenCalledWith(expect.anything(), signup);
+    expect(result).toEqual(ok({ signup, commitments: [], ended: new Map() }));
   });
 });
 
