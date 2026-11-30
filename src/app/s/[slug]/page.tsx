@@ -9,6 +9,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { ServiceException } from '@/lib/errors';
 import { commitmentEditUrl } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
 import { shortenToLimit } from '@/lib/shorten';
 import { INSTANCE_NAME } from '@/lib/site-config';
@@ -48,7 +49,7 @@ function redirectPunctuatedSlug(slug: string): void {
     // A malformed escape: not a slug, so the lookup below finds nothing.
   }
   const trimmed = trimSlugTail(decoded);
-  if (trimmed && trimmed !== slug) permanentRedirect(`/s/${trimmed}`);
+  if (trimmed && trimmed !== slug) permanentRedirect(publicSignupPath(trimmed));
 }
 
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
