@@ -87,71 +87,83 @@ export function EmailIntro({ children }: { children: ReactNode }) {
 }
 
 /**
- * The button that takes the participant to their commitment, where they can
- * view, change, or cancel it.
+ * The button an email puts around its one call to action.
  */
-export function ManageButton({
-  locale,
-  manageUrl,
+export function EmailButton({
+  href,
+  children,
 }: {
-  locale: CatalogLocale;
-  manageUrl: string;
+  href: string;
+  children: ReactNode;
 }) {
   return (
-    <Section className="py-2">
-      <Button
-        href={manageUrl}
-        className="rounded-md bg-[#2563eb] px-4 py-2 text-white"
-      >
-        {getServerTranslator(locale).t('emails.manageButton')}
-      </Button>
-    </Section>
+    <Button
+      href={href}
+      className="mt-6 inline-block rounded-lg bg-[#1f6feb] px-5 py-3 text-sm font-medium text-white no-underline"
+    >
+      {children}
+    </Button>
   );
 }
 
 /**
- * The note the participant left on the signup, if any. It is its own
- * paragraph so the note's punctuation and shape stay untouched.
+ * The participant emails' call to action: their own link to view, change or
+ * cancel their spot.
  */
-export function NotesText({ locale, notes }: { locale: CatalogLocale; notes?: string | null }) {
-  return notes ? (
-    <Text className="whitespace-pre-line">
-      {getServerTranslator(locale).t('emails.participantNotes', { notes })}
+export function ManageButton({ locale, href }: { locale: CatalogLocale; href: string }) {
+  const t = getServerTranslator(locale, 'email.common');
+  return <EmailButton href={href}>{t('manage')}</EmailButton>;
+}
+
+/** What a message's `<b>` tag renders as, for `t.rich`. */
+export function strong(chunks: ReactNode) {
+  return <strong>{chunks}</strong>;
+}
+
+/** The participant's own notes on their sign-up, or nothing when they left none. */
+export function NotesText({
+  locale,
+  notes,
+}: {
+  locale: CatalogLocale;
+  notes?: string | null | undefined;
+}) {
+  if (!notes) return null;
+  const t = getServerTranslator(locale, 'email.common');
+  return (
+    <Text className="mt-4 rounded-lg bg-[#f7f8fa] p-3 text-[#0b1220]">
+      {t.rich('notes', { notes, b: strong })}
     </Text>
-  ) : null;
+  );
 }
 
 /**
- * The footer of a participant email that offers a subscription to the signup.
- * It is the same on every participant email, so its text cannot be translated
- * — it is a plain link to the API that turns the subscription off.
+ * The opt-out line at the foot of the reminder and slot-change emails: a
+ * sentence, then the link, whose label is `children`.
+ *
+ * Nothing may follow the link in the sentence. react-email renders a <Link>
+ * in plaintext as "label\nURL", so trailing punctuation lands hard against the
+ * bare URL and clients that autolink plaintext commonly swallow it into the
+ * href — which would break the one link that must never break. So the
+ * sentence and the label are separate messages, and the link comes last
+ * here, in every language: no translation can put words after it.
  */
 export function UnsubscribeFooter({
   locale,
-  unsubscribeUrl,
+  href,
+  children,
 }: {
   locale: CatalogLocale;
-  unsubscribeUrl: string;
+  href: string;
+  children: ReactNode;
 }) {
+  const t = getServerTranslator(locale, 'email.common');
   return (
-    <Section className="pt-4">
-      <Text className="text-sm text-[#5b6474]">
-        <Link href={unsubscribeUrl} className="text-[#5b6474] underline">
-          {getServerTranslator(locale).t('emails.unsubscribe')}
-        </Link>
-      </Text>
-    </Section>
+    <Text className="mt-4 text-xs text-[#8a93a4]">
+      {t('stillConfirmed')}{' '}
+      <Link href={href} className="text-[#8a93a4] underline">
+        {children}
+      </Link>
+    </Text>
   );
-}
-
-/**
- * The shared `t` for a template that needs a whole phrase from the catalog.
- * The phrase must be its own entry so the email stays in its language when a
- * participant opens it.
- */
-export function tPhrase(
-  locale: CatalogLocale,
-  key: Parameters<ReturnType<typeof getServerTranslator>['t']>[0],
-): string {
-  return getServerTranslator(locale).t(key);
 }
