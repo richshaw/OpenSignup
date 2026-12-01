@@ -7,8 +7,8 @@ import {
   TITLE_MIN_LENGTH,
   TitleSchema,
 } from '@/schemas/signups';
+import { CHOICE_MAX_LENGTH } from '@/schemas/slot-field-basics';
 import {
-  ChoiceSchema,
   FIELD_TYPES,
   LabelSchema,
   MAX_CHOICES,
@@ -37,12 +37,18 @@ export type ChatMessage = {
 export const MAX_FIELDS = 20;
 export const MAX_SLOTS = 200;
 
+// A draft's choice as the model wrote it, untrimmed. Not the stored field's
+// `ChoiceSchema`, which refuses a blank one: `configFor` tidies the choices
+// later, and a list left with none becomes a text field (`emptyEnumFields`)
+// rather than failing the whole draft.
+const DraftChoiceSchema = z.string().min(1).max(CHOICE_MAX_LENGTH);
+
 export const DraftFieldSchema = z.object({
   ref: RefSchema,
   label: LabelSchema,
   fieldType: z.enum(FIELD_TYPES),
   // Accept null (sent by strict json_schema models for non-enum fields) or an array.
-  choices: boundedArray(ChoiceSchema, { max: MAX_CHOICES })
+  choices: boundedArray(DraftChoiceSchema, { max: MAX_CHOICES })
     .nullable()
     .optional()
     .transform((v) => v ?? undefined),
