@@ -263,15 +263,18 @@ interface OidcError {
   error_detail?: string;
 }
 
+/**
+ * A static client names only who it is and where it may redirect. Its auth
+ * method, grant types and response types come from `clientDefaults`, which
+ * the provider applies to static clients too, so a change there reaches every
+ * client.
+ */
 function toClientMetadata(c: StaticClient): ClientMetadata {
   return {
     client_id: c.client_id,
     client_name: c.client_name,
     redirect_uris: c.redirect_uris,
-    token_endpoint_auth_method: 'none',
     application_type: c.application_type ?? 'native',
-    grant_types: ['authorization_code', 'refresh_token'],
-    response_types: ['code'],
   };
 }
 
@@ -334,4 +337,25 @@ export function renderErrorPage(out: OidcError, locale: CatalogLocale): string {
 </main>
 </body>
 </html>`;
+}
+
+/**
+ * The error page as a response: the one place the HTML error replies outside
+ * the provider (the rate-limit page, the consent decision's failures) get
+ * their headers. Never cached, since each says something about this request.
+ */
+export function errorPageResponse(
+  out: OidcError,
+  locale: CatalogLocale,
+  status: number,
+  extraHeaders: Record<string, string> = {},
+): Response {
+  return new Response(renderErrorPage(out, locale), {
+    status,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
+  });
 }
