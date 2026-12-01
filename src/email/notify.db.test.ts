@@ -18,7 +18,11 @@ import { addSlot } from '@/services/slots';
 import { commitments } from '@/db/schema/commitments';
 import { participants } from '@/db/schema/participants';
 import { slots } from '@/db/schema/slots';
-import { willSendReminder } from '@/lib/reminder-eligibility';
+import {
+  REMINDER_SETTLE_HOURS,
+  reminderTiming,
+  willSendReminder,
+} from '@/lib/reminder-eligibility';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { selectDueReminders } from '@/jobs/reminders';
 import { removeParticipantEmail } from '@/services/testing/participants';
@@ -138,7 +142,12 @@ async function confirmationRows(db: Db, commitmentId: string): Promise<number> {
  * what the receipt itself says, html and text together. `optedOut` records the
  * participant's "Stop reminders" first, the state #423 is about.
  */
-async function receiptBody(fx: Fixture, title: string, optedOut: boolean): Promise<string> {
+async function receiptBody(
+  fx: Fixture,
+  title: string,
+  optedOut: boolean,
+  slotHoursAhead = 72,
+): Promise<string> {
   const { commitmentId, participantId, editToken } = await commitOnce(fx, title);
   if (optedOut) {
     await fx.db
@@ -153,7 +162,7 @@ async function receiptBody(fx: Fixture, title: string, optedOut: boolean): Promi
   if (!row) throw new Error('commitment vanished');
 
   const createdAt = new Date();
-  const slotAt = new Date(createdAt.getTime() + 20 * 3_600_000);
+  const slotAt = new Date(createdAt.getTime() + slotHoursAhead * 3_600_000);
   await fx.db.update(commitments).set({ createdAt }).where(eq(commitments.id, commitmentId));
   await fx.db.update(slots).set({ slotAt }).where(eq(slots.id, row.slotId));
 
@@ -366,6 +375,14 @@ describe('notifyCommitmentCreated (db)', () => {
     it('is gone from the receipt once the participant opted out', async () => {
       expect(await receiptBody(fx, 'Receipt without promise', true)).not.toMatch(PROMISE);
     });
+
+    it('says about an hour, not the day before, for a slot later the same day', async () => {
+      // Signed up 6 hours ahead: the first scan after the settle window sends
+      // it, so "the day before" would be a promise the dispatcher breaks.
+      const body = await receiptBody(fx, 'Receipt for a slot today', false, 6);
+      expect(body).not.toMatch(PROMISE);
+      expect(body).toMatch(/reminder in about an hour/i);
+    });
   });
 
   describe('the reminder it promises', () => {
@@ -380,7 +397,7 @@ describe('notifyCommitmentCreated (db)', () => {
       slotMinutesAfterSignup: number,
       hoursSinceSignup: number,
       opts: { optedOut?: boolean } = {},
-    ): Promise<{ promised: boolean; dispatched: boolean }> {
+    ): Promise<{ promised: boolean; timing: 'lead' | 'soon' | null; dispatched: boolean }> {
       const { commitmentId, participantId } = await commitOnce(fx, title);
       // Opt out before reading, so `promised` starts from the same row the
       // receipt reads (`notifyCommitmentCreated` joins the participant).
@@ -406,13 +423,15 @@ describe('notifyCommitmentCreated (db)', () => {
       await fx.db.update(slots).set({ slotAt }).where(eq(slots.id, row.slotId));
 
       const due = await selectDueReminders(fx.db);
+      const input = {
+        sendReminders: true,
+        slotAt,
+        createdAt,
+        remindersOptedOutAt: row.remindersOptedOutAt,
+      };
       return {
-        promised: willSendReminder({
-          sendReminders: true,
-          slotAt,
-          createdAt,
-          remindersOptedOutAt: row.remindersOptedOutAt,
-        }),
+        promised: willSendReminder(input),
+        timing: reminderTiming(input),
         dispatched: due.some((d) => d.commitmentId === commitmentId),
       };
     }
@@ -435,6 +454,19 @@ describe('notifyCommitmentCreated (db)', () => {
     it('promises one when the dispatcher will in fact send it', async () => {
       const { promised, dispatched } = await agreesWithDispatcher('Slot 20h out', 20 * 60, 2);
       expect(promised).toBe(true);
+      expect(dispatched).toBe(true);
+    });
+
+    it('promises one about an hour after signing up for a slot later that day, and sends it then', async () => {
+      // Sign up at 08:00 for a 14:00 slot: the first scan after the settle
+      // window selects it, the same day, so the receipt must not say "the day
+      // before".
+      const { timing, dispatched } = await agreesWithDispatcher(
+        'Slot 6h out',
+        6 * 60,
+        REMINDER_SETTLE_HOURS + 0.1,
+      );
+      expect(timing).toBe('soon');
       expect(dispatched).toBe(true);
     });
 

@@ -21,6 +21,7 @@ import { MagicLinkEmail } from '@/email/templates/magic-link';
 import { ReminderEmail, type ReminderEmailProps } from '@/email/templates/reminder';
 import { SlotChangedEmail, type SlotChangedEmailProps } from '@/email/templates/slot-changed';
 import { formatDuration } from '@/lib/format-duration';
+import { REMINDER_SETTLE_HOURS } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 
@@ -154,6 +155,11 @@ function printed(markup: (tags: Record<'b', (chunks: string) => string>) => stri
     .filter((piece) => /\p{L}/u.test(piece));
 }
 
+/** The confirmation's closing sentence's arguments, as the template passes them. */
+function keepArgs(reminder: 'lead' | 'soon') {
+  return { reminder, hours: REMINDER_LEAD_HOURS, settleHours: REMINDER_SETTLE_HOURS };
+}
+
 /**
  * The participant emails in `locale`, as sent for a signup in it, named after
  * the English sample they match with the language after it
@@ -198,7 +204,7 @@ function participantSamples(locale: TestLocale): EmailSample[] {
         ],
         slotSummary: `${saturday} · ${nine} · ${text.item}`,
         quantity: 2,
-        promisesReminder: true,
+        reminder: 'lead',
       }),
       expect: [
         ...printed((tags) => confirmationText.markup('intro', { ...intro, ...tags })),
@@ -207,7 +213,27 @@ function participantSamples(locale: TestLocale): EmailSample[] {
         ),
         ...printed((tags) => common.markup('notes', { notes: text.notes, ...tags })),
         common('manage'),
-        confirmationText('keep', { reminder: 'yes', hours: REMINDER_LEAD_HOURS }),
+        confirmationText('keep', keepArgs('lead')),
+      ],
+      lang: locale,
+    },
+    {
+      // Signed up the same day: the reminder comes about an hour later.
+      name: `commitment-confirmation-late-${locale}`,
+      ...confirmation({
+        ...person,
+        slotDetails: [
+          { label: dateLabel, value: saturday },
+          { label: text.labels.time, value: nine },
+          { label: text.labels.item, value: text.item },
+        ],
+        slotSummary: `${saturday} · ${nine} · ${text.item}`,
+        notes: null,
+        reminder: 'soon',
+      }),
+      expect: [
+        ...printed((tags) => confirmationText.markup('intro', { ...intro, ...tags })),
+        confirmationText('keep', keepArgs('soon')),
       ],
       lang: locale,
     },
@@ -285,7 +311,7 @@ export const emailSamples: readonly EmailSample[] = [
       slotSummary: `Sat, Sep 5 · ${nineAm} · Fruit`,
       notes: 'Bringing grapes',
       quantity: 2,
-      promisesReminder: true,
+      reminder: 'lead',
     }),
     expect: [
       'https://example.test/s/snacks/c/com_1?token=abc',
@@ -294,6 +320,24 @@ export const emailSamples: readonly EmailSample[] = [
       'Your notes:',
       'also send you a reminder the day before.',
     ],
+    lang: 'en',
+  },
+  {
+    name: 'commitment-confirmation-late',
+    ...confirmation({
+      locale: 'en',
+      participantName: 'Dana',
+      signupTitle: 'Saturday Snack Rotation',
+      manageUrl: 'https://example.test/s/snacks/c/com_1?token=abc',
+      slotDetails: [
+        { label: 'Date', value: 'Sat, Sep 5' },
+        { label: 'Time', value: nineAm },
+        { label: 'Snack', value: 'Fruit' },
+      ],
+      slotSummary: `Sat, Sep 5 · ${nineAm} · Fruit`,
+      reminder: 'soon',
+    }),
+    expect: ['Thanks Dana, you signed up for', 'also send you a reminder in about an hour.'],
     lang: 'en',
   },
   {

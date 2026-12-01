@@ -3,6 +3,7 @@ import { subjectOf } from '../subjects';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import type { SlotDetail } from '@/lib/slot-label';
+import { REMINDER_SETTLE_HOURS } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { EmailHeading, EmailIntro, EmailLayout, ManageButton, NotesText, strong } from './layout';
 import { SlotDetailsText } from './slot-details';
@@ -21,11 +22,12 @@ export interface CommitmentConfirmationEmailProps {
   notes?: string | null;
   quantity?: number;
   /**
-   * True when this signup will also send a reminder the day before the slot.
-   * Decide it with `willSendReminder` so the receipt never promises a reminder
-   * the dispatcher will not send.
+   * When this signup's reminder for the slot goes out: `'lead'` the day before
+   * it, `'soon'` about an hour after signing up (a slot less than a day away),
+   * or none. Decide it with `reminderTiming` so the receipt never promises a
+   * reminder the dispatcher will not send, or at a time it won't.
    */
-  promisesReminder?: boolean;
+  reminder?: 'lead' | 'soon' | null;
 }
 
 export function CommitmentConfirmationEmail({
@@ -37,7 +39,7 @@ export function CommitmentConfirmationEmail({
   slotSummary,
   notes,
   quantity,
-  promisesReminder,
+  reminder,
 }: CommitmentConfirmationEmailProps) {
   const t = getServerTranslator(locale, 'email.confirmation');
   return (
@@ -54,10 +56,11 @@ export function CommitmentConfirmationEmail({
       <ManageButton locale={locale} href={manageUrl} />
       <Text className="mt-6 text-xs text-[#8a93a4]">
         {t('keep', {
-          reminder: promisesReminder ? 'yes' : 'no',
+          reminder: reminder ?? 'none',
           // When the reminder goes out, as the message words it: "the day
-          // before" for 24 hours.
+          // before" for 24 hours, or "in about an hour" after signing up.
           hours: REMINDER_LEAD_HOURS,
+          settleHours: REMINDER_SETTLE_HOURS,
         })}
       </Text>
     </EmailLayout>

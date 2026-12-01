@@ -257,7 +257,7 @@
     "confirmation": {
       "heading": "Du bist eingetragen",
       "intro": "Danke, {name}, du hast dich für <b>{title}</b> eingetragen.",
-      "keep": "Heb diese E-Mail auf. Mit der Schaltfläche oben kannst du später etwas ändern oder dich austragen, ganz ohne Passwort. Wer diesen Link hat, kann deinen Eintrag ändern, also gib die E-Mail nicht weiter.{reminder, select, yes { Außerdem schicken wir dir {hours, plural, =24 {am Vortag} one {# Stunde vorher} other {# Stunden vorher}} eine Erinnerung.} other {}}"
+      "keep": "Heb diese E-Mail auf. Mit der Schaltfläche oben kannst du später etwas ändern oder dich austragen, ganz ohne Passwort. Wer diesen Link hat, kann deinen Eintrag ändern, also gib die E-Mail nicht weiter.{reminder, select, lead { Außerdem schicken wir dir {hours, plural, =24 {am Vortag} one {# Stunde vorher} other {# Stunden vorher}} eine Erinnerung.} soon { Außerdem schicken wir dir in etwa {settleHours, plural, =1 {einer Stunde} other {# Stunden}} eine Erinnerung.} other {}}"
     },
     "reminder": {
       "heading": "Bald ist es so weit",

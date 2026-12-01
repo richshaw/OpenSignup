@@ -221,13 +221,13 @@ the branches English has, `other` included, since those are the values the
 code sends. Each branch is translated on its own.
 
 Spaces and punctuation inside a branch are part of the text. In
-`email.confirmation.keep` (shortened here), the `yes` branch starts with a
+`email.confirmation.keep` (shortened here), the `lead` branch starts with a
 space, because it adds a sentence after the full stop before it, and the
 `other` branch is empty:
 
 ```json
-"keep": "… so don't forward it.{reminder, select, yes { We'll also send you a reminder {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}.} other {}}"
-"keep": "… så dela inte mejlet med någon.{reminder, select, yes { Vi skickar också en påminnelse {hours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}.} other {}}"
+"keep": "… so don't forward it.{reminder, select, lead { We'll also send you a reminder {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}.} soon {…} other {}}"
+"keep": "… så dela inte mejlet med någon.{reminder, select, lead { Vi skickar också en påminnelse {hours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}.} soon {…} other {}}"
 ```
 
 `participant.dialog.emailHelp` starts its `yes` branch with ", and" for the

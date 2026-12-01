@@ -26,8 +26,7 @@ const unsubscribe = {
 const opts = { unsubscribePostUrl: 'https://example.test/api/unsubscribe?token=abc' };
 
 const sends: Record<string, () => Promise<EmailResult>> = {
-  sendCommitmentConfirmation: () =>
-    sendCommitmentConfirmation(to, { ...common, promisesReminder: false }),
+  sendCommitmentConfirmation: () => sendCommitmentConfirmation(to, { ...common, reminder: null }),
   sendReminder: () => sendReminder(to, { ...common, ...unsubscribe }, opts),
   sendSlotChanged: () =>
     sendSlotChanged(

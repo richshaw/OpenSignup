@@ -6,6 +6,7 @@ import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getPrecompiledTranslator } from '@/i18n/testing/precompiled';
 import type { Namespace } from '@/i18n/translator';
+import { reminderTiming } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
 import en from '@/messages/en.json';
 import { emailSamples } from '../../../scripts/lib/email-samples';
@@ -107,6 +108,7 @@ describe('each email, from the catalogs as the web process gets them', () => {
     (_language, locale) => {
       expect(participantEmails).toEqual([
         'commitment-confirmation',
+        'commitment-confirmation-late',
         'reminder',
         'reminder-changed',
         'slot-changed',
@@ -168,12 +170,35 @@ describe('the confirmation', () => {
         manageUrl: 'https://example.com/s/bake-sale/c/fake',
         slotDetails: [],
         slotSummary: '',
-        promisesReminder: true,
+        reminder: 'lead',
       }),
       { web: false },
     );
     expect(text.replace(/\s+/g, ' ')).toContain(
       `We'll also send you a reminder ${REMINDER_LEAD_WORDS}.`,
     );
+  });
+
+  it('promises it about an hour away, not the day before, to someone signing up the same day', async () => {
+    const { text } = await render(
+      createElement(CommitmentConfirmationEmail, {
+        locale: 'en',
+        participantName: 'Pat',
+        signupTitle: 'Bake sale',
+        manageUrl: 'https://example.com/s/bake-sale/c/fake',
+        slotDetails: [],
+        slotSummary: '',
+        // A commitment made 6 hours before its slot.
+        reminder: reminderTiming({
+          sendReminders: true,
+          createdAt: new Date('2026-09-05T08:00:00Z'),
+          slotAt: new Date('2026-09-05T14:00:00Z'),
+        }),
+      }),
+      { web: false },
+    );
+    const flat = text.replace(/\s+/g, ' ');
+    expect(flat).toContain("We'll also send you a reminder in about an hour.");
+    expect(flat).not.toContain(REMINDER_LEAD_WORDS);
   });
 });

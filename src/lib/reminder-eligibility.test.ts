@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { REMINDER_SETTLE_HOURS, willSendReminder } from './reminder-eligibility';
+import { REMINDER_LEAD_HOURS } from './reminder-lead';
+import { REMINDER_SETTLE_HOURS, reminderTiming, willSendReminder } from './reminder-eligibility';
 
 const createdAt = new Date('2026-09-05T09:00:00.000Z');
 const hoursOut = (h: number) => new Date(createdAt.getTime() + h * 3_600_000);
@@ -74,5 +75,35 @@ describe('willSendReminder', () => {
     expect(willSendReminder({ sendReminders: true, slotAt: new Date(Date.now() + 60_000) })).toBe(
       false,
     );
+  });
+});
+
+describe('reminderTiming', () => {
+  it('is the lead for a slot far enough out to be reminded the usual lead before', () => {
+    expect(reminderTiming({ sendReminders: true, slotAt: hoursOut(72), createdAt })).toBe('lead');
+  });
+
+  it('is soon for a slot closer than the lead, whose reminder follows the settle window', () => {
+    // Sign up at 09:00 for a 15:00 slot: the scan reaches it at 10:00, the
+    // same day, not the day before.
+    expect(reminderTiming({ sendReminders: true, slotAt: hoursOut(6), createdAt })).toBe('soon');
+  });
+
+  it('turns over where the lead starts after the settle window ends', () => {
+    const turn = REMINDER_LEAD_HOURS + REMINDER_SETTLE_HOURS;
+    expect(reminderTiming({ sendReminders: true, slotAt: hoursOut(turn), createdAt })).toBe('soon');
+    expect(
+      reminderTiming({
+        sendReminders: true,
+        slotAt: new Date(hoursOut(turn).getTime() + 1),
+        createdAt,
+      }),
+    ).toBe('lead');
+  });
+
+  it('is null whenever no reminder will be sent', () => {
+    expect(reminderTiming({ sendReminders: false, slotAt: hoursOut(72), createdAt })).toBeNull();
+    expect(reminderTiming({ sendReminders: true, slotAt: hoursOut(0.5), createdAt })).toBeNull();
+    expect(reminderTiming({ sendReminders: true, slotAt: null, createdAt })).toBeNull();
   });
 });

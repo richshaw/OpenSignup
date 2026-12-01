@@ -61,6 +61,7 @@ describe('email templates under the worker toolchain', () => {
     // requires every message once the language ships.
     const participantEmails = [
       'commitment-confirmation',
+      'commitment-confirmation-late',
       'reminder',
       'reminder-changed',
       'slot-changed',

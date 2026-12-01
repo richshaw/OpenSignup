@@ -10,6 +10,8 @@
  * change to one is a change to both.
  */
 
+import { REMINDER_LEAD_HOURS } from './reminder-lead';
+
 /**
  * How long a commitment must exist before its reminder is eligible.
  *
@@ -56,4 +58,25 @@ export function willSendReminder(input: {
   if (!slotAt || Number.isNaN(slotAt.getTime())) return false;
   const createdAt = input.createdAt ?? new Date();
   return slotAt.getTime() > createdAt.getTime() + REMINDER_SETTLE_HOURS * MS_PER_HOUR;
+}
+
+/**
+ * When the reminder for a commitment created now goes out, as the confirmation
+ * words it, or null when none will (`willSendReminder`).
+ *
+ * The dispatcher sends it at the first scan where the slot is within
+ * `REMINDER_LEAD_HOURS` and the commitment is `REMINDER_SETTLE_HOURS` old,
+ * whichever comes later. For a slot further out than both together that is
+ * the lead before the slot (`'lead'`, "the day before"); for anything closer
+ * it is about the settle window after signing up (`'soon'`), often on the
+ * slot's own day.
+ */
+export function reminderTiming(
+  input: Parameters<typeof willSendReminder>[0],
+): 'lead' | 'soon' | null {
+  const { slotAt } = input;
+  if (!slotAt || !willSendReminder(input)) return null;
+  const createdAt = input.createdAt ?? new Date();
+  const hoursAhead = (slotAt.getTime() - createdAt.getTime()) / MS_PER_HOUR;
+  return hoursAhead > REMINDER_LEAD_HOURS + REMINDER_SETTLE_HOURS ? 'lead' : 'soon';
 }

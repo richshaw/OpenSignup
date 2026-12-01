@@ -257,7 +257,7 @@
     "confirmation": {
       "heading": "You're signed up",
       "intro": "Thanks {name}, you signed up for <b>{title}</b>.",
-      "keep": "Keep this email. The button above is how you change or cancel later, with no password to remember. Anyone with that link can change your slot, so don't forward it.{reminder, select, yes { We'll also send you a reminder {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}.} other {}}"
+      "keep": "Keep this email. The button above is how you change or cancel later, with no password to remember. Anyone with that link can change your slot, so don't forward it.{reminder, select, lead { We'll also send you a reminder {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}.} soon { We'll also send you a reminder in about {settleHours, plural, =1 {an hour} other {# hours}}.} other {}}"
     },
     "reminder": {
       "heading": "Coming up",

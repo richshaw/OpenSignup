@@ -13,7 +13,7 @@ import type { Db } from '@/db/client';
 import { alreadyRecorded, recordActivity } from '@/lib/activity';
 import { log } from '@/lib/log';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
-import { willSendReminder } from '@/lib/reminder-eligibility';
+import { reminderTiming } from '@/lib/reminder-eligibility';
 import { normalizeEmail } from '@/schemas/common';
 import { sendsReminders } from '@/schemas/signups';
 import { commitmentEmailProps, loadCommitmentRow, type CommitmentRow } from './commitment-row';
@@ -34,15 +34,17 @@ export async function confirmationFor(
   // Only promise a reminder the dispatcher would actually send. The gate is
   // the dispatcher's own rule (src/lib/reminder-eligibility.ts), not a
   // paraphrase of it: reminders on and a slot date are not enough, because a
-  // slot less than an hour out is one the created_at guard can never reach.
-  const promisesReminder = willSendReminder({
+  // slot less than an hour out is one the created_at guard can never reach,
+  // and a slot less than a day out gets its reminder soon after signing up,
+  // not the day before.
+  const reminder = reminderTiming({
     sendReminders: sendsReminders(row.signup.settings),
     slotAt: row.slot.slotAt,
     createdAt: row.commitment.createdAt,
     remindersOptedOutAt: row.participant.remindersOptedOutAt,
   });
 
-  return { ...(await commitmentEmailProps(db, row, editToken)), promisesReminder };
+  return { ...(await commitmentEmailProps(db, row, editToken)), reminder };
 }
 
 /**
