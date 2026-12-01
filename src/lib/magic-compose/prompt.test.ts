@@ -138,8 +138,8 @@ describe('system prompt', () => {
     ...sys.matchAll(/^Example ([A-Z]) — [^\n]*\n\nUSER: "([^"]*)"\n\nOUTPUT:\n(\{[\s\S]*?\n\})$/gm),
   ].map(([, name, user, output]) => ({ name, user, reply: JSON.parse(output!) as unknown }));
 
-  it('has worked examples A to F, each a reply MagicComposeDraftSchema takes', () => {
-    expect(examples.map((e) => e.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  it('has worked examples A to G, each a reply MagicComposeDraftSchema takes', () => {
+    expect(examples.map((e) => e.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
     for (const e of examples) expect(MagicComposeDraftSchema.safeParse(e.reply).success).toBe(true);
   });
 
@@ -209,6 +209,22 @@ describe('system prompt', () => {
     expect(draft.slots.length).toBeGreaterThan(1);
     expect(draft.slots.every((s) => s.values.date === '2026-06-06')).toBe(true);
     expect(draft.slots.every((s) => s.values.time === '09:00')).toBe(true);
+  });
+
+  // A course drafted as one slot per session made people sign up for each class, and a
+  // course drafted as one slot named only by the title showed parents nothing but its first date.
+  it('drafts the course in Example G as one slot: first class, start time and the rest of its schedule', () => {
+    const g = examples.find((x) => x.name === 'G')!;
+    const draft = FullDraftSchema.parse(g.reply);
+    expect(draft.slots).toHaveLength(1);
+    expect(draft.slots[0]!.capacity).toBe(10);
+    expect(draft.fields.map((f) => f.fieldType)).toEqual(['text', 'date', 'time']);
+    expect(draft.fields.find((f) => f.fieldType === 'date')!.label).toBe('First class');
+    expect(draft.slots[0]!.values).toMatchObject({ date: '2026-03-03', time: '16:00' });
+    // No field only repeats the title.
+    for (const value of Object.values(draft.slots[0]!.values)) {
+      expect(String(value).toLowerCase()).not.toContain('pottery');
+    }
   });
 });
 

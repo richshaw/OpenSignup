@@ -227,6 +227,56 @@ describe('slot_dates.*', () => {
   });
 });
 
+describe('ev_051, the course joined once', () => {
+  const course = (first: { ref: string; label: string; value: string }) =>
+    draftOf({
+      title: 'Junior Chefs: Cooking Around the World!',
+      description: 'Meets Wednesdays, 3:15–4:15 p.m., starting January 13, 2027 for 8 sessions.',
+      fields: [
+        { ref: first.ref, label: first.label, fieldType: 'text', choices: undefined },
+        { ref: 'date', label: 'First class', fieldType: 'date', choices: undefined },
+        { ref: 'time', label: 'Time', fieldType: 'time', choices: undefined },
+      ],
+      slots: [
+        {
+          values: { [first.ref]: first.value, date: '2027-01-13', time: '15:15' },
+          capacity: 12,
+        },
+      ],
+    });
+
+  it('fails one slot whose only text repeats the title, with the schedule left in the description', async () => {
+    const titled = course({
+      ref: 'class',
+      label: 'Class',
+      value: 'Junior Chefs: Cooking Around the World!',
+    });
+    const run = await runOneCase(runner(titled), devCase('ev_051'));
+    expect(failed(run.checks)).toEqual([
+      'fields.none_only_repeats_title',
+      'slot_values_must_mention_any',
+      'slot_values_must_mention_any.b',
+    ]);
+  });
+
+  it('fails a field holding a piece of the title too', async () => {
+    const piece = course({ ref: 'class', label: 'Class', value: 'Junior Chefs' });
+    const run = await runOneCase(runner(piece), devCase('ev_051'));
+    expect(failed(run.checks)).toContain('fields.none_only_repeats_title');
+  });
+
+  it('passes one slot with the rest of the schedule on it', async () => {
+    const scheduled = course({
+      ref: 'sessions',
+      label: 'Sessions',
+      value: '8 Wednesdays, 3:15-4:15pm, no class Feb 17 or 24',
+    });
+    const run = await runOneCase(runner(scheduled), devCase('ev_051'));
+    expect(run.status).toBe('ok');
+    expect(failed(run.checks)).toEqual([]);
+  });
+});
+
 describe('must_express_target_via_one_of', () => {
   it('takes a quantity field for ev_002, the bake sale with 80 cookies, 40 brownies and 30 cupcakes', async () => {
     const quantities = draftOf({

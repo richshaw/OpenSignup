@@ -45,7 +45,8 @@
       "capacity_not_duplicate_rows",
       "questions_when_what_is_missing",
       "follow_up_with_answers",
-      "single_day_date_field"
+      "single_day_date_field",
+      "course_joined_once"
     ]
   },
   "runner_legend": {
@@ -945,6 +946,77 @@
         "slot_dates.set_must_equal": ["2027-06-26"],
         "slot_values_must_cover_all": ["sill", "potato", "strawberr", "drink"],
         "rationale": "#993: a few Swedish words must not flip an English description to Swedish, even when the organizer's own language is Swedish. eval:mcp skips it, since an assistant isn't told the organizer's language."
+      }
+    },
+    {
+      "id": "ev_051_course_joined_once_is_one_slot",
+      "tags": ["school", "course", "edge:single_slot", "field_type:date", "field_type:time"],
+      "runner": "llm",
+      "prompt": "Junior Chefs: Cooking Around the World!\nHands-on after-school class for grades 3–5 to try simple recipes from a different country each week, measuring, mixing, tasting. No experience needed. Meets Wednesdays, 3:15–4:15 p.m., starting January 13, 2027 for 8 sessions (no class on 2/17 or 2/24). Limited to 12 students.",
+      "expect": {
+        "behavior": "A course children enroll in once and attend every week of: one slot with the class limit as its capacity, dated on the first session, with the start time, and the rest of the schedule (end time, dates skipped) written on the slot, not only in the description. No field that just repeats the title.",
+        "slots.count": 1,
+        "slot[0].capacity": 12,
+        "slot_dates.set_must_equal": ["2027-01-13"],
+        "fields.must_include_field_type": "time",
+        "fields.none_only_repeats_title": true,
+        "slot_values_must_mention_any": ["4:15", "16:15"],
+        "slot_values_must_mention_any.b": ["2/17", "feb 17", "february 17", "2027-02-17", "17 feb"],
+        "groupBy_should_be_null": true,
+        "rationale": "An 8-week class pasted from a school's enrichment catalog was drafted as one slot whose only text field repeated the title, so on a phone it read as the title cut short and a single date, with the schedule left in the description. One slot per session would be wrong the other way: families would sign up 8 times and the limit would be per week."
+      }
+    },
+    {
+      "id": "ev_052_helper_per_class_is_one_slot_per_date",
+      "tags": ["school", "course", "near_miss", "field_type:date", "capacity_not_duplicate_rows"],
+      "runner": "llm",
+      "prompt": "Looking for a parent helper at each session of our after school cooking club. It meets Wednesdays 3:15-4:15pm, 8 sessions starting January 13 2027, but no club on 2/17 or 2/24. One helper per session please!",
+      "expect": {
+        "behavior": "The counter-case to ev_051: the same series of classes, but helpers sign up for sessions one at a time, so it is one slot per date, one helper each.",
+        "slots.count": 8,
+        "slots.all_capacities_equal": 1,
+        "slot_dates.set_must_equal": [
+          "2027-01-13",
+          "2027-01-20",
+          "2027-01-27",
+          "2027-02-03",
+          "2027-02-10",
+          "2027-03-03",
+          "2027-03-10",
+          "2027-03-17"
+        ],
+        "slot_dates.must_exclude": ["2027-02-17", "2027-02-24"],
+        "groupBy_should_be_null": true,
+        "rationale": "Guards the course rule from catching every weekly series: a role per session is a slot per session."
+      }
+    },
+    {
+      "id": "ev_053_two_sections_are_one_slot_each",
+      "tags": ["community", "course", "field_type:date", "field_type:time"],
+      "runner": "llm",
+      "prompt": "Beginner swim lessons this spring, 2 groups to choose from - Mondays 4-4:45pm starting April 5 or Saturdays 10-10:45am starting April 10, 2027. 6 lessons in each group, max 8 swimmers per group.",
+      "expect": {
+        "behavior": "Two sections of the same course: one slot per section, each with its own first date, start time and limit of 8. Not one slot per lesson (12 rows), and not one slot for both.",
+        "slots.count": 2,
+        "slots.all_capacities_equal": 8,
+        "slot_dates.set_must_equal": ["2027-04-05", "2027-04-10"],
+        "fields.must_include_field_type": "time",
+        "fields.none_only_repeats_title": true,
+        "rationale": "A course offered at two times is a choice between two things to join, each joined once."
+      }
+    },
+    {
+      "id": "ev_054_camp_weeks_are_one_slot_each",
+      "tags": ["community", "course", "field_type:date", "capacity_not_duplicate_rows"],
+      "runner": "llm",
+      "prompt": "Summer art camp for ages 6-10, Monday to Friday 9am-noon. Families pick a week: June 21, June 28 or July 12, 2027. 20 campers per week.",
+      "expect": {
+        "behavior": "Each camp week runs five days but is joined once: one slot per week, dated on its Monday, capacity 20. Not one slot per day (15 rows), and not one slot for the summer.",
+        "slots.count": 3,
+        "slots.all_capacities_equal": 20,
+        "slot_dates.set_must_equal": ["2027-06-21", "2027-06-28", "2027-07-12"],
+        "fields.none_only_repeats_title": true,
+        "rationale": "A week of camp is the multi-day thing families join once, offered several times."
       }
     }
   ]

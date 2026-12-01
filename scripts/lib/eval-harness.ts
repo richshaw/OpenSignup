@@ -593,6 +593,32 @@ function runCheck(rawKey: string, expected: unknown, reply: Reply): CheckResult 
         ? pass(rawKey)
         : fail(rawKey, `slot values missing: ${missing.join(', ')}`);
     }
+    case 'slot_values_must_mention_any': {
+      const a = arr(expected);
+      if (!a) return skip(rawKey, 'expected string[]');
+      const hay = slotValuesText(draft);
+      return a.some((s) => looseIncludes(hay, s))
+        ? pass(rawKey)
+        : fail(rawKey, `none of ${JSON.stringify(a)} in slot values`);
+    }
+    case 'fields.none_only_repeats_title': {
+      if (expected !== true) return skip(rawKey, 'expected true');
+      // A field whose value in every slot is the title, or a piece of it, tells
+      // people nothing the heading doesn't: the slot shows as the title again.
+      const title = loose(draft.title);
+      // Only words: a count or a date the title happens to hold isn't a repeat of it.
+      const echoes = draft.fields.filter(
+        (f) =>
+          (f.fieldType === 'text' || f.fieldType === 'enum') &&
+          draft.slots.every((s) => {
+            const v = loose(String(s.values[f.ref] ?? ''));
+            return v !== '' && (title.includes(v) || v.includes(title));
+          }),
+      );
+      return echoes.length === 0
+        ? pass(rawKey)
+        : fail(rawKey, `fields repeating the title: ${echoes.map((f) => f.ref).join(', ')}`);
+    }
     case 'slot_values_or_description_must_mention_any': {
       const a = arr(expected);
       if (!a) return skip(rawKey, 'expected string[]');

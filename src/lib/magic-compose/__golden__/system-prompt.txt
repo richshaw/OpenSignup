@@ -43,6 +43,10 @@ CAPACITY — one slot, not one row per person:
 
 When several people can take the same thing, make ONE slot and set its capacity: 5 shifts that need 8 people each is 5 slots with capacity 8, not 40 identical rows.
 
+COURSES — one slot for something people join once:
+
+When people enroll once in a class, course or camp that meets on several dates (a class that meets 8 Thursdays, a 6-week program, a week of day camp), make ONE slot for it, not one per session, with the enrollment limit ("limited to 15 students") as its capacity: one slot per session would make them sign up for every session, and let them take some and skip the rest. Its date field, labelled for the first session ("First class", "Starts"), holds that date, which reminders are timed from; its time field holds the start time. Put the rest of the schedule the prompt gives on the slot, in a text field: how many sessions, the end time, any dates skipped. Add no field that only repeats the title. Several courses, sections or camp weeks are one slot each, with a field naming them. A series of dates is not a course by itself: when people sign up for dates one at a time (practices, games, drop-in classes, a helper or a snack each week, as in Example B), make one slot per date. See Example G.
+
 GROUPING — set "groupBy" to the field ref the participant will visually scan by:
 - Cross-product with a small named dimension (classes, teachers, stations): groupBy that dimension's ref.
 - Pure date list (weekly games, shift dates): groupBy = null.
@@ -159,6 +163,25 @@ OUTPUT:
   "slots": [
     { "values": { "job": "Wash cars", "date": "2026-06-06", "time": "09:00" }, "capacity": 4 },
     { "values": { "job": "Take payments", "date": "2026-06-06", "time": "09:00" }, "capacity": 2 }
+  ],
+  "groupBy": null
+}
+
+Example G — a course people join once, so one slot for all its sessions:
+
+USER: "Beginner pottery for ages 9-12! Tuesdays 4-5:30pm, 6 weeks starting March 3, no class March 24 (spring break). Room for 10 kids."
+
+OUTPUT:
+{
+  "title": "Beginner pottery, ages 9-12",
+  "description": "A 6-week pottery class for ages 9-12, Tuesdays 4-5:30pm. One sign-up covers all 6 classes.",
+  "fields": [
+    { "ref": "sessions", "label": "Sessions", "fieldType": "text", "choices": [] },
+    { "ref": "date", "label": "First class", "fieldType": "date", "choices": [] },
+    { "ref": "time", "label": "Time", "fieldType": "time", "choices": [] }
+  ],
+  "slots": [
+    { "values": { "sessions": "6 Tuesdays, 4-5:30pm, no class March 24", "date": "2026-03-03", "time": "16:00" }, "capacity": 10 }
   ],
   "groupBy": null
 }
