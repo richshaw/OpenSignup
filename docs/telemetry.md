@@ -188,7 +188,10 @@ names no time, so its time is the `from` of the first `slot.rescheduled` after
 it. Reminders off or an opt-out stops change emails too.
 
 `reminder.refused` and `slot.change_refused` record an email the mail server
-refused for good for this address: an SMTP 5xx to RCPT TO, or Resend's 422.
+refused for good for this address: an SMTP 5xx to RCPT TO whose enhanced
+status code says the address is bad (5.1.1, 5.1.2, 5.1.3, 5.1.6 or 5.1.10).
+A policy refusal (5.7.x), a refused sender and every Resend error are retried,
+since they would refuse every email alike.
 Each stops further tries of its email for its `slotAt`, as a sent row does,
 and the job isn't retried. Neither counts as telling the participant the time,
 so a reminder after a refused change email still says the time changed. Other
@@ -350,7 +353,7 @@ WHERE workspace_id = $1
 
 Besides sends, the activity log records only opt-outs and opt-ins
 (`reminder.opted_out`, `reminder.opted_in`) and permanent refusals
-(`reminder.refused`): no schedule and no other failures.
+(`reminder.refused`, `slot.change_refused`): no schedule and no other failures.
 Nothing schedules a reminder in advance (the dispatch scan finds the due ones
 every 10 minutes), and a failed send is retried by pg-boss rather than
 recorded here. To find failures, look for `reminder send failed` in the

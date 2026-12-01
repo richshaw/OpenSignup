@@ -553,19 +553,21 @@ describe('selectDueReminders (db)', () => {
   });
 
   describe('when the mail server refuses the address', () => {
-    /** A nodemailer-style refusal of the recipient at RCPT TO, with this reply code. */
-    const refusal = (responseCode: number) =>
-      Object.assign(new Error(`${responseCode} 5.1.1 Recipient address rejected`), {
+    /** A nodemailer-style refusal at RCPT TO, with the server's whole reply. */
+    const refusal = (response: string) =>
+      Object.assign(new Error(`Can't send mail - all recipients were rejected: ${response}`), {
         code: 'EENVELOPE',
-        responseCode,
+        response,
+        responseCode: Number(response.slice(0, 3)),
         command: 'RCPT TO',
       });
+    const unknownUser = refusal('550 5.1.1 <pat@example.com>: Recipient address rejected');
 
     it('records a permanent refusal and stops trying for that time', async () => {
       const { commitmentId, slotId } = await makeScenario(fx, 'Refused for good', {
         slotInHours: 20,
       });
-      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(refusal(550));
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
       const warn = vi.spyOn(log, 'warn');
       try {
         await expect(sendReminderJob({ commitmentId })).resolves.toBeUndefined();
@@ -593,7 +595,11 @@ describe('selectDueReminders (db)', () => {
     });
 
     it.each([
-      ['a temporary refusal', refusal(421)],
+      ['a temporary refusal', refusal('421 4.7.0 Try again later')],
+      [
+        'a relay refusing every recipient',
+        refusal('554 5.7.1 <pat@example.com>: Relay access denied'),
+      ],
       [
         'a network error',
         Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:587'), { code: 'ECONNECTION' }),

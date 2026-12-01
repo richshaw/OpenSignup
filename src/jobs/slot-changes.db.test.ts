@@ -466,18 +466,21 @@ describe('slot-change emails (db)', () => {
   });
 
   describe('when the mail server refuses the address', () => {
-    const refusal = (responseCode: number) =>
-      Object.assign(new Error(`${responseCode} 5.1.1 Recipient address rejected`), {
+    /** A nodemailer-style refusal at RCPT TO, with the server's whole reply. */
+    const refusal = (response: string) =>
+      Object.assign(new Error(`Can't send mail - all recipients were rejected: ${response}`), {
         code: 'EENVELOPE',
-        responseCode,
+        response,
+        responseCode: Number(response.slice(0, 3)),
         command: 'RCPT TO',
       });
+    const unknownUser = refusal('550 5.1.1 <pat@example.com>: Recipient address rejected');
 
     it('records a permanent refusal and stops trying for that time', async () => {
       const s = await dueScenario('Change refused for good');
       const commitmentId = s.commitmentIds[0]!;
       const [slot] = await fx.db.select().from(slots).where(eq(slots.id, s.slotId));
-      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(refusal(550));
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
       try {
         await expect(sendSlotChangeJob({ commitmentId })).resolves.toBeUndefined();
         expect(await dueIds()).not.toContain(commitmentId);
@@ -506,7 +509,9 @@ describe('slot-change emails (db)', () => {
     it('rethrows a temporary refusal, so the job retries and the email stays due', async () => {
       const s = await dueScenario('Change refused for now');
       const commitmentId = s.commitmentIds[0]!;
-      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(refusal(421));
+      const send = vi
+        .spyOn(getEmailTransport(), 'send')
+        .mockRejectedValue(refusal('421 4.7.0 Try again later'));
       try {
         await expect(sendSlotChangeJob({ commitmentId })).rejects.toThrow();
       } finally {
@@ -568,11 +573,13 @@ describe('slot-change emails (db)', () => {
 
     it('says the time changed when the change email was refused', async () => {
       const s = await dueScenario('Change email refused, then reminded');
-      const refused = vi
-        .spyOn(getEmailTransport(), 'send')
-        .mockRejectedValue(
-          Object.assign(new Error('550 unknown user'), { responseCode: 550, command: 'RCPT TO' }),
-        );
+      const refused = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(
+        Object.assign(new Error('550 5.1.1 unknown user'), {
+          response: '550 5.1.1 unknown user',
+          responseCode: 550,
+          command: 'RCPT TO',
+        }),
+      );
       try {
         await runDue(s);
       } finally {
