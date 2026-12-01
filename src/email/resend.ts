@@ -25,7 +25,11 @@ export class ResendTransport implements EmailTransport {
     });
     if (!res.ok) {
       const body = await res.text();
-      throw new Error(`resend send failed (${res.status}): ${body}`);
+      // The status rides on the error too, so `isPermanentSendFailure` reads
+      // it without parsing this message.
+      throw Object.assign(new Error(`resend send failed (${res.status}): ${body}`), {
+        status: res.status,
+      });
     }
     const json = (await res.json()) as { id: string };
     return { id: json.id, transport: 'resend' };

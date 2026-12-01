@@ -9,6 +9,10 @@ type SendError = {
   message: string;
   code?: unknown;
   responseCode?: unknown;
+  /** The SMTP command the server refused, as nodemailer names it ('RCPT TO'). */
+  command?: string;
+  /** The HTTP status Resend answered with. */
+  status?: number;
   cause?: { message: string; code?: unknown };
 };
 
@@ -26,14 +30,18 @@ type SendError = {
  */
 export function describeSendError(reason: unknown): SendError {
   if (!(reason instanceof Error)) return { message: scrub(String(reason)) };
-  const { code, responseCode, cause } = reason as Error & {
+  const { code, responseCode, command, status, cause } = reason as Error & {
     code?: unknown;
     responseCode?: unknown;
+    command?: unknown;
+    status?: unknown;
   };
   return {
     message: scrub(reason.message),
     code,
     responseCode,
+    ...(typeof command === 'string' && { command }),
+    ...(typeof status === 'number' && { status }),
     ...(cause !== undefined && { cause: describeCause(cause) }),
   };
 }
@@ -45,14 +53,45 @@ export function describeSendError(reason: unknown): SendError {
  * the confirmation's catch, the worker's queues) sees no address.
  */
 export function toSendFailure(reason: unknown): Error {
-  const { message, code, responseCode, cause } = describeSendError(reason);
+  const { message, code, responseCode, command, status, cause } = describeSendError(reason);
   const failure = new Error(
     message,
     cause && { cause: withCode(new Error(cause.message), cause.code) },
   );
   withCode(failure, code);
   if (responseCode !== undefined) Object.assign(failure, { responseCode });
+  if (command !== undefined) Object.assign(failure, { command });
+  if (status !== undefined) Object.assign(failure, { status });
   return failure;
+}
+
+/**
+ * Whether a failed send refused this one recipient for good, so sending the
+ * same email to them again would only be refused again: a mail server's
+ * permanent (5xx) answer to RCPT TO, such as "550 unknown user", or Resend's
+ * 422, its answer to a request it won't send, such as an invalid `to`.
+ *
+ * Everything else is worth another try, or is the instance's problem rather
+ * than the address's: a temporary (4xx) SMTP answer, a refused sign-in (5xx to
+ * AUTH) or sender, Resend's 429 and 5xx, its 401 and 403 for a bad key or an
+ * unverified domain, and a network error. Those would refuse every email
+ * alike, so treating them as the address's would drop every participant's
+ * email while the instance is misconfigured, where retrying delays them.
+ */
+export function isPermanentSendFailure(reason: unknown): boolean {
+  if (!(reason instanceof Error)) return false;
+  const { responseCode, command, status } = reason as Error & {
+    responseCode?: unknown;
+    command?: unknown;
+    status?: unknown;
+  };
+  if (status === 422) return true;
+  return (
+    command === 'RCPT TO' &&
+    typeof responseCode === 'number' &&
+    responseCode >= 500 &&
+    responseCode <= 599
+  );
 }
 
 function withCode(error: Error, code: unknown): Error {

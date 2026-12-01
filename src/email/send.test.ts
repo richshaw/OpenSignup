@@ -93,7 +93,7 @@ describe.each(Object.keys(sends))('%s, when the mail server refuses the address'
     expect(refusal.message).toBe(
       "Can't send mail - all recipients were rejected: 550 5.1.1 <[email]>: Recipient address rejected",
     );
-    expect({ ...refusal }).toEqual({ code: 'EENVELOPE', responseCode: 550 });
+    expect({ ...refusal }).toEqual({ code: 'EENVELOPE', responseCode: 550, command: 'RCPT TO' });
     const line = logged(refusal);
     expect(line).toContain('EENVELOPE');
     expect(line).not.toContain('pat@example.com');
@@ -118,6 +118,7 @@ describe.each(Object.keys(sends))('%s, when the mail server refuses the address'
     transport = new ResendTransport('re_not_a_real_key', 'OpenSignup <noreply@example.org>');
     const refusal = await rejection(send);
     expect(refusal.message).toMatch(/^resend send failed \(422\): /);
+    expect({ ...refusal }).toEqual({ status: 422 });
     const line = logged(refusal);
     expect(line).toContain('validation_error');
     expect(line).not.toContain('pat@example.com');

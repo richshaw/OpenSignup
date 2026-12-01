@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { activity } from '@/db/schema/activity';
+import { activity, type ActivityEvent } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -241,6 +241,19 @@ async function letTimePassBy(db: Db, signupId: string, slotId: string, ms: numbe
         ),
       );
   }
+}
+
+async function activityPayloads(db: Db, eventType: ActivityEvent, commitmentId: string) {
+  const rows = await db
+    .select({ payload: activity.payload })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.eventType, eventType),
+        sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
+      ),
+    );
+  return rows.map((r) => r.payload);
 }
 
 async function reminderSentRows(db: Db, commitmentId: string): Promise<number> {
@@ -537,6 +550,65 @@ describe('selectDueReminders (db)', () => {
       send.mockRestore();
     }
     expect(await reminderSentRows(fx.db, commitmentId)).toBe(1);
+  });
+
+  describe('when the mail server refuses the address', () => {
+    /** A nodemailer-style refusal of the recipient at RCPT TO, with this reply code. */
+    const refusal = (responseCode: number) =>
+      Object.assign(new Error(`${responseCode} 5.1.1 Recipient address rejected`), {
+        code: 'EENVELOPE',
+        responseCode,
+        command: 'RCPT TO',
+      });
+
+    it('records a permanent refusal and stops trying for that time', async () => {
+      const { commitmentId, slotId } = await makeScenario(fx, 'Refused for good', {
+        slotInHours: 20,
+      });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(refusal(550));
+      const warn = vi.spyOn(log, 'warn');
+      try {
+        await expect(sendReminderJob({ commitmentId })).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ commitmentId, eventType: 'reminder.refused' }),
+          'email refused for good; not sending it again for this slot time',
+        );
+        expect(await dueIds()).not.toContain(commitmentId);
+        // A job a scan queued before the refusal finds the row and sends nothing.
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+      } finally {
+        send.mockRestore();
+        warn.mockRestore();
+      }
+      const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([
+        expect.objectContaining({
+          commitmentId,
+          channel: 'email',
+          slotAt: slot!.slotAt!.toISOString(),
+        }),
+      ]);
+      expect(await reminderSentRows(fx.db, commitmentId)).toBe(0);
+    });
+
+    it.each([
+      ['a temporary refusal', refusal(421)],
+      [
+        'a network error',
+        Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:587'), { code: 'ECONNECTION' }),
+      ],
+    ])('rethrows %s, so the job retries and the reminder stays due', async (_, failure) => {
+      const { commitmentId } = await makeScenario(fx, 'Refused for now', { slotInHours: 20 });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(failure);
+      try {
+        await expect(sendReminderJob({ commitmentId })).rejects.toThrow();
+      } finally {
+        send.mockRestore();
+      }
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([]);
+      expect(await dueIds()).toContain(commitmentId);
+    });
   });
 
   it('reminds again when the organizer moves the slot after its reminder went out', async () => {
