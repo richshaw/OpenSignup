@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildIcs, calendarFileName } from './ics';
 
 describe('buildIcs', () => {
-  it('renders a minimal event with required fields', () => {
+  it('renders a minimal event, ending an hour after it starts', () => {
     const ics = buildIcs({
       uid: 'com_abc@opensignup.org',
       title: 'Saturday snack',
@@ -19,18 +19,6 @@ describe('buildIcs', () => {
     expect(lines).toContain('DTSTART:20260502T150000');
     expect(lines).toContain('DTEND:20260502T160000');
     expect(lines).toContain('DTSTAMP:20260430T120000Z');
-  });
-
-  it('ends a timed event an hour after it starts', () => {
-    const ics = buildIcs({
-      uid: 'com_x@opensignup.org',
-      title: 'Pickup',
-      start: new Date('2026-05-02T15:00:00Z'),
-      now: new Date('2026-04-30T12:00:00Z'),
-    });
-    const lines = ics.split('\r\n');
-    expect(lines).toContain('DTSTART:20260502T150000');
-    expect(lines).toContain('DTEND:20260502T160000');
   });
 
   it('escapes commas, semicolons, backslashes, and newlines in text fields', () => {
