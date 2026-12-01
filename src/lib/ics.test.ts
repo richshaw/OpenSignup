@@ -7,7 +7,6 @@ describe('buildIcs', () => {
       uid: 'com_abc@opensignup.org',
       title: 'Saturday snack',
       start: new Date('2026-05-02T15:00:00Z'),
-      end: new Date('2026-05-02T16:00:00Z'),
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).toContain('BEGIN:VCALENDAR');
@@ -22,7 +21,7 @@ describe('buildIcs', () => {
     expect(lines).toContain('DTSTAMP:20260430T120000Z');
   });
 
-  it('defaults end to start + 1 hour when not provided', () => {
+  it('ends a timed event an hour after it starts', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
       title: 'Pickup',
@@ -228,19 +227,6 @@ describe('buildIcs', () => {
       });
       expect(ics).toContain('DTSTART;VALUE=DATE:20261231');
       expect(ics).toContain('DTEND;VALUE=DATE:20270101');
-    });
-
-    it('ignores an explicit end for an all-day event', () => {
-      const ics = buildIcs({
-        uid: 'com_x@opensignup.org',
-        title: 'Bake sale',
-        start: new Date('2026-05-02T12:00:00Z'),
-        end: new Date('2026-05-02T13:00:00Z'),
-        allDay: true,
-        now: new Date('2026-04-30T12:00:00Z'),
-      });
-      expect(ics).toContain('DTEND;VALUE=DATE:20260503');
-      expect(ics).not.toContain('DTEND:');
     });
 
     it('still exports a timed event when allDay is false', () => {
