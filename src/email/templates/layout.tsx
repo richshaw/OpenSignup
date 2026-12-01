@@ -86,16 +86,8 @@ export function EmailIntro({ children }: { children: ReactNode }) {
   return <Text className="mt-2 text-[#5b6474]">{children}</Text>;
 }
 
-/**
- * The button an email puts around its one call to action.
- */
-export function EmailButton({
-  href,
-  children,
-}: {
-  href: string;
-  children: ReactNode;
-}) {
+/** The email's call to action. */
+export function EmailButton({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Button
       href={href}
