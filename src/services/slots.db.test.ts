@@ -327,6 +327,16 @@ describe('addSlot order (db)', () => {
     expect(bulk.ok, JSON.stringify(bulk)).toBe(true);
   });
 
+  it('records one slot.created row that names only the slot', async () => {
+    const { signupId } = await makeSignup(fx, 'Single add activity', [0]);
+    const r = await addSlot(fx.db, fx.actor, signupId, { values: { what: 'b' } });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (!r.ok) return;
+    const acts = await fx.db.select().from(activity).where(eq(activity.signupId, signupId));
+    const created = acts.filter((a) => a.eventType === 'slot.created');
+    expect(created.map((a) => a.payload)).toEqual([{ slotId: r.value.id }]);
+  });
+
   it('refuses a sortOrder past the top of the order column as invalid_input', async () => {
     const { signupId, idOf } = await makeSignup(fx, 'Order out of range', [0]);
     const added = await addSlot(fx.db, fx.actor, signupId, {
