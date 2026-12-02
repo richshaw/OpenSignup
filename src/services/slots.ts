@@ -17,7 +17,7 @@ import {
   SlotReorderInputSchema,
   SlotUpdateInputSchema,
 } from '@/schemas/slots';
-import { MAX_SORT_ORDER } from '@/schemas/common';
+import { MAX_INT4 } from '@/schemas/common';
 import type { StoredSignupSettings } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import {
@@ -170,7 +170,7 @@ async function insertUnderSignupLock(
       rows: rows.map((row, index) => ({
         values: rowValues[index] ?? {},
         capacity: row.capacity,
-        sortOrder: row.sortOrder ?? Math.min(base + index, MAX_SORT_ORDER),
+        sortOrder: row.sortOrder ?? Math.min(base + index, MAX_INT4),
       })),
     });
 
@@ -252,6 +252,13 @@ export async function updateSlot(
   const input = parseInputSafe(SlotUpdateInputSchema, rawInput);
   if (!input.ok) return input;
   const data: SlotUpdateInput = input.value;
+  // An update has to ask for something, as in `updateField`. The PATCH route
+  // reads a body that is not JSON as `{}`, and MCP `update_slot` can send the
+  // slot id alone: answering either as saved would bump updatedAt and record
+  // a slot.updated with nothing changed.
+  if (Object.values(data).every((v) => v === undefined)) {
+    return err(serviceError('invalid_input', 'nothing to update'));
+  }
 
   const existing = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
   const slotRow = existing[0];
