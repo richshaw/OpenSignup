@@ -29,7 +29,8 @@ const REMINDER_SETTLE_HOURS = 1;
  * or a change. This used to go the other way, when the lead could be as long
  * as 72 hours: cutting off at the reminder point would then have left people
  * who signed up two days ahead with nothing. With the lead fixed at a day
- * (`REMINDER_LEAD_HOURS`), a late sign-up is one made the day itself.
+ * (`REMINDER_LEAD_HOURS`), a late sign-up is one made less than
+ * `REMINDER_CUTOFF_HOURS` before the slot, too late for a reminder the day before.
  *
  * The dispatcher applies this as `created_at < slot_at - interval`, against
  * the slot's current time, so a late sign-up whose slot the organizer moves

@@ -16,6 +16,8 @@ config({ path: '.env' });
 
 import { getDb } from '@/db/client';
 import { dispatchReminders, selectDueReminders } from '@/jobs/reminders';
+import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 
 async function main(): Promise<void> {
   const shouldDispatch = process.argv.includes('--dispatch');
@@ -24,10 +26,10 @@ async function main(): Promise<void> {
   if (due.length === 0) {
     console.log('No reminders are due right now.');
     console.log(
-      'A reminder is due when the slot is still ahead and within the next 24\n' +
-        'hours, the participant gave an email, signed up more than an hour ago\n' +
-        'and has not opted out, sendReminders is on for the signup, and no\n' +
-        'reminder.sent was recorded for the commitment yet.',
+      `A reminder is due when the slot is still ahead and within the next ${REMINDER_LEAD_HOURS}\n` +
+        `hours, the participant gave an email, signed up more than ${REMINDER_CUTOFF_HOURS} hours\n` +
+        'before the slot and has not opted out, sendReminders is on for the\n' +
+        'signup, and no reminder.sent was recorded for the commitment yet.',
     );
   } else {
     console.log(`${due.length} reminder(s) due:\n`);

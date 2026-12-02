@@ -314,8 +314,9 @@ describe('selectDueReminders (db)', () => {
 
   it('does not remind someone who signed up less than a day before the slot', async () => {
     // Their confirmation already has the slot's details and their link; a
-    // reminder an hour later would only repeat it. Signed up 20 hours before,
-    // and still not selected two hours later, with the slot due any minute.
+    // reminder an hour later would only repeat it. One signed up 20 hours
+    // before its slot just now; another 20 hours before its slot 18 hours ago,
+    // whose slot is now two hours away. Neither is selected.
     const { commitmentId } = await makeScenario(fx, 'Signed up the day itself', {
       slotInHours: 20,
       committedHoursAgo: 0,
