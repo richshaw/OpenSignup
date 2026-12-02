@@ -56,6 +56,7 @@ All notable changes to OpenSignup are documented here. Format follows [Keep a Ch
 
 ### Changed
 
+- The MCP endpoint's "too many requests" reply (429) now sends `Cache-Control: no-store`, as the OAuth endpoints' already did (#1188). Both are now built by one function, so their body and headers stay the same.
 - With `EMAIL_TRANSPORT=console` outside development, each entry in a logged email's `urls` now ends in `?[redacted]` where its query string was, as the `textPreview` line already did, rather than being cut off at `?` (#1187). Both now come from the same redacted text, so a sign-in code is blanked in both too.
 - The English text in the app and its emails writes every apostrophe straight (#1023). It used both a straight and a curly one, sometimes on the same screen (account Settings, the Build tab's refusals, a closed signup's messages). A catalog test now fails if a curly one comes back. Swedish and German are unchanged.
 - Signing-key failures now put the error under `err` instead of `reason` in three log lines (#855). If you have an alert on `reason`, switch it to `err.message` or `err.code`. Query parameters still stay out of the logs, as they have for every failed query since #800.

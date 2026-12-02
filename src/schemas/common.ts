@@ -23,12 +23,16 @@ export const NameSchema = z
   .transform((v) => v.trim())
   .pipe(z.string().min(1, 'name is required'));
 
-/** The top of the int `sort_order` column on slots and slot fields. */
-export const MAX_SORT_ORDER = 2_147_483_647;
+/**
+ * The largest value a Postgres int (int4) column holds. A number past it is
+ * an out-of-range error from Postgres, which reaches the caller as a 500, so
+ * a schema for an int column caps at this instead.
+ */
+export const MAX_INT4 = 2_147_483_647;
 
 // Bounded by the column, so a value past it is invalid_input on sortOrder
 // rather than an out-of-range error from Postgres.
-export const SortOrderSchema = z.number().int().nonnegative().max(MAX_SORT_ORDER);
+export const SortOrderSchema = z.number().int().nonnegative().max(MAX_INT4);
 
 /**
  * An array of at most `max` items, which never parses more than `max` of them.
