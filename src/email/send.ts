@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { getEmailTransport } from './index';
-import { toSendFailure } from './send-error';
+import { sendScrubbed } from './send-error';
 import { subjectOf } from './subjects';
 import {
   CommitmentConfirmationEmail,
@@ -11,20 +11,9 @@ import { SlotChangedEmail, type SlotChangedEmailProps } from './templates/slot-c
 import { renderEmail } from './render';
 import type { EmailMessage, EmailResult } from './transport';
 
-/**
- * Sends through the configured transport. A refusal rejects with
- * `toSendFailure`'s copy of the transport's error rather than the error
- * itself: a mail server or Resend refusing a participant's address names it
- * (in nodemailer's `rejected` and `response`, or Resend's response body), and
- * the confirmation's catch and the worker's queues log what this rejects with.
- * It still rejects, so the worker's jobs still retry.
- */
+/** Sends through the configured transport, scrubbed (see sendScrubbed). */
 function send(message: EmailMessage): Promise<EmailResult> {
-  return getEmailTransport()
-    .send(message)
-    .catch((reason: unknown) => {
-      throw toSendFailure(reason);
-    });
+  return sendScrubbed(getEmailTransport(), message);
 }
 
 /** RFC 8058 one-click unsubscribe headers, POSTing to `unsubscribePostUrl`. */
