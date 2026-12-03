@@ -889,6 +889,68 @@ describe('slot-fields service (db)', () => {
       expect(r.error.code).toBe('invalid_input');
     });
 
+    it('stores padded List choices trimmed, so a slot can be set to one', async () => {
+      const sigId = await createTestSignup(fx, 'Padded choices');
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: [' PM ', 'AM'] },
+      });
+      if (!created.ok) throw new Error(`setup failed: ${JSON.stringify(created)}`);
+      expect(created.value.config).toEqual({ fieldType: 'enum', choices: ['PM', 'AM'] });
+
+      const updated = await updateField(fx.db, fx.actor, created.value.id, {
+        config: { fieldType: 'enum', choices: ['AM', '  Evening', 'PM  '] },
+      });
+      if (!updated.ok) throw new Error(`update failed: ${JSON.stringify(updated)}`);
+      const [row] = await fx.db
+        .select({ config: slotFields.config })
+        .from(slotFields)
+        .where(eq(slotFields.id, created.value.id));
+      expect(row?.config).toEqual({ fieldType: 'enum', choices: ['AM', 'Evening', 'PM'] });
+
+      const slot = await addSlot(fx.db, fx.actor, sigId, { values: { shift: 'PM' } });
+      expect(slot.ok, JSON.stringify(slot)).toBe(true);
+      if (!slot.ok) return;
+      const edited = await updateSlot(fx.db, fx.actor, slot.value.id, {
+        values: { shift: 'Evening' },
+      });
+      expect(edited.ok, JSON.stringify(edited)).toBe(true);
+    });
+
+    it('refuses a blank or repeated List choice, adding or changing a field', async () => {
+      const sigId = await createTestSignup(fx, 'Blank and repeated choices');
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: ['AM', 'PM'] },
+      });
+      if (!created.ok) throw new Error('setup failed');
+      for (const choices of [
+        [' ', 'AM'],
+        ['AM', 'AM'],
+      ]) {
+        const added = await addField(fx.db, fx.actor, sigId, {
+          ref: 'other',
+          label: 'Other',
+          fieldType: 'enum',
+          config: { fieldType: 'enum', choices },
+        });
+        expect(added.ok ? null : added.error.code).toBe('invalid_input');
+        const updated = await updateField(fx.db, fx.actor, created.value.id, {
+          config: { fieldType: 'enum', choices },
+        });
+        expect(updated.ok ? null : updated.error.code).toBe('invalid_input');
+      }
+      const [row] = await fx.db
+        .select({ config: slotFields.config })
+        .from(slotFields)
+        .where(eq(slotFields.id, created.value.id));
+      expect(row?.config).toEqual({ fieldType: 'enum', choices: ['AM', 'PM'] });
+    });
+
     it('rejects tightening enum choices that drops an in-use value', async () => {
       const sigId = await createTestSignup(fx, 'Tighten enum');
       const created = await addField(fx.db, fx.actor, sigId, {
