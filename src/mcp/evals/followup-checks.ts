@@ -14,7 +14,11 @@ export interface SlotState {
 export interface FollowupState {
   /** The signup's slots, in order, once the first message was answered. */
   before: SlotState[];
-  /** The same signup's slots, in order, once the last message was answered. */
+  /**
+   * The newest signup's slots, in order, once the last message was answered:
+   * the same signup's, unless a follow-up made another (a copy), whose slots
+   * then all count as added and the first one's as removed.
+   */
   after: SlotState[];
   /** The signup's links.edit, which a "show me" reply should give. */
   editLink: string;
