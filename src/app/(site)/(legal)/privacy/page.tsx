@@ -247,10 +247,13 @@ export default function PrivacyPage() {
           {SLOT_CHANGE_DELAY} after the organizer&apos;s last change to its date or time; organizers
           can turn both off for a signup entirely, with the reminders setting. Every reminder and
           moved-slot email carries a link that stops both for that signup; we record only the time
-          you opted out, and it does not affect any other signup or your slot itself. Delivery uses
-          whichever transport the operator has configured (SMTP, a transactional provider, or local
-          console output in development).{' '}
-          {added ? 'On its own, the OpenSignup software' : INSTANCE_NAME} sends no marketing email.
+          you opted out, and it does not affect any other signup or your slot itself. If the mail
+          server refuses your address for good when we send a reminder or moved-slot email, we
+          record that it was refused, and for which slot time, so we don&apos;t send that email to
+          it again; the same email is tried again only if the slot moves. Delivery uses whichever
+          transport the operator has configured (SMTP, a transactional provider, or local console
+          output in development). {added ? 'On its own, the OpenSignup software' : INSTANCE_NAME}{' '}
+          sends no marketing email.
           {added ? (
             <>
               {' '}
