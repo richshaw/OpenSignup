@@ -552,6 +552,23 @@ for (const stored of STORED) {
       await confirm.getByRole('button', { name: settings('delete.cancel') }).click();
       await expect(danger.getByRole('button', { name: settings('delete.start') })).toBeVisible();
 
+      // Use it again: a title for the copy, filled in, and a first date, since
+      // a new signup has a Date field. No copy is made here, as it would be one
+      // more signup on this organizer's list for the other tests.
+      const copy = page.getByRole('region', { name: settings('copy.title') });
+      await expect(copy.getByText(settings('copy.body'))).toBeVisible();
+      expect(await languageOf(copy)).toBe(locale);
+      await expect(
+        copy.getByRole('textbox', { name: settings('copy.titleLabel') }),
+      ).not.toHaveValue('');
+      await expect(copy.getByLabel(settings('copy.firstDate'))).toHaveValue('');
+      await expect(copy.getByText(settings('copy.firstDateHelp'))).toBeVisible();
+      await expect(copy.getByRole('button', { name: settings('copy.submit') })).toBeVisible();
+      // A refused copy comes back to the card, worded from its code.
+      await page.goto(`${tab}?copyError=rate_limited&copyWait=25#use-again`);
+      await expect(copy.getByRole('alert')).toHaveText(errors('tooManySignups', { minutes: 25 }));
+      await shot(page, 'signup-settings-copy-refused');
+
       // A refused save or delete comes back as its code.
       await page.goto(`${tab}?error=forbidden`);
       const refusal = page.getByRole('main').getByRole('alert');
