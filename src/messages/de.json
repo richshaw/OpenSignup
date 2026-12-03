@@ -874,6 +874,10 @@
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
       },
+      "print": {
+        "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
+        "open": "Aushang drucken"
+      },
       "chip": {
         "label": "Öffentlicher Link",
         "copy": "Öffentlichen Link kopieren",

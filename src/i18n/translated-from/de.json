@@ -616,6 +616,8 @@
   "organizer.share.qr.save": "Save image",
   "organizer.share.qr.saved": "Saved",
   "organizer.share.qr.savedNotice": "QR code saved",
+  "organizer.share.print.lead": "A sheet to print and put up, with the QR code and the spots left.",
+  "organizer.share.print.open": "Print sheet",
   "organizer.share.chip.label": "Public link",
   "organizer.share.chip.copy": "Copy public link",
   "organizer.share.chip.copyTip": "Copy",

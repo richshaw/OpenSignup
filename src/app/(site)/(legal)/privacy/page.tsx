@@ -22,7 +22,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-11-15';
+const PAGE_UPDATED = '2026-12-03';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -122,22 +122,22 @@ export default function PrivacyPage() {
           <li>
             An append-only activity log of organizer actions (sign-ins, creating and editing
             signups, sending magic links, copying a signup&rsquo;s link, or from the share panel
-            sending it by your phone&rsquo;s share menu, choosing Email it, or showing or saving the
-            QR code, a publish or an AI draft that didn&rsquo;t go through, and whether AI drafting
-            asked you questions and how you answered them, in counts only, never what you or the AI
-            wrote), which of your own pages you open and whether on a phone or a computer (never the
-            browser&rsquo;s full identifying string), participant commitments on your signups, and
-            reminder dispatches. For a copy or a share it records only which button it was and the
-            signup&rsquo;s status: never the message, and nothing about who the link went to. When
-            your account is created with a language, it records which one. When a new signup is
-            given a language, it records which one and what chose it: the language saved on your
-            account, this site&rsquo;s default, the app that created the signup, or none of these
-            (English). This exists so an organizer can audit what happened in their own workspace,
-            so the operator can investigate abuse, and so the operator can count, in aggregate,
-            where organizers get stuck between starting a signup and sharing it, and which languages
-            new signups start in. The same log records anonymous view telemetry on the marketing
-            home page and on your public signup pages (see &ldquo;Logs and rate-limiting&rdquo;
-            below).
+            sending it by your phone&rsquo;s share menu, choosing Email it, showing or saving the QR
+            code, or opening the sheet to print, a publish or an AI draft that didn&rsquo;t go
+            through, and whether AI drafting asked you questions and how you answered them, in
+            counts only, never what you or the AI wrote), which of your own pages you open and
+            whether on a phone or a computer (never the browser&rsquo;s full identifying string),
+            participant commitments on your signups, and reminder dispatches. For a copy or a share
+            it records only which button it was and the signup&rsquo;s status: never the message,
+            and nothing about who the link went to. When your account is created with a language, it
+            records which one. When a new signup is given a language, it records which one and what
+            chose it: the language saved on your account, this site&rsquo;s default, the app that
+            created the signup, or none of these (English). This exists so an organizer can audit
+            what happened in their own workspace, so the operator can investigate abuse, and so the
+            operator can count, in aggregate, where organizers get stuck between starting a signup
+            and sharing it, and which languages new signups start in. The same log records anonymous
+            view telemetry on the marketing home page and on your public signup pages (see
+            &ldquo;Logs and rate-limiting&rdquo; below).
           </li>
           <li>
             After a sign-in email is sent, the sign-in link&apos;s token (stored as a hash, next to
