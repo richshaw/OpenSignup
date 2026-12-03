@@ -9,21 +9,24 @@ import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/
 import { refusalFromQuery } from '@/lib/organizer-errors';
 import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
-import { saveSignupSettingsAction } from '../actions';
+import { copySignupAction, saveSignupSettingsAction } from '../actions';
+import { copyRefusal, type CopyRefusalQuery } from './copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string } & CopyRefusalQuery>;
 };
 
 export default async function SettingsTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { error, saved } = await searchParams;
+  const { error, saved, ...copyQuery } = await searchParams;
   const session = await requireOrganizerSession();
   const result = await loadSignupForOrganizer(toActor(session), id);
   if (!result.ok) return null;
@@ -45,14 +48,15 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   const locale = localeOfOrganizer(session);
   const t = getServerTranslator(locale, 'organizer.signupSettings');
   const savedText = getServerTranslator(locale, 'organizer.saveNotice')('saved');
-  const refusal = refusalFromQuery(getServerTranslator(locale, 'organizer.errors'), error);
+  const errors = getServerTranslator(locale, 'organizer.errors');
+  const refusal = refusalFromQuery(errors, error);
 
   // Reminders are configured on the date field itself, in the Build tab's
   // field editor, so there's one switch (#200). This tab only says whether
   // they're on and where to change them (#592), since it's where organizers
   // look. Otherwise it keeps what has no better home: whether the sign-up
-  // form asks for an email, the signup's language once there's a choice, and
-  // deletion. The first two are one form with one Save (#899's tophat: with a
+  // form asks for an email, the signup's language once there's a choice,
+  // making a copy to run it again, and deletion. The first two are one form with one Save (#899's tophat: with a
   // Save on each card, saving one dropped an unsaved change in the other
   // without a word).
   const current = signupLanguage(sig.settings.locale);
@@ -152,6 +156,13 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
               : t('reminders.off', { label: reminders.label })}
         </p>
       </section>
+      <CopySignupCard
+        signupId={id}
+        title={sig.title}
+        hasDateField={sig.fields.some((field) => field.fieldType === 'date')}
+        refusal={copyRefusal(errors, copyQuery)}
+        t={t}
+      />
       <section
         aria-labelledby="delete-signup-heading"
         className="space-y-3 rounded-xl border border-danger/30 bg-danger/5 p-6"
@@ -222,6 +233,91 @@ function SignupLanguageSection({
           {t('language.help')}
         </p>
       </fieldset>
+    </section>
+  );
+}
+
+/** A date box's input, like the New signup form's title box. */
+const BOX =
+  'focus:border-brand focus:ring-brand w-full rounded-lg border border-surface-sunk bg-white px-4 py-3 shadow-sm focus:outline-none focus:ring-1';
+
+/**
+ * "Use it again": Make a copy, a new draft of this signup to run it again
+ * (`copySignupAction`). A plain form of its own, apart from the tab's Save,
+ * so it adds no script and works before any has loaded. The title starts as
+ * this signup's. First date shows only when the slots have a date field,
+ * since there's nothing else to move; left blank, the dates stay. A refused
+ * copy comes back here with its code, worded in `refusal`.
+ *
+ * A viewer sees it as they see the rest of the tab, and is refused on
+ * pressing it, with the line every screen gives a viewer.
+ */
+function CopySignupCard({
+  signupId,
+  title,
+  hasDateField,
+  refusal,
+  t,
+}: {
+  signupId: string;
+  title: string;
+  hasDateField: boolean;
+  refusal: string | null;
+  t: Translator<'organizer.signupSettings'>;
+}) {
+  return (
+    <section
+      id="use-again"
+      aria-labelledby="copy-signup-heading"
+      className="scroll-mt-4 space-y-4 rounded-xl border border-surface-sunk bg-white p-6"
+    >
+      <div>
+        <h2 id="copy-signup-heading" className="text-sm font-semibold">
+          {t('copy.title')}
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">{t('copy.body')}</p>
+      </div>
+      {refusal ? <FormError>{refusal}</FormError> : null}
+      <form action={copySignupAction.bind(null, signupId)} className="flex flex-col gap-4">
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
+          <input
+            name="title"
+            required
+            minLength={TITLE_MIN_LENGTH}
+            maxLength={TITLE_MAX_LENGTH}
+            defaultValue={title}
+            className={BOX}
+          />
+        </label>
+        {hasDateField ? (
+          <div>
+            <label htmlFor="copy-first-date" className="mb-1 block text-sm font-medium">
+              {t('copy.firstDate')}
+            </label>
+            <input
+              id="copy-first-date"
+              type="date"
+              name="firstDate"
+              min={`${MIN_DATE_YEAR}-01-01`}
+              max="9999-12-31"
+              aria-describedby="copy-first-date-help"
+              className={`${BOX} sm:w-auto`}
+            />
+            <p id="copy-first-date-help" className="mt-2 text-sm text-ink-muted">
+              {t('copy.firstDateHelp')}
+            </p>
+          </div>
+        ) : null}
+        <div>
+          <AsyncSubmitButton
+            loadingLabel={t('copy.submitting')}
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:brightness-90"
+          >
+            {t('copy.submit')}
+          </AsyncSubmitButton>
+        </div>
+      </form>
     </section>
   );
 }

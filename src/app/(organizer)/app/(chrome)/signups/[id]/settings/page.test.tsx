@@ -33,13 +33,20 @@ vi.mock('@/auth/session', () => ({
 vi.mock('@/services/signups.cached', () => ({
   loadSignupForOrganizer: async () => ({
     ok: true,
-    value: { id: 'sig_1', workspaceId: 'ws_1', settings: stored.settings, fields: stored.fields },
+    value: {
+      id: 'sig_1',
+      workspaceId: 'ws_1',
+      title: 'Snack duty — Spring season',
+      settings: stored.settings,
+      fields: stored.fields,
+    },
   }),
 }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
 vi.mock('../actions', () => ({
   saveSignupSettingsAction: vi.fn(),
   deleteSignupAction: vi.fn(),
+  copySignupAction: vi.fn(),
 }));
 // A submit button shows its loading label only while its form is pending,
 // which a test can't hold. This one shows it as an attribute instead.
@@ -54,7 +61,7 @@ vi.mock('@/components/ui/async-submit-button', async () => {
 
 const { default: SettingsTab } = await import('./page');
 
-async function renderTab(searchParams: { error?: string; saved?: string } = {}) {
+async function renderTab(searchParams: Record<string, string> = {}) {
   const page = await SettingsTab({
     params: Promise.resolve({ id: 'sig_1' }),
     searchParams: Promise.resolve(searchParams),
@@ -330,6 +337,21 @@ describe('Settings tab: its words', () => {
     expect(danger.getByRole('button', { name: say('delete.start') })).toBeInTheDocument();
   }
 
+  /** The Use it again card, with a date field so First date shows. */
+  async function expectCopyCard(say: (key: string) => string) {
+    stored.fields = [{ ref: 'date', label: 'Date', fieldType: 'date', sortOrder: 0 }];
+    await renderTab();
+    const card = within(screen.getByRole('region', { name: say('copy.title') }));
+    expect(card.getByText(say('copy.body'))).toBeInTheDocument();
+    expect(card.getByRole('textbox', { name: say('copy.titleLabel') })).toBeInTheDocument();
+    const firstDate = card.getByLabelText(say('copy.firstDate'));
+    expect(firstDate).toHaveAccessibleDescription(say('copy.firstDateHelp'));
+    expect(card.getByRole('button', { name: say('copy.submit') })).toHaveAttribute(
+      'data-loading-label',
+      say('copy.submitting'),
+    );
+  }
+
   it('reads as before in English, with no language stored', async () => {
     const english: Record<string, string> = {
       'signupForm.title': 'Sign-up form',
@@ -354,19 +376,99 @@ describe('Settings tab: its words', () => {
       'delete.confirm': 'Yes, delete signup',
       'delete.deleting': 'Deleting…',
       'delete.cancel': 'Cancel',
+      'copy.title': 'Use it again',
+      'copy.body':
+        "Make a new draft with this signup's description, fields, slots and settings, so you can run it again. It starts with nobody signed up, and this signup stays as it is.",
+      'copy.titleLabel': 'Title',
+      'copy.firstDate': 'First date',
+      'copy.firstDateHelp':
+        'Leave it blank to keep the dates. Pick a day, and the earliest date in your slots moves to it. Every other date moves by the same number of days.',
+      'copy.submit': 'Make a copy',
+      'copy.submitting': 'Copying…',
     };
-    await expectTab((key) => english[key] ?? `no English for ${key}`, 'Saved');
+    const say = (key: string) => english[key] ?? `no English for ${key}`;
+    await expectTab(say, 'Saved');
+    cleanup();
+    await expectCopyCard(say);
   });
 
   it.each(TEST_LOCALES)('is in the organizer’s language, %s', async (other) => {
     ship('organizer', ['en', other]);
     stored.organizerLocale = other;
-    await expectTab(
-      (key) => `organizer.signupSettings.${key} in ${other}`,
-      `organizer.saveNotice.saved in ${other}`,
-    );
+    const say = (key: string) => `organizer.signupSettings.${key} in ${other}`;
+    await expectTab(say, `organizer.saveNotice.saved in ${other}`);
     // Each language is still named in itself, whatever the tab's language.
     expect(screen.getByRole('radio', { name: 'English' })).toBeInTheDocument();
     expect(screen.getByText(languageName(other))).toHaveAttribute('lang', other);
+    cleanup();
+    await expectCopyCard(say);
+  });
+});
+
+describe('Settings tab: Use it again', () => {
+  const card = () => within(screen.getByRole('region', { name: 'Use it again' }));
+  const date = { ref: 'date', label: 'Date', fieldType: 'date', sortOrder: 1 };
+  const what = { ref: 'what', label: 'What', fieldType: 'text', sortOrder: 0 };
+
+  it('is a form of its own, with the title to start from and the button', async () => {
+    stored.fields = [what, date];
+    await renderTab();
+    const title = card().getByRole('textbox', { name: 'Title' });
+    expect(title).toHaveValue('Snack duty — Spring season');
+    expect(title).toHaveAttribute('name', 'title');
+    expect(title).toBeRequired();
+    const form = (title as HTMLInputElement).form!;
+    expect(within(form).getByRole('button', { name: 'Make a copy' })).toBeInTheDocument();
+    // Apart from the tab's Save, so a copy doesn't save the settings or the other way round.
+    expect(form).not.toContainElement(screen.getByRole('button', { name: 'Save' }));
+  });
+
+  it('asks for a first date, left blank, when the slots have a date field', async () => {
+    stored.fields = [what, date];
+    await renderTab();
+    const firstDate = card().getByLabelText('First date');
+    expect(firstDate).toHaveAttribute('type', 'date');
+    expect(firstDate).toHaveAttribute('name', 'firstDate');
+    expect(firstDate).toHaveValue('');
+    expect(firstDate).not.toBeRequired();
+  });
+
+  it('has no first date when there is no date to move', async () => {
+    stored.fields = [what];
+    await renderTab();
+    expect(card().queryByLabelText('First date')).not.toBeInTheDocument();
+    expect(card().getByRole('button', { name: 'Make a copy' })).toBeInTheDocument();
+  });
+
+  it('words a refused copy in the card, from the code the action sends', async () => {
+    await renderTab({ copyError: 'forbidden' });
+    expect(card().getByRole('alert')).toHaveTextContent("You don't have edit access.");
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    cleanup();
+
+    await renderTab({ copyError: 'rate_limited', copyWait: '12' });
+    expect(card().getByRole('alert')).toHaveTextContent(
+      "You've created a lot of signups in the last hour. Try again in about 12 minutes.",
+    );
+    cleanup();
+
+    await renderTab({ copyError: 'invalid_input', copyReason: 'title_too_short' });
+    expect(card().getByRole('alert')).toHaveTextContent('Title must be at least 2 characters.');
+    cleanup();
+
+    await renderTab({ copyError: 'Your account is locked. Email us at once.' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each(TEST_LOCALES)('words a refused copy in the organizer’s language, %s', async (other) => {
+    ship('organizer', ['en', other]);
+    stored.organizerLocale = other;
+    await renderTab({ copyError: 'forbidden' });
+    const region = screen.getByRole('region', {
+      name: `organizer.signupSettings.copy.title in ${other}`,
+    });
+    expect(within(region).getByRole('alert')).toHaveTextContent(
+      `organizer.errors.code.forbidden in ${other}`,
+    );
   });
 });

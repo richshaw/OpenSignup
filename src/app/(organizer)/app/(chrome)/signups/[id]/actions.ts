@@ -15,8 +15,10 @@ import {
   publishCheckTarget,
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
+import { signupTabPath } from '@/lib/organizer-paths';
 import { closeSignupQuestion, spotCounts } from '@/lib/spot-counts';
 import { removeCommitment } from '@/services/commitments';
+import { copySignup } from '@/services/copy-signup';
 import {
   closeSignup,
   deleteSignup,
@@ -27,6 +29,7 @@ import {
   updateSignup,
 } from '@/services/signups';
 import { removeRefusal } from './responses/remove-refusal';
+import { copyRefusalPath } from './settings/copy-refusal';
 import { statusRefusal } from './status-refusal';
 
 function revalidateSignup(id: string) {
@@ -186,6 +189,38 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
   // so it reads the change on its next request.
   revalidateSignup(signupId);
   redirect(`${settingsPath}?saved=1`);
+}
+
+/**
+ * The Settings tab's Make a copy, under "Use it again": a new draft of this
+ * signup, with the title in its box and, if one was picked, every date moved
+ * so the earliest is the First date (`copySignup`, which charges the create
+ * quota the New signup form charges). On success it goes to the copy's Build
+ * tab, as the New signup form does. Refused (a viewer's role, the quota, a
+ * title too short once trimmed, the signup deleted meanwhile), it comes back
+ * to the card with the refusal's code, which the card words
+ * (`copyRefusalPath`). A plain form, so it works before the page's script
+ * has loaded.
+ */
+export async function copySignupAction(signupId: string, formData: FormData) {
+  const session = await requireOrganizerSession();
+  const title = formData.get('title');
+  const firstDate = formData.get('firstDate');
+  const result = await refusalAsResult(() =>
+    copySignup(
+      getDb(),
+      toActor(session),
+      signupId,
+      {
+        ...(typeof title === 'string' ? { title } : {}),
+        // A date box left blank sends an empty string: keep the dates.
+        ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
+      },
+      { organizer: session },
+    ),
+  );
+  if (!result.ok) redirect(copyRefusalPath(signupTabPath(signupId, 'settings'), result.error));
+  redirect(signupTabPath(result.value.id, 'build'));
 }
 
 /**

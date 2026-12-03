@@ -376,6 +376,15 @@
         "off": "Reminders are off. To turn them on, open Fields on the Build tab and choose {label}.",
         "none": "No reminders: your slots have no date field."
       },
+      "copy": {
+        "title": "Use it again",
+        "body": "Make a new draft with this signup's description, fields, slots and settings, so you can run it again. It starts with nobody signed up, and this signup stays as it is.",
+        "titleLabel": "Title",
+        "firstDate": "First date",
+        "firstDateHelp": "Leave it blank to keep the dates. Pick a day, and the earliest date in your slots moves to it. Every other date moves by the same number of days.",
+        "submit": "Make a copy",
+        "submitting": "Copying…"
+      },
       "save": "Save",
       "saving": "Saving…",
       "delete": {
