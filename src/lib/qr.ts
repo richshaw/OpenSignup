@@ -61,8 +61,6 @@ export function qrSvgPath(code: QrModules): string {
  * square as wide as the picture, and the title's lines under it.
  */
 export interface QrPngLayout {
-  /** Pixels per module. */
-  scale: number;
   width: number;
   height: number;
   /** The title's size; its lines are centred on `width / 2`. */
@@ -101,7 +99,6 @@ export function qrPngLayout(
   const lineHeight = Math.round(fontPx * 1.25);
   const lines = wrap(title, width - 2 * margin, (text) => measure(text, fontPx));
   return {
-    scale,
     width,
     height: lines.length === 0 ? width : width + lines.length * lineHeight + margin,
     fontPx,
