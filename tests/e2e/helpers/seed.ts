@@ -979,8 +979,8 @@ export async function createDisposableSession(organizerId: string): Promise<stri
  * A fresh organizer of their own, with nothing in their account, signed in
  * through a new session. For a test that changes something account-wide,
  * like connecting an app, which tests sharing the seeded organizer would trip
- * over. Each call replaces the last one's organizer and data, so a single
- * test may use it at a time.
+ * over. Without a key, each call replaces the last one's organizer and data,
+ * so a single test may use it at a time.
  *
  * With a `key`, the organizer is that key's alone (an address and workspace
  * of its own), so tests with different keys can run side by side; a call
