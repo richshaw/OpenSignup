@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LOGIN_CODE_MAX_AGE_MS } from '@/auth/login-code-lifetime';
-import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
-import { DAYS_AFTER_SLOT, MIN_DAYS } from '@/lib/returning-participant';
 import { OAUTH_TTL } from '@/oauth/config';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import type { PrivacyAdditions } from '@/lib/privacy-additions';
@@ -36,28 +33,9 @@ async function pageText(additions: PrivacyAdditions | null = null): Promise<stri
 const lastUpdated = (text: string) => /Last updated: \d{1,2} \w+ \d{4}/.exec(text)?.[0];
 
 describe('privacy page', () => {
-  it('states how long the sign-in code lasts', async () => {
+  it('states how long an app keeps access after a disconnect, and how long an approval lasts', async () => {
     expect(await pageText()).toContain(
-      `For up to ${LOGIN_CODE_MAX_AGE_MS / 60_000} minutes, the six-digit code`,
-    );
-  });
-
-  it('states how long a browser remembers a sign-up without an email', async () => {
-    expect(DAYS_AFTER_SLOT).toBe(7); // the page says "a week"
-    expect(await pageText()).toContain(
-      `only that browser remembers it: for ${MIN_DAYS} days, or until a week after your slot`,
-    );
-  });
-
-  it('states when a moved-slot email goes out', async () => {
-    expect(await pageText()).toContain(
-      `a moved-slot email about ${SLOT_CHANGE_SETTLE_MINUTES} minutes after`,
-    );
-  });
-
-  it('states how long an access token and an approval last', async () => {
-    expect(await pageText()).toContain(
-      `which is at most ${OAUTH_TTL.ACCESS_TOKEN / 60} minutes. No approval survives longer than ${OAUTH_TTL.GRANT_MAX / DAY_SECONDS} days`,
+      `it can keep access for up to ${OAUTH_TTL.ACCESS_TOKEN / 60} minutes after that, and no approval lasts longer than ${OAUTH_TTL.GRANT_MAX / DAY_SECONDS} days`,
     );
   });
 });
@@ -80,7 +58,7 @@ describe("an instance's additions", () => {
 
   it('changes nothing on a site that adds nothing', async () => {
     const text = await pageText();
-    expect(text).toContain(`${INSTANCE_NAME} sends four kinds of email:`);
+    expect(text).toContain(`${INSTANCE_NAME} sends organizers sign-in emails.`);
     expect(text).toContain(`${INSTANCE_NAME} sends no marketing email.`);
     expect(text).not.toContain('Added on this site');
     expect(text).not.toContain('OpenSignup software');
@@ -91,7 +69,7 @@ describe("an instance's additions", () => {
     render(<PrivacyPage />);
     const headings = screen.getAllByRole('heading').map((h) => h.textContent);
     const added = headings.indexOf('Added on this site');
-    expect(added).toBeGreaterThan(headings.indexOf('Third parties'));
+    expect(added).toBeGreaterThan(headings.indexOf('Who else handles your data'));
     expect(headings[added + 1]).toBe('Donations');
     expect(headings[added + 2]).toBe('Why we use your data');
     expect(screen.getByRole('heading', { level: 3, name: 'Donations' })).toBeInTheDocument();
@@ -120,19 +98,17 @@ describe("an instance's additions", () => {
     expect(text).toContain(
       "This site also does some things the OpenSignup software doesn't do on its own. They're described under “Added on this site” below. Where they add to or differ from what this page says elsewhere, what they say applies.",
     );
-    expect(text).toContain('On its own, the OpenSignup software sends four kinds of email:');
+    expect(text).toContain('On its own, the OpenSignup software sends organizers sign-in emails.');
     expect(text).toContain(
       'On its own, the OpenSignup software sends no marketing email. Anything else this site sends is described under “Added on this site” below.',
     );
-    expect(text).not.toContain(`${INSTANCE_NAME} sends four kinds of email`);
+    expect(text).not.toContain(`${INSTANCE_NAME} sends organizers sign-in emails`);
     // Once in what's kept about organizers, once in what's kept about participants.
     expect(text.split('Whatever “Added on this site” below says this site keeps.')).toHaveLength(3);
     expect(text).toContain(
       'Any other provider this site uses is named under “Added on this site” below.',
     );
-    expect(text).toContain(
-      'a provider under “Third parties” or “Added on this site” that this instance',
-    );
+    expect(text).toContain('by the providers described above and under “Added on this site”.');
   });
 
   it('dates the page by whichever changed last', async () => {
