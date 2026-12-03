@@ -5,17 +5,18 @@ import { copyRefusal, copyRefusalPath } from './copy-refusal';
 
 const t = getTestTranslator('organizer.errors');
 const SETTINGS = '/app/signups/sig_1/settings';
+const CARD = `${SETTINGS}#use-again`;
 
 /** What the card says after the action refused with `error`. */
 function said(error: Parameters<typeof copyRefusalPath>[1]) {
-  const url = new URL(copyRefusalPath(SETTINGS, error), 'https://your-site.example');
+  const url = new URL(copyRefusalPath(CARD, error), 'https://your-site.example');
   return copyRefusal(t, Object.fromEntries(url.searchParams));
 }
 
 describe('copyRefusalPath', () => {
   it('goes back to the Use it again card with the code, never the message', () => {
     const path = copyRefusalPath(
-      SETTINGS,
+      CARD,
       serviceError('forbidden', 'your role cannot modify this workspace'),
     );
     expect(path).toBe(`${SETTINGS}?copyError=forbidden#use-again`);
@@ -24,18 +25,26 @@ describe('copyRefusalPath', () => {
   it('keeps a too-short title’s reason, and the minutes the quota says to wait', () => {
     expect(
       copyRefusalPath(
-        SETTINGS,
+        CARD,
         serviceError('invalid_input', 'too short', { details: { reason: 'title_too_short' } }),
       ),
     ).toBe(`${SETTINGS}?copyError=invalid_input&copyReason=title_too_short#use-again`);
     expect(
       copyRefusalPath(
-        SETTINGS,
+        CARD,
         serviceError('rate_limited', 'too many requests', {
           details: { retryAfterSeconds: 1500, bucket: 'signup.create' },
         }),
       ),
     ).toBe(`${SETTINGS}?copyError=rate_limited&copyWait=25#use-again`);
+  });
+
+  it('keeps the query the page had, and replaces an earlier refusal', () => {
+    const back =
+      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=forbidden&copyWait=9';
+    expect(copyRefusalPath(back, serviceError('internal', 'boom'))).toBe(
+      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=internal',
+    );
   });
 });
 

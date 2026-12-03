@@ -16,7 +16,7 @@ import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
-import { copyRefusal, type CopyRefusalQuery } from './copy-refusal';
+import { copyRefusal, type CopyRefusalQuery } from '@/lib/copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {

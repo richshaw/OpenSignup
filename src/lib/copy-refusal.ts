@@ -4,20 +4,26 @@ import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
 
 /**
- * Where a refused Make a copy sends the organizer: back to the Settings tab,
- * at the "Use it again" card (`#use-again`), with the refusal in the query, so
- * the card can word it. Its code (`copyError`), the reason its title was
- * refused (`copyReason`), and for the create quota the minutes to wait
- * (`copyWait`), never the service's English message.
+ * Where a refused copy sends the organizer: back to `back`, the page whose
+ * form they pressed, its own query and `#` part kept, with the refusal added
+ * to the query, so the page can word it: its code (`copyError`), the reason
+ * its title was refused (`copyReason`), and for the create quota the minutes
+ * to wait (`copyWait`), never the service's English message. An earlier
+ * refusal's are replaced. The Settings tab's Make a copy comes back to its
+ * "Use it again" card (`#use-again`), and New signup's Make my copy, for a
+ * site's example, to the example's card.
  */
-export function copyRefusalPath(settingsPath: string, error: ServiceError): string {
-  const query = new URLSearchParams({ copyError: error.code });
+export function copyRefusalPath(back: string, error: ServiceError): string {
+  const url = new URL(back, 'https://refusal.invalid');
+  const query = url.searchParams;
+  for (const key of REFUSAL_KEYS) query.delete(key);
+  query.set('copyError', error.code);
   if (error.details?.reason === 'title_too_short') query.set('copyReason', error.details.reason);
   const seconds = error.details?.retryAfterSeconds;
   if (error.code === 'rate_limited' && typeof seconds === 'number') {
     query.set('copyWait', String(waitMinutes(seconds)));
   }
-  return `${settingsPath}?${query.toString()}#use-again`;
+  return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
 /** The query `copyRefusalPath` writes, as the page reads it. */
@@ -26,6 +32,8 @@ export interface CopyRefusalQuery {
   copyReason?: string;
   copyWait?: string;
 }
+
+const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = ['copyError', 'copyReason', 'copyWait'];
 
 /** The create quota's window, in minutes: no wait it reports is longer. */
 const MAX_WAIT_MINUTES = 60;
