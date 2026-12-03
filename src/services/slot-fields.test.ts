@@ -349,4 +349,18 @@ describe('validSlotValues', () => {
       dropped: 0,
     });
   });
+
+  it('trims a List value, so one chosen from a padded choice matches it trimmed', () => {
+    const shift = def({
+      ref: 'shift',
+      label: 'Shift',
+      fieldType: 'enum',
+      config: { fieldType: 'enum', choices: ['AM', 'PM'] },
+    });
+    expect(validSlotValues([shift, text], { shift: ' PM ', what: ' Snacks ' })).toEqual({
+      values: { shift: 'PM', what: ' Snacks ' },
+      dropped: 0,
+    });
+    expect(validSlotValues([shift], { shift: ' Evening ' })).toEqual({ values: {}, dropped: 1 });
+  });
 });

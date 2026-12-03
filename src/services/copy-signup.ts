@@ -34,7 +34,8 @@ import { listSlotsForSignup } from './slots';
  *
  * The copy goes in the original's workspace, so it takes write access there:
  * a viewer can see the signup but not make another. Once the guard and the
- * input's checks pass, it charges the per-organizer create quota the New
+ * input's checks pass (a first date that would carry a later date past
+ * 9999-12-31 among them), it charges the per-organizer create quota the New
  * signup form, `POST /api/signups` and the AI connector's `create_signup`
  * charge, so a copy is no way round it. Charged here rather than by each
  * caller, since every caller would have to remember it.
@@ -43,7 +44,8 @@ import { listSlotsForSignup } from './slots';
  * the copy's pages and emails are in the same language as the original's,
  * whatever the language of the account of whoever makes it. A stored value its
  * field would now refuse (a date before the earliest year a date can have, say)
- * is left blank in the copy rather than refusing the whole copy, and logged.
+ * is left blank in the copy rather than refusing the whole copy, and logged; a
+ * List's value is trimmed first, as its choices now are (`validSlotValues`).
  *
  * `signup.created` records `templateId: 'copy'`, the original's id as
  * `copiedFrom` and how many days the dates moved as `shiftedDays` (0 when they
@@ -68,8 +70,6 @@ export async function copySignup(
   const refused = checkFirstDate(firstDate);
   if (refused) return err(refused);
 
-  await consumeRateLimit(db, RateLimits.signupCreatePerOrganizer, requireOrganizerId(actor));
-
   const [storedFields, storedSlots] = await Promise.all([
     listFieldsForSignup(db, source.id),
     listSlotsForSignup(db, source.id),
@@ -87,6 +87,19 @@ export async function copySignup(
   const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
   const shifted =
     firstDate === undefined ? { values: kept, days: 0 } : shiftSlotDates(kept, dateRefs, firstDate);
+  // Every date kept is a real one, and none moves before the first date, so
+  // a date that isn't real now went past the last day a date can have.
+  // Refused here, before the quota is charged, rather than by createSignup.
+  if (shifted.values.some((values) => dateRefs.some((ref) => !isMovedDate(values[ref])))) {
+    return err(
+      serviceError('invalid_input', 'firstDate would move a date past 9999-12-31', {
+        field: 'firstDate',
+        received: firstDate,
+      }),
+    );
+  }
+
+  await consumeRateLimit(db, RateLimits.signupCreatePerOrganizer, requireOrganizerId(actor));
 
   const template: SignupTemplate = {
     id: 'copy',
@@ -110,6 +123,11 @@ export async function copySignup(
     },
     { template, copy: { from: source.id, shiftedDays: shifted.days } },
   );
+}
+
+/** A moved value of a date field: blank, or a real date as a date field stores it. */
+function isMovedDate(value: unknown): boolean {
+  return value === undefined || (typeof value === 'string' && isCalendarDate(value));
 }
 
 /**

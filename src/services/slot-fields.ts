@@ -702,6 +702,10 @@ export function validateSlotValues(
  * already stored, which a copy of a signup carries over: a row can hold one
  * that a newer rule refuses (a date before `MIN_DATE_YEAR`), and one such cell
  * shouldn't stop the whole copy.
+ *
+ * A List's value is trimmed first. Its choices are stored trimmed now
+ * (`sanitizeEnumChoices`), and a row saved before that rule can hold a value
+ * chosen from a padded one (" PM "), which is still that choice ("PM").
  */
 export function validSlotValues(
   fields: SlotFieldDefinition[],
@@ -710,9 +714,11 @@ export function validSlotValues(
   const byRef = new Map(fields.map((field) => [field.ref, field]));
   const kept: Record<string, unknown> = {};
   let dropped = 0;
-  for (const [ref, value] of Object.entries(values)) {
-    if (isBlankSlotValue(value)) continue;
+  for (const [ref, stored] of Object.entries(values)) {
+    if (isBlankSlotValue(stored)) continue;
     const field = byRef.get(ref);
+    const value =
+      field?.fieldType === 'enum' && typeof stored === 'string' ? stored.trim() : stored;
     if (field && validateOneValue(field, value).ok) kept[ref] = value;
     else dropped += 1;
   }

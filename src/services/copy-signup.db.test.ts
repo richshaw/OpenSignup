@@ -360,6 +360,8 @@ describe('copySignup (db)', () => {
     ['not a date', 'next Saturday', undefined],
     ['a day that does not exist', '2027-02-30', undefined],
     ['before 1900', '1899-12-31', 'date_too_early'],
+    // The slots' dates span two weeks, so the last would move past 9999-12-31.
+    ['so late that a later date would pass the last day a date can have', '9999-12-25', undefined],
   ])('refuses a first date that is %s, and charges nothing', async (_, firstDate, reason) => {
     const source = await lastSeason();
     const before = (await signupsIn(fx.db, fx.workspaceId)).length;
@@ -563,6 +565,23 @@ describe('copySignup (db)', () => {
         .orderBy(asc(slotFields.sortOrder));
       expect(fields).toEqual([{ config: { fieldType: 'enum', choices: ['Small', 'Large'] } }]);
       expect((await valuesOf(fx.db, r.value.id))[0]).toMatchObject({ size: 'Large' });
+    });
+
+    it('keeps a value chosen from a padded choice, trimmed as the choice now is', async () => {
+      const source = await lastSeason();
+      await fx.db
+        .update(slotFields)
+        .set({ config: { fieldType: 'enum', choices: [' Small ', 'Large'] } })
+        .where(and(eq(slotFields.signupId, source.id), eq(slotFields.ref, 'size')));
+      const [first] = await listSlotsForSignup(fx.db, source.id);
+      await fx.db
+        .update(slots)
+        .set({ values: sql`${slots.values} || '{"size": " Small "}'::jsonb` })
+        .where(eq(slots.id, first!.id));
+
+      const r = await copySignup(fx.db, fx.actor, source.id, {});
+      if (!r.ok) throw new Error(r.error.message);
+      expect((await valuesOf(fx.db, r.value.id))[0]).toMatchObject({ size: 'Small' });
     });
   });
 });
