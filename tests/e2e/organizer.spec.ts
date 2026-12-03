@@ -1,16 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL, loadSeed } from './helpers/fixtures';
+import { signInAsOwnOrganizer } from './helpers/own-organizer';
 import { createClosedSignup, createDraft, createPublishedSignup } from './helpers/signups';
 
 const seed = loadSeed();
 
-test.describe('organizer flow', () => {
-  test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
-  });
+// A test that makes signups of its own does it as an organizer of its own
+// (signInAsOwnOrganizer): each new signup counts against its organizer's
+// hourly limit, and the seeded organizer's is shared by the whole suite. A
+// test that reads the seed's signups signs in as the seeded organizer.
 
-  test('dashboard lists workspace signups', async ({ page }) => {
+test.describe('Your signups', () => {
+  test('dashboard lists workspace signups', async ({ page, context }) => {
+    await loginAsSeededOrganizer(context);
     await page.goto('/app');
     await expect(page.getByRole('heading', { name: 'Your signups' })).toBeVisible();
     await expect(page.getByText(seed.publicTitle)).toBeVisible();
@@ -25,6 +28,12 @@ test.describe('organizer flow', () => {
     const draft = page.locator(`a[href="/app/signups/${seed.draftSignupId}/build"]`);
     await expect(draft.getByText('Only you can see this draft', { exact: true })).toBeVisible();
     await expect(draft.getByText(/\/s\//)).toHaveCount(0);
+  });
+});
+
+test.describe('organizer flow', () => {
+  test.beforeEach(async ({ context }) => {
+    await signInAsOwnOrganizer(context);
   });
 
   test('organizer publishes a draft signup', async ({ page }) => {
@@ -422,7 +431,7 @@ for (const [device, viewport] of [
   test.describe(`Reopen signup on ${device}`, () => {
     test.use({ viewport });
     test.beforeEach(async ({ context }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context);
     });
 
     test('Reopen signup opens a closed signup again', async ({ page }) => {
@@ -509,7 +518,7 @@ for (const [device, viewport] of [
   test.describe(`Publish’s check on ${device}`, () => {
     test.use({ viewport });
     test.beforeEach(async ({ context }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context);
     });
 
     // At the top on a computer, in the bar on a phone: the one on screen.
@@ -627,7 +636,7 @@ for (const [device, viewport] of [
 test.describe('Publish’s check, around the Build tab', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
   });
 
   const publishButton = (page: Page) =>
@@ -727,7 +736,7 @@ test.describe('Publish’s check, around the Build tab', () => {
 // A reload doesn't unmount the builder, so its edits go out on pagehide (#598).
 test.describe('a Build edit and a reload', () => {
   test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
   });
 
   const storedValues = async (page: Page, id: string) =>
