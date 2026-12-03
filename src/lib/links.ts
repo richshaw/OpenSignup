@@ -22,6 +22,19 @@ export function publicSignupUrl(slug: string): string {
   return absoluteUrl(publicSignupPath(slug));
 }
 
+/**
+ * The `_links` of a signup just made, as `POST /api/signups` and
+ * `POST /api/signups/[id]/copy` return them: the signup in the API, how to
+ * publish it, and the address participants will use once it's published.
+ */
+export function newSignupLinks(signup: { id: string; slug: string }) {
+  return {
+    self: link(`/api/signups/${signup.id}`),
+    publish: link(`/api/signups/${signup.id}/publish`, 'POST'),
+    public: link(publicSignupUrl(signup.slug)),
+  };
+}
+
 /** The organizer's build page for a signup, absolute so an assistant can hand it to a person. */
 export function buildPageUrl(signupId: string): string {
   return absoluteUrl(signupTabPath(signupId, 'build'));
