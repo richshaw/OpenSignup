@@ -269,6 +269,17 @@ export async function updateSlotsBulk(
 
   const seen = new Set<string>();
   for (const [i, row] of rows.entries()) {
+    // A row with only a slot id is refused, as `updateSlot` refuses an
+    // update that asks for nothing.
+    const { slotId: _slotId, ...change } = row;
+    if (asksForNothing(change)) {
+      return err(
+        serviceError('invalid_input', 'nothing to update', {
+          field: `slots.${i}`,
+          suggestion: 'pass values, capacity or status',
+        }),
+      );
+    }
     if (seen.has(row.slotId)) {
       return err(
         serviceError('invalid_input', 'each slot can be changed only once per call', {

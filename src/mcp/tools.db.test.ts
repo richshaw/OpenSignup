@@ -1072,6 +1072,41 @@ describe('field and slot tools on Postgres', () => {
     expect((otherAfter.structuredContent as { slots: ShownSlot[] }).slots[0]!.capacity).toBe(1);
   });
 
+  it('update_slots refuses a row that changes nothing, and a call over 200 rows', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'Nothing to change', 2);
+
+    const empty = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [{ slotId: c.slots[0]!.id, capacity: 4 }, { slotId: c.slots[1]!.id }],
+      },
+    });
+    expect(empty.isError).toBe(true);
+    expect(empty.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots.1' },
+    });
+
+    const tooMany = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: Array.from({ length: 201 }, () => ({ slotId: c.slots[0]!.id, capacity: 4 })),
+      },
+    });
+    expect(tooMany.isError).toBe(true);
+    expect(tooMany.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots' },
+    });
+
+    const shown = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: c.signup.id },
+    });
+    expect((shown.structuredContent as { slots: ShownSlot[] }).slots[0]!.capacity).not.toBe(4);
+  });
+
   it('update_slots refuses a capacity below the places taken', async () => {
     const client = await connectTestClient(ctx, TOOLS);
     const c = await createRota(client, 'Capacity floor', 2);

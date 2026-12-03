@@ -3,6 +3,7 @@ import { ok } from '@/lib/result';
 import { boundedArray } from '@/schemas/common';
 import {
   MAX_BULK_SLOT_ROWS,
+  MAX_SLOT_UPDATE_ROWS,
   SlotBulkRowSchema,
   SlotCreateInputSchema,
   SlotReorderInputSchema,
@@ -86,11 +87,11 @@ export const updateSlotsTool = defineTool({
   name: 'update_slots',
   scope: 'signups:write',
   title: 'Update slots',
-  description: `Change several slots of one signup in one call (up to ${MAX_BULK_SLOT_ROWS}), by the same rules as update_slot. Each row has a slotId and what changes for that slot: values, capacity (a number, or null for unlimited) or status (open or closed). If a row passes values, they replace all of that slot's values, so include every field. Each slot can appear once. If any row is refused, nothing changes, and the error's field names the row (slots.3.capacity). The result lists the slots in the order given. Filling in a field on every slot after add_field is one call.`,
+  description: `Change several slots of one signup in one call (up to ${MAX_SLOT_UPDATE_ROWS}), by the same rules as update_slot. Each row has a slotId and what changes for that slot: values, capacity (a number, or null for unlimited) or status (open or closed). If a row passes values, they replace all of that slot's values, so include every field. Each slot can appear once. If any row is refused, nothing changes, and the error's field names the row (slots.3.capacity). The result lists the slots in the order given. Filling in a field on every slot after add_field is one call.`,
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: z.object({
     signupId: z.string(),
-    slots: z.array(SlotUpdateRowToolSchema).min(1).max(MAX_BULK_SLOT_ROWS),
+    slots: boundedArray(SlotUpdateRowToolSchema, { min: 1, max: MAX_SLOT_UPDATE_ROWS }),
   }),
   handler: async (ctx, input) => {
     const { signupId, ...rest } = input;
