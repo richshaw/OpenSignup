@@ -11,7 +11,10 @@ import type { RunAgainEntryPoint } from '@/lib/run-again';
  * refused (`copyReason`), and for the create quota the minutes to wait
  * (`copyWait`), never the service's English message. Where they chose Run it
  * again, if they came that way (`via`), goes back too, so the card sends it
- * with the next try.
+ * with the next try. The `#use-again` reaches the browser only on a full page
+ * load (before any script has loaded, or with none); after the redirect in
+ * the browser Next drops it, and the refusal line brings the card into view
+ * itself (`RefusalInView`).
  */
 export function copyRefusalPath(
   settingsPath: string,

@@ -16,6 +16,7 @@ import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
+import { RefusalInView } from '@/components/ui/refusal-in-view';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
 import { copyRefusal, type CopyRefusalQuery } from './copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
@@ -252,18 +253,22 @@ const BOX =
 /**
  * "Use it again": Make a copy, a new draft of this signup to run it again
  * (`copySignupAction`). A plain form of its own, apart from the tab's Save,
- * so it adds no script and works before any has loaded. The title starts as
- * this signup's. First date shows only when the slots have a date field,
- * since there's nothing else to move; left blank, the dates stay. A refused
- * copy comes back here with its code, worded in `refusal`.
+ * so it works before any script has loaded. The title starts as this
+ * signup's. First date shows only when the slots have a date field, since
+ * there's nothing else to move; left blank, the dates stay. A refused copy
+ * comes back here with its code, worded in `refusal`. That line is the
+ * card's one bit of script (`RefusalInView`): the card is far down the tab,
+ * and after the action's redirect in the browser the address has lost its
+ * `#use-again`, so the line brings the card into view and takes the focus
+ * itself.
  *
  * A viewer sees it as they see the rest of the tab, and is refused on
  * pressing it, with the line every screen gives a viewer.
  *
  * Reached by Run it again (`via`), the Title box takes the focus, since the
  * organizer came here to make a copy, and the form sends `via` with it.
- * Back from a refused copy, the focus stays at the top, so the refusal is
- * read first.
+ * Back from a refused copy, the refusal line takes the focus instead
+ * (`RefusalInView`), so it is read first.
  */
 function CopySignupCard({
   signupId,
@@ -292,7 +297,11 @@ function CopySignupCard({
         </h2>
         <p className="mt-1 text-sm text-ink-muted">{t('copy.body')}</p>
       </div>
-      {refusal ? <FormError>{refusal}</FormError> : null}
+      {refusal ? (
+        <RefusalInView anchorId="use-again">
+          <FormError>{refusal}</FormError>
+        </RefusalInView>
+      ) : null}
       <form action={copySignupAction.bind(null, signupId)} className="flex flex-col gap-4">
         {via ? <input type="hidden" name="via" value={via} /> : null}
         <label className="block">
