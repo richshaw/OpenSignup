@@ -236,6 +236,11 @@
       "dayRange": "{first} bis {last}",
       "twoDays": "{first} und {second}",
       "threeDays": "{first}, {second} und {third}"
+    },
+    "print": {
+      "print": "Drucken",
+      "scan": "Scannen, um dich einzutragen oder zu sehen, was noch frei ist",
+      "asOf": "Freie Plätze, Stand {date, date, ::yyyyMMMMd}. Erstellt mit {instance}."
     }
   },
   "email": {

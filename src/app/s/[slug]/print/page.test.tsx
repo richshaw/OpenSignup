@@ -1,0 +1,278 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { OTHER_LANGUAGE, OTHER_LOCALE } from '@/i18n/testing/locales';
+import { ship } from '@/i18n/testing/ship';
+import { serviceError } from '@/lib/errors';
+import { err, ok } from '@/lib/result';
+import { INSTANCE_NAME } from '@/lib/site-config';
+import { findDraftForOrganizer } from '@/services/signups';
+
+// The signup at the slug as stored, or null for none, its sign-ups per slot,
+// and who is looking (a visitor unless a test signs an organizer in).
+const request = vi.hoisted(() => ({
+  row: null as Record<string, unknown> | null,
+  committedBySlot: {} as Record<string, number>,
+  actor: { kind: 'anonymous' } as Record<string, unknown>,
+}));
+// English from the catalog; any other language answers each key with where
+// it was asked for ("participant.print.scan in sv").
+vi.mock('@/i18n/server', async () => ({
+  instanceDefaultLocale: () => undefined,
+  getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
+}));
+
+// The cached loaders, answering as `getSignupRowBySlug` and `getPublicSignup`
+// do: a draft or an archived signup is `not_found` with `received`, and only
+// a signup that isn't comes with its fields and slots.
+const FIELDS = [
+  { id: 'fld_1', ref: 'day', label: 'Day', fieldType: 'text', sortOrder: 0 },
+  { id: 'fld_2', ref: 'job', label: 'Job', fieldType: 'text', sortOrder: 1 },
+];
+const slot = (id: string, day: string, job: string, capacity: number | null, status = 'open') => ({
+  id,
+  ref: id,
+  values: { day, job },
+  slotAt: null,
+  capacity,
+  status,
+});
+const SLOTS = [
+  slot('slot_1', 'Saturday', 'Set up tables', 4),
+  slot('slot_2', 'Saturday', 'Bake bread', 1),
+  slot('slot_3', 'Sunday', 'Sweep up', null),
+  slot('slot_4', 'Sunday', 'Count the till', 2, 'closed'),
+];
+vi.mock('@/services/signups.cached', () => ({
+  loadSignupRowBySlug: async () => request.row,
+  loadPublicSignup: async () => {
+    const row = request.row;
+    if (!row) return err(serviceError('not_found', 'signup not found'));
+    if (row.status === 'draft' || row.status === 'archived') {
+      return err(serviceError('not_found', 'not shown', { received: row.status }));
+    }
+    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: request.committedBySlot });
+  },
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('NEXT_NOT_FOUND');
+  },
+}));
+vi.mock('@/auth/session', () => ({
+  getOrganizerSession: async () => (request.actor.kind === 'organizer' ? { locale: null } : null),
+  toActor: () => request.actor,
+}));
+vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
+vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
+// The site's address.
+vi.mock('@/lib/links', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/links')>()),
+  publicSignupUrl: (slug: string) => `https://signup.example/s/${slug}`,
+}));
+
+const { default: PrintSheetPage, generateMetadata } = await import('./page');
+
+const params = { params: Promise.resolve({ slug: 'bake-sale' }) };
+
+function storeSignup(over: Record<string, unknown>) {
+  request.row = {
+    id: 'sig_1',
+    slug: 'bake-sale',
+    workspaceId: 'ws_1',
+    title: 'Bake sale helpers',
+    description: 'Two days at the school gate',
+    status: 'open',
+    closesAt: null,
+    deletedAt: null,
+    settings: {},
+    ...over,
+  };
+}
+
+async function renderPage() {
+  render(await PrintSheetPage(params));
+}
+
+/** Where the mocked translator says text in the other language was asked for. */
+const inOther = (key: string) => `${key} in ${OTHER_LOCALE}`;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-05-14T09:30:00Z'));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+  request.row = null;
+  request.committedBySlot = {};
+  request.actor = { kind: 'anonymous' };
+  vi.mocked(findDraftForOrganizer).mockReset();
+});
+
+describe('the printed sheet of an open signup', () => {
+  it('has its title, its description, and Print', async () => {
+    storeSignup({});
+    await renderPage();
+    expect(screen.getByRole('main')).toHaveAttribute('lang', 'en');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Bake sale helpers');
+    expect(screen.getByText('Two days at the school gate')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Print' })).toBeInTheDocument();
+  });
+
+  it('lists each slot with its spots left, as numbers', async () => {
+    storeSignup({});
+    request.committedBySlot = { slot_1: 1, slot_3: 2, slot_4: 1 };
+    await renderPage();
+    // Each row's title, its other fields, and its spots, as the page lays them out.
+    const rows = screen
+      .getAllByRole('listitem')
+      .map((row) => [...row.querySelectorAll('p')].map((line) => line.textContent));
+    expect(rows).toEqual([
+      ['Saturday', 'Set up tables', '3 of 4 spots left'],
+      ['Saturday', 'Bake bread', '1 left'],
+      ['Sunday', 'Sweep up', '2 signed up'],
+      ['Sunday', 'Count the till', 'Closed'],
+    ]);
+  });
+
+  it('says Full once a slot is taken', async () => {
+    storeSignup({});
+    request.committedBySlot = { slot_2: 1 };
+    await renderPage();
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/Bake bread\s*Full$/);
+  });
+
+  it('groups the slots as the signup’s page does', async () => {
+    storeSignup({ settings: { groupByFieldRefs: ['day'] } });
+    await renderPage();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Saturday',
+      'Sunday',
+    ]);
+    const saturday = screen.getByRole('heading', { name: 'Saturday' }).parentElement!;
+    expect(
+      within(saturday)
+        .getAllByRole('listitem')
+        .map((row) => row.firstElementChild?.textContent),
+    ).toEqual(['Set up tables', 'Bake bread']);
+  });
+
+  it('has a code to scan, with the link it opens printed under it, without https://', async () => {
+    storeSignup({});
+    await renderPage();
+    const figure = screen.getByRole('figure');
+    expect(figure).toHaveTextContent("Scan to sign up, or to see what's still open");
+    expect(figure.querySelector('svg path')?.getAttribute('d')).toBeTruthy();
+    const link = within(figure).getByRole('link');
+    expect(link).toHaveAttribute('href', 'https://signup.example/s/bake-sale');
+    expect(link).toHaveTextContent(/^signup\.example\/s\/bake-sale$/);
+  });
+
+  it('dates its counts, and names the site that made it', async () => {
+    storeSignup({});
+    await renderPage();
+    expect(
+      screen.getByText(`Spots left on May 14, 2026. Made with ${INSTANCE_NAME}.`),
+    ).toBeInTheDocument();
+  });
+
+  it(`is in a ${OTHER_LANGUAGE} signup’s language, and marked so`, async () => {
+    ship('participant', ['en', OTHER_LOCALE]);
+    storeSignup({ settings: { locale: OTHER_LOCALE } });
+    await renderPage();
+    expect(screen.getByRole('main')).toHaveAttribute('lang', OTHER_LOCALE);
+    expect(screen.getByRole('button', { name: inOther('participant.print.print') })).toBeVisible();
+    expect(screen.getByRole('figure')).toHaveTextContent(inOther('participant.print.scan'));
+    expect(screen.getByText(inOther('participant.print.asOf'))).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')[0]).toHaveTextContent(
+      inOther('participant.slot.leftOf'),
+    );
+  });
+});
+
+describe('the printed sheet of a signup that isn’t open', () => {
+  it.each([
+    ['closed', { status: 'closed' }],
+    ['past its closing time', { closesAt: new Date('2026-05-01T00:00:00Z') }],
+  ])('gives a signup %s the Closed banner’s words, and no sheet', async (_, over) => {
+    storeSignup(over);
+    await renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Closed');
+    expect(screen.getByText('This signup is no longer collecting responses.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Print' })).toBeNull();
+    expect(screen.queryByRole('figure')).toBeNull();
+    expect(screen.queryByRole('listitem')).toBeNull();
+  });
+
+  it.each([
+    ['a draft', 'draft'],
+    ['an archived signup', 'archived'],
+  ])(
+    'tells a visitor about %s in its language, as its page does, and nothing else of it',
+    async (_, status) => {
+      ship('participant', ['en', OTHER_LOCALE]);
+      storeSignup({
+        status,
+        title: 'Secret plans',
+        description: 'Not for visitors',
+        settings: { locale: OTHER_LOCALE },
+      });
+      await renderPage();
+      expect(screen.getByRole('main')).toHaveAttribute('lang', OTHER_LOCALE);
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        inOther(`participant.signupPage.${status}.title`),
+      );
+      expect(document.body).not.toHaveTextContent(/Secret plans|Not for visitors/);
+      expect(screen.queryByRole('figure')).toBeNull();
+    },
+  );
+
+  it('tells a draft’s own organizer about it, with the way back to it, as its page does', async () => {
+    request.actor = {
+      kind: 'organizer',
+      id: 'org_1',
+      email: 'pat@example.com',
+      workspaceIds: ['ws_1'],
+      workspaceRoles: { ws_1: 'owner' },
+    };
+    vi.mocked(findDraftForOrganizer).mockResolvedValue(ok({ id: 'sig_1' }) as never);
+    storeSignup({ status: 'draft' });
+    await renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Only you can see this draft',
+    );
+    expect(screen.getByRole('link', { name: 'Open your draft' })).toHaveAttribute(
+      'href',
+      '/app/signups/sig_1/build',
+    );
+  });
+
+  it('says a signup it can’t find is gone', async () => {
+    await expect(PrintSheetPage(params)).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+});
+
+describe('the printed sheet’s metadata', () => {
+  const robots = { index: false, follow: false };
+
+  it('is titled with the signup, and kept out of search engines', async () => {
+    storeSignup({});
+    expect(await generateMetadata(params)).toEqual({ title: 'Bake sale helpers', robots });
+  });
+
+  it('gives a draft only the plain title, in its language', async () => {
+    storeSignup({ status: 'draft' });
+    expect(await generateMetadata(params)).toEqual({ title: 'Sign up', robots });
+    ship('participant', ['en', OTHER_LOCALE]);
+    storeSignup({ status: 'draft', settings: { locale: OTHER_LOCALE } });
+    expect(await generateMetadata(params)).toEqual({
+      title: inOther('participant.signupPage.title'),
+      robots,
+    });
+  });
+});

@@ -236,6 +236,11 @@
       "dayRange": "{first} – {last}",
       "twoDays": "{first} och {second}",
       "threeDays": "{first}, {second} och {third}"
+    },
+    "print": {
+      "print": "Skriv ut",
+      "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
+      "asOf": "Platser kvar den {date, date, ::yyyyMMMMd}. Skapad med {instance}."
     }
   },
   "email": {

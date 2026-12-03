@@ -239,6 +239,11 @@ declare const messages: {
       "dayRange": "{first} to {last}",
       "twoDays": "{first} and {second}",
       "threeDays": "{first}, {second} and {third}"
+    },
+    "print": {
+      "print": "Print",
+      "scan": "Scan to sign up, or to see what's still open",
+      "asOf": "Spots left on {date, date, ::yyyyMMMMd}. Made with {instance}."
     }
   },
   "email": {
