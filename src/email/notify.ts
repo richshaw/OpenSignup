@@ -34,7 +34,7 @@ export async function confirmationFor(
   // Only promise a reminder the dispatcher would actually send. The gate is
   // the dispatcher's own rule (src/lib/reminder-eligibility.ts), not a
   // paraphrase of it: reminders on and a slot date are not enough, because a
-  // slot less than an hour out is one the created_at guard can never reach.
+  // sign-up made less than REMINDER_CUTOFF_HOURS before its slot never gets one.
   const promisesReminder = willSendReminder({
     sendReminders: sendsReminders(row.signup.settings),
     slotAt: row.slot.slotAt,
