@@ -11,13 +11,14 @@ export type FieldType = (typeof FIELD_TYPES)[number];
 
 /** The longest a field's name may be. */
 export const LABEL_MAX_LENGTH = 80;
-/** The Build tab's field form shows a name's character count from this length on. */
-export const LABEL_COUNT_FROM = LABEL_MAX_LENGTH - 10;
 
 export const MAX_CHOICES = 20;
 export const CHOICE_MAX_LENGTH = 60;
-/** The Build tab's list picker shows a new item's character count from this length on. */
-export const CHOICE_COUNT_FROM = CHOICE_MAX_LENGTH - 10;
+
+/** The Build tab shows a box's character count once it is within this many characters of `max`. */
+const COUNT_REMAINING_WINDOW = 10;
+export const countFrom = (max: number) => max - COUNT_REMAINING_WINDOW;
+
 /** A text field's `maxLength` when the organizer hasn't set one. */
 export const TEXT_DEFAULT_MAX_LENGTH = 200;
 
