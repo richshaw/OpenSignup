@@ -67,3 +67,52 @@ export async function createDraft(
   }
   return { id: signup.id, slug: signup.slug, slotId };
 }
+
+/** One slot of `createDatedSignup`: what it is, its day and time, and its spots. */
+export interface DatedSlot {
+  what: string;
+  /** YYYY-MM-DD, as a date field stores it. */
+  date: string;
+  /** HH:MM, as a time field stores it. */
+  time: string;
+  capacity: number | null;
+}
+
+/**
+ * A fresh published signup grouped by date, made through the API as the
+ * organizer `request` is signed in as: the default template's fields, `what`
+ * and `date`, a Time field after them, and `slots` in order. A new signup's
+ * empty slot becomes the first of them.
+ */
+export async function createDatedSignup(
+  request: APIRequestContext,
+  opts: { title: string; description: string; slots: DatedSlot[] },
+): Promise<{ id: string; slug: string }> {
+  const [first, ...rest] = opts.slots.map(({ what, date, time, capacity }) => ({
+    values: { what, date, time },
+    capacity,
+  }));
+  if (!first) throw new Error('a signup to publish needs a slot');
+  const signup = await post(request, '/api/signups', {
+    title: opts.title,
+    description: opts.description,
+    tags: [],
+    visibility: 'unlisted',
+    settings: { groupByFieldRefs: ['date'] },
+  });
+  await post(request, `/api/signups/${signup.id}/fields`, {
+    ref: 'time',
+    label: 'Time',
+    fieldType: 'time',
+    config: { fieldType: 'time' },
+  });
+  const slots = await request.get(`/api/signups/${signup.id}/slots`);
+  expect(slots.ok()).toBe(true);
+  const slotId = ((await slots.json()).data as { id: string }[])[0]?.id;
+  if (!slotId) throw new Error('a new signup should start with one slot');
+  const filled = await request.patch(`/api/slots/${slotId}`, { data: first });
+  expect(filled.ok(), await filled.text()).toBe(true);
+  if (rest.length) await post(request, `/api/signups/${signup.id}/slots/bulk`, { rows: rest });
+  await post(request, `/api/signups/${signup.id}/publish`);
+  return { id: signup.id, slug: signup.slug };
+}

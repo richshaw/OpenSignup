@@ -10,10 +10,12 @@ import { err, ok } from '@/lib/result';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { findDraftForOrganizer } from '@/services/signups';
 
-// The signup at the slug as stored, or null for none, its sign-ups per slot,
-// and who is looking (a visitor unless a test signs an organizer in).
+// The signup at the slug as stored, or null for none, its slots unless a test
+// gives others than `SLOTS`, its sign-ups per slot, and who is looking (a
+// visitor unless a test signs an organizer in).
 const request = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
+  slots: null as Record<string, unknown>[] | null,
   committedBySlot: {} as Record<string, number>,
   actor: { kind: 'anonymous' } as Record<string, unknown>,
 }));
@@ -53,7 +55,12 @@ vi.mock('@/services/signups.cached', () => ({
     if (row.status === 'draft' || row.status === 'archived') {
       return err(serviceError('not_found', 'not shown', { received: row.status }));
     }
-    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: request.committedBySlot });
+    return ok({
+      ...row,
+      fields: FIELDS,
+      slots: request.slots ?? SLOTS,
+      committedBySlot: request.committedBySlot,
+    });
   },
 }));
 
@@ -109,6 +116,7 @@ afterEach(() => {
   vi.useRealTimers();
   cleanup();
   request.row = null;
+  request.slots = null;
   request.committedBySlot = {};
   request.actor = { kind: 'anonymous' };
   vi.mocked(findDraftForOrganizer).mockReset();
@@ -176,10 +184,39 @@ describe('the printed sheet of an open signup', () => {
   it('dates its counts, and names the site that made it', async () => {
     storeSignup({});
     await renderPage();
-    const line = document.querySelector('article > footer');
+    const line = document.querySelector('article footer');
     expect(line?.textContent).toBe(`Spots left on May 14, 2026. Made with ${INSTANCE_NAME}.`);
     // The instant the counts were read, which the browser dates in its own zone.
     expect(line?.querySelector('time')).toHaveAttribute('datetime', '2026-05-14T09:30:00.000Z');
+  });
+
+  // On paper the line goes with the last slots, never on a page of its own.
+  it('keeps the dated line with the last group, when that group is kept whole', async () => {
+    storeSignup({ settings: { groupByFieldRefs: ['day'] } });
+    await renderPage();
+    const line = document.querySelector('article footer')!;
+    expect(line.parentElement).toHaveClass('break-inside-avoid');
+    expect(line.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Sunday' }).parentElement,
+    );
+    expect(line.parentElement).not.toContainElement(
+      screen.getByRole('heading', { name: 'Saturday' }),
+    );
+  });
+
+  it('keeps the dated line with the last row of a last group too long to keep whole', async () => {
+    storeSignup({ settings: { groupByFieldRefs: ['day'] } });
+    request.slots = [
+      slot('slot_1', 'Saturday', 'Set up tables', 4),
+      ...Array.from({ length: 11 }, (_, i) => slot(`slot_${i + 2}`, 'Sunday', `Shift ${i + 1}`, 2)),
+    ];
+    await renderPage();
+    const line = document.querySelector('article footer')!;
+    expect(line).toHaveClass('break-before-avoid');
+    expect(line.parentElement).not.toHaveClass('break-inside-avoid');
+    expect(line.parentElement).toContainElement(
+      screen.getByRole('heading', { name: 'Sunday' }).parentElement,
+    );
   });
 
   it(`is in a ${OTHER_LANGUAGE} signup’s language, and marked so`, async () => {
