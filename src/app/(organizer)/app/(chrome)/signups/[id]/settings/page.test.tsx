@@ -444,6 +444,9 @@ describe('Settings tab: Use it again', () => {
     await renderTab({ copyError: 'forbidden' });
     expect(card().getByRole('alert')).toHaveTextContent("You don't have edit access.");
     expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // Back from pressing Make a copy, the address has lost its #use-again,
+    // so the line takes the focus to be seen and read.
+    expect(card().getByRole('alert').parentElement).toHaveFocus();
     cleanup();
 
     await renderTab({ copyError: 'rate_limited', copyWait: '12' });
@@ -458,6 +461,12 @@ describe('Settings tab: Use it again', () => {
 
     await renderTab({ copyError: 'Your account is locked. Email us at once.' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('leaves a refused save or delete where it is, at the top of the tab', async () => {
+    await renderTab({ error: 'forbidden' });
+    expect(document.body).toHaveFocus();
+    expect(screen.getByRole('alert').parentElement).not.toHaveAttribute('tabindex');
   });
 
   it.each(TEST_LOCALES)('words a refused copy in the organizer’s language, %s', async (other) => {

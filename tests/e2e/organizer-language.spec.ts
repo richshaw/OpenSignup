@@ -7,6 +7,7 @@ import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { accessTokenLifetime } from '@/lib/lifetimes';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL } from './helpers/fixtures';
 import {
@@ -568,6 +569,46 @@ for (const stored of STORED) {
       await page.goto(`${tab}?copyError=rate_limited&copyWait=25#use-again`);
       await expect(copy.getByRole('alert')).toHaveText(errors('tooManySignups', { minutes: 25 }));
       await shot(page, 'signup-settings-copy-refused');
+
+      // Pressing Make a copy and being refused lands on the card too, on a
+      // phone and a computer, though the address comes back without its
+      // #use-again: the refusal line is in view and has the focus, so a screen
+      // reader reads it. A title of one letter once trimmed gets past the
+      // browser's own check and is refused by the server, before anything is
+      // made.
+      const title = copy.getByRole('textbox', { name: settings('copy.titleLabel') });
+      const makeCopy = copy.getByRole('button', { name: settings('copy.submit') });
+      const line = copy.getByRole('alert');
+      const viewport = page.viewportSize();
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 900 },
+      ]) {
+        await page.setViewportSize(size);
+        await page.goto(tab);
+        await title.fill(' a');
+        await makeCopy.click();
+        await page.waitForURL(/copyError=invalid_input&copyReason=title_too_short/);
+        await expect(line).toHaveText(errors('titleTooShort', { min: TITLE_MIN_LENGTH }));
+        await expect(line.locator('..')).toBeFocused();
+        await expect(line).toBeInViewport({ ratio: 1 });
+        await expect(copy.getByRole('heading', { name: settings('copy.title') })).toBeInViewport();
+        expect(new URL(page.url()).hash, 'the address the refusal came back to').toBe('');
+
+        // Refused again, at the same address: the focus has moved to the
+        // Title box, so it's the second refusal that takes it back.
+        await title.fill(' a');
+        await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' && new URL(response.url()).pathname === tab,
+          ),
+          makeCopy.click(),
+        ]);
+        await expect(line.locator('..')).toBeFocused();
+        await expect(line).toBeInViewport({ ratio: 1 });
+      }
+      if (viewport) await page.setViewportSize(viewport);
 
       // A refused save or delete comes back as its code.
       await page.goto(`${tab}?error=forbidden`);

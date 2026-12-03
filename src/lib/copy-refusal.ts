@@ -11,7 +11,11 @@ import { refusalText } from '@/lib/organizer-errors';
  * to wait (`copyWait`), never the service's English message. An earlier
  * refusal's are replaced. The Settings tab's Make a copy comes back to its
  * "Use it again" card (`#use-again`), and New signup's Make my copy, for a
- * site's example, to the example's card.
+ * site's example, to the example's card, the first thing on that page. The
+ * `#use-again` reaches the browser only on a full page load (before any
+ * script has loaded, or with none); after the redirect in the browser Next
+ * drops it, and the card's refusal line brings the card into view itself
+ * (`RefusalInView`).
  */
 export function copyRefusalPath(back: string, error: ServiceError): string {
   const url = new URL(back, 'https://refusal.invalid');
