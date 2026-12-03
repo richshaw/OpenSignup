@@ -123,6 +123,8 @@ interface OrganizerText {
   /** Its first slot keeps a sign-up, made by `mailbox`1@example.test. */
   closed: { title: string; mailbox: string; slots: readonly [string, string] };
   archived: { title: string; slot: string };
+  /** Open, its one slot a month ago: see makeOverSignupIn. */
+  over: { title: string; slot: string };
   /**
    * Grouped by a text field (`group`), with a date and a time (`time`) on
    * each slot. `groups` are the group field's values, in the order the draft
@@ -153,6 +155,7 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
     },
     closed: { title: 'Loppis i aulan', mailbox: 'loppis', slots: ['Kaffe', 'Tårta'] },
     archived: { title: 'Vårkonsert', slot: 'Biljettbord' },
+    over: { title: 'Julmarknad', slot: 'Glögg' },
     build: {
       title: 'Städdag i parken',
       labels: { group: 'Grupp', time: 'Tid' },
@@ -174,6 +177,7 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
     },
     closed: { title: 'Flohmarkt in der Aula', mailbox: 'flohmarkt', slots: ['Kaffee', 'Torte'] },
     archived: { title: 'Frühlingskonzert', slot: 'Kasse' },
+    over: { title: 'Weihnachtsmarkt', slot: 'Glühwein' },
     build: {
       title: 'Putztag im Park',
       labels: { group: 'Gruppe', time: 'Uhrzeit' },
@@ -202,6 +206,7 @@ const ANY_LANGUAGE: OrganizerText = {
   },
   closed: { title: 'Bazar', mailbox: 'bazar', slots: ['Strudel', 'Pavlova'] },
   archived: { title: 'Concerto', slot: 'Kiosk' },
+  over: { title: 'Trattoria', slot: 'Gelato' },
   build: {
     title: 'Picnic',
     labels: { group: 'A–Z', time: 'hh:mm' },
@@ -281,6 +286,12 @@ interface OrganizerSeed {
    * on the open one.
    */
   signups: LanguageSignups;
+  /**
+   * Open, but over: its one slot was a month ago (makeOverSignupIn). The
+   * state most signups end in, never closed, so its header and ⋯ sheet show
+   * Run it again beside Share and Close signup.
+   */
+  over: { id: string };
 }
 
 /** A test language's signups, and its organizer. */
@@ -753,10 +764,51 @@ async function makeSignupsIn(
 }
 
 /**
+ * A signup in `locale` that is open but over: published, its one slot dated
+ * a month ago, so it has run its course without being closed
+ * (`signupFinished`), and Run it again shows beside it with an open
+ * signup's buttons. The language is written into the row (`writeLanguage`).
+ */
+async function makeOverSignupIn(
+  db: Db,
+  actor: Actor,
+  workspaceId: string,
+  locale: TestLocale,
+  text: OrganizerText,
+): Promise<{ id: string }> {
+  const { title, slot } = text.over;
+  const signup = unwrap(
+    await createSignup(
+      db,
+      actor,
+      workspaceId,
+      {
+        title,
+        description: 'Seeded by tests/e2e/helpers/seed.ts',
+        tags: [],
+        visibility: 'unlisted' as const,
+        settings: { requireEmail: false },
+      },
+      {
+        template: {
+          id: `e2e-${locale}-over`,
+          fields: whatAndDate(locale),
+          slots: [{ capacity: 3, values: { what: slot, date: dayFromNow(-30) } }],
+        },
+      },
+    ),
+    `createSignup(${title})`,
+  );
+  await writeLanguage(db, signup, locale);
+  unwrap(await publishSignup(db, actor, signup.id), `publishSignup(${title})`);
+  return { id: signup.id };
+}
+
+/**
  * An organizer whose account stores `locale`, for the specs that check the
  * organizer app in it (tests/e2e/translated-organizer.spec.ts), signed in
  * through a session of their own, with a signup of their own in each state
- * (makeSignupsIn). A language that hasn't shipped can't be saved on an
+ * (makeSignupsIn), and one that is open but over (makeOverSignupIn). A language that hasn't shipped can't be saved on an
  * account (`updateOrganizerLocale` refuses it), so it's written into the row,
  * and the organizer app shows it only on a server started with it in
  * `E2E_UNSHIPPED_LOCALES` (`localeOfOrganizer` in src/i18n/locale.ts), as
@@ -793,6 +845,13 @@ async function makeOrganizerIn(db: Db, locale: TestLocale): Promise<OrganizerSee
     email,
     sessionToken,
     signups: await makeSignupsIn(db, actor, workspaceId, locale),
+    over: await makeOverSignupIn(
+      db,
+      actor,
+      workspaceId,
+      locale,
+      ORGANIZER_TEXT[locale] ?? ANY_LANGUAGE,
+    ),
   };
 }
 
