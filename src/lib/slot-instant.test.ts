@@ -20,7 +20,7 @@ describe('slotInstantOf', () => {
     expect(slotInstantOf('return', fields, values)).toBe('2030-05-03T17:00');
   });
 
-  it('anchors a slot with no time at 12:00, as slot_at does', () => {
+  it('anchors a slot with no time at 12:00', () => {
     expect(slotInstantOf('depart', fields, { depart: '2030-05-01' })).toBe('2030-05-01T12:00');
     expect(slotInstantOf('depart', fields, { depart: '2030-05-01', leaves: '99:99' })).toBe(
       '2030-05-01T12:00',
@@ -37,6 +37,17 @@ describe('slotInstantOf', () => {
     const before = { depart: '2030-05-01', return: '2030-05-03' };
     expect(slotInstantOf('depart', fields, { ...before, return: '2030-06-01' })).toBe(
       slotInstantOf('depart', fields, before),
+    );
+  });
+
+  it('treats a value that is not a string as blank, as the server does', () => {
+    expect(slotInstantOf('depart', fields, { depart: ['2030-05-01'] })).toBeNull();
+    expect(slotInstantOf('depart', fields, { depart: 20300501 })).toBeNull();
+    expect(slotInstantOf('depart', fields, { depart: '2030-05-01', leaves: ['09:30'] })).toBe(
+      '2030-05-01T12:00',
+    );
+    expect(slotInstantOf('depart', fields, { depart: '2030-05-01', leaves: null })).toBe(
+      '2030-05-01T12:00',
     );
   });
 });

@@ -12,14 +12,14 @@ import {
 import { SlotFieldReorderInputSchema } from './slot-fields';
 
 describe('SlotCapacitySchema', () => {
-  it('takes a whole number from 1, or null for no limit', () => {
-    for (const ok of [1, 2, 500, null]) {
+  it('takes a whole number from 1 up to the int column maximum, or null for no limit', () => {
+    for (const ok of [1, 2, 500, 2_147_483_647, null]) {
       expect(SlotCapacitySchema.safeParse(ok).success).toBe(true);
     }
   });
 
-  it('refuses zero, negatives, fractions and anything not a number', () => {
-    for (const bad of [0, -1, 1.5, '2', undefined]) {
+  it('refuses zero, negatives, fractions, a number past the int column and anything not a number', () => {
+    for (const bad of [0, -1, 1.5, 2_147_483_648, '2', undefined]) {
       expect(SlotCapacitySchema.safeParse(bad).success).toBe(false);
     }
   });

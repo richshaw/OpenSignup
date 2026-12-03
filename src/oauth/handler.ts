@@ -4,7 +4,13 @@ import { signInLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { waitInMinutes } from '@/lib/format-duration';
 import { log } from '@/lib/log';
-import { RateLimits, chargeRateLimit, ipSubject, type RateLimitPolicy } from '@/lib/rate-limit';
+import {
+  RateLimits,
+  chargeRateLimit,
+  ipSubject,
+  tooManyRequestsJson,
+  type RateLimitPolicy,
+} from '@/lib/rate-limit';
 import { OAUTH_ROUTES, oauthIssuer } from './config';
 import { getProvider } from './instance';
 import { invokeNodeHandler } from './node-shim';
@@ -64,7 +70,6 @@ export function policyFor(rawPath: string): RateLimitPolicy {
 }
 
 function rateLimited(request: Request, retryAfterSeconds: number): Response {
-  const retryAfter = String(retryAfterSeconds);
   const wantsHtml = (request.headers.get('accept') ?? '').includes('text/html');
   if (wantsHtml) {
     // Nobody is known before the provider runs, so the page is in the
@@ -76,11 +81,8 @@ function rateLimited(request: Request, retryAfterSeconds: number): Response {
       { error: 'too_many_requests', error_description: t('tooManyRequests', { wait }) },
       locale,
       429,
-      { 'Retry-After': retryAfter },
+      { 'Retry-After': String(retryAfterSeconds) },
     );
   }
-  return Response.json(
-    { error: 'too_many_requests', error_description: 'too many requests' },
-    { status: 429, headers: { 'Retry-After': retryAfter, 'Cache-Control': 'no-store' } },
-  );
+  return tooManyRequestsJson(retryAfterSeconds);
 }

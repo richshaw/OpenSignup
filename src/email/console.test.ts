@@ -80,3 +80,40 @@ describe('ConsoleTransport addresses', () => {
     expect(fields.replyTo).toBeUndefined();
   });
 });
+
+describe('ConsoleTransport outside development', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('logs neither a link’s query string nor a sign-in code, in urls or the preview', async () => {
+    const info = vi.spyOn(log, 'info').mockImplementation(() => undefined);
+    await new ConsoleTransport('hello@example.com').send({
+      to: 'pat@example.com',
+      subject: 'Sign in',
+      html: '<p>Sign in</p>',
+      text: 'Sign in: https://app.test/login/confirm?token=SECRETVALUE or enter 482916',
+    });
+    const fields = info.mock.calls[0]?.[0] as unknown as { urls: string[]; textPreview: string };
+    expect(fields.urls).toEqual(['https://app.test/login/confirm?[redacted]']);
+    expect(fields.textPreview).toBe(
+      'Sign in: https://app.test/login/confirm?[redacted] or enter [redacted]',
+    );
+    for (const out of [...fields.urls, fields.textPreview]) {
+      expect(out).not.toContain('SECRETVALUE');
+      expect(out).not.toContain('482916');
+    }
+  });
+
+  it('logs a link with no query string as it is', async () => {
+    const info = vi.spyOn(log, 'info').mockImplementation(() => undefined);
+    await new ConsoleTransport('hello@example.com').send({
+      to: 'pat@example.com',
+      subject: 'Hello',
+      html: '<p>Hi</p>',
+      text: 'See https://app.test/s/snacks for details.',
+    });
+    const fields = info.mock.calls[0]?.[0] as unknown as { urls: string[] };
+    expect(fields.urls).toEqual(['https://app.test/s/snacks']);
+  });
+});
