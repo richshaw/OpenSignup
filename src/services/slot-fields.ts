@@ -10,15 +10,14 @@ import { parseInputSafe } from '@/lib/parse';
 import type { Actor } from '@/lib/policy';
 import {
   byOrder,
-  findReminderFields,
   isCalendarDate,
   isRealDate,
   isRealTime,
   MIN_DATE_YEAR,
   resolveAnchorRef,
-  slotTimeOfDay,
 } from '@/lib/reminder-fields';
 import { err, ok, type Result } from '@/lib/result';
+import { slotInstantOf } from '@/lib/slot-instant';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import {
   TEXT_DEFAULT_MAX_LENGTH,
@@ -94,18 +93,16 @@ export async function listFieldsForSignup(
  * midnight UTC was two days early for everyone west of Greenwich. Anything
  * reading the instant back must ask `slotTimeOfDay` whether the slot has a
  * time — noon is not a sentinel, a genuine `12:00` slot stores the same bytes.
+ * The rule itself is `slotInstantOf`, which the Build tab shares.
  */
 export function extractSlotAt(
   settings: StoredSignupSettings,
   fields: SlotFieldDefinition[],
   values: Record<string, unknown>,
 ): Date | null {
-  const { dateField } = findReminderFields(settings, fields);
-  if (!dateField) return null;
-  const dateVal = values[dateField.ref];
-  if (typeof dateVal !== 'string' || !isRealDate(dateVal)) return null;
-  const timeOfDay = slotTimeOfDay(settings, fields, values);
-  const at = new Date(`${dateVal}T${timeOfDay ? `${timeOfDay}:00` : '12:00:00'}.000Z`);
+  const instant = slotInstantOf(settings.reminderFromFieldRef ?? '', fields, values);
+  if (instant === null) return null;
+  const at = new Date(`${instant}:00.000Z`);
   // An unparseable instant is null, never an Invalid Date. A NaN date is not
   // equal to itself, so rebuildSlotAt's change check never matches
   // and it would send that row back to the database on every single pass.
