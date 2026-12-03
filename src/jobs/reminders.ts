@@ -18,7 +18,7 @@ import {
 } from './notify-rules';
 import { getBoss, type ReminderSendPayload } from './queue';
 import { QUEUES } from './queue-names';
-import { loadDueRow, recordWorkerEmailSent, workerEmailParts } from './worker-email';
+import { loadDueRow, sendWorkerEmail, workerEmailParts } from './worker-email';
 
 /** The reminder lead time as a SQL interval. Fixed for every signup. */
 const leadInterval = sql`make_interval(hours => ${REMINDER_LEAD_HOURS})`;
@@ -79,13 +79,37 @@ function reminderStands(
   )`;
 }
 
+/**
+ * No `eventType` row stands for the commitment in the scan's join (see
+ * reminderStands). The event type is written into the SQL as a literal, not a
+ * parameter, so the planner can match `reminder.sent` to the partial index
+ * `activity_commitment_lookup`; a refusal is rare, and `activity_by_event`
+ * finds it.
+ */
+function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): SQL {
+  return sql`NOT EXISTS (
+    SELECT 1 FROM activity a
+    WHERE a.event_type = ${sql.raw(`'${eventType}'`)}
+      AND (a.payload->>'commitmentId') = ${commitments.id}
+      AND ${reminderStands(
+        { payload: sql`a.payload`, occurredAt: sql`a.occurred_at` },
+        {
+          signupId: sql`${commitments.signupId}`,
+          slotId: sql`${slots.id}`,
+          slotAt: sql`${slots.slotAt}`,
+        },
+      )}
+  )`;
+}
+
 /** Every rule in `reminderDueRules`: the reminder is due now. */
 const reminderDueCondition = allOf(reminderDueRules);
 
 /**
  * Selects the commitments whose reminder is *due* — slot still in the future,
  * but now within the signup's reminder lead time — and that have no
- * reminder.sent activity row yet for the slot's current time.
+ * reminder.sent or reminder.refused activity row yet for the slot's current
+ * time.
  *
  * This is a "due now" test rather than a window around the lead time. A window
  * silently drops every reminder whose moment passed while the worker was down;
@@ -109,20 +133,10 @@ export async function selectDueReminders(db: Db): Promise<{ commitmentId: string
   ).where(
     and(
       reminderDueCondition,
-      // skip if a reminder was already recorded for this commitment and time
-      sql`NOT EXISTS (
-          SELECT 1 FROM activity a
-          WHERE a.event_type = 'reminder.sent'
-            AND (a.payload->>'commitmentId') = ${commitments.id}
-            AND ${reminderStands(
-              { payload: sql`a.payload`, occurredAt: sql`a.occurred_at` },
-              {
-                signupId: sql`${commitments.signupId}`,
-                slotId: sql`${slots.id}`,
-                slotAt: sql`${slots.slotAt}`,
-              },
-            )}
-        )`,
+      // skip if a reminder was already sent for this commitment and time,
+      // or the mail server refused it for good
+      reminderNotRecorded('reminder.sent'),
+      reminderNotRecorded('reminder.refused'),
     ),
   );
 }
@@ -173,23 +187,21 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   // here, and both send, which is why an instance runs exactly one `pnpm
   // worker`. It also cannot catch an email that went out when recording it
   // then failed; that job's retry sends it again.
+  const stands = reminderStands(
+    { payload: sql`${activity.payload}`, occurredAt: sql`${activity.occurredAt}` },
+    {
+      signupId: sql`${row.signup.id}`,
+      slotId: sql`${row.slot.id}`,
+      slotAt: sql`${slotAt.toISOString()}::timestamptz`,
+    },
+  );
+  // A refusal for this time stops it the same way: the address was refused
+  // for good, and another try would be refused again.
   if (
-    await alreadyRecorded(
-      db,
-      'reminder.sent',
-      row.signup.id,
-      payload.commitmentId,
-      reminderStands(
-        { payload: sql`${activity.payload}`, occurredAt: sql`${activity.occurredAt}` },
-        {
-          signupId: sql`${row.signup.id}`,
-          slotId: sql`${row.slot.id}`,
-          slotAt: sql`${slotAt.toISOString()}::timestamptz`,
-        },
-      ),
-    )
+    (await alreadyRecorded(db, 'reminder.sent', row.signup.id, payload.commitmentId, stands)) ||
+    (await alreadyRecorded(db, 'reminder.refused', row.signup.id, payload.commitmentId, stands))
   ) {
-    log.info({ commitmentId: payload.commitmentId }, 'reminder already sent; skipping');
+    log.info({ commitmentId: payload.commitmentId }, 'reminder already sent or refused; skipping');
     return;
   }
   // The last email the participant got, a reminder, a change email or the
@@ -200,7 +212,11 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   const changed = await slotMovedSinceTold(db, payload.commitmentId);
 
   const { props, unsubscribePostUrl } = await workerEmailParts(db, row);
-  await sendReminder(to, { ...props, changed }, { unsubscribePostUrl });
-
-  await recordWorkerEmailSent(db, row, 'reminder.sent', slotAt);
+  await sendWorkerEmail(
+    db,
+    row,
+    slotAt,
+    { sent: 'reminder.sent', refused: 'reminder.refused' },
+    () => sendReminder(to, { ...props, changed }, { unsubscribePostUrl }),
+  );
 }
