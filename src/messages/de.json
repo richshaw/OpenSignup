@@ -381,7 +381,7 @@
         "body": "Erstelle einen neuen Entwurf mit der Beschreibung, den Feldern, Aufgaben und Einstellungen dieser Liste, um sie noch einmal zu verwenden. Im neuen Entwurf ist noch niemand eingetragen, und diese Liste bleibt, wie sie ist.",
         "titleLabel": "Titel",
         "firstDate": "Erstes Datum",
-        "firstDateHelp": "Lass das Feld leer, um die Datumsangaben zu behalten. Wähl einen Tag, dann wird das früheste Datum deiner Aufgaben auf diesen Tag verschoben. Alle anderen Datumsangaben verschieben sich um gleich viele Tage.",
+        "firstDateHelp": "Lass das Feld leer, um die Datumsangaben beizubehalten. Wähl einen Tag, dann wird das früheste Datum deiner Aufgaben auf diesen Tag verschoben. Alle anderen Datumsangaben verschieben sich um genauso viele Tage.",
         "submit": "Kopie erstellen",
         "submitting": "Wird kopiert…"
       },

@@ -319,9 +319,9 @@
         "title": "Använd den igen",
         "body": "Skapa ett nytt utkast med den här anmälningslistans beskrivning, fält, pass och inställningar, så att du kan använda den igen. Ingen är anmäld till utkastet från början, och den här anmälningslistan ändras inte.",
         "titleLabel": "Titel",
-        "firstDate": "Första datum",
+        "firstDate": "Första datumet",
         "firstDateHelp": "Lämna tomt för att behålla datumen. Välj en dag, så flyttas det tidigaste datumet i dina pass till den. Alla andra datum flyttas lika många dagar.",
-        "submit": "Gör en kopia",
+        "submit": "Skapa kopia",
         "submitting": "Kopierar…"
       },
       "save": "Spara",
