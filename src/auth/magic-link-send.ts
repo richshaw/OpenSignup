@@ -1,4 +1,4 @@
-import { describeSendError, toSendFailure } from '@/email/send-error';
+import { describeSendError, sendScrubbed } from '@/email/send-error';
 import type { EmailMessage, EmailTransport } from '@/email/transport';
 import { log } from '@/lib/log';
 import { withTimeout } from '@/lib/with-timeout';
@@ -19,10 +19,8 @@ export const MAGIC_LINK_SEND_TIMEOUT_MS = 30_000;
  * on-time "magic link dispatched" line, they name the recipient's domain,
  * never the address (see "Logs and rate-limiting" on /privacy).
  *
- * A send that fails in time rejects with a fresh error carrying only what
- * describeSendError keeps, not the transport's own: that one goes on to
- * Auth.js and its logger, and a refused recipient's address is on it (in
- * nodemailer's `rejected` and `response`, or in Resend's response body).
+ * A send that fails in time rejects with sendScrubbed's copy of the error,
+ * which names no address, since it goes on to Auth.js and its logger.
  */
 export async function sendMagicLinkEmail(
   transport: EmailTransport,
@@ -31,9 +29,7 @@ export async function sendMagicLinkEmail(
   const startedAt = Date.now();
   const emailDomain = extractEmailDomain(message.to);
   await withTimeout(
-    transport.send(message).catch((reason: unknown) => {
-      throw toSendFailure(reason);
-    }),
+    sendScrubbed(transport, message),
     MAGIC_LINK_SEND_TIMEOUT_MS,
     `magic link send timed out after ${MAGIC_LINK_SEND_TIMEOUT_MS / 1000} s`,
     {
