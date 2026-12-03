@@ -979,23 +979,30 @@ export async function createDisposableSession(organizerId: string): Promise<stri
  * A fresh organizer of their own, with nothing in their account, signed in
  * through a new session. For a test that changes something account-wide,
  * like connecting an app, which tests sharing the seeded organizer would trip
- * over. Each call replaces the last one's organizer and data, so a single
- * test may use it at a time.
+ * over. Without a key, each call replaces the last one's organizer and data,
+ * so a single test may use it at a time.
+ *
+ * With a `key`, the organizer is that key's alone (an address and workspace
+ * of its own), so tests with different keys can run side by side; a call
+ * replaces only the last one's for the same key. See signInAsOwnOrganizer.
  */
-export async function createSoloOrganizer(): Promise<{
+export async function createSoloOrganizer(key?: string): Promise<{
   organizerId: string;
   email: string;
   sessionToken: string;
 }> {
   const db = getDb();
-  await removeOrganizer(db, SOLO_ORGANIZER_EMAIL, SOLO_WORKSPACE_SLUG);
-  const { organizerId } = await insertOrganizer(db, SOLO_ORGANIZER_EMAIL, SOLO_WORKSPACE_SLUG, {
+  const name = key?.toLowerCase().replace(/[^a-z0-9-]/g, '-');
+  const email = name ? `solo-${name}@example.test` : SOLO_ORGANIZER_EMAIL;
+  const workspaceSlug = name ? `e2e-solo-${name}` : SOLO_WORKSPACE_SLUG;
+  await removeOrganizer(db, email, workspaceSlug);
+  const { organizerId } = await insertOrganizer(db, email, workspaceSlug, {
     organizer: 'Solo Organizer',
     workspace: 'Solo Workspace',
   });
   return {
     organizerId,
-    email: SOLO_ORGANIZER_EMAIL,
+    email,
     sessionToken: await createDisposableSession(organizerId),
   };
 }
