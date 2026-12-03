@@ -13,12 +13,12 @@ import { pageMetadata } from '@/lib/seo';
 import { LegalHeader } from '../legal-header';
 
 /** When this page's text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-10-31';
+const PAGE_UPDATED = '2026-12-03';
 
 export const metadata: Metadata = pageMetadata({
   path: '/terms',
   title: 'Terms of service',
-  description: `The terms for using ${INSTANCE_NAME}: acceptable use, what organizers and participants are responsible for, availability, liability, and the AGPL-3.0 licence.`,
+  description: `The terms for using ${INSTANCE_NAME}: who can use it, acceptable use, what organizers are responsible for, and the limits of our liability.`,
   siteName: INSTANCE_NAME,
 });
 
@@ -30,63 +30,48 @@ export default function TermsPage() {
 
       <section className="space-y-3">
         <p>
-          {INSTANCE_NAME} is a deployment of the OpenSignup project, released under the GNU AGPL-3.0
-          license. The source code is available at{' '}
+          These terms apply when you create an account on {INSTANCE_NAME} or sign up for a slot on
+          it. In them, &ldquo;we&rdquo; and &ldquo;us&rdquo; mean {operator}, who runs this site.
+          The software it runs is open source, under the GNU AGPL-3.0 license:{' '}
           <a href={SOURCE_URL} className="text-brand underline">
             {SOURCE_DISPLAY}
           </a>
-          . By using this site you agree to the terms below. If you do not agree, do not use the
-          service. In these terms, &ldquo;we&rdquo; and &ldquo;us&rdquo; mean {operator}, who runs
-          this instance.
+          .
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Who can use it</h2>
         <p>
-          {INSTANCE_NAME} is not meant for children to use on their own. When a signup is for a
-          child, a parent or guardian should sign up for them. To create an organizer account, you
-          must be old enough to agree to these terms where you live.
-        </p>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">No warranty</h2>
-        <p>
-          The software is provided &ldquo;as is&rdquo;, without warranty of any kind, express or
-          implied, including but not limited to merchantability, fitness for a particular purpose,
-          and non-infringement. To the maximum extent permitted by applicable law, in no event shall{' '}
-          {operator} or any contributor to OpenSignup be liable for any claim, damages, or other
-          liability arising from your use of the service. This mirrors the disclaimer in the
-          AGPL-3.0 license.
-        </p>
-        <p>
-          Nothing in these terms excludes or limits our liability for death or personal injury
-          caused by our negligence, for fraud, or for anything else the law does not let us exclude
-          or limit.
+          You must be 18 or older to create an organizer account. Children under 13 must not sign up
+          for slots themselves: a parent or guardian signs up for them.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Acceptable use</h2>
-        <p>You agree not to use {INSTANCE_NAME} to:</p>
+        <p>Don&apos;t use {INSTANCE_NAME} to:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>Harass, threaten, or harm anyone.</li>
-          <li>Collect signups for illegal activity.</li>
-          <li>Send unsolicited bulk messages or spam.</li>
-          <li>Attempt to access data belonging to other organizers or workspaces.</li>
+          <li>Organize anything illegal.</li>
+          <li>Send spam.</li>
           <li>
-            Interfere with the service&apos;s normal operation, including by automated abuse,
-            rate-limit evasion, or denial-of-service.
+            Ask people for health or medical details, government ID numbers, or bank or card
+            details.
           </li>
+          <li>Post anything that infringes someone else&apos;s rights.</li>
+          <li>Get at data that isn&apos;t yours, or interfere with how the service runs.</li>
         </ul>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">If you run a signup</h2>
-        <p>As an organizer, you are responsible for:</p>
+        <p>
+          What you add stays yours. You let us store, show and send it as needed to run your signup.
+          You are responsible for:
+        </p>
         <ul className="list-disc space-y-1 pl-6">
-          <li>What your signups say and ask for, including the fields and text you add.</li>
+          <li>What your signups say and ask for.</li>
           <li>
             Having a good reason to collect the details people give when they sign up, using them
             only for what your signup is for, and telling people about any other use.
@@ -101,64 +86,41 @@ export default function TermsPage() {
           </li>
         </ul>
         <p>
-          If someone makes a claim against us because of a signup you ran, what you put in it, or
-          your breaking these terms, you agree to cover our reasonable costs of dealing with that
-          claim, as far as the law allows. This does not apply to the extent the claim was caused by
-          something we did.
+          If someone makes a claim against us because of what you put in a signup, or because you
+          broke these terms, you agree to cover our reasonable costs of dealing with that claim, as
+          far as the law allows. This does not apply to the extent the claim was caused by something
+          we did.
         </p>
         <p>
-          We hold participants&apos; details on your behalf to run your signup. We use them only as
-          the{' '}
+          How we handle the details of people who sign up is in the{' '}
           <Link href="/privacy" className="text-brand underline">
             privacy policy
-          </Link>{' '}
-          describes, keep them confidential, tell you if we learn of a breach affecting them, delete
-          them when you ask, and tell you on request which providers handle them.
+          </Link>
+          .
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">If you sign up for a slot</h2>
         <p>
-          Give a name the organizer will recognise, and an email address that is yours or that you
-          have permission to use. Your link to change or cancel works like a password: anyone who
-          has it can change or cancel your place, so don&apos;t share it.
+          Give a name the organizer will recognise and, if you give an email address, one that is
+          yours or that you have permission to use. Your link to change or cancel works like a
+          password: anyone who has it can see, change or cancel your place, so don&apos;t share it.
         </p>
         <p>
-          What you arrange through a signup is between you and its organizer. We are not part of
-          that arrangement, and we are not responsible for whether an event happens, or for what the
-          organizer or other participants do.
-        </p>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">Third-party sign-in</h2>
-        <p>
-          If this instance offers sign-in through a third-party provider (for example, Google) and
-          you choose it, your use of that provider is also governed by that provider&apos;s own
-          terms and privacy policy. {INSTANCE_NAME} is not responsible for third-party services.
+          What you arrange through a signup is between you and its organizer. We provide the tool;
+          we are not part of the arrangement.
         </p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">Connecting apps to your account</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Other services and connected apps</h2>
         <p>
-          You can connect a third-party app or AI assistant to your account. Anything you connect
-          acts as you, in every workspace you belong to, with the permissions you approved, so what
-          it does counts as your own action under these terms. You are responsible for choosing what
-          to connect, for reading that app&apos;s own terms and privacy policy first, and for
-          disconnecting it when you no longer need it.
-        </p>
-        <p>
-          Letting an app see participant names and email addresses is a separate permission and a
-          separate decision. Those participants gave their details to you as the organizer; sharing
-          them with an assistant is your call, and the same care you would apply to sharing a
-          participant list any other way applies here.
-        </p>
-        <p>
-          We may refuse, block, or revoke a client that abuses the service, misrepresents who it is,
-          or is used to break the acceptable use rules above. You can revoke any connection yourself
-          at any time from Connected apps in your settings.
+          If you sign in with another company&apos;s account, or connect an app or AI assistant,
+          that company&apos;s own terms also apply. An app you connect acts as you, with the
+          permissions you approve, and what it does counts as your own action. Sharing
+          participants&apos; details with it is your decision. We may block an app that abuses the
+          service.
         </p>
       </section>
 
@@ -166,34 +128,44 @@ export default function TermsPage() {
         <h2 className="text-xl font-semibold tracking-tight">Availability and emails</h2>
         <p>
           We try to keep {INSTANCE_NAME} running, but we do not promise it will always be available
-          or free of errors, and we may change it or stop running it. If we plan to stop, we will
-          try to tell organizers first so they can download their signups.
+          or free of errors. We may change it or stop running it. If we plan to stop, we will try to
+          tell organizers first so they can download their signups.
         </p>
         <p>
-          Emails, including confirmations, reminders and moved-slot emails, are sent on a
-          best-effort basis. They can be late, land in spam, or not arrive at all. Don&apos;t rely
-          on them alone for anything that matters: for important arrangements, organizers should
-          confirm directly with the people involved. Keep your own copy of anything you can&apos;t
-          afford to lose; organizers can download a signup&apos;s list with{' '}
-          <strong>Download CSV</strong> on its Responses page.
+          Emails can be late, land in spam, or not arrive. Don&apos;t rely on them alone: confirm
+          important arrangements directly, and keep your own copy of anything you can&apos;t afford
+          to lose.
+        </p>
+        <p>
+          We may remove a signup, or end anyone&apos;s access, at any time, for example for breaking
+          these terms. Where we can, we will tell you why.
         </p>
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold tracking-tight">Operator&apos;s rights</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Our liability is limited</h2>
         <p>
-          We may remove signups, close workspaces, or refuse access where content or behaviour
-          violates the acceptable use rules above or applicable law. Where reasonably possible, we
-          will notify the affected organizer first.
+          <strong>
+            The service is provided &ldquo;as is&rdquo; and &ldquo;as available&rdquo;, without
+            warranties of any kind, express or implied, including merchantability, fitness for a
+            particular purpose and non-infringement. As far as the law allows, we are not liable for
+            indirect or consequential loss, for lost data, or for an event that was missed or went
+            wrong, and our total liability to you for anything to do with the service is limited to
+            US$100.
+          </strong>
+        </p>
+        <p>
+          None of this limits liability that the law does not allow us to limit, such as for fraud,
+          or, under UK and EU consumer law, for death or personal injury caused by negligence. Where
+          the law that protects you does not allow a limit, that limit does not apply to you.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Changes to these terms</h2>
         <p>
-          These terms may be updated as the service evolves. The &ldquo;last updated&rdquo; date at
-          the top of this page will reflect any change. Continued use of the service after an update
-          constitutes acceptance of the revised terms.
+          We may change these terms. If a change matters, we will tell organizers by email before it
+          takes effect.
         </p>
       </section>
 
@@ -202,14 +174,15 @@ export default function TermsPage() {
         <p>
           These terms are governed by the laws of {GOVERNING_LAW}, without regard to conflict-of-law
           principles. Nothing in these terms limits any non-waivable rights you have under the law
-          of the place where you live.
+          of the place where you live. If part of these terms can&apos;t be enforced, the rest still
+          applies. We may pass these terms on to whoever takes over running this site.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Contact</h2>
         <p>
-          Questions about these terms:{' '}
+          Questions about these terms, or to report a signup you think breaks them or the law:{' '}
           <a href={SUPPORT_MAILTO} className="text-brand underline">
             {SUPPORT_EMAIL}
           </a>
