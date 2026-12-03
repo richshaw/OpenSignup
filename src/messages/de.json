@@ -376,6 +376,15 @@
         "off": "Erinnerungen sind ausgeschaltet. Um sie einzuschalten, öffne im Tab „Inhalt“ die „Felder“ und wähle „{label}“.",
         "none": "Keine Erinnerungen: Deine Aufgaben haben kein Datumsfeld."
       },
+      "copy": {
+        "title": "Noch einmal verwenden",
+        "body": "Erstelle einen neuen Entwurf mit der Beschreibung, den Feldern, Aufgaben und Einstellungen dieser Liste, um sie noch einmal zu verwenden. Im neuen Entwurf ist noch niemand eingetragen, und diese Liste bleibt, wie sie ist.",
+        "titleLabel": "Titel",
+        "firstDate": "Erstes Datum",
+        "firstDateHelp": "Lass das Feld leer, um die Datumsangaben zu behalten. Wähl einen Tag, dann wird das früheste Datum deiner Aufgaben auf diesen Tag verschoben. Alle anderen Datumsangaben verschieben sich um gleich viele Tage.",
+        "submit": "Kopie erstellen",
+        "submitting": "Wird kopiert…"
+      },
       "save": "Speichern",
       "saving": "Wird gespeichert…",
       "delete": {

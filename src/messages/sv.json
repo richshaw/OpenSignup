@@ -315,6 +315,15 @@
         "off": "Påminnelserna är avstängda. Om du vill slå på dem öppnar du Fält på fliken Bygg och väljer {label}.",
         "none": "Inga påminnelser: passen har inget datumfält."
       },
+      "copy": {
+        "title": "Använd den igen",
+        "body": "Skapa ett nytt utkast med den här anmälningslistans beskrivning, fält, pass och inställningar, så att du kan använda den igen. Ingen är anmäld till utkastet från början, och den här anmälningslistan ändras inte.",
+        "titleLabel": "Titel",
+        "firstDate": "Första datum",
+        "firstDateHelp": "Lämna tomt för att behålla datumen. Välj en dag, så flyttas det tidigaste datumet i dina pass till den. Alla andra datum flyttas lika många dagar.",
+        "submit": "Gör en kopia",
+        "submitting": "Kopierar…"
+      },
       "save": "Spara",
       "saving": "Sparar…",
       "delete": {
