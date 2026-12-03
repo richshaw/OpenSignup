@@ -9,7 +9,7 @@ import { rateLimits } from '@/db/schema/rate-limits';
 import { signups } from '@/db/schema/signups';
 import { slots as slotsTable } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
 import { getTestTranslator } from '@/i18n/testing/translator';
@@ -981,6 +981,21 @@ describe('copySignupAction (db)', () => {
     expect(url).toBe(`/app/signups/${made!.id}/build`);
     const kept = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values.date);
     expect(kept).toEqual(['2026-04-04', '2026-04-11']);
+  });
+
+  // The signup stores no language and reads in English (the test
+  // environment sets no DEFAULT_LOCALE); its organizer's account has since
+  // chosen another. The copy reads as the original does.
+  it('makes the copy in the language the original reads in, not the organizer’s', async () => {
+    ship('participant', ['en', OTHER_LOCALE]);
+    session.locale = OTHER_LOCALE;
+    await copy(copyForm('Snack duty — In English'));
+    const [made] = await titled('Snack duty — In English');
+    const [row] = await db
+      .select({ settings: signups.settings })
+      .from(signups)
+      .where(eq(signups.id, made!.id));
+    expect(row?.settings.locale).toBe('en');
   });
 
   it('comes back to the card with a viewer’s refusal as its code, and copies nothing', async () => {

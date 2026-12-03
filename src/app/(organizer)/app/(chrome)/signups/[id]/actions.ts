@@ -207,17 +207,11 @@ export async function copySignupAction(signupId: string, formData: FormData) {
   const title = formData.get('title');
   const firstDate = formData.get('firstDate');
   const result = await refusalAsResult(() =>
-    copySignup(
-      getDb(),
-      toActor(session),
-      signupId,
-      {
-        ...(typeof title === 'string' ? { title } : {}),
-        // A date box left blank sends an empty string: keep the dates.
-        ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
-      },
-      { organizer: session },
-    ),
+    copySignup(getDb(), toActor(session), signupId, {
+      ...(typeof title === 'string' ? { title } : {}),
+      // A date box left blank sends an empty string: keep the dates.
+      ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
+    }),
   );
   if (!result.ok) redirect(copyRefusalPath(signupTabPath(signupId, 'settings'), result.error));
   redirect(signupTabPath(result.value.id, 'build'));

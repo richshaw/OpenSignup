@@ -467,7 +467,7 @@ describe('copySignup (db)', () => {
       expect(
         (await updateSignup(fx.db, fx.actor, source.id, { settings: { locale: OTHER_LOCALE } })).ok,
       ).toBe(true);
-      const r = await copySignup(fx.db, fx.actor, source.id, {}, { organizer: { locale: 'en' } });
+      const r = await copySignup(fx.db, fx.actor, source.id, {});
       if (!r.ok) throw new Error(r.error.message);
       expect(r.value.settings.locale).toBe(OTHER_LOCALE);
       expect(await createdPayload(fx.db, r.value.id)).toMatchObject({
@@ -476,7 +476,27 @@ describe('copySignup (db)', () => {
       });
     });
 
-    it('drops one that is no longer shipped, and starts in the organizer’s', async () => {
+    // An original made before a second language shipped stores none, and
+    // reads in the instance's language, else English: so does its copy.
+    it('is the one the original reads in when it stores none', async () => {
+      ship('participant', ['en', OTHER_LOCALE]);
+      const source = await lastSeason();
+      expect(source.settings).not.toHaveProperty('locale');
+      const english = await copySignup(fx.db, fx.actor, source.id, { title: 'Copy in English' });
+      if (!english.ok) throw new Error(english.error.message);
+      expect(english.value.settings.locale).toBe('en');
+      expect(await createdPayload(fx.db, english.value.id)).toMatchObject({
+        locale: 'en',
+        localeSource: 'copy',
+      });
+
+      instance.defaultLocale = OTHER_LOCALE;
+      const r = await copySignup(fx.db, fx.actor, source.id, { title: 'Copy in the instance’s' });
+      if (!r.ok) throw new Error(r.error.message);
+      expect(r.value.settings.locale).toBe(OTHER_LOCALE);
+    });
+
+    it('is the one the original reads in now when its own is no longer shipped', async () => {
       ship('participant', ['en', OTHER_LOCALE]);
       const source = await lastSeason();
       expect(
@@ -484,21 +504,27 @@ describe('copySignup (db)', () => {
       ).toBe(true);
       shipOnlyEnglish();
       ship('participant', ['en', 'xx']);
-      const r = await copySignup(fx.db, fx.actor, source.id, {}, { organizer: { locale: 'xx' } });
+      const r = await copySignup(fx.db, fx.actor, source.id, {});
       if (!r.ok) throw new Error(r.error.message);
-      expect(r.value.settings.locale).toBe('xx');
-      expect(await createdPayload(fx.db, r.value.id)).toMatchObject({
+      expect(r.value.settings.locale).toBe('en');
+
+      instance.defaultLocale = 'xx';
+      const instances = await copySignup(fx.db, fx.actor, source.id, { title: 'Copy in xx' });
+      if (!instances.ok) throw new Error(instances.error.message);
+      expect(instances.value.settings.locale).toBe('xx');
+      expect(await createdPayload(fx.db, instances.value.id)).toMatchObject({
         locale: 'xx',
-        localeSource: 'setting',
+        localeSource: 'copy',
       });
     });
 
     it('stores none while only English has shipped, as a new signup does', async () => {
       shipOnlyEnglish();
       const source = await lastSeason();
-      const r = await copySignup(fx.db, fx.actor, source.id, {}, { organizer: { locale: 'en' } });
+      const r = await copySignup(fx.db, fx.actor, source.id, {});
       if (!r.ok) throw new Error(r.error.message);
       expect(r.value.settings).not.toHaveProperty('locale');
+      expect(await createdPayload(fx.db, r.value.id)).not.toHaveProperty('localeSource');
     });
   });
 

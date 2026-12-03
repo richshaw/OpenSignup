@@ -1,6 +1,6 @@
 import type { Db } from '@/db/client';
 import type { Signup as SignupRow } from '@/db/schema/signups';
-import { isShipped } from '@/i18n/config';
+import { copiedSignupLocale } from '@/i18n/locale';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { log } from '@/lib/log';
 import { parseInputSafe } from '@/lib/parse';
@@ -39,8 +39,9 @@ import { listSlotsForSignup } from './slots';
  * charge, so a copy is no way round it. Charged here rather than by each
  * caller, since every caller would have to remember it.
  *
- * Its language is the original's if that has still shipped to participants,
- * else the one a new signup of `opts.organizer` would get. A stored value its
+ * Its language is the one the original reads in (`copiedSignupLocale`), so
+ * the copy's pages and emails are in the same language as the original's,
+ * whatever the language of the account of whoever makes it. A stored value its
  * field would now refuse (a date before the earliest year a date can have, say)
  * is left blank in the copy rather than refusing the whole copy, and logged.
  *
@@ -53,7 +54,6 @@ export async function copySignup(
   actor: Actor,
   signupId: string,
   rawInput: unknown,
-  opts: { organizer?: { locale: string | null } } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   const source = await readLiveSignup(db, signupId);
   if (!source) return err(serviceError('not_found', 'signup not found'));
@@ -108,11 +108,7 @@ export async function copySignup(
       tags: source.tags,
       settings: copiedSettings(source.settings, fields),
     },
-    {
-      template,
-      copy: { from: source.id, shiftedDays: shifted.days },
-      ...(opts.organizer ? { organizer: opts.organizer } : {}),
-    },
+    { template, copy: { from: source.id, shiftedDays: shifted.days } },
   );
 }
 
@@ -153,11 +149,12 @@ function copyOfField(field: SlotFieldDefinition): SlotFieldDefinition {
 }
 
 /**
- * The original's settings as the copy gets them. A language that has left the
- * list is dropped, since `createSignup` refuses one; without it the copy
- * starts in its organizer's language, as a new signup does. Grouping and the
- * reminders' date field are kept while they name one of the copy's fields,
- * as the services keep them doing.
+ * The original's settings as the copy gets them. Its language is the one the
+ * original reads in (`copiedSignupLocale`): the language stored on it while
+ * that has shipped to participants, else the instance's, else English, and
+ * none while there is no choice of language, as for a new signup. Grouping
+ * and the reminders' date field are kept while they name one of the copy's
+ * fields, as the services keep them doing.
  */
 function copiedSettings(
   stored: StoredSignupSettings,
@@ -166,12 +163,13 @@ function copiedSettings(
   const { locale, groupByFieldRefs, reminderFromFieldRef, ...rest } = stored;
   const refs = new Set(fields.map((f) => f.ref));
   const dateRefs = new Set(fields.filter((f) => f.fieldType === 'date').map((f) => f.ref));
+  const copiedLocale = copiedSignupLocale(locale);
   return {
     ...rest,
     ...(groupByFieldRefs ? { groupByFieldRefs: groupByFieldRefs.filter((r) => refs.has(r)) } : {}),
     ...(reminderFromFieldRef !== undefined && dateRefs.has(reminderFromFieldRef)
       ? { reminderFromFieldRef }
       : {}),
-    ...(isShipped('participant', locale) ? { locale } : {}),
+    ...(copiedLocale === null ? {} : { locale: copiedLocale }),
   };
 }
