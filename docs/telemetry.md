@@ -166,12 +166,14 @@ without one has not always had a send fail.
 
 ### Reminder pipeline
 
-| event                | actor       | payload                                                     | fired from                                                                                                     |
-| -------------------- | ----------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `reminder.sent`      | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/reminders.ts`                                                                                            |
-| `slot.change_sent`   | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/slot-changes.ts`                                                                                         |
-| `reminder.opted_out` | participant | `{ participantId }`                                         | `services/reminder-optout.ts`, from a reminder's unsubscribe link or the mail provider's one-click unsubscribe |
-| `reminder.opted_in`  | participant | `{ participantId }`                                         | `services/reminder-optout.ts`, from the unsubscribe page, turning reminders back on                            |
+| event                 | actor       | payload                                                     | fired from                                                                                                     |
+| --------------------- | ----------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `reminder.sent`       | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/reminders.ts`                                                                                            |
+| `slot.change_sent`    | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/slot-changes.ts`                                                                                         |
+| `reminder.refused`    | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/reminders.ts`                                                                                            |
+| `slot.change_refused` | system      | `{ commitmentId, participantId, channel: 'email', slotAt }` | `jobs/slot-changes.ts`                                                                                         |
+| `reminder.opted_out`  | participant | `{ participantId }`                                         | `services/reminder-optout.ts`, from a reminder's unsubscribe link or the mail provider's one-click unsubscribe |
+| `reminder.opted_in`   | participant | `{ participantId }`                                         | `services/reminder-optout.ts`, from the unsubscribe page, turning reminders back on                            |
 
 `slotAt` is the slot's time the reminder was for (ISO). A row stops another
 reminder only for that time, so a slot the organizer moves after its reminder
@@ -184,6 +186,16 @@ once the slot has gone 10 minutes without another `slot.rescheduled`. Its
 newest of their confirmation, reminders and change emails; a confirmation
 names no time, so its time is the `from` of the first `slot.rescheduled` after
 it. Reminders off or an opt-out stops change emails too.
+
+`reminder.refused` and `slot.change_refused` record an email the mail server
+refused for good for this address: an SMTP 5xx to RCPT TO whose enhanced
+status code says the address is bad (5.1.1, 5.1.2, 5.1.3, 5.1.6 or 5.1.10).
+A policy refusal (5.7.x), a refused sender and every Resend error are retried,
+since they would refuse every email alike.
+Each stops further tries of its email for its `slotAt`, as a sent row does,
+and the job isn't retried. Neither counts as telling the participant the time,
+so a reminder after a refused change email still says the time changed. Other
+failures write no row and are retried.
 
 The opt-out rows are written only when the setting changes, so a repeated
 unsubscribe adds nothing.
@@ -340,7 +352,8 @@ WHERE workspace_id = $1
 ```
 
 Besides sends, the activity log records only opt-outs and opt-ins
-(`reminder.opted_out`, `reminder.opted_in`): no schedule and no failures.
+(`reminder.opted_out`, `reminder.opted_in`) and permanent refusals
+(`reminder.refused`, `slot.change_refused`): no schedule and no other failures.
 Nothing schedules a reminder in advance (the dispatch scan finds the due ones
 every 10 minutes), and a failed send is retried by pg-boss rather than
 recorded here. To find failures, look for `reminder send failed` in the
@@ -469,6 +482,8 @@ The public page's `signup.viewed` is system-actor and does not advance
   webhook handler. Not implemented. What is recorded is that the mail
   transport accepted a message: `auth.magic_link_sent`,
   `commitment.confirmation_sent` and `reminder.sent`. A send that fails
-  writes no row and shows up only in the server or worker log.
+  writes no row and shows up only in the server or worker log, except a
+  reminder or moved-slot email the mail server refuses for good at the
+  time of sending (`reminder.refused`, `slot.change_refused`).
 - HTTP errors and Web Vitals — these belong in the pino logs, not the
   activity log. No error tracker is wired up.
