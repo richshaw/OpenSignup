@@ -85,6 +85,29 @@ test.describe('root layouts', () => {
     await expectIconsAndManifest(page);
   });
 
+  // A signup's printed sheet (src/app/s/[slug]/print) is a page below the
+  // layout, so it takes the layout's title template, the site name the
+  // browser prints at the top. On paper the layout's footer and the sheet's
+  // Print button go, and the sheet's own line dates its counts.
+  test('a printed sheet takes the title template, isn’t indexed, and prints without the footer', async ({
+    page,
+  }) => {
+    await page.goto(`/s/${seed.publicSlug}/print`);
+    await expect(page.getByRole('heading', { level: 1, name: seed.publicTitle })).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(`^${escapeRegExp(seed.publicTitle)} · .+`));
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    const print = page.getByRole('button', { name: 'Print' });
+    await expect(print).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(print).toBeHidden();
+    await expect(page.getByRole('contentinfo')).toBeHidden();
+    await expect(page.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+  });
+
   // The participant layout takes the signup's language (src/app/s/[slug]/
   // layout.tsx): for these, which store none, English, as before. An unknown
   // slug has no signup, so it gets the instance's language, English here.
@@ -96,7 +119,13 @@ test.describe('root layouts', () => {
       status: 200,
     },
     { name: 'an unsubscribe page', path: `/s/${seed.publicSlug}/unsubscribe`, status: 200 },
+    { name: 'a printed sheet', path: `/s/${seed.publicSlug}/print`, status: 200 },
     { name: 'an unknown slug', path: '/s/this-slug-does-not-exist', status: 404 },
+    {
+      name: 'an unknown slug’s printed sheet',
+      path: '/s/this-slug-does-not-exist/print',
+      status: 404,
+    },
   ]) {
     test(`${name} is marked English, tells link previews so, and has the English footer`, async ({
       page,
