@@ -477,7 +477,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     await signUp(page.request, slotId, 'Sam Example', { headers: NOTES_SIGN_UP_HEADERS });
     const columnHeader = page.getByRole('columnheader', { name: 'Notes', exact: true });
