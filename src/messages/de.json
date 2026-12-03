@@ -240,7 +240,7 @@
     "print": {
       "print": "Drucken",
       "scan": "Scannen, um dich einzutragen oder zu sehen, was noch frei ist",
-      "asOf": "Freie Plätze, Stand {date, date, ::yyyyMMMMd}. Erstellt mit {instance}."
+      "asOf": "Freie Plätze, Stand: <day>{date}</day>. Erstellt mit {instance}."
     }
   },
   "email": {

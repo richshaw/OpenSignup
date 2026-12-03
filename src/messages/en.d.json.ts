@@ -243,7 +243,7 @@ declare const messages: {
     "print": {
       "print": "Print",
       "scan": "Scan to sign up, or to see what's still open",
-      "asOf": "Spots left on {date, date, ::yyyyMMMMd}. Made with {instance}."
+      "asOf": "Spots left on <day>{date}</day>. Made with {instance}."
     }
   },
   "email": {

@@ -4,12 +4,15 @@ import { QrSvg } from '@/components/share/QrSvg';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { qrSide, qrSvgPath } from '@/lib/qr';
+import { TIME_ZONE } from '@/i18n/time-zone';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import type { SignupViewField, SignupViewSignup, SignupViewSlot } from '../signup-view-types';
 import { buildMetaSegments, pickPrimaryField } from '../slot-format';
 import { groupSlots, slotTitle } from '../slot-groups';
 import { urlBreakSegments } from '../url-breaks';
+import { LocalDay } from './local-day';
 import { PrintButton } from './print-button';
+import { printedDay } from './printed-day';
 import { printedSpots } from './spots';
 
 /**
@@ -36,10 +39,11 @@ function shownLink(url: string): string {
  * in the groups and order its page shows them, each with its spots left (never
  * who took them), and a QR code that opens the signup's page, with its link
  * printed under it. The line at the end dates the counts, since paper doesn't
- * change when someone signs up.
+ * change when someone signs up, on the day it is in the browser that prints
+ * it (`LocalDay`).
  *
  * The code is drawn here, on the server, so the sheet runs no code in the
- * browser but its Print button. On screen the sheet is a page on a grey
+ * browser but its Print button and that day. On screen the sheet is a page on a grey
  * ground with Print above it; on paper it's black on white, with nothing
  * around it, and slots aren't split across pages (`KEEP_TOGETHER`).
  */
@@ -163,7 +167,15 @@ export function PrintableSheet({
         </div>
 
         <footer className="text-xs text-ink-muted print:text-black">
-          {t('asOf', { date: now, instance: INSTANCE_NAME })}
+          {t.rich('asOf', {
+            date: printedDay(now, locale, TIME_ZONE),
+            instance: INSTANCE_NAME,
+            day: (chunks) => (
+              <LocalDay at={now.toISOString()} locale={locale}>
+                {chunks}
+              </LocalDay>
+            ),
+          })}
         </footer>
       </article>
     </main>

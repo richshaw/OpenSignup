@@ -176,9 +176,10 @@ describe('the printed sheet of an open signup', () => {
   it('dates its counts, and names the site that made it', async () => {
     storeSignup({});
     await renderPage();
-    expect(
-      screen.getByText(`Spots left on May 14, 2026. Made with ${INSTANCE_NAME}.`),
-    ).toBeInTheDocument();
+    const line = document.querySelector('article > footer');
+    expect(line?.textContent).toBe(`Spots left on May 14, 2026. Made with ${INSTANCE_NAME}.`);
+    // The instant the counts were read, which the browser dates in its own zone.
+    expect(line?.querySelector('time')).toHaveAttribute('datetime', '2026-05-14T09:30:00.000Z');
   });
 
   it(`is in a ${OTHER_LANGUAGE} signup’s language, and marked so`, async () => {

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_FOUND_PAGE } from '@/app/not-found-message';
+import { printedDay } from '@/app/s/[slug]/print/printed-day';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { loadSeed } from './helpers/fixtures';
 import { createDisposableSession } from './helpers/seed';
@@ -106,6 +107,26 @@ test.describe('root layouts', () => {
     await expect(print).toBeHidden();
     await expect(page.getByRole('contentinfo')).toBeHidden();
     await expect(page.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+  });
+
+  // The server knows no zone but UTC, so the browser dates the counts again,
+  // on its own day. Kiritimati (UTC+14) is a day ahead of UTC from 10:00 UTC,
+  // and Pago Pago (UTC-11) a day behind until 11:00 UTC, so the sheet's day
+  // here isn't the server's.
+  test.describe('in a time zone on another day than UTC', () => {
+    const timezoneId = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    test.use({ timezoneId });
+
+    test('a printed sheet dates its counts on the day where it’s printed', async ({ page }) => {
+      const dayThere = () => printedDay(new Date(), 'en', timezoneId);
+      const before = dayThere();
+      await page.goto(`/s/${seed.publicSlug}/print`);
+      // Read before and after, in case the day turns there while the page loads.
+      const days = [before, dayThere()].map(escapeRegExp).join('|');
+      await expect(page.getByRole('main').locator('footer time')).toHaveText(
+        new RegExp(`^(${days})$`),
+      );
+    });
   });
 
   // The participant layout takes the signup's language (src/app/s/[slug]/

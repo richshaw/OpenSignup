@@ -4,6 +4,7 @@ import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import type { Namespace } from '@/i18n/translator';
 import { formatSlotDate } from '@/lib/slot-label';
 import { participantErrorCopy } from '@/app/s/[slug]/participant-error';
+import { printedDay } from '@/app/s/[slug]/print/printed-day';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { loadSeed } from './helpers/fixtures';
 import { escaped, gotoIn, matching, messagesIn, remember, signUpButton } from './helpers/languages';
@@ -86,7 +87,10 @@ for (const locale of TEST_LOCALES) {
     // The sheet an organizer prints and puts up (/s/[slug]/print): the same
     // slots under the same headings, each with its count from the catalog,
     // a code to scan, and a line dating the counts, with the site's name.
+    // The browser dates them in its own zone, which is this machine's; read
+    // before and after, in case the day turns while the page loads.
     test(`gives its printed sheet its text in ${language}`, async ({ page }) => {
+      const dayBefore = printedDay(new Date(), locale);
       await goto(page, `/s/${slug}/print`);
       const main = page.locator('main');
       const print = say('participant.print');
@@ -111,9 +115,10 @@ for (const locale of TEST_LOCALES) {
       // The build's NEXT_PUBLIC_INSTANCE_NAME, which the root layout puts in this tag.
       const instance = await page.locator('meta[name="application-name"]').getAttribute('content');
       expect(instance, 'no application-name meta tag').toBeTruthy();
-      await expect(
-        main.getByText(print('asOf', { date: new Date(), instance: instance ?? '' })),
-      ).toBeVisible();
+      const dayAfter = printedDay(new Date(), locale);
+      const asOf = (date: string) =>
+        main.getByText(print.markup('asOf', { date, instance: instance ?? '', day: plain }));
+      await expect(asOf(dayBefore).or(asOf(dayAfter))).toBeVisible();
       await expectNoEnglish(main);
       await shot(page, 'print-sheet');
     });

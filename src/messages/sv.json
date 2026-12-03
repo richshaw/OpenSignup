@@ -240,7 +240,7 @@
     "print": {
       "print": "Skriv ut",
       "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
-      "asOf": "Platser kvar den {date, date, ::yyyyMMMMd}. Skapad med {instance}."
+      "asOf": "Platser kvar den <day>{date}</day>. Skapat med {instance}."
     }
   },
   "email": {
