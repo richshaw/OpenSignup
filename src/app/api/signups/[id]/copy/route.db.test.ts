@@ -118,17 +118,20 @@ describe('POST /api/signups/[id]/copy (db)', () => {
     await db.delete(organizers).where(inArray(organizers.id, [ownerId, viewerId]));
   });
 
-  async function copy(id: string, body: unknown) {
+  /** POSTs `raw` as it is: no body at all when it is undefined. */
+  async function send(id: string, raw: string | undefined) {
     const res = await POST(
       new NextRequest(`http://localhost/api/signups/${id}/copy`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        ...(raw === undefined ? {} : { body: raw }),
       }),
       { params: Promise.resolve({ id }) },
     );
     return { res, json: (await res.json()) as Envelope };
   }
+
+  const copy = (id: string, body: unknown) => send(id, JSON.stringify(body));
 
   async function charged(subject: string): Promise<number> {
     const [row] = await db
@@ -176,14 +179,31 @@ describe('POST /api/signups/[id]/copy (db)', () => {
     expect(await charged(ownerId)).toBe(1);
   });
 
-  it('copies under the original’s title with the dates as they are when the body asks for nothing', async () => {
-    const { res, json } = await copy(sourceId, {});
-    expect(res.status).toBe(200);
-    expect(json.data?.title).toBe('Snack duty — Spring season');
-    expect((await listSlotsForSignup(db, json.data!.id)).map((s) => s.values.date)).toEqual([
-      '2030-04-06',
-      '2030-04-13',
-    ]);
+  it.each([
+    ['asks for nothing', '{}'],
+    ['is missing', undefined],
+  ])(
+    'copies under the original’s title with the dates as they are when the body %s',
+    async (_name, raw) => {
+      const { res, json } = await send(sourceId, raw);
+      expect(res.status).toBe(200);
+      expect(json.data?.title).toBe('Snack duty — Spring season');
+      expect((await listSlotsForSignup(db, json.data!.id)).map((s) => s.values.date)).toEqual([
+        '2030-04-06',
+        '2030-04-13',
+      ]);
+    },
+  );
+
+  it('refuses a body that isn’t JSON with 400 rather than making a plain copy, and charges nothing', async () => {
+    const before = await titled('Snack duty — Spring season');
+    // A typo (an unquoted key) that would otherwise read as {}: a plain copy.
+    const { res, json } = await send(sourceId, '{"title":"Autumn", firstDate: "2030-09-07"}');
+    expect(res.status).toBe(400);
+    expect(json.error).toMatchObject({ code: 'invalid_input' });
+    expect(await titled('Snack duty — Spring season')).toEqual(before);
+    expect(await titled('Autumn')).toEqual([]);
+    expect(await charged(ownerId)).toBe(0);
   });
 
   it.each([
