@@ -178,6 +178,8 @@ describe('read tools', () => {
           groupByFieldRefs: [],
           sendReminders: true,
           maxSpotsPerParticipant: 2,
+          // The limit's old name, still on rows saved before the rename.
+          maxCommitmentsPerParticipant: 2,
           requireEmail: false,
           allowNotes: false,
           showWhoSignedUp: false,

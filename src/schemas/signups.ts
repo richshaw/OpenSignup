@@ -92,7 +92,7 @@ export function sendsReminders(settings: unknown): boolean {
  * The most spots one participant may hold on a signup, summed over every
  * sign-up of theirs that holds a place, or null when it sets no limit. Settings
  * that fail to parse also mean null, so a bad row never refuses anyone. A
- * value saved under the setting's old name, `maxSpotsPerParticipant`,
+ * value saved under the setting's old name, `maxCommitmentsPerParticipant`,
  * limits nothing: it was never enforced, and an organizer who set it weeks
  * ago shouldn't find people refused by it now.
  */

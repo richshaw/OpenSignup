@@ -84,7 +84,16 @@ export const UNREAD_SETTINGS = {
 } as const satisfies Partial<Record<keyof SignupSettings, true>>;
 
 /**
- * The settings a tool shows: everything but UNREAD_SETTINGS, as stored. So
+ * Keys the settings no longer have but rows saved before still carry, hidden
+ * like UNREAD_SETTINGS. maxCommitmentsPerParticipant was the per-person limit's
+ * old name: it limits nothing (`spotsPerParticipantLimit` reads only the new
+ * one), so showing it would tell an assistant about a limit nobody meets.
+ */
+const RETIRED_SETTINGS: ReadonlySet<string> = new Set(['maxCommitmentsPerParticipant']);
+
+/**
+ * The settings a tool shows: everything but UNREAD_SETTINGS and
+ * RETIRED_SETTINGS, as stored. So
  * `locale` is the stored value, or absent when none is stored, even one that
  * has since left the list, which participants get as the instance's language
  * instead (`localeOfSignup`).
@@ -92,7 +101,9 @@ export const UNREAD_SETTINGS = {
 function settingsOut(settings: SignupRow['settings']) {
   if (!settings || typeof settings !== 'object') return settings;
   return Object.fromEntries(
-    Object.entries(settings).filter(([key]) => !Object.hasOwn(UNREAD_SETTINGS, key)),
+    Object.entries(settings).filter(
+      ([key]) => !Object.hasOwn(UNREAD_SETTINGS, key) && !RETIRED_SETTINGS.has(key),
+    ),
   );
 }
 
