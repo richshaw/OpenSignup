@@ -276,7 +276,8 @@ for (const locale of TEST_LOCALES) {
             }
           }
 
-          // The three dots' sheet: Preview, and Close signup or Reopen signup.
+          // The three dots' sheet: Preview, and Close signup or Reopen signup,
+          // with Run it again on the closed signup.
           await onScreen(page.getByRole('button', { name: signup('moreActions') })).click();
           const sheet = page.getByRole('dialog');
           await expect(sheet).toBeVisible();
@@ -295,19 +296,53 @@ for (const locale of TEST_LOCALES) {
         }
 
         // A computer's header, at its narrowest: Preview, then Publish and
-        // share, Share or Reopen signup.
+        // share, Share or Reopen signup, and on the closed signup Run it
+        // again before them.
         await page.setViewportSize(SMALL_COMPUTER);
         await page.goto(`/app/signups/${id}/build`);
         const header = onScreen(page.locator('main header'));
         const action = new RegExp(
           `^(${[signup('publish.label'), share('button'), signup('reopen.action')].map(escaped).join('|')})$`,
         );
+        const runAgain = header.getByRole('link', { name: signup('runAgain'), exact: true });
+        await expect(runAgain).toHaveCount(id === closed.remembered.signupId ? 1 : 0);
         for (const button of [
           header.getByRole('link', { name: signup('preview'), exact: true }),
           header.getByRole('button', { name: action }),
+          ...(await runAgain.all()),
         ]) {
           await expectOneLine(button, `at ${SMALL_COMPUTER.width}px`);
         }
+      }
+    });
+
+    // Run it again goes under a finished signup's row on Your signups, on a
+    // line of its own: it fits there whole, and nothing scrolls sideways.
+    test(`fits Run it again on Your signups in ${language}, down to 320px`, async ({ page }) => {
+      const signup = say('organizer.signup');
+      const closedId = organizer.signups.closed.remembered.signupId;
+      for (const viewport of [NARROW, PHONE]) {
+        const where = `at ${viewport.width}px`;
+        await page.setViewportSize(viewport);
+        await page.goto('/app');
+        const row = page
+          .getByRole('listitem')
+          .filter({ has: page.locator(`a[href="/app/signups/${closedId}/build"]`) });
+        const runAgain = row.getByRole('link', { name: signup('runAgain'), exact: true });
+        await expect(runAgain, unshippedHint).toBeVisible();
+        await expectOneLine(runAgain, where);
+        const [rowBox, linkBox] = await Promise.all([row.boundingBox(), runAgain.boundingBox()]);
+        if (!rowBox || !linkBox) throw new Error(`the row and Run it again ${where}`);
+        expect(
+          linkBox.x + linkBox.width,
+          `Run it again inside its row ${where}`,
+        ).toBeLessThanOrEqual(rowBox.x + rowBox.width);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+          ),
+          `no sideways scroll ${where}`,
+        ).toBe(true);
       }
     });
   });

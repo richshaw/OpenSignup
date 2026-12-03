@@ -325,6 +325,12 @@ test.describe('accessibility', () => {
       await expect(page.getByRole('heading', { level: 1 }), unshippedHint).toHaveText(
         messagesIn(locale, 'organizer.dashboard')('title'),
       );
+      // The closed and archived signups' rows have Run it again under them.
+      await expect(
+        page
+          .getByRole('link', { name: messagesIn(locale, 'organizer.signup')('runAgain') })
+          .first(),
+      ).toBeVisible();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

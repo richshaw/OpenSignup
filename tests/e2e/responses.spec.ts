@@ -456,7 +456,7 @@ test.describe('Responses tab', () => {
     expect(await fits()).toBe(true);
   });
 
-  test('on a phone, a closed signup’s ⋯ holds Reopen signup, and an archived one has none', async ({
+  test('on a phone, a closed signup’s ⋯ holds Reopen signup, and an archived one’s only its links', async ({
     page,
     context,
   }) => {
@@ -472,12 +472,19 @@ test.describe('Responses tab', () => {
     await more.click();
     const sheet = page.getByRole('dialog');
     await expect(sheet.getByRole('link', { name: 'Preview' })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Run it again' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Reopen signup' })).toBeVisible();
     await expect(sheet.getByRole('button', { name: 'Close signup' })).toHaveCount(0);
 
+    // Archived, nothing can change its status, but Preview and Run it again
+    // still go somewhere.
     expect((await page.request.post(`/api/signups/${signupId}/archive`)).ok()).toBe(true);
     await page.reload();
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(more).toHaveCount(0);
+    await more.click();
+    await expect(sheet.getByRole('link', { name: 'Preview' })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Run it again' })).toBeVisible();
+    await expect(sheet.getByRole('button', { name: 'Reopen signup' })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: 'Close signup' })).toHaveCount(0);
   });
 });
