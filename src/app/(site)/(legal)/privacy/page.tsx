@@ -132,13 +132,15 @@ export default function PrivacyPage() {
             your account is created with a language, it records which one. When a new signup is
             given a language, it records which one and what chose it: the language saved on your
             account, this site&rsquo;s default, the app that created the signup, the signup it was
-            copied from, or none of these (English). When you make a copy of a signup, it records
-            which signup the copy came from and how many days its dates moved. This exists so an
-            organizer can audit what happened in their own workspace, so the operator can
-            investigate abuse, and so the operator can count, in aggregate, where organizers get
-            stuck between starting a signup and sharing it, and which languages new signups start
-            in. The same log records anonymous view telemetry on the marketing home page and on your
-            public signup pages (see &ldquo;Logs and rate-limiting&rdquo; below).
+            copied from, the example it was made from, or none of these (English). When you make a
+            copy of a signup, it records which signup the copy came from and how many days its dates
+            moved. When you open one of this site&rsquo;s example signups, or make a draft from one,
+            it records which example. This exists so an organizer can audit what happened in their
+            own workspace, so the operator can investigate abuse, and so the operator can count, in
+            aggregate, where organizers get stuck between starting a signup and sharing it, and
+            which languages new signups start in. The same log records anonymous view telemetry on
+            the marketing home page and on your public signup pages (see &ldquo;Logs and
+            rate-limiting&rdquo; below).
           </li>
           <li>
             After a sign-in email is sent, the sign-in link&apos;s token (stored as a hash, next to
