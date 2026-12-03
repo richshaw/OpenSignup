@@ -925,6 +925,7 @@ describe('the optional email box on the live page', () => {
     ['reminders are off', false, inHours(72)],
     ['the slot has no date', true, null],
     ['the slot is less than an hour away', true, inHours(0.5)],
+    ['the slot is less than a day away', true, inHours(6)],
   ] as const) {
     it(`promises none where ${why}`, async () => {
       const help = await emailHelp(sendReminders, slotAt);

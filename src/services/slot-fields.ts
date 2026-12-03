@@ -542,8 +542,11 @@ function configMismatch(data: SlotFieldUpdateInput, currentType: string): Servic
   return serviceError('invalid_input', 'config.fieldType must match the field type');
 }
 
-/** Whether an update has nothing in it: no key, or only keys left undefined. */
-function asksForNothing(data: SlotFieldUpdateInput): boolean {
+/**
+ * Whether an update has nothing in it: no key, or only keys left undefined.
+ * `updateField` and `updateSlot` both refuse one.
+ */
+export function asksForNothing(data: object): boolean {
   return Object.values(data).every((v) => v === undefined);
 }
 

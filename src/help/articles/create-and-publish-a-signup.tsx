@@ -1,6 +1,6 @@
 import { languageName, SHIPPED } from '@/i18n/config';
 import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
-import { REMINDER_SETTLE_HOURS } from '@/lib/reminder-eligibility';
+import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
 import { Note, Screenshot, Step, Steps, Ui } from '../components';
@@ -8,8 +8,8 @@ import { UI } from './create-and-publish-a-signup.ui';
 
 export { UI };
 
-// A sign-up newer than this isn't picked up yet (src/jobs/reminders.ts).
-const SETTLE = REMINDER_SETTLE_HOURS === 1 ? 'an hour' : `${REMINDER_SETTLE_HOURS} hours`;
+// A sign-up made closer to its slot than this gets no reminder (src/jobs/reminders.ts).
+const CUTOFF = `${REMINDER_CUTOFF_HOURS} hours`;
 
 // A language besides English that signups can be in, to show how the choice
 // names each one: in its own words, as Svenska for Swedish.
@@ -247,9 +247,9 @@ export function CreateAndPublishASignup() {
         <h2 className="text-xl font-semibold tracking-tight">Reminders</h2>
         <p>
           If a slot has a date, people who take it and gave an email address get a reminder email{' '}
-          {REMINDER_LEAD_WORDS}. Someone who signs up later than that gets one about {SETTLE} after
-          signing up, unless the slot is less than {SETTLE} away. Each reminder has a link to stop
-          them.
+          {REMINDER_LEAD_WORDS}. Someone who signs up less than {CUTOFF} before their slot
+          doesn&apos;t get one, because their confirmation email already has the details. Each
+          reminder has a link to stop them.
         </p>
         <p>
           If you change the date or time of a slot people have taken, they get an email. It comes
