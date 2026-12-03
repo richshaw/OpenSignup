@@ -6,7 +6,9 @@ import type { BuildField } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
-import { LABEL_COUNT_FROM, LABEL_MAX_LENGTH } from '@/schemas/slot-field-basics';
+import { LABEL_MAX_LENGTH, countFrom } from '@/schemas/slot-field-basics';
+
+const LABEL_COUNT_FROM = countFrom(LABEL_MAX_LENGTH);
 
 /** Renders `ui` with the Build tab's messages in English, as its page gives them. */
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
