@@ -918,7 +918,14 @@
       "linkInvalid": "Dieser Anmeldelink gilt nicht mehr. Vielleicht wurde er schon verwendet, oder er ist abgelaufen. Fordere unten einen neuen an.",
       "failed": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "continueWith": "Weiter mit {provider}",
-      "or": "oder"
+      "or": "oder",
+      "connect": "Eine App möchte sich mit deinem Konto bei {instance} verbinden. Neu hier? Mit der Anmeldung wird auch dein Konto eingerichtet.",
+      "start": {
+        "tabTitle": "Erstell deine Liste",
+        "heading": "Erstell deine Liste",
+        "intro": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link, mit dem du loslegen kannst. Du brauchst kein Passwort, und beim ersten Mal wird damit dein Konto eingerichtet.",
+        "introWithProviders": "Wähl unten einen Anbieter, oder lass dir einen Link per E-Mail schicken, um loszulegen. Du brauchst kein Passwort, und beim ersten Mal wird damit dein Konto eingerichtet."
+      }
     },
     "form": {
       "email": "E-Mail",

@@ -918,7 +918,14 @@
       "linkInvalid": "Inloggningslänken gäller inte längre. Den kan redan ha använts eller ha gått ut. Begär en ny nedan.",
       "failed": "Något gick fel. Försök igen.",
       "continueWith": "Fortsätt med {provider}",
-      "or": "eller"
+      "or": "eller",
+      "connect": "En app vill ansluta till ditt konto på {instance}. Är du ny här? Då skapas ditt konto när du loggar in.",
+      "start": {
+        "tabTitle": "Skapa din anmälningslista",
+        "heading": "Skapa din anmälningslista",
+        "intro": "Ange din e-postadress så mejlar vi dig en länk för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt.",
+        "introWithProviders": "Fortsätt med en av tjänsterna nedan, eller få en länk via mejl för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt."
+      }
     },
     "form": {
       "email": "E-post",
