@@ -71,7 +71,8 @@ export function RunASignupAgain() {
         <h2 className="text-xl font-semibold tracking-tight">Once your signup is over</h2>
         <p>
           When your signup is closed, you&apos;ll see <Ui>{UI.runItAgain}</Ui>. It takes you
-          straight to <Ui>{UI.useItAgain}</Ui>, so you can start at step 3.
+          straight to <Ui>{UI.useItAgain}</Ui>, so you can start at step 3. You&apos;ll see it only
+          if you can change the signup.
         </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>
@@ -91,6 +92,10 @@ export function RunASignupAgain() {
         <p>
           If every slot has a date, you&apos;ll also see it {RUN_AGAIN_AFTER_LAST_SLOT} after the
           last slot, even if you never close your signup.
+        </p>
+        <p>
+          You&apos;ll see it too once an AI assistant has archived your signup, or once a closing
+          time it gave your signup has passed.
         </p>
       </section>
 

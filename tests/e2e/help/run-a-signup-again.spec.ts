@@ -302,6 +302,24 @@ test.describe('help: run a signup again', () => {
     expect((await stored(page.request, over.id)).status).toBe('open');
     row = await rowOnYourSignups(page, over.id);
     await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+
+    // "You'll see it too once an AI assistant has archived your signup, or
+    // once a closing time it gave your signup has passed." Both through the
+    // API, as an assistant would, on signups whose slots are still to come.
+    const archived = await snackDuty(page.request);
+    const archive = await page.request.post(`/api/signups/${archived.id}/archive`);
+    expect(archive.ok(), await archive.text()).toBe(true);
+    row = await rowOnYourSignups(page, archived.id);
+    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+    const pastClosing = await snackDuty(page.request);
+    const closesAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+    const timed = await page.request.patch(`/api/signups/${pastClosing.id}`, {
+      data: { closesAt },
+    });
+    expect(timed.ok(), await timed.text()).toBe(true);
+    expect((await stored(page.request, pastClosing.id)).status).toBe('open');
+    row = await rowOnYourSignups(page, pastClosing.id);
+    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
   });
 
   test.describe('on a phone', () => {
