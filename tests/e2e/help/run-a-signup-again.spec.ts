@@ -23,20 +23,24 @@ interface StoredSlot {
 
 /**
  * The signup to copy, published: two Saturday slots a week apart, of two
- * spots each. A new signup starts with an empty slot, which goes, so the
- * copy has only these two.
+ * spots each, in 2030 unless `dates` says otherwise. A new signup starts with
+ * an empty slot, which goes, so the copy has only these two, and every slot
+ * has a date.
  */
-async function snackDuty(request: APIRequestContext) {
+async function snackDuty(
+  request: APIRequestContext,
+  dates: readonly [string, string] = ['2030-04-06', '2030-04-13'],
+) {
   const signup = await createPublishedSignup(request, {
     title: TITLE,
-    slot: { values: { what: 'Fruit and water', date: '2030-04-06' }, capacity: 2 },
+    slot: { values: { what: 'Fruit and water', date: dates[0] }, capacity: 2 },
   });
   const slots = await slotsOf(request, signup.id);
   for (const empty of slots.filter((slot) => !slot.values.what)) {
     expect((await request.delete(`/api/slots/${empty.id}`)).ok()).toBe(true);
   }
   const added = await request.post(`/api/signups/${signup.id}/slots`, {
-    data: { values: { what: 'Orange slices', date: '2030-04-13' }, capacity: 2 },
+    data: { values: { what: 'Orange slices', date: dates[1] }, capacity: 2 },
   });
   expect(added.ok()).toBe(true);
   const fruit = slots.find((slot) => slot.values.what === 'Fruit and water');
@@ -66,6 +70,39 @@ async function stored(request: APIRequestContext, id: string) {
   const res = await request.get(`/api/signups/${id}`);
   expect(res.ok()).toBe(true);
   return (await res.json()).data as { title: string; status: string; slug: string };
+}
+
+async function close(request: APIRequestContext, id: string) {
+  const closed = await request.post(`/api/signups/${id}/close`);
+  expect(closed.ok(), await closed.text()).toBe(true);
+}
+
+/** A signup's row on Your signups, found by where its link goes. */
+async function rowOnYourSignups(page: Page, id: string) {
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: UI.yourSignups })).toBeVisible();
+  return page
+    .getByRole('listitem')
+    .filter({ has: page.locator(`a[href="/app/signups/${id}/build"]`) });
+}
+
+/**
+ * "It takes you straight to Use it again, so you can start at step 3": the
+ * card, with its Title box ready to type in. Returns the card.
+ */
+async function startsAtTitle(page: Page, id: string, via: string) {
+  await page.waitForURL(
+    (url) =>
+      url.pathname === `/app/signups/${id}/settings` &&
+      url.searchParams.get('via') === via &&
+      url.hash === '#use-again',
+  );
+  const card = page.getByRole('region', { name: UI.useItAgain });
+  await expect(card).toBeVisible();
+  const title = card.getByRole('textbox', { name: UI.title });
+  await expect(title).toHaveValue(TITLE);
+  await expect(title).toBeFocused();
+  return card;
 }
 
 /**
@@ -188,8 +225,95 @@ test.describe('help: run a signup again', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Sam Example' })).toBeVisible();
   });
 
+  test('Run it again is there once your signup is over', async ({ page, context, isMobile }) => {
+    test.skip(isMobile, 'the phone path is its own test below');
+    await loginAsSeededOrganizer(context);
+    const signup = await snackDuty(page.request);
+
+    // Open, with its slots still to come: not yet.
+    let row = await rowOnYourSignups(page, signup.id);
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('link', { name: UI.runItAgain })).toHaveCount(0);
+    await page.goto(`/app/signups/${signup.id}/build`);
+    await expect(
+      page.getByRole('link', { name: UI.preview }).locator('visible=true'),
+    ).toBeVisible();
+    await expect(page.getByRole('link', { name: UI.runItAgain })).toHaveCount(0);
+
+    // "When your signup is closed, you'll see Run it again." "On the Your
+    // signups page, it's under your signup."
+    await close(page.request, signup.id);
+    row = await rowOnYourSignups(page, signup.id);
+    const fromList = row.getByRole('link', { name: UI.runItAgain });
+    await expect(fromList).toBeVisible();
+    const title = row.getByText(TITLE, { exact: true });
+    const [titleBox, linkBox] = await Promise.all([title.boundingBox(), fromList.boundingBox()]);
+    if (!titleBox || !linkBox) throw new Error('the title and Run it again should be on screen');
+    expect(linkBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
+    if (process.env.HELP_SCREENSHOTS === '1') {
+      // At a phone's width, as most people read the article. Every run makes
+      // a signup with this title, so its address gets a number on the end:
+      // the picture shows the first one's.
+      const computer = page.viewportSize();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await row
+        .getByText(`/s/${signup.slug}`, { exact: true })
+        .evaluate((el) => (el.textContent = '/s/snack-duty-spring-season'));
+      await helpElementShot(page, SLUG, row, 'run-it-again');
+      if (computer) await page.setViewportSize(computer);
+    }
+    await fromList.click();
+    await startsAtTitle(page, signup.id, 'list');
+
+    // "On your signup's page, it's at the top, before Preview."
+    await page.goto(`/app/signups/${signup.id}/build`);
+    const fromHeader = page.getByRole('link', { name: UI.runItAgain }).locator('visible=true');
+    const preview = page.getByRole('link', { name: UI.preview }).locator('visible=true');
+    await expect(fromHeader).toBeVisible();
+    const [headerBox, previewBox] = await Promise.all([
+      fromHeader.boundingBox(),
+      preview.boundingBox(),
+    ]);
+    if (!headerBox || !previewBox) throw new Error('Run it again and Preview should be on screen');
+    const gap = previewBox.x - (headerBox.x + headerBox.width);
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(16);
+    expect(headerBox.y).toBeLessThan(150);
+    await fromHeader.click();
+    const card = await startsAtTitle(page, signup.id, 'header');
+    // "...so you can start at step 3": type the title, and make the copy.
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(NEXT_TITLE);
+    await card.getByRole('button', { name: UI.makeACopy }).click();
+    await copyOpens(page, signup.id, NEXT_TITLE);
+
+    // "If every slot has a date, you'll also see it a day after the last
+    // slot, even if you never close your signup."
+    const over = await snackDuty(page.request, ['2020-04-04', '2020-04-11']);
+    expect((await stored(page.request, over.id)).status).toBe('open');
+    row = await rowOnYourSignups(page, over.id);
+    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+  });
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
+
+    test('Run it again is behind the three dots once your signup is over', async ({
+      page,
+      context,
+    }) => {
+      await loginAsSeededOrganizer(context);
+      const signup = await snackDuty(page.request);
+      await close(page.request, signup.id);
+
+      // "On a phone, choose the three dots next to your signup's title first."
+      await page.goto(`/app/signups/${signup.id}/build`);
+      await page.getByRole('button', { name: UI.moreActions }).click();
+      const sheet = page.getByRole('dialog', { name: TITLE });
+      await sheet.getByRole('link', { name: UI.runItAgain }).click();
+      await expect(sheet).toBeHidden();
+      await startsAtTitle(page, signup.id, 'menu');
+    });
 
     test('Use it again is on the Settings tab, and a blank first date keeps the dates', async ({
       page,

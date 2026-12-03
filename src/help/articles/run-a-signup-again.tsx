@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { RUN_AGAIN_AFTER_LAST_SLOT } from '@/lib/lifetimes';
 import { Screenshot, Step, Steps, Ui } from '../components';
 import { UI } from './run-a-signup-again.ui';
 
@@ -63,6 +64,33 @@ export function RunASignupAgain() {
             your first signup
           </Link>
           . The copy has a new link, so share that one.
+        </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight">Once your signup is over</h2>
+        <p>
+          When your signup is closed, you&apos;ll see <Ui>{UI.runItAgain}</Ui>. It takes you
+          straight to <Ui>{UI.useItAgain}</Ui>, so you can start at step 3.
+        </p>
+        <ul className="list-disc space-y-2 pl-6">
+          <li>
+            On the <Ui>{UI.yourSignups}</Ui> page, it&apos;s under your signup.
+          </li>
+          <li>
+            On your signup&apos;s page, it&apos;s at the top, before <Ui>{UI.preview}</Ui>. On a
+            phone, choose the three dots next to your signup&apos;s title first.
+          </li>
+        </ul>
+        <Screenshot
+          src="/help/run-a-signup-again/run-it-again.png"
+          alt="A closed signup on the Your signups page, with Run it again under it."
+          width={356}
+          height={104}
+        />
+        <p>
+          If every slot has a date, you&apos;ll also see it {RUN_AGAIN_AFTER_LAST_SLOT} after the
+          last slot, even if you never close your signup.
         </p>
       </section>
 

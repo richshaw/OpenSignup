@@ -43,12 +43,13 @@ export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | nu
 }
 
 /**
- * How long after its last slot's time a signup counts as over. A slot's time
- * is its wall-clock time stored as if it were UTC, and a slot with only a date
- * is stored at noon, so a day later that day has ended in every time zone from
- * UTC-12 to UTC+14.
+ * How many hours after its last slot's time a signup counts as over. A slot's
+ * time is its wall-clock time stored as if it were UTC, and a slot with only a
+ * date is stored at noon, so a day later that day has ended in every time zone
+ * from UTC-12 to UTC+14. "Run a signup again" says it in words
+ * (`RUN_AGAIN_AFTER_LAST_SLOT`).
  */
-const OVER_A_DAY_AFTER_MS = 24 * 60 * 60 * 1000;
+export const OVER_HOURS_AFTER_LAST_SLOT = 24;
 
 /** What `signupFinished` reads: a signup as its header and Your signups have it. */
 export interface FinishingSignup {
@@ -70,5 +71,5 @@ export function signupFinished(signup: FinishingSignup, now: number = Date.now()
   const shown = shownSignupStatus(signup, now);
   if (shown === 'closed' || shown === 'archived') return true;
   if (shown !== 'open' || signup.lastSlotAt === null) return false;
-  return signup.lastSlotAt.getTime() + OVER_A_DAY_AFTER_MS < now;
+  return signup.lastSlotAt.getTime() + OVER_HOURS_AFTER_LAST_SLOT * 60 * 60 * 1000 < now;
 }
