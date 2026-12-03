@@ -30,14 +30,15 @@ export class ConsoleTransport implements EmailTransport {
 
   async send(msg: EmailMessage): Promise<EmailResult> {
     const id = randomUUID();
-    const matched = msg.text.match(/https?:\/\/\S+/g) ?? [];
-    // Tokens live in the query string; only emit them in dev so they don't land
-    // in prod log aggregation if EMAIL_TRANSPORT defaults to console. The body
-    // preview needs the same treatment as `urls` — participant emails put the
-    // token-bearing link in the body, well inside the 600-char slice.
-    const isDev = getEnv().NODE_ENV === 'development';
-    const urls = isDev ? matched : matched.map((u) => u.split('?')[0]);
-    const text = isDev ? msg.text : redactSignInCodes(redactUrlQueryStrings(msg.text));
+    // Tokens live in the query string, and the sign-in email prints a code;
+    // only emit them in dev so they don't land in prod log aggregation if
+    // EMAIL_TRANSPORT defaults to console. `urls` and the preview both come
+    // from the one redacted text, so they can't be cleaned two ways.
+    const text =
+      getEnv().NODE_ENV === 'development'
+        ? msg.text
+        : redactSignInCodes(redactUrlQueryStrings(msg.text));
+    const urls = text.match(/https?:\/\/\S+/g) ?? [];
     log.info(
       {
         emailId: id,

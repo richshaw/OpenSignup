@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
-import { getDb, type Db } from '@/db/client';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import { getDb, SESSION_SETTINGS, type Db } from '@/db/client';
+import * as schema from '@/db/schema';
 import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -8,6 +11,7 @@ import { signups } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
+import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import {
@@ -1030,6 +1034,42 @@ describe('slot-fields service (db)', () => {
       });
       expect(r.ok, JSON.stringify(r)).toBe(true);
       expect(await storedQty(slotIds)).toEqual(['2', '3.5']);
+    });
+
+    it('sends as many statements converting 50 numbers to text as converting 5', async () => {
+      // A client of its own with a debug hook, as in src/app/query-budget.db.test.ts,
+      // so the count is every statement the service sends, BEGIN and COMMIT
+      // included. The array-type lookup postgres.js runs once per connection is
+      // left out, so the count doesn't depend on how warm the pool is.
+      let statements = 0;
+      const countingClient = postgres(getEnv().DATABASE_URL, {
+        max: 1,
+        prepare: false,
+        connection: SESSION_SETTINGS,
+        debug: (_connection, query) => {
+          if (!query.includes('pg_catalog.pg_type')) statements += 1;
+        },
+      });
+      const countingDb: Db = drizzle(countingClient, { schema, casing: 'snake_case' });
+      const convert = async (n: number) => {
+        const values = Array.from({ length: n }, (_, i) => i + 0.5);
+        const { fieldId, slotIds } = await numberFieldWithSlots(`Convert ${n}`, values);
+        statements = 0;
+        const r = await updateField(countingDb, fx.actor, fieldId, {
+          fieldType: 'text',
+          config: { fieldType: 'text', maxLength: 200 },
+        });
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        expect(await storedQty(slotIds)).toEqual(values.map(String));
+        return statements;
+      };
+      try {
+        const few = await convert(5);
+        const many = await convert(50);
+        expect(many).toBe(few);
+      } finally {
+        await countingClient.end();
+      }
     });
 
     it('refuses a Number field becoming a List without every stored number, and changes nothing', async () => {

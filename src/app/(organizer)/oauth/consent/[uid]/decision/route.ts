@@ -2,7 +2,6 @@ import { redirect } from 'next/navigation';
 import { loginUrl } from '@/auth/callback-url';
 import { getOrganizerSession, toActor } from '@/auth/session';
 import { getDb } from '@/db/client';
-import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { waitInMinutes } from '@/lib/format-duration';
@@ -11,7 +10,7 @@ import { RateLimits, chargeRateLimit } from '@/lib/rate-limit';
 import { readFormData } from '@/lib/request-body';
 import { consentPath, isInteractionUid, oauthIssuer } from '@/oauth/config';
 import { ConsentUnavailable, decideConsent, type Decision } from '@/oauth/consent';
-import { renderErrorPage } from '@/oauth/provider';
+import { errorPageResponse } from '@/oauth/provider';
 
 /**
  * Receives the Allow / Don't allow submit from the consent page.
@@ -57,9 +56,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
     );
     if (retryAfter !== null) {
       const description = t('tooManyAttempts', { wait: waitInMinutes(retryAfter, locale) });
-      return html(locale, 429, 'too_many_requests', description, {
-        'Retry-After': String(retryAfter),
-      });
+      return errorPageResponse(
+        { error: 'too_many_requests', error_description: description },
+        locale,
+        429,
+        { 'Retry-After': String(retryAfter) },
+      );
     }
     return await decideConsent(uid, actor, decision);
   } catch (err) {
@@ -67,7 +69,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
       redirect(consentPath(uid));
     }
     log.error({ err }, 'oauth: consent decision failed');
-    return html(locale, 500, 'server_error', t('failed'));
+    return errorPageResponse(
+      { error: 'server_error', error_description: t('failed') },
+      locale,
+      500,
+    );
   }
 }
 
@@ -82,17 +88,4 @@ function sameOrigin(request: Request): boolean {
   } catch {
     return false;
   }
-}
-
-function html(
-  locale: CatalogLocale,
-  status: number,
-  error: string,
-  description: string,
-  extra: Record<string, string> = {},
-): Response {
-  return new Response(renderErrorPage({ error, error_description: description }, locale), {
-    status,
-    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', ...extra },
-  });
 }

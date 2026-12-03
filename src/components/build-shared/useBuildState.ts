@@ -5,7 +5,7 @@ import type { SignupSettings } from '@/schemas/signups';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import type { ServiceError } from '@/lib/errors';
 import { resolveAnchorRef } from '@/lib/reminder-fields';
-import { slotInstantOf } from './slot-instant';
+import { slotInstantOf } from '@/lib/slot-instant';
 import { usePageLeave } from '@/hooks/usePageLeave';
 
 // ---------------------------------------------------------------------------

@@ -289,5 +289,10 @@ describe('/api/mcp', () => {
     const r = await POST(post(rpc('tools/list')));
     expect(r.status).toBe(429);
     expect(r.headers.get('retry-after')).toBe('12');
+    expect(r.headers.get('cache-control')).toBe('no-store');
+    expect(await r.json()).toEqual({
+      error: 'too_many_requests',
+      error_description: 'too many requests',
+    });
   });
 });
