@@ -68,8 +68,7 @@ export function CreateAndPublishASignup() {
               </p>
               <p>
                 The dates and details are the example&apos;s, so change them to yours before you
-                publish. To start with an empty signup instead, choose{' '}
-                <Ui>{UI.startFromScratch}</Ui>.
+                publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
               </p>
             </Note>
           </Step>
