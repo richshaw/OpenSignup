@@ -70,6 +70,17 @@ export function requireWorkspaceAccess(actor: Actor, workspaceId: string | null)
   return role;
 }
 
+/**
+ * Whether the actor may change what `workspaceId` holds: an organizer whose
+ * role there isn't viewer, as `requireWorkspaceWrite` decides. For a screen
+ * choosing what to offer, so a viewer isn't shown a control they'd be refused
+ * on pressing; the change itself still goes through `requireWorkspaceWrite`.
+ */
+export function canWriteWorkspace(actor: Actor, workspaceId: string | null): boolean {
+  const role = workspaceId === null ? null : workspaceRole(actor, workspaceId);
+  return role !== null && ROLE_CAN_WRITE[role];
+}
+
 export function requireWorkspaceWrite(actor: Actor, workspaceId: string | null): void {
   const role = requireWorkspaceAccess(actor, workspaceId);
   if (!ROLE_CAN_WRITE[role]) {

@@ -3,6 +3,8 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { countActiveCommitmentsForSignup } from '@/services/commitments';
 import { publicSignupUrl } from '@/lib/links';
+import { canWriteWorkspace } from '@/lib/policy';
+import { lastSlotAt, signupFinished } from '@/lib/run-again';
 import { shareMessage } from '@/lib/share-message';
 import { spotCounts } from '@/lib/spot-counts';
 import { BuildBridge } from '@/components/signup/BuildBridge';
@@ -67,6 +69,12 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   }
   const publicUrl = publicSignupUrl(sig.slug);
   const status = sig.status as SignupStatus;
+  // Run it again, by Preview, once the signup has run its course, for anyone
+  // who can make a copy of it: a viewer would only be refused. Read from the
+  // slots already loaded.
+  const runAgain =
+    canWriteWorkspace(actor, sig.workspaceId) &&
+    signupFinished({ status, closesAt: sig.closesAt, lastSlotAt: lastSlotAt(sig.slots) });
   const aiDraft = getServerTranslator(locale, 'organizer.aiDraft');
   const slots = {
     count: sig.slots.length,
@@ -116,6 +124,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             publishAction={publishAction.bind(null, id)}
             closeAction={closeAction.bind(null, id)}
             reopenAction={reopenAction.bind(null, id)}
+            runAgain={runAgain}
           />
           {/* Once, after Close signup on this page; see ClosedNotice. */}
           <ClosedNotice
