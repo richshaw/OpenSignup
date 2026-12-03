@@ -22,7 +22,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-11-15';
+const PAGE_UPDATED = '2026-12-03';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -127,17 +127,19 @@ export default function PrivacyPage() {
             asked you questions and how you answered them, in counts only, never what you or the AI
             wrote), which of your own pages you open and whether on a phone or a computer (never the
             browser&rsquo;s full identifying string), participant commitments on your signups, and
-            reminder dispatches. For a copy or a share it records only which button it was and the
-            signup&rsquo;s status: never the message, and nothing about who the link went to. When
-            your account is created with a language, it records which one. When a new signup is
-            given a language, it records which one and what chose it: the language saved on your
-            account, this site&rsquo;s default, the app that created the signup, or none of these
-            (English). This exists so an organizer can audit what happened in their own workspace,
-            so the operator can investigate abuse, and so the operator can count, in aggregate,
-            where organizers get stuck between starting a signup and sharing it, and which languages
-            new signups start in. The same log records anonymous view telemetry on the marketing
-            home page and on your public signup pages (see &ldquo;Logs and rate-limiting&rdquo;
-            below).
+            reminder dispatches. When you start a signup from the home page after following one of
+            this site&rsquo;s own links to it, it records which link that was (see &ldquo;Logs and
+            rate-limiting&rdquo; below). For a copy or a share it records only which button it was
+            and the signup&rsquo;s status: never the message, and nothing about who the link went
+            to. When your account is created with a language, it records which one. When a new
+            signup is given a language, it records which one and what chose it: the language saved
+            on your account, this site&rsquo;s default, the app that created the signup, or none of
+            these (English). This exists so an organizer can audit what happened in their own
+            workspace, so the operator can investigate abuse, and so the operator can count, in
+            aggregate, where organizers get stuck between starting a signup and sharing it, and
+            which languages new signups start in. The same log records anonymous view telemetry on
+            the marketing home page and on your public signup pages (see &ldquo;Logs and
+            rate-limiting&rdquo; below).
           </li>
           <li>
             After a sign-in email is sent, the sign-in link&apos;s token (stored as a hash, next to
@@ -225,7 +227,13 @@ export default function PrivacyPage() {
           traffic and requests carrying a Do Not Track or Global Privacy Control signal are skipped.
           The same applies when you follow an &ldquo;edit your commitment&rdquo; link, when you load
           the marketing home page, and when you click the &ldquo;Start a signup&rdquo; button on it
-          (where we record only the user-agent class and the referring host).
+          (where we record only the user-agent class and the referring host). When you reach the
+          home page by one of this site&rsquo;s own links that say which link they are (the
+          site&rsquo;s name at the top of a signup&rsquo;s page, and the line under Done after you
+          sign up for a slot), its entry also records which one, as a name from a fixed list, never
+          anything typed into the address. The &ldquo;Start a signup&rdquo; button passes that name
+          on through sign-in, so the entry made when you start a signup records it too. No cookie
+          carries it, and nothing ties it to your sign-up for the slot.
         </p>
       </section>
 
@@ -377,8 +385,9 @@ export default function PrivacyPage() {
             server logs. (Our legitimate interest in preventing abuse and fixing problems.)
           </li>
           <li>
-            To count, in total, how the service is used: the page-view entries and where organizers
-            get stuck, described above. (Our legitimate interest in improving the service.)
+            To count, in total, how the service is used: the page-view entries, where organizers get
+            stuck, and how many people start a signup from this site&rsquo;s own links, described
+            above. (Our legitimate interest in improving the service.)
           </li>
           {added?.sections.map((section, i) => (
             <li key={i}>{section.why}</li>
