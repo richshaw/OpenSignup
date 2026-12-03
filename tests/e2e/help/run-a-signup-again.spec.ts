@@ -28,8 +28,8 @@ const NEXT_TITLE = 'Snack duty — Autumn season';
  * app is in English as it is for the seeded organizer. Making a signup and a
  * copy each count against the organizer's hourly limit on new signups (a copy
  * is a new signup), and the seeded organizer's is shared by the rest of the
- * suite. `key` keeps this file's tests apart, one for each, and the project's
- * name Playwright's projects, since they run side by side.
+ * suite. Each test passes a `key` of its own, and the project's name is added
+ * because Playwright's projects run side by side.
  */
 async function signInAsOwnOrganizer(context: BrowserContext, key: string) {
   const organizer = await createOrganizerIn(null, `run-again-${key}-${test.info().project.name}`);

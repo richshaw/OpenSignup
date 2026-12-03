@@ -808,8 +808,9 @@ async function makeOverSignupIn(
  * An organizer whose account stores `locale`, for the specs that check the
  * organizer app in it (tests/e2e/translated-organizer.spec.ts), signed in
  * through a session of their own, with a signup of their own in each state
- * (makeSignupsIn), and one that is open but over (makeOverSignupIn). A language that hasn't shipped can't be saved on an
- * account (`updateOrganizerLocale` refuses it), so it's written into the row,
+ * (makeSignupsIn), and one that is open but over (makeOverSignupIn). A
+ * language that hasn't shipped can't be saved on an account
+ * (`updateOrganizerLocale` refuses it), so it's written into the row,
  * and the organizer app shows it only on a server started with it in
  * `E2E_UNSHIPPED_LOCALES` (`localeOfOrganizer` in src/i18n/locale.ts), as
  * playwright.config.ts starts it. Nothing signs this session out.
