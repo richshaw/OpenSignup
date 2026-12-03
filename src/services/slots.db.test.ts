@@ -256,16 +256,25 @@ describe('slot capacity is capped at the int column (db)', () => {
 
   it('refuses a capacity past the column on addSlot, addSlotsBulk and updateSlot', async () => {
     const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Capacity cap test', 1);
+    const slotIds = async () =>
+      (await fx.db.select({ id: slots.id }).from(slots).where(eq(slots.signupId, signupId)))
+        .map((s) => s.id)
+        .sort();
+    const before = await slotIds();
 
     expectCapacityRefused(await addSlot(fx.db, fx.actor, signupId, { capacity: MAX + 1 }));
+    // A good row beside the bad one: the whole bulk add is refused, not just that row.
     expectCapacityRefused(
-      await addSlotsBulk(fx.db, fx.actor, signupId, { rows: [{ capacity: MAX + 1 }] }),
+      await addSlotsBulk(fx.db, fx.actor, signupId, {
+        rows: [{ capacity: 1 }, { capacity: MAX + 1 }],
+      }),
     );
     expectCapacityRefused(await updateSlot(fx.db, fx.actor, slotId, { capacity: MAX + 1 }));
 
-    const rows = await fx.db.select().from(slots).where(eq(slots.signupId, signupId));
-    expect(rows.some((s) => s.capacity !== null && s.capacity > MAX)).toBe(false);
-    expect(rows.find((s) => s.id === slotId)?.capacity).toBe(1);
+    // The refused adds left no slot behind, and the refused update changed nothing.
+    expect(await slotIds()).toEqual(before);
+    const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+    expect(slot!.capacity).toBe(1);
   });
 
   it('still saves a capacity at the column maximum', async () => {
@@ -307,6 +316,7 @@ describe('updateSlot refuses an update that asks for nothing (db)', () => {
       if (r.ok) return;
       expect(r.error.code).toBe('invalid_input');
       expect(r.error.message).toBe('nothing to update');
+      expect(r.error.suggestion).toBe('pass values, capacity or status');
     }
 
     const [after] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
