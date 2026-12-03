@@ -113,6 +113,13 @@
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
       },
+      "limit": {
+        "reached": "Auf dieser Liste kann jede Person höchstens {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätze}} haben, und du hast diese Grenze schon erreicht.",
+        "giveBack": "Um dich hier einzutragen, gib über den Link in deiner Bestätigungs-E-Mail einen Platz ab oder trag dich aus.",
+        "more": "Du kannst auf dieser Liste noch {remaining, plural, one {{remaining, number} Platz} other {{remaining, number} Plätze}} dazunehmen.",
+        "cantAdd": "Auf dieser Liste kann jede Person höchstens {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätze}} haben, du kannst hier also keine weiteren dazunehmen.",
+        "atMost": "Auf dieser Liste kann jede Person höchstens {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätze}} haben, du kannst hier also höchstens {remaining, number} haben."
+      },
       "gone": {
         "message": "Leider ist das nicht mehr verfügbar.",
         "suggestion": "Lade die Seite neu, um zu sehen, was sich geändert hat."

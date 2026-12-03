@@ -61,9 +61,12 @@ export function signupWithLinks(row: SignupRow) {
 }
 
 /**
- * Settings nothing reads yet, so changing one changes nothing anyone sees. No
- * sign-up checks maxCommitmentsPerParticipant, and the notes box shows whatever
- * allowNotes says. The public page shows how full each slot is but never who
+ * Settings the connector keeps out of reach. Sign-ups check
+ * maxSpotsPerParticipant, but nothing tells participants about the limit
+ * before they meet it, and organizers can't see or set it on the web, so it
+ * stays hidden here until both can (#317). The rest are settings nothing
+ * reads yet, so changing one changes nothing anyone sees: the notes box shows
+ * whatever allowNotes says. The public page shows how full each slot is but never who
  * signed up, whatever showWhoSignedUp says. Nothing prints confirmationMessage.
  *
  * update_signup refuses them and every tool hides them, so an assistant can
@@ -74,7 +77,7 @@ export function signupWithLinks(row: SignupRow) {
  * pages read it (`localeOfSignup`).
  */
 export const UNREAD_SETTINGS = {
-  maxCommitmentsPerParticipant: true,
+  maxSpotsPerParticipant: true,
   allowNotes: true,
   showWhoSignedUp: true,
   confirmationMessage: true,

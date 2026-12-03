@@ -932,6 +932,48 @@ describe('<CommitDialog /> sheet', () => {
     }
   });
 
+  // A person's limit on spots says nothing about the slot, so its
+  // `details.remaining` (the spots the person has left) must not become the
+  // slot's spots left, as a capacity error's does.
+  it('words a refusal for the limit on one person’s spots and leaves the slot’s count alone', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: {
+            code: 'conflict',
+            message: 'one person can take up to 2 spots on this signup',
+            suggestion: 'cancel or lower one of your other sign-ups first',
+            details: { reason: 'spots_per_participant', limit: 2, remaining: 0 },
+          },
+        }),
+      })),
+    );
+    Element.prototype.scrollIntoView = vi.fn();
+
+    try {
+      openSheet({ spotsLeft: 3, capacity: 4 });
+      await screen.findByLabelText('Your name', {}, settle);
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Pat Example' } });
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      const alert = await screen.findByRole('alert', {}, settle);
+      expect(alert).toHaveTextContent(
+        'One person can take up to 2 spots on this signup, and you already have that many.',
+      );
+      expect(alert).not.toHaveTextContent("You're already signed up for this slot.");
+      expect(alert).not.toHaveTextContent('one person can take up to 2 spots');
+      expect(within(alert).queryByRole('link', { name: 'See alternatives' })).toBeNull();
+      expect(screen.getByText('3 of 4 spots left')).toBeInTheDocument();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+      vi.unstubAllGlobals();
+    }
+  });
+
   // The link and "Pick another slot." answer one question, `offersAlternatives`
   // (#806). The dialog used to ask it for itself, as `remaining === 0`, so a
   // `remaining` below 0 got the words and no link.

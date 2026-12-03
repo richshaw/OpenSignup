@@ -59,6 +59,11 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  * - `quantity_too_large` (`invalid_input` on `quantity`): over `QUANTITY_MAX`.
  * - `quantity_not_whole` (`invalid_input` on `quantity`): not a whole number
  *   (a fraction, or not a number at all).
+ * - `spots_per_participant` (`conflict`): the signup limits how many spots
+ *   one person (one email address) may hold, and this would take them past
+ *   it. `details.limit` is that limit. `details.remaining` is how many more
+ *   spots they could take when signing up or moving, and on raising a
+ *   quantity the most that sign-up may hold, as `capacity_full`'s is there.
  *
  * The participant ones come from signing up and from the edit link
  * (`POST /api/slots/[id]/commitments`, `PATCH /api/commitments/[id]`) and
@@ -104,6 +109,7 @@ export type ErrorReason =
   | 'quantity_too_small'
   | 'quantity_too_large'
   | 'quantity_not_whole'
+  | 'spots_per_participant'
   | 'title_too_short'
   | 'date_too_early'
   | 'slot_ids_mismatch'

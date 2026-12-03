@@ -1450,7 +1450,7 @@ describe('signups service (db)', () => {
       // must not bring reminders back on or reset anything else.
       const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
         ...validCreateInput('Sparse save'),
-        settings: { lockoutHoursBeforeSlot: 6, maxCommitmentsPerParticipant: 2 },
+        settings: { lockoutHoursBeforeSlot: 6, maxSpotsPerParticipant: 2 },
       });
       if (!created.ok) throw new Error('setup failed');
       const off = await updateSignup(fx.db, fx.actor, created.value.id, {
@@ -1480,23 +1480,23 @@ describe('signups service (db)', () => {
       });
       expect(row?.settings).toMatchObject({
         lockoutHoursBeforeSlot: 6,
-        maxCommitmentsPerParticipant: 2,
+        maxSpotsPerParticipant: 2,
       });
     });
 
     it('clears a setting sent as null, and refills a defaulted one', async () => {
       const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
         ...validCreateInput('Null clears'),
-        settings: { lockoutHoursBeforeSlot: 6, maxCommitmentsPerParticipant: 2 },
+        settings: { lockoutHoursBeforeSlot: 6, maxSpotsPerParticipant: 2 },
       });
       if (!created.ok) throw new Error('setup failed');
 
       const r = await updateSignup(fx.db, fx.actor, created.value.id, {
-        settings: { maxCommitmentsPerParticipant: null, lockoutHoursBeforeSlot: null },
+        settings: { maxSpotsPerParticipant: null, lockoutHoursBeforeSlot: null },
       });
       expect(r.ok, JSON.stringify(r)).toBe(true);
       if (!r.ok) return;
-      expect(r.value.settings).not.toHaveProperty('maxCommitmentsPerParticipant');
+      expect(r.value.settings).not.toHaveProperty('maxSpotsPerParticipant');
       expect(r.value.settings).toMatchObject({
         lockoutHoursBeforeSlot: 0,
         reminderFromFieldRef: 'date',

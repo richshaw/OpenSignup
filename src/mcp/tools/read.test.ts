@@ -177,7 +177,7 @@ describe('read tools', () => {
         settings: {
           groupByFieldRefs: [],
           sendReminders: true,
-          maxCommitmentsPerParticipant: 2,
+          maxSpotsPerParticipant: 2,
           requireEmail: false,
           allowNotes: false,
           showWhoSignedUp: false,

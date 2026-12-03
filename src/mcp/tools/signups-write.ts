@@ -95,10 +95,10 @@ export const createSignupTool = defineTool({
  * Settings arrive sparse: only the keys the model wants to change. The service
  * merges them over the row.
  *
- * Every setting in UNREAD_SETTINGS is left out until something reads it.
- * Accepting maxCommitmentsPerParticipant told the organizer a limit was in
- * place when anyone could still take every spot. The others would do the same
- * for a hidden notes box, names on the public page or a confirmation message.
+ * Every setting in UNREAD_SETTINGS is left out. maxSpotsPerParticipant is
+ * enforced now, but stays out until organizers and participants can see the
+ * limit too (#317). The others would tell the organizer about a hidden notes
+ * box, names on the public page or a confirmation message that never appear.
  * Strict, so a client that sends one anyway is refused rather than told the
  * change went through.
  *

@@ -33,7 +33,7 @@ import {
   CommitmentCreateInputSchema,
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
-import { requiresEmail } from '@/schemas/signups';
+import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
 import { listFieldsForSignup } from './slot-fields';
 
@@ -130,6 +130,70 @@ function capacityFull(
       },
       suggestion:
         remaining === 0 ? whenNone.suggestion : `lower the quantity to ${remaining} or fewer`,
+    },
+  );
+}
+
+/**
+ * How many spots a participant holds on a signup: the sum of `quantity` over
+ * their sign-ups there that hold a place, leaving out `exceptCommitmentId`
+ * when given, as `placesTaken` does for a slot. A cancelled, moved or removed
+ * sign-up holds none. Guard-free: the caller holds the participant's row lock
+ * (`lockParticipant`), so the count cannot go up before it writes.
+ */
+async function spotsHeldBy(
+  q: Queryable,
+  participantId: string,
+  signupId: string,
+  exceptCommitmentId?: string,
+): Promise<number> {
+  const [row] = await q
+    .select({ sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int` })
+    .from(commitments)
+    .where(
+      and(
+        eq(commitments.participantId, participantId),
+        eq(commitments.signupId, signupId),
+        ...(exceptCommitmentId === undefined ? [] : [ne(commitments.id, exceptCommitmentId)]),
+        holdsPlace,
+      ),
+    );
+  return row?.sum ?? 0;
+}
+
+/**
+ * One participant row, locked until the transaction ends (undefined when there
+ * is none), so two sign-ups by one person on different slots, each holding only
+ * its own slot's lock, count that person's spots one at a time. Last in the
+ * lock order (src/services/locks.ts). `for no key update`, as
+ * `lockSignupForWrite` explains: a commitment insert key-shares this row.
+ */
+async function lockParticipant(q: Queryable, participantId: string, signupId: string) {
+  const [row] = await q
+    .select({ id: participants.id })
+    .from(participants)
+    .where(and(eq(participants.id, participantId), eq(participants.signupId, signupId)))
+    .for('no key update')
+    .limit(1);
+  return row;
+}
+
+/**
+ * The `conflict` for taking a person past their signup's
+ * `maxSpotsPerParticipant` (`details.reason` `spots_per_participant`).
+ * `remaining` is what they could have: more spots when signing up or moving,
+ * and the most this sign-up may hold when raising its quantity.
+ */
+function overSpotLimit(limit: number, remaining: number): ServiceError {
+  return serviceError(
+    'conflict',
+    `one person can take up to ${limit} ${limit === 1 ? 'spot' : 'spots'} on this signup`,
+    {
+      details: { reason: 'spots_per_participant', limit, remaining },
+      suggestion:
+        remaining === 0
+          ? 'cancel or lower one of your other sign-ups first'
+          : `lower the quantity to ${remaining} or fewer`,
     },
   );
 }
@@ -275,10 +339,19 @@ export async function commitToSlot(
  * an email the participant would be found again and refused as a duplicate,
  * which loses their link; without one they would get a second place.
  *
+ * When the signup limits the spots one person may hold
+ * (`spotsPerParticipantLimit`), the participant's row is locked as it is
+ * found, after the slot's, and their spots are counted after the capacity
+ * check, so two sign-ups by one person on different slots are checked one at a
+ * time. A move's old sign-up is already cancelled, so it doesn't count.
+ *
  * Nothing is written for a sign-up that is refused: the participant is found
  * by reading, and renamed or added only once every check has passed, just
- * before the commitment goes in. A refusal as closed or full writes an
- * attempt_failed row, by no one in particular, in a savepoint. A move passes
+ * before the commitment goes in. A new participant is inserted with `on
+ * conflict do nothing`: when another sign-up by the same new email, on
+ * another slot, made the row meanwhile, it is found and checked as an existing
+ * one. A refusal as closed, full or over the limit writes an attempt_failed
+ * row, by no one in particular, in a savepoint. A move passes
  * `onRefused` instead, and gets the row's payload to write itself, because a
  * refused move throws and rolls back the savepoint with everything else.
  */
@@ -375,24 +448,34 @@ async function commitParticipantToSlot(
       );
     }
 
+    const limit = spotsPerParticipantLimit(signupRow.settings);
+
     // The participant a move brings, or the one this signup already has under
     // the email someone signs up with. Preserve user-entered casing in
     // participants.email; dedup on emailLower. Someone who gave no email has
-    // nothing to be found by, so is always a new participant. Only read here:
-    // nothing about them is written until every check below has passed.
-    let participantId = who.participantId;
-    if (typeof who.email === 'string') {
-      const [found] = await tx
+    // nothing to be found by, so is always a new participant. Nothing about
+    // them is written until every check below has passed. With a limit set,
+    // the row is locked as it is found, in the same statement, so their spots
+    // can't change before they are counted below.
+    const findByEmail = async (email: string) => {
+      const query = tx
         .select({ id: participants.id })
         .from(participants)
         .where(
           and(
             eq(participants.signupId, slot.signupId),
-            eq(participants.emailLower, participantEmailKey(who.email)),
+            eq(participants.emailLower, participantEmailKey(email)),
           ),
         )
         .limit(1);
-      participantId = found?.id;
+      const [found] = await (limit === null ? query : query.for('no key update'));
+      return found?.id;
+    };
+    let participantId = who.participantId;
+    if (typeof who.email === 'string') {
+      participantId = await findByEmail(who.email);
+    } else if (participantId !== undefined && limit !== null) {
+      await lockParticipant(tx, participantId, slot.signupId);
     }
 
     // Conflict: same participant already holds an active commitment on this
@@ -464,7 +547,63 @@ async function commitParticipantToSlot(
       );
     }
 
-    if (participantId !== undefined) {
+    // The person's spots, against the signup's limit. A new participant holds
+    // none, so needs no count; one another request inserted meanwhile is
+    // counted below, once found.
+    const overLimit = async (heldBy: string | undefined) => {
+      if (limit === null) return null;
+      const held = heldBy === undefined ? 0 : await spotsHeldBy(tx, heldBy, slot.signupId);
+      const remaining = Math.max(0, limit - held);
+      if (data.quantity <= remaining) return null;
+      await refused({
+        slotId,
+        reason: 'spots_per_participant',
+        requested: data.quantity,
+        remaining,
+      });
+      return err(overSpotLimit(limit, remaining));
+    };
+    const refusedForLimit = await overLimit(participantId);
+    if (refusedForLimit) return refusedForLimit;
+
+    let participantFound = participantId !== undefined;
+    if (!participantFound && who.email !== undefined && data.name !== undefined) {
+      // `on conflict do nothing` on (signup_id, email_lower): another sign-up
+      // by this new email, on another slot, can have made the row since it was
+      // looked for. Then no row comes back, and it carries on as found.
+      const newId = makeId('par');
+      const [inserted] = await tx
+        .insert(participants)
+        .values({
+          id: newId,
+          signupId: slot.signupId,
+          workspaceId: slot.workspaceId,
+          ...participantEmailColumns(who.email),
+          name: data.name,
+        })
+        .onConflictDoNothing({ target: [participants.signupId, participants.emailLower] })
+        .returning({ id: participants.id });
+      if (inserted) {
+        participantId = inserted.id;
+        await recordActivity(tx, {
+          signupId: slot.signupId,
+          workspaceId: slot.workspaceId,
+          actor: { actorId: participantId, actorType: 'participant' },
+          eventType: 'participant.created',
+          payload: { participantId },
+        });
+      } else if (typeof who.email === 'string') {
+        participantId = await findByEmail(who.email);
+        if (participantId === undefined) {
+          return err(serviceError('internal', 'participant insert conflicted but none found'));
+        }
+        participantFound = true;
+        const refusedNow = await overLimit(participantId);
+        if (refusedNow) return refusedNow;
+      }
+    }
+
+    if (participantFound && participantId !== undefined) {
       // Scoped to the slot's signup and workspace, so a participant from
       // anywhere else is neither written to nor given the place. A move's
       // participant comes from its own commitment, in the same signup as the
@@ -483,23 +622,7 @@ async function commitParticipantToSlot(
       if (seen.length === 0) {
         return err(serviceError('forbidden', 'participant belongs to a different signup'));
       }
-    } else if (who.email !== undefined && data.name !== undefined) {
-      participantId = makeId('par');
-      await tx.insert(participants).values({
-        id: participantId,
-        signupId: slot.signupId,
-        workspaceId: slot.workspaceId,
-        ...participantEmailColumns(who.email),
-        name: data.name,
-      });
-      await recordActivity(tx, {
-        signupId: slot.signupId,
-        workspaceId: slot.workspaceId,
-        actor: { actorId: participantId, actorType: 'participant' },
-        eventType: 'participant.created',
-        payload: { participantId },
-      });
-    } else {
+    } else if (participantId === undefined) {
       // Unreachable: a move brings its participant, and signing up always
       // brings an email (null when none was given) and a name.
       return err(serviceError('internal', 'no participant to commit'));
@@ -840,6 +963,32 @@ export async function updateOwnCommitment(
           );
         }
       }
+
+      // The signup's limit on one person's spots, counted over everything
+      // they hold but this sign-up, under their row lock, taken last (after
+      // the slot and the commitment). `remaining` is the most this sign-up may
+      // hold, as `capacity_full`'s is on this path.
+      const limit = spotsPerParticipantLimit(signupRow.settings);
+      if (limit !== null) {
+        await lockParticipant(tx, locked.participantId, locked.signupId);
+        const othersHeld = await spotsHeldBy(
+          tx,
+          locked.participantId,
+          locked.signupId,
+          commitmentId,
+        );
+        const remaining = Math.max(0, limit - othersHeld);
+        if (data.quantity > remaining) {
+          await refused(tx, {
+            slotId: current.slotId,
+            reason: 'spots_per_participant',
+            source: 'update',
+            requested: data.quantity,
+            remaining,
+          });
+          return err(overSpotLimit(limit, remaining));
+        }
+      }
     }
 
     const [updated] = await tx
@@ -1126,8 +1275,11 @@ type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
  * `maxQuantity` is the slot's capacity less what every *other* confirmed or
  * tentative commitment holds, the sum that guard checks an increase against
  * (waitlisted places don't count against capacity), or `null` when the slot is
- * unlimited. The edit page leaves the quantity field out when it is 1, since 1
- * is then the only value it accepts, and says so when `closed`. `slotName` is
+ * unlimited. When the signup limits one person's spots
+ * (`spotsPerParticipantLimit`), it is at most that limit less what the
+ * participant's other sign-ups hold. The edit page leaves the quantity field
+ * out when it is 1, since 1 is then the only value it accepts, and says so
+ * when `closed`. `slotName` is
  * the slot's values in a line, as `cancelledCommitmentState` gives it, for the
  * page to say which slot this is, or '' when it has none to show. Its dates and
  * times are read in `locale`.
@@ -1137,7 +1289,7 @@ type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
  */
 export async function editLimitsForCommitment(
   db: Db,
-  commitment: { id: string; slotId: string },
+  commitment: { id: string; slotId: string; participantId: string },
   locale: CatalogLocale,
 ): Promise<{ maxQuantity: number | null; closed: boolean; slotName: string }> {
   const row = await readSlotAndSignup(db, commitment.slotId);
@@ -1158,10 +1310,20 @@ export async function editLimitsForCommitment(
     return { maxQuantity: own?.quantity ?? 0, closed: true, slotName };
   }
 
-  if (row.capacity === null) return { maxQuantity: null, closed: false, slotName };
-  const others = await placesTaken(db, commitment.slotId, commitment.id);
+  const slotMax =
+    row.capacity === null
+      ? null
+      : spotsLeft(row.capacity, await placesTaken(db, commitment.slotId, commitment.id));
+  // The signup's limit on one person's spots, less what their other sign-ups
+  // hold: the same count `updateOwnCommitment` checks an increase against.
+  const limit = spotsPerParticipantLimit(row.signup.settings);
+  if (limit === null) return { maxQuantity: slotMax, closed: false, slotName };
+  const personMax = spotsLeft(
+    limit,
+    await spotsHeldBy(db, commitment.participantId, row.signupId, commitment.id),
+  );
   return {
-    maxQuantity: spotsLeft(row.capacity, others),
+    maxQuantity: slotMax === null ? personMax : Math.min(slotMax, personMax),
     closed: false,
     slotName,
   };
@@ -1251,7 +1413,9 @@ export async function cancelledCommitmentState(
  * `signupClosed` when the signup takes no more places (closed, archived or
  * past `closesAt`), `slotClosed` when only the slot does not (it is closed, or
  * inside its lockout), `full` when every place in it is taken. `open` when a
- * sign-up for 1 would not be refused.
+ * sign-up for 1 would not be refused by the slot. It doesn't know the person,
+ * so on a signup that limits one person's spots it can say `open` to someone
+ * whose sign-up the limit then refuses; the refusal says why.
  */
 export type CancelledSlotState = 'open' | 'full' | 'slotClosed' | 'signupClosed';
 

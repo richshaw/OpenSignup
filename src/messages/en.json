@@ -113,6 +113,13 @@
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
       },
+      "limit": {
+        "reached": "One person can take up to {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} on this signup, and you already have that many.",
+        "giveBack": "To take this one, give back or cancel a spot using the link in your confirmation email.",
+        "more": "You can take {remaining, plural, one {{remaining, number, ::group-off} more spot} other {{remaining, number, ::group-off} more spots}} on this signup.",
+        "cantAdd": "One person can take up to {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} on this signup, so you can't add more here.",
+        "atMost": "One person can take up to {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} on this signup, so you can have at most {remaining, number, ::group-off} here."
+      },
       "gone": {
         "message": "Sorry, this is no longer available.",
         "suggestion": "Reload the page to see what has changed."
