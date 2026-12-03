@@ -101,6 +101,7 @@ describe('sendMagicLinkEmail', () => {
           message: 'Invalid login: 535 5.7.8 Authentication failed',
           code: 'EAUTH',
           responseCode: 535,
+          command: 'AUTH PLAIN',
         },
         elapsedMs: MAGIC_LINK_SEND_TIMEOUT_MS,
       },
@@ -242,7 +243,12 @@ describe('sendMagicLinkEmail, when the mail server refuses in time', () => {
     expect(refusal.message).toBe(
       "Can't send mail - all recipients were rejected: 550 5.1.1 <[email]>: Recipient address rejected",
     );
-    expect({ ...refusal }).toEqual({ code: 'EENVELOPE', responseCode: 550 });
+    expect({ ...refusal }).toEqual({
+      code: 'EENVELOPE',
+      responseCode: 550,
+      command: 'RCPT TO',
+      enhancedStatus: '5.1.1',
+    });
     const logged = loggedByAuth(refusal);
     expect(logged).toContain('EENVELOPE');
     expect(logged).not.toContain('pat@example.com');

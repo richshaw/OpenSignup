@@ -93,7 +93,12 @@ describe.each(Object.keys(sends))('%s, when the mail server refuses the address'
     expect(refusal.message).toBe(
       "Can't send mail - all recipients were rejected: 550 5.1.1 <[email]>: Recipient address rejected",
     );
-    expect({ ...refusal }).toEqual({ code: 'EENVELOPE', responseCode: 550 });
+    expect({ ...refusal }).toEqual({
+      code: 'EENVELOPE',
+      responseCode: 550,
+      command: 'RCPT TO',
+      enhancedStatus: '5.1.1',
+    });
     const line = logged(refusal);
     expect(line).toContain('EENVELOPE');
     expect(line).not.toContain('pat@example.com');

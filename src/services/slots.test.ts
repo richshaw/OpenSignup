@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
+import { slotInstantOf } from '@/lib/slot-instant';
 import { extractSlotAt } from './slot-fields';
 
 const dateField: SlotFieldDefinition = {
@@ -122,5 +123,24 @@ describe('extractSlotAt', () => {
       startTime: '09:00',
     });
     expect(at).toBeNull();
+  });
+
+  it("is the Build tab's slotInstantOf as a Date, so its moved-slot note matches slot_at", () => {
+    const fields = [dateField, timeField];
+    const cases: Record<string, unknown>[] = [
+      { date: '2026-05-15', startTime: '09:30' },
+      { date: '2026-05-15' },
+      { date: '2026-05-15', startTime: '99:99' },
+      { date: '2026-05-15', startTime: ['09:30'] },
+      { date: ['2026-05-15'] },
+      { date: '1899-12-31' },
+      { startTime: '09:00' },
+    ];
+    for (const values of cases) {
+      const instant = slotInstantOf('date', fields, values);
+      expect(extractSlotAt(anchored, fields, values)?.toISOString() ?? null).toBe(
+        instant === null ? null : `${instant}:00.000Z`,
+      );
+    }
   });
 });

@@ -42,11 +42,14 @@ export function toFieldRef(name: string, existingRefs: readonly string[]): strin
   }
 }
 
-/** A list of enum choices, trimmed, without blanks, and cut to `MAX_CHOICES`. */
+/**
+ * A list of enum choices, trimmed, without blanks or repeats (the first copy
+ * stays), and cut to `MAX_CHOICES`.
+ */
 export function sanitizeEnumChoices(choices: string[] | undefined): string[] {
   return (choices ?? [])
     .map((c) => c.trim())
-    .filter((c) => c.length > 0)
+    .filter((c, i, all) => c.length > 0 && all.indexOf(c) === i)
     .slice(0, MAX_CHOICES);
 }
 

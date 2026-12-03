@@ -74,6 +74,10 @@ export function RemoveCommitmentForm({
   // flight.
   return (
     <form action={remove}>
+      {/* On a phone it keeps a thumb-sized 44px target but shows only its
+          word, at the email's size: outlined at that height, every card
+          carried a tall red box for the action organizers take least. The
+          negative margin lines the word up with the status above it. */}
       <button
         type="button"
         aria-label={label}
@@ -81,7 +85,7 @@ export function RemoveCommitmentForm({
           setError(null);
           dialog.current?.showModal();
         }}
-        className="rounded-lg border border-danger/40 bg-white px-3 py-1.5 text-xs font-medium text-danger transition hover:bg-danger/5 max-sm:min-h-11"
+        className="rounded-lg border border-danger/40 bg-white px-3 py-1.5 text-xs font-medium text-danger transition hover:bg-danger/5 max-sm:-mr-3 max-sm:min-h-11 max-sm:border-transparent max-sm:bg-transparent max-sm:text-sm"
       >
         {text.remove}
       </button>
