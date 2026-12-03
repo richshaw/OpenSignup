@@ -69,6 +69,20 @@ export async function chargeRateLimit(
 }
 
 /**
+ * The JSON 429 the OAuth endpoints and the MCP route send, in OAuth's error
+ * shape. One copy, so its body and headers can't drift between the two.
+ */
+export function tooManyRequestsJson(retryAfterSeconds: number): Response {
+  return Response.json(
+    { error: 'too_many_requests', error_description: 'too many requests' },
+    {
+      status: 429,
+      headers: { 'Retry-After': String(retryAfterSeconds), 'Cache-Control': 'no-store' },
+    },
+  );
+}
+
+/**
  * `chargeRateLimit` for one unit, throwing a `rate_limited` ServiceException when over the
  * limit, for route handlers and tools that turn it into the API's 429. Code
  * that answers a rate limit its own way calls `chargeRateLimit` and reads the

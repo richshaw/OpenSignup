@@ -473,16 +473,23 @@ export async function updateField(
 
     // A Number field that became Text or a List keeps its values, as text.
     // Only the slots that held a number are written, so a type change that
-    // converts nothing touches no slot row. Each write takes that slot's row
-    // lock, and so waits for anyone part-way through signing up for it; a
+    // converts nothing touches no slot row. The write takes those slots' row
+    // locks, and so waits for anyone part-way through signing up for one; a
     // type change is rare enough for that to be fine. Written whole: every
     // service that writes slot values takes the signup lock this holds, so
-    // the row read above is still the row.
-    for (const slot of converted) {
+    // the row read above is still the row. One statement for every slot, not
+    // one per slot, as in rebuildSlotAt: the signup lock is held until this
+    // transaction ends, and every round trip spent here keeps other saves to
+    // the signup, and anyone signing up for a slot already written, waiting.
+    // The text is decided above (`String(n)`), not by Postgres's own cast.
+    if (converted.length > 0) {
+      const wanted = sql`jsonb_to_recordset(${JSON.stringify(converted)}::jsonb)
+        as wanted(id text, values jsonb)`;
       await tx
         .update(slots)
-        .set({ values: slot.values, updatedAt: new Date() })
-        .where(and(eq(slots.id, slot.id), eq(slots.signupId, current.signupId)));
+        .set({ values: sql`wanted.values`, updatedAt: new Date() })
+        .from(wanted)
+        .where(and(eq(slots.signupId, current.signupId), sql`${slots.id} = wanted.id`));
     }
 
     // Retyping the anchor away from `date` would leave reminderFromFieldRef
@@ -538,8 +545,11 @@ function configMismatch(data: SlotFieldUpdateInput, currentType: string): Servic
   return serviceError('invalid_input', 'config.fieldType must match the field type');
 }
 
-/** Whether an update has nothing in it: no key, or only keys left undefined. */
-function asksForNothing(data: SlotFieldUpdateInput): boolean {
+/**
+ * Whether an update has nothing in it: no key, or only keys left undefined.
+ * `updateField` and `updateSlot` both refuse one.
+ */
+export function asksForNothing(data: object): boolean {
   return Object.values(data).every((v) => v === undefined);
 }
 

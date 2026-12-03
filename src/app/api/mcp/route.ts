@@ -1,7 +1,13 @@
 import { resolveBearerActor } from '@/auth/bearer';
 import { extractClientIp } from '@/auth/request-context';
 import { getDb } from '@/db/client';
-import { RateLimits, chargeRateLimit, ipSubject, type RateLimitPolicy } from '@/lib/rate-limit';
+import {
+  RateLimits,
+  chargeRateLimit,
+  ipSubject,
+  tooManyRequestsJson,
+  type RateLimitPolicy,
+} from '@/lib/rate-limit';
 import { BodyTooLarge, MAX_JSON_BODY_BYTES, readRequestBody } from '@/lib/request-body';
 import type { ToolContext } from '@/mcp/context';
 import { attachContext, getMcpHandler } from '@/mcp/handler';
@@ -41,10 +47,7 @@ function tooLarge(): Response {
 async function meter(policy: RateLimitPolicy, subject: string, cost = 1): Promise<Response | null> {
   const retryAfter = await chargeRateLimit(getDb(), policy, subject, cost);
   if (retryAfter === null) return null;
-  return Response.json(
-    { error: 'too_many_requests', error_description: 'too many requests' },
-    { status: 429, headers: { 'Retry-After': String(retryAfter) } },
-  );
+  return tooManyRequestsJson(retryAfter);
 }
 
 /**
