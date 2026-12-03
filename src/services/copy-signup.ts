@@ -1,0 +1,177 @@
+import type { Db } from '@/db/client';
+import type { Signup as SignupRow } from '@/db/schema/signups';
+import { isShipped } from '@/i18n/config';
+import { serviceError, type ServiceError } from '@/lib/errors';
+import { log } from '@/lib/log';
+import { parseInputSafe } from '@/lib/parse';
+import { requireOrganizerId, requireWorkspaceWrite, type Actor } from '@/lib/policy';
+import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
+import { err, type Result } from '@/lib/result';
+import { isCalendarDate, isRealDate, MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { shiftSlotDates } from '@/lib/shift-dates';
+import type { SignupTemplate } from '@/lib/signup-templates';
+import { sanitizeEnumChoices, type SlotFieldDefinition } from '@/schemas/slot-fields';
+import {
+  SIGNUP_INPUT_REASONS,
+  SignupCopyInputSchema,
+  type StoredSignupSettings,
+} from '@/schemas/signups';
+import { readLiveSignup } from './locks';
+import { createSignup } from './signups';
+import { listFieldsForSignup, validSlotValues } from './slot-fields';
+import { listSlotsForSignup } from './slots';
+
+/**
+ * Make a new draft from a signup, to run it again: the same description,
+ * tags, fields, slots (their values and spots, in the order they're shown)
+ * and settings, under `title`, else the original's. Nothing about the people
+ * comes along: no sign-ups, no activity, and no closing time, since that was
+ * for the original's run. Every slot starts open. The original is left as it
+ * is. With `firstDate`, every date in the slots moves by the same number of
+ * days, so the earliest falls on it (`shiftSlotDates`); the slots are created
+ * the way every new signup's are (`createSignup`), so their instants, and the
+ * reminders timed from them, follow the moved dates.
+ *
+ * The copy goes in the original's workspace, so it takes write access there:
+ * a viewer can see the signup but not make another. Once the guard and the
+ * input's checks pass, it charges the per-organizer create quota the New
+ * signup form, `POST /api/signups` and the AI connector's `create_signup`
+ * charge, so a copy is no way round it. Charged here rather than by each
+ * caller, since every caller would have to remember it.
+ *
+ * Its language is the original's if that has still shipped to participants,
+ * else the one a new signup of `opts.organizer` would get. A stored value its
+ * field would now refuse (a date before the earliest year a date can have, say)
+ * is left blank in the copy rather than refusing the whole copy, and logged.
+ *
+ * `signup.created` records `templateId: 'copy'`, the original's id as
+ * `copiedFrom` and how many days the dates moved as `shiftedDays` (0 when they
+ * didn't).
+ */
+export async function copySignup(
+  db: Db,
+  actor: Actor,
+  signupId: string,
+  rawInput: unknown,
+  opts: { organizer?: { locale: string | null } } = {},
+): Promise<Result<SignupRow, ServiceError>> {
+  const source = await readLiveSignup(db, signupId);
+  if (!source) return err(serviceError('not_found', 'signup not found'));
+  const { workspaceId } = source;
+  requireWorkspaceWrite(actor, workspaceId);
+  // The guard refuses a signup with no workspace; this tells TypeScript so.
+  if (workspaceId === null) return err(serviceError('not_found', 'signup not found'));
+
+  const input = parseInputSafe(SignupCopyInputSchema, rawInput, SIGNUP_INPUT_REASONS);
+  if (!input.ok) return input;
+  const { title = source.title, firstDate } = input.value;
+  const refused = checkFirstDate(firstDate);
+  if (refused) return err(refused);
+
+  await consumeRateLimit(db, RateLimits.signupCreatePerOrganizer, requireOrganizerId(actor));
+
+  const [storedFields, storedSlots] = await Promise.all([
+    listFieldsForSignup(db, source.id),
+    listSlotsForSignup(db, source.id),
+  ]);
+  const fields = storedFields.map(copyOfField);
+  let dropped = 0;
+  const kept = storedSlots.map((slot) => {
+    const valid = validSlotValues(fields, slot.values);
+    dropped += valid.dropped;
+    return valid.values;
+  });
+  if (dropped > 0) {
+    log.warn({ signupId: source.id, dropped }, 'copySignup: left out values their fields refuse');
+  }
+  const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+  const shifted =
+    firstDate === undefined ? { values: kept, days: 0 } : shiftSlotDates(kept, dateRefs, firstDate);
+
+  const template: SignupTemplate = {
+    id: 'copy',
+    fields: fields.map(({ id: _id, ...field }) => field),
+    // Numbered in the order they're shown, so the copy shows them in it too.
+    slots: storedSlots.map((slot, index) => ({
+      values: shifted.values[index] ?? {},
+      capacity: slot.capacity,
+      sortOrder: index,
+    })),
+  };
+  return createSignup(
+    db,
+    actor,
+    workspaceId,
+    {
+      title,
+      description: source.description,
+      tags: source.tags,
+      settings: copiedSettings(source.settings, fields),
+    },
+    {
+      template,
+      copy: { from: source.id, shiftedDays: shifted.days },
+      ...(opts.organizer ? { organizer: opts.organizer } : {}),
+    },
+  );
+}
+
+/**
+ * Null for a first date that is a real day in `MIN_DATE_YEAR` or later, or
+ * none, else why it's refused, as a date field's value would be.
+ */
+function checkFirstDate(firstDate: string | undefined): ServiceError | null {
+  if (firstDate === undefined) return null;
+  if (!isCalendarDate(firstDate)) {
+    return serviceError('invalid_input', 'firstDate must be a real date as YYYY-MM-DD', {
+      field: 'firstDate',
+      received: firstDate,
+    });
+  }
+  if (!isRealDate(firstDate)) {
+    return serviceError('invalid_input', `firstDate must be a date in ${MIN_DATE_YEAR} or later`, {
+      field: 'firstDate',
+      received: firstDate,
+      details: { reason: 'date_too_early' },
+    });
+  }
+  return null;
+}
+
+/**
+ * A field as the copy gets it: the same ref, name, type, place and settings.
+ * A list's choices are trimmed, and a blank or repeated one dropped, as a list
+ * is stored now; a row saved before that rule could hold one, and the copy's
+ * checks would refuse it.
+ */
+function copyOfField(field: SlotFieldDefinition): SlotFieldDefinition {
+  if (field.config.fieldType !== 'enum') return field;
+  return {
+    ...field,
+    config: { ...field.config, choices: sanitizeEnumChoices(field.config.choices) },
+  };
+}
+
+/**
+ * The original's settings as the copy gets them. A language that has left the
+ * list is dropped, since `createSignup` refuses one; without it the copy
+ * starts in its organizer's language, as a new signup does. Grouping and the
+ * reminders' date field are kept while they name one of the copy's fields,
+ * as the services keep them doing.
+ */
+function copiedSettings(
+  stored: StoredSignupSettings,
+  fields: SlotFieldDefinition[],
+): StoredSignupSettings {
+  const { locale, groupByFieldRefs, reminderFromFieldRef, ...rest } = stored;
+  const refs = new Set(fields.map((f) => f.ref));
+  const dateRefs = new Set(fields.filter((f) => f.fieldType === 'date').map((f) => f.ref));
+  return {
+    ...rest,
+    ...(groupByFieldRefs ? { groupByFieldRefs: groupByFieldRefs.filter((r) => refs.has(r)) } : {}),
+    ...(reminderFromFieldRef !== undefined && dateRefs.has(reminderFromFieldRef)
+      ? { reminderFromFieldRef }
+      : {}),
+    ...(isShipped('participant', locale) ? { locale } : {}),
+  };
+}
