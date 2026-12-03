@@ -10,6 +10,7 @@ import { copyRefusal } from '@/lib/copy-refusal';
 import { findStarter } from '@/lib/signup-starters';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
 import { MagicComposeRoot } from '@/components/magic-compose/MagicComposeRoot';
+import { FormError } from '@/components/ui/form-error';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from '@/schemas/signups';
 import { NewSignupForm } from './NewSignupForm';
 import { StarterCard } from './starter-card';
@@ -53,24 +54,36 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
     });
   }
 
+  // Why Make my copy was refused, if it was (`copyRefusalPath`).
+  const refusal = copyRefusal(getServerTranslator(locale, 'organizer.errors'), query);
   if (starter) {
     return (
       <StarterCard
         starter={starter}
         query={query}
         t={getServerTranslator(locale, 'organizer.starter')}
-        refusal={copyRefusal(getServerTranslator(locale, 'organizer.errors'), query)}
+        refusal={refusal}
       />
     );
   }
 
+  // A refusal with no card to show it on: the site took the example away
+  // between showing its card and Make my copy (`not_found`). It goes above
+  // the page's first screen, so the press doesn't seem to have done nothing.
   // Magic Compose is all client components, so its words reach it as
   // messages; the form's few reach it as props, worded here.
   if (useMagic) {
     return (
-      <ClientMessages locale={locale} messages={messagesFor(locale, MAGIC_COMPOSE_NAMESPACES)}>
-        <MagicComposeRoot llmTimeoutMs={getEnv().LLM_TIMEOUT_MS} />
-      </ClientMessages>
+      <>
+        {refusal ? (
+          <div className="mx-auto mt-6 max-w-[760px]">
+            <FormError>{refusal}</FormError>
+          </div>
+        ) : null}
+        <ClientMessages locale={locale} messages={messagesFor(locale, MAGIC_COMPOSE_NAMESPACES)}>
+          <MagicComposeRoot llmTimeoutMs={getEnv().LLM_TIMEOUT_MS} />
+        </ClientMessages>
+      </>
     );
   }
 
@@ -81,6 +94,7 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
         <p className="text-sm text-ink-muted">{t('intro')}</p>
       </div>
+      {refusal ? <FormError>{refusal}</FormError> : null}
       <NewSignupForm
         title={carried(title, TITLE_MAX_LENGTH)}
         description={carried(description, DESCRIPTION_MAX_LENGTH)}

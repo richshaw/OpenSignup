@@ -303,6 +303,29 @@ describe('New signup: a site’s example', () => {
     expect(stored.views).toEqual([expect.objectContaining({ payload: { mode: 'manual' } })]);
   });
 
+  // The site took the example away between its card and Make my copy, so
+  // there's no card for the refusal to show on.
+  it('says a copy was refused above the form when the example has gone', async () => {
+    registry.starters = [TEST_STARTER];
+    await open({ starter: 'potluck', copyError: 'not_found' });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('New signup');
+    expect(screen.getByRole('alert')).toHaveTextContent('No longer available.');
+    expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
+  });
+
+  it('says so above Magic Compose too', async () => {
+    stored.magic = true;
+    await open({ starter: 'potluck', copyError: 'not_found' });
+    expect(screen.getByRole('alert')).toHaveTextContent('No longer available.');
+    expect(compose.props).toBeDefined();
+  });
+
+  it('says nothing for a refusal that isn’t a code', async () => {
+    await open({ starter: 'potluck', copyError: 'Your account is closed' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
+  });
+
   it('shows the page as it always is for a starter in a language that hasn’t shipped', async () => {
     shipOnlyEnglish();
     registry.starters = [{ ...TEST_STARTER, locale: OTHER_LOCALE }];
