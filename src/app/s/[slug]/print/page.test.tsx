@@ -190,33 +190,51 @@ describe('the printed sheet of an open signup', () => {
     expect(line?.querySelector('time')).toHaveAttribute('datetime', '2026-05-14T09:30:00.000Z');
   });
 
-  // On paper the line goes with the last slots, never on a page of its own.
+  // On paper the line goes with the last slots, never on a page of its own:
+  // it sits in a block kept whole with them, as every browser keeps a block.
   it('keeps the dated line with the last group, when that group is kept whole', async () => {
     storeSignup({ settings: { groupByFieldRefs: ['day'] } });
     await renderPage();
-    const line = document.querySelector('article footer')!;
-    expect(line.parentElement).toHaveClass('break-inside-avoid');
-    expect(line.parentElement).toContainElement(
-      screen.getByRole('heading', { name: 'Sunday' }).parentElement,
-    );
-    expect(line.parentElement).not.toContainElement(
-      screen.getByRole('heading', { name: 'Saturday' }),
+    const line = document.querySelector<HTMLElement>('article footer')!;
+    const sunday = screen.getByRole('heading', { name: 'Sunday' }).parentElement!;
+    expect(sunday).toHaveClass('break-inside-avoid');
+    expect(sunday).toContainElement(line);
+    // Its rows stay one list, kept whole with the line.
+    const kept = line.parentElement!;
+    expect(kept).toHaveClass('break-inside-avoid');
+    expect(within(kept).getAllByRole('list')).toHaveLength(1);
+    expect(
+      within(kept)
+        .getAllByRole('listitem')
+        .map((row) => row.firstElementChild?.textContent),
+    ).toEqual(['Sweep up', 'Count the till']);
+    expect(screen.getByRole('heading', { name: 'Saturday' }).parentElement).not.toContainElement(
+      line,
     );
   });
 
-  it('keeps the dated line with the last row of a last group too long to keep whole', async () => {
+  it('keeps the dated line with the last two rows of a last group too long to keep whole', async () => {
     storeSignup({ settings: { groupByFieldRefs: ['day'] } });
     request.slots = [
       slot('slot_1', 'Saturday', 'Set up tables', 4),
       ...Array.from({ length: 11 }, (_, i) => slot(`slot_${i + 2}`, 'Sunday', `Shift ${i + 1}`, 2)),
     ];
     await renderPage();
-    const line = document.querySelector('article footer')!;
-    expect(line).toHaveClass('break-before-avoid');
-    expect(line.parentElement).not.toHaveClass('break-inside-avoid');
-    expect(line.parentElement).toContainElement(
-      screen.getByRole('heading', { name: 'Sunday' }).parentElement,
+    const line = document.querySelector<HTMLElement>('article footer')!;
+    const sunday = screen.getByRole('heading', { name: 'Sunday' }).parentElement!;
+    expect(sunday).not.toHaveClass('break-inside-avoid');
+    const titles = (rows: HTMLElement[]) => rows.map((row) => row.firstElementChild?.textContent);
+    // Every row in order, the last two in a list of their own, kept whole with the line.
+    expect(titles(within(sunday).getAllByRole('listitem'))).toEqual(
+      Array.from({ length: 11 }, (_, i) => `Shift ${i + 1}`),
     );
+    expect(within(sunday).getAllByRole('list')).toHaveLength(2);
+    const kept = line.parentElement!;
+    expect(kept).toHaveClass('break-inside-avoid');
+    expect(titles(within(within(kept).getByRole('list')).getAllByRole('listitem'))).toEqual([
+      'Shift 10',
+      'Shift 11',
+    ]);
   });
 
   it(`is in a ${OTHER_LANGUAGE} signup’s language, and marked so`, async () => {
