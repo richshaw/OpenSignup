@@ -8,7 +8,10 @@ import { refusalText } from '@/lib/organizer-errors';
  * at the "Use it again" card (`#use-again`), with the refusal in the query, so
  * the card can word it. Its code (`copyError`), the reason its title was
  * refused (`copyReason`), and for the create quota the minutes to wait
- * (`copyWait`), never the service's English message.
+ * (`copyWait`), never the service's English message. The `#use-again` reaches
+ * the browser only on a full page load (before any script has loaded, or with
+ * none); after the redirect in the browser Next drops it, and the refusal
+ * line brings the card into view itself (`RefusalInView`).
  */
 export function copyRefusalPath(settingsPath: string, error: ServiceError): string {
   const query = new URLSearchParams({ copyError: error.code });
