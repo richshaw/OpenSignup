@@ -280,6 +280,15 @@ test.describe('help: run a signup again', () => {
     expect(gap).toBeLessThan(16);
     expect(headerBox.y).toBeLessThan(150);
     await fromHeader.click();
+    await startsAtTitle(page, signup.id, 'header');
+    // It's at the top of every tab, the Settings tab itself too: chosen
+    // there, the Title box still takes the focus.
+    await page.getByRole('tab', { name: UI.settings, exact: true }).click();
+    await page.waitForURL(new RegExp(`/app/signups/${signup.id}/settings$`));
+    await expect(
+      page.getByRole('region', { name: UI.useItAgain }).getByRole('textbox', { name: UI.title }),
+    ).not.toBeFocused();
+    await fromHeader.click();
     const card = await startsAtTitle(page, signup.id, 'header');
     // "...so you can start at step 3": type the title, and make the copy.
     await page.keyboard.press('ControlOrMeta+a');

@@ -297,9 +297,17 @@ function CopySignupCard({
         {via ? <input type="hidden" name="via" value={via} /> : null}
         <label className="block">
           <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
-          {/* autoFocus is in the server's HTML too, so the caret lands here
-              with no script of the tab's own. */}
+          {/* React focuses it as it mounts it in the browser, which it does
+              on the way in from another page or tab, as every Run it again
+              is a link within the app. Keyed on `via`, so choosing Run it
+              again on this tab mounts it again too. Best effort: on a full
+              page load (a new tab, a reload) the browser scrolls to the card
+              but leaves the focus where it was, since it skips autofocus on
+              an address with a #fragment and React doesn't focus while
+              hydrating; and the same Run it again chosen twice in a row
+              mounts nothing new. */}
           <input
+            key={via ?? ''}
             name="title"
             required
             minLength={TITLE_MIN_LENGTH}
