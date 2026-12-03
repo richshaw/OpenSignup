@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
-import type { Slot as SlotRow } from '@/db/schema/slots';
+import { slots as slotsTable, type Slot as SlotRow } from '@/db/schema/slots';
 import { type CatalogLocale, SHIPPED, isShipped } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup, newSignupLocale } from '@/i18n/locale';
@@ -875,11 +875,22 @@ const signupSummaryColumns = {
 /**
  * The summary columns and, of the settings, only `locale`, as stored, so Your
  * signups can mark each title with its signup's language (`localeOfSignup`)
- * in the same statement.
+ * in the same statement. And `lastSlotAt`, the latest of its slots' times, or
+ * null while any slot has none (or there are none), as `lastSlotAt` in
+ * src/lib/run-again.ts reads loaded slots, so the list can tell a signup has
+ * run its course (`signupFinished`) without reading its slots. A subquery per
+ * row on `slots_by_signup_sort`, for a page of up to WORKSPACE_LIST_LIMIT.
  */
 const signupSummaryPageColumns = {
   ...signupSummaryColumns,
   locale: sql<string | null>`${signups.settings}->>'locale'`,
+  // Spelled out with an alias: in a sql template Drizzle writes a column
+  // without its table, and an unqualified "id" here would be the slot's own.
+  lastSlotAt: sql<Date | null>`(
+    select case when count(*) = count(s.slot_at) then max(s.slot_at) end
+    from slots s
+    where s.signup_id = signups.id and s.workspace_id = signups.workspace_id
+  )`.mapWith(slotsTable.slotAt),
 };
 
 /** A signup as a list shows it: no description, settings or tags. */
@@ -911,7 +922,7 @@ export async function listSignupSummariesForWorkspace(
 
 /** One page of a workspace's signups, newest first, and where it sits in the list. */
 export type SignupSummaryPage = {
-  rows: (SignupSummary & { locale: string | null })[];
+  rows: (SignupSummary & { locale: string | null; lastSlotAt: Date | null })[];
   /** How many live signups come before this page, so its first row is number offset + 1. */
   offset: number;
   /** The id to pass as `before` for the next, older page; null on the last page. */
