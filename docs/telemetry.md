@@ -224,7 +224,11 @@ carries it: no cookie, no column, nothing on the participant's side.
 every view row, while `commitment.created` and `signup.draft_started` don't,
 so the first step of each funnel below undercounts. A visitor who leaves the
 home page and comes back to it without the query starts a draft with no
-`ref`.
+`ref`, and so does one who signs in with the home page's "Organizer sign in"
+rather than Start a signup: that link goes to `/login` with no
+`callbackUrl`, so to Your signups, and the ref goes no further. Nor does
+`landing.cta_clicked` carry it, so the click on Start a signup between the
+view and the draft can't be split by link.
 
 ### Auth & workspace
 
@@ -411,32 +415,47 @@ ORDER BY 2 DESC;
 How often someone who has just signed up for a slot follows the line under
 Done, against the signup page's brand mark per public page view, the
 baseline. Operator-wide counts, like the magic-link query: the rows come from
-every workspace, and none is read beyond its type and two payload keys.
+every workspace, and none is read beyond its type, two payload keys and, for
+a sign-up, its signup's language.
 
 ```sql
 SELECT
-  count(*) FILTER (WHERE event_type = 'landing.viewed'
-                     AND payload->>'ref' = 'dialog_done')  AS dialog_clicks,
-  count(*) FILTER (WHERE event_type = 'commitment.created') AS sign_ups,
-  count(*) FILTER (WHERE event_type = 'landing.viewed'
-                     AND payload->>'ref' = 'signup_brand') AS brand_clicks,
-  count(*) FILTER (WHERE event_type = 'signup.viewed'
-                     AND actor_type = 'system')             AS page_views
-FROM activity
-WHERE event_type IN ('landing.viewed', 'commitment.created', 'signup.viewed')
-  AND occurred_at >= now() - interval '30 days';
+  count(*) FILTER (WHERE a.event_type = 'landing.viewed'
+                     AND a.payload->>'ref' = 'dialog_done')  AS dialog_clicks,
+  -- Sign-ups on signups the line shows on: see below.
+  count(*) FILTER (WHERE a.event_type = 'commitment.created'
+                     AND s.settings->>'locale' IS DISTINCT FROM 'sv') AS sign_ups,
+  count(*) FILTER (WHERE a.event_type = 'landing.viewed'
+                     AND a.payload->>'ref' = 'signup_brand') AS brand_clicks,
+  count(*) FILTER (WHERE a.event_type = 'signup.viewed'
+                     AND a.actor_type = 'system')             AS page_views
+FROM activity a
+LEFT JOIN signups s ON s.id = a.signup_id
+WHERE a.event_type IN ('landing.viewed', 'commitment.created', 'signup.viewed')
+  AND a.occurred_at >= now() - interval '30 days';
 ```
 
 `dialog_clicks / sign_ups` is the line's click rate, and
-`brand_clicks / page_views` the brand mark's. The line shows only on signups
-in a language the home page is in (English today), so on an instance with
-many signups in other languages, count only those signups' sign-ups.
+`brand_clicks / page_views` the brand mark's. The line shows only on a
+signup whose page is in a language the home page is in (`SHIPPED.site` in
+`src/i18n/config.ts`, English today), so `sign_ups` leaves out the signups
+in a language shipped to participants that the home page isn't in: Swedish
+today. A signup that stores no language, or one that hasn't shipped
+(German), is in `DEFAULT_LOCALE`, else English, so it shows the line unless
+the instance sets `DEFAULT_LOCALE=sv`; there, count only the signups that
+store `en` (`s.settings->>'locale' = 'en'`).
+
+The two rates aren't like for like. The line shows only to someone who has
+just signed up, once per sign-up. The brand mark is on every signup's page, in every state and
+language, and organizers checking their own page click it too, so its clicks
+come from people who already have an account as well as from participants.
+In the next query, `new_organizers` is the column to compare.
 
 ### Invitations: drafts and publishes by ref (last 90 days)
 
 The organizers who started a draft from each link, how many of them had
 made their account in the day before, and how many went on to publish a
-signup.
+signup they made after starting the draft (not one they had already).
 
 ```sql
 SELECT
@@ -451,9 +470,12 @@ SELECT
   ))                         AS new_organizers,
   count(DISTINCT d.actor_id) FILTER (WHERE EXISTS (
     SELECT 1 FROM activity p
+    JOIN activity c ON c.signup_id = p.signup_id
+                   AND c.event_type = 'signup.created'
     WHERE p.actor_id = d.actor_id
       AND p.event_type = 'signup.published'
-      AND p.occurred_at >= d.occurred_at
+      AND c.actor_id = d.actor_id
+      AND c.occurred_at >= d.occurred_at
   ))                         AS published
 FROM activity d
 WHERE d.event_type = 'signup.draft_started'
