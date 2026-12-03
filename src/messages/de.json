@@ -771,10 +771,10 @@
       "fields": "Felder",
       "make": "Meine Kopie erstellen",
       "making": "Deine Kopie wird erstellt…",
-      "scratch": "Stattdessen mit einer leeren Liste starten",
+      "scratch": "Stattdessen ohne das Beispiel starten",
       "notice": {
         "title": "Dieser Entwurf stammt aus einem Beispiel",
-        "body": "Datumsangaben und Details stammen aus dem Beispiel. Ersetze sie durch deine eigenen, bevor du die Liste veröffentlichst.",
+        "body": "Datumsangaben und Details wurden aus dem Beispiel übernommen. Ersetze sie durch deine eigenen, bevor du die Liste veröffentlichst.",
         "dismiss": "Ausblenden"
       }
     },

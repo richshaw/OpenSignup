@@ -705,15 +705,15 @@
     "starter": {
       "heading": "Utgå från det här exemplet",
       "intro": "Skapa ett eget utkast av exemplet. Ingen är anmäld till det från början, och inget syns förrän du publicerar det.",
-      "dates": "Datumen börjar tidigast en vecka från i dag, på samma veckodagar som i exemplet.",
+      "dates": "Datumen börjar tidigast om en vecka, på samma veckodagar som i exemplet.",
       "summary": "{slots, number} pass, {fields, number} fält",
       "fields": "Fält",
       "make": "Skapa min kopia",
       "making": "Skapar din kopia…",
-      "scratch": "Börja med en tom lista i stället",
+      "scratch": "Börja utan exemplet i stället",
       "notice": {
         "title": "Det här utkastet utgår från ett exempel",
-        "body": "Datumen och uppgifterna kommer från exemplet. Byt ut dem mot dina egna innan du publicerar.",
+        "body": "Datumen och detaljerna kommer från exemplet. Byt ut dem mot dina egna innan du publicerar.",
         "dismiss": "Dölj"
       }
     },
