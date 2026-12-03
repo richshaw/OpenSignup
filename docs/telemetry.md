@@ -405,15 +405,17 @@ WHERE c.workspace_id = $1
 
 How often each way to Run it again was chosen (the Settings tab it opens,
 `visits`) and how many copies were made after it (`copies`). The `none` row
-is copies made from the Settings tab without it. A visit is counted when the
-tab opens, so an organizer who opens it twice counts twice; a copy needs the
-Make a copy button, so `copies` over `visits` is roughly how often choosing it
-led to a copy.
+is copies made from the Settings tab without it. A row is written each time
+the tab opens with `via` in its address, and the address keeps it, so a
+reload, or going back to the tab, writes another; `visits` counts one per
+organizer, signup and day instead. A copy needs the Make a copy button, so
+`copies` over `visits` is roughly how often choosing it led to a copy.
 
 ```sql
 SELECT
   coalesce(payload->>'via', 'none')                               AS via,
-  count(*) FILTER (WHERE event_type = 'signup.editor_opened')     AS visits,
+  count(DISTINCT (signup_id, actor_id, occurred_at::date))
+    FILTER (WHERE event_type = 'signup.editor_opened')            AS visits,
   count(*) FILTER (WHERE event_type = 'signup.created')           AS copies
 FROM activity
 WHERE workspace_id = $1
