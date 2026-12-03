@@ -3,11 +3,13 @@
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { messagesFor } from '@/i18n/translator';
+import type { SignupStarter } from '@/lib/signup-starters';
+import { TEST_STARTER } from '@/lib/testing/starter';
 
 // Unit tests have no server environment. Text comes from the catalog in
 // English, and as a stand-in naming its key in any other language.
@@ -16,19 +18,51 @@ vi.mock('@/i18n/server', async () => ({
   getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
 }));
 
-// The organizer, with the language stored on their account, and no
-// workspace, so the page records no view (that needs a database).
-const stored = vi.hoisted(() => ({ locale: null as string | null, magic: false }));
+// The organizer, with the language stored on their account, and a workspace
+// only when a test gives one, so the page records the view it would (which
+// needs a database) only then, here.
+const stored = vi.hoisted(() => ({
+  locale: null as string | null,
+  magic: false,
+  workspaceId: null as string | null,
+  views: [] as unknown[],
+}));
 vi.mock('@/auth/session', () => ({
-  requireOrganizerSession: async () => ({ locale: stored.locale, defaultWorkspaceId: null }),
+  requireOrganizerSession: async () => ({
+    locale: stored.locale,
+    defaultWorkspaceId: stored.workspaceId,
+  }),
   getOrganizerSession: async () => ({ locale: stored.locale }),
   toActor: () => ({ kind: 'anonymous' }),
+}));
+vi.mock('@/lib/view-tracker', () => ({
+  trackOrganizerView: async (view: unknown) => {
+    stored.views.push(view);
+  },
 }));
 vi.mock('@/lib/env', () => ({
   getEnv: () => ({ LLM_TIMEOUT_MS: 1000 }),
   magicComposeEnabled: () => stored.magic,
 }));
-vi.mock('./actions', () => ({ createSignupAction: async () => null }));
+// Make my copy's action, with what the card bound to it.
+const bound = vi.hoisted(() => ({ args: undefined as unknown[] | undefined }));
+vi.mock('./actions', () => ({
+  createSignupAction: async () => null,
+  createFromStarterAction: {
+    bind: (_this: unknown, ...args: unknown[]) => {
+      bound.args = args;
+      return async () => {};
+    },
+  },
+}));
+// The site's starters, as a test sets them: OpenSignup registers none, and a
+// site's copy of the file has its own, so these tests mock it.
+const registry = vi.hoisted(() => ({ starters: [] as SignupStarter[] }));
+vi.mock('@/lib/site-starters', () => ({
+  get SITE_STARTERS() {
+    return registry.starters;
+  },
+}));
 const compose = vi.hoisted(() => ({
   props: undefined as Record<string, unknown> | undefined,
   messages: undefined as { locale: string; messages: unknown } | undefined,
@@ -56,7 +90,7 @@ vi.mock('@/components/magic-compose/MagicComposeRoot', () => ({
 
 const { default: NewSignupPage, generateMetadata } = await import('./page');
 
-async function open(query: Record<string, string> = {}) {
+async function open(query: Record<string, string | string[]> = {}) {
   render(await NewSignupPage({ searchParams: Promise.resolve(query) }));
 }
 
@@ -64,6 +98,10 @@ afterEach(() => {
   cleanup();
   stored.locale = null;
   stored.magic = false;
+  stored.workspaceId = null;
+  stored.views = [];
+  bound.args = undefined;
+  registry.starters = [];
   compose.props = undefined;
   compose.messages = undefined;
 });
@@ -160,4 +198,137 @@ describe('New signup: Magic Compose', () => {
     expect(compose.props).toBeUndefined();
     expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
   });
+});
+
+describe('New signup: a site’s example', () => {
+  it('shows the example’s card in place of Magic Compose, and makes nothing', async () => {
+    registry.starters = [TEST_STARTER];
+    stored.magic = true;
+    await open({ starter: 'bake-sale' });
+    expect(compose.props).toBeUndefined();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Start from this example');
+    expect(
+      screen.getByText(
+        'Make a draft of your own from it, with nobody signed up. Nothing is visible until you publish.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Its dates start at least a week from today, on the same days of the week as the example's.",
+      ),
+    ).toBeInTheDocument();
+    const title = screen.getByRole('heading', { level: 2 });
+    expect(title).toHaveTextContent('School bake sale');
+    expect(title).toHaveAttribute('lang', 'en');
+    expect(screen.getByText('5 slots, 3 fields')).toBeInTheDocument();
+    const fields = screen.getByRole('list', { name: 'Fields' });
+    expect(
+      within(fields)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['What', 'Date', 'Kind']);
+    expect(screen.getByRole('button', { name: 'Make my copy' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start from scratch instead' })).toHaveAttribute(
+      'href',
+      '/app/signups/new',
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    // The card's button is the only way to make it: opening the page only binds it.
+    expect(bound.args).toEqual(['bake-sale', 'starter=bake-sale']);
+  });
+
+  it('shows it in place of the form when Magic Compose is off', async () => {
+    registry.starters = [TEST_STARTER];
+    await open({ starter: 'bake-sale' });
+    expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Make my copy' })).toBeInTheDocument();
+  });
+
+  it('says one of each in the singular, and nothing about dates when it has none', async () => {
+    registry.starters = [
+      {
+        key: 'one-job',
+        locale: 'en',
+        title: 'Clean the hall',
+        fields: [{ ref: 'job', label: 'Job', fieldType: 'text' }],
+        slots: [{ values: { job: 'Sweep' }, capacity: 2 }],
+      },
+    ];
+    await open({ starter: 'one-job' });
+    expect(screen.getByText('1 slot, 1 field')).toBeInTheDocument();
+    expect(screen.queryByText(/Its dates/)).not.toBeInTheDocument();
+  });
+
+  it('keeps the rest of the query, on the link and for a refusal to come back to', async () => {
+    registry.starters = [TEST_STARTER];
+    await open({ starter: 'bake-sale', from: '/bake-sale', copyError: 'forbidden' });
+    expect(screen.getByRole('link', { name: 'Start from scratch instead' })).toHaveAttribute(
+      'href',
+      '/app/signups/new?from=%2Fbake-sale',
+    );
+    expect(bound.args).toEqual(['bake-sale', 'starter=bake-sale&from=%2Fbake-sale']);
+  });
+
+  it('words a refused copy from its code, as Make a copy does', async () => {
+    registry.starters = [TEST_STARTER];
+    await open({ starter: 'bake-sale', copyError: 'rate_limited', copyWait: '9' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      "You've created a lot of signups in the last hour. Try again in about 9 minutes.",
+    );
+  });
+
+  it('records that the page showed the example, and which', async () => {
+    registry.starters = [TEST_STARTER];
+    stored.workspaceId = 'ws_1';
+    await open({ starter: 'bake-sale' });
+    expect(stored.views).toEqual([
+      expect.objectContaining({
+        eventType: 'signup.draft_started',
+        workspaceId: 'ws_1',
+        payload: { mode: 'starter', starter: 'bake-sale' },
+      }),
+    ]);
+  });
+
+  it.each([
+    ['a key the site has no starter for', { starter: 'potluck' }],
+    ['a key given twice', { starter: ['bake-sale', 'bake-sale'] }],
+    ['no key', {}],
+  ])('shows the page as it always is for %s', async (_, query) => {
+    registry.starters = [TEST_STARTER];
+    stored.workspaceId = 'ws_1';
+    await open(query);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('New signup');
+    expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
+    expect(stored.views).toEqual([expect.objectContaining({ payload: { mode: 'manual' } })]);
+  });
+
+  it('shows the page as it always is for a starter in a language that hasn’t shipped', async () => {
+    shipOnlyEnglish();
+    registry.starters = [{ ...TEST_STARTER, locale: OTHER_LOCALE }];
+    await open({ starter: 'bake-sale' });
+    expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
+  });
+
+  it.each(TEST_LOCALES)(
+    'is in the organizer’s language, and the example in its own (%s)',
+    async (locale) => {
+      ship('organizer', ['en', locale]);
+      stored.locale = locale;
+      registry.starters = [TEST_STARTER];
+      await open({ starter: 'bake-sale', copyError: 'forbidden' });
+      const t = (key: string) => `organizer.starter.${key} in ${locale}`;
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('heading'));
+      expect(screen.getByText(t('intro'))).toBeInTheDocument();
+      expect(screen.getByText(t('dates'))).toBeInTheDocument();
+      expect(screen.getByText(t('summary'))).toBeInTheDocument();
+      expect(screen.getByRole('list', { name: t('fields') })).toHaveAttribute('lang', 'en');
+      expect(screen.getByRole('heading', { level: 2 })).toHaveAttribute('lang', 'en');
+      expect(screen.getByRole('button', { name: t('make') })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: t('scratch') })).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        `organizer.errors.code.forbidden in ${locale}`,
+      );
+    },
+  );
 });

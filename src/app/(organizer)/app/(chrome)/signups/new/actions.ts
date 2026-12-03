@@ -5,11 +5,14 @@ import { getDb } from '@/db/client';
 import { requireOrganizerSession, toActor } from '@/auth/session';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { copyRefusalPath } from '@/lib/copy-refusal';
+import { refusalAsResult } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
 import { requireWorkspaceWrite } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { createSignup } from '@/services/signups';
+import { createFromStarter } from '@/services/starters';
 import { lfLineBreaks } from './line-breaks';
 import { signupTabPath } from '@/lib/organizer-paths';
 
@@ -59,4 +62,32 @@ export async function createSignupAction(
   );
   if (!result.ok) return { error: refusalText(t, result.error), title, description };
   redirect(signupTabPath(result.value.id, 'build'));
+}
+
+/**
+ * New signup's Make my copy, on the card for a site's example
+ * (`?starter=<key>`): a draft of the organizer's own from the starter `key`
+ * names, made only by this POST, never by opening the page
+ * (`createFromStarter`: write access to their workspace, then the create
+ * quota this page's form charges, then the create every new signup goes
+ * through). On success it goes to the draft's Build tab with `?starter=1`,
+ * which shows the notice that its dates and details are the example's.
+ * Refused (the quota, a starter the site no longer has), it comes back to the
+ * card, the page's query (`query`, as the card had it) kept, with the
+ * refusal's code, which the card words (`copyRefusalPath`). A plain form, so
+ * it works before the page's script has loaded.
+ */
+export async function createFromStarterAction(key: string, query: string) {
+  const session = await requireOrganizerSession();
+  if (!session.defaultWorkspaceId) redirect('/app');
+  const workspaceId = session.defaultWorkspaceId;
+  const result = await refusalAsResult(() =>
+    createFromStarter(getDb(), toActor(session), workspaceId, key),
+  );
+  if (!result.ok) {
+    // The query comes back from the browser, so it's read again rather than
+    // trusted: whatever it holds stays in the query of this one page.
+    redirect(copyRefusalPath(`/app/signups/new?${new URLSearchParams(query)}`, result.error));
+  }
+  redirect(`${signupTabPath(result.value.id, 'build')}?starter=1`);
 }

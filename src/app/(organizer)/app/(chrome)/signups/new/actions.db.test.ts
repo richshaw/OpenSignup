@@ -13,8 +13,10 @@ import { ServiceException } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { chargeRateLimit, consumeRateLimit, RateLimits } from '@/lib/rate-limit';
+import type { SignupStarter } from '@/lib/signup-starters';
+import { TEST_STARTER } from '@/lib/testing/starter';
 import { DESCRIPTION_MAX_LENGTH } from '@/schemas/signups';
-import { createSignupAction, type NewSignupFormState } from './actions';
+import { createFromStarterAction, createSignupAction, type NewSignupFormState } from './actions';
 
 const organizerId = makeId('org');
 const workspaceId = makeId('ws');
@@ -61,6 +63,15 @@ class Redirected extends Error {
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Redirected(url);
+  },
+}));
+
+// The site's starters: OpenSignup registers none, and a site's copy of the
+// file has its own, so these tests put the test starter in their place.
+const registry = vi.hoisted(() => ({ starters: [] as SignupStarter[] }));
+vi.mock('@/lib/site-starters', () => ({
+  get SITE_STARTERS() {
+    return registry.starters;
   },
 }));
 
@@ -285,6 +296,71 @@ describe('createSignupAction (db)', () => {
       const { settings, telemetry } = await madeOne();
       expect(settings).toMatchObject({ locale: 'en' });
       expect(telemetry).toMatchObject({ locale: 'en', localeSource: 'default' });
+    });
+  });
+  describe('createFromStarterAction', () => {
+    beforeEach(() => {
+      registry.starters = [TEST_STARTER];
+    });
+
+    afterAll(() => {
+      registry.starters = [];
+    });
+
+    /** Where Make my copy sent the organizer. */
+    async function makeCopy(key: string, query: string): Promise<string> {
+      try {
+        await createFromStarterAction(key, query);
+      } catch (e) {
+        if (e instanceof Redirected) return e.url;
+        throw e;
+      }
+      throw new Error('the action did not redirect');
+    }
+
+    const used = async () =>
+      (await db.select({ count: rateLimits.count }).from(rateLimits).where(bucket)).reduce(
+        (sum, row) => sum + row.count,
+        0,
+      );
+
+    it('makes a draft from the example, charges the create quota, and opens its Build tab with the notice', async () => {
+      const to = await makeCopy('bake-sale', 'starter=bake-sale');
+      const [row] = await created();
+      expect(to).toBe(`/app/signups/${row?.id}/build?starter=1`);
+      const [signup] = await db
+        .select({ title: signups.title, status: signups.status })
+        .from(signups)
+        .where(eq(signups.workspaceId, workspaceId));
+      expect(signup).toEqual({ title: 'School bake sale', status: 'draft' });
+      expect(await used()).toBe(1);
+    });
+
+    it('comes back to the card past the quota, with the refusal and the query it had', async () => {
+      await chargeRateLimit(db, policy, organizerId, policy.max);
+      const to = await makeCopy('bake-sale', 'starter=bake-sale&from=%2Fbake-sale');
+      expect(to).toMatch(
+        /^\/app\/signups\/new\?starter=bake-sale&from=%2Fbake-sale&copyError=rate_limited&copyWait=\d+$/,
+      );
+      expect(await created()).toHaveLength(0);
+    });
+
+    it('comes back with not_found for an example the site no longer has, and charges nothing', async () => {
+      registry.starters = [];
+      expect(await makeCopy('bake-sale', 'starter=bake-sale')).toBe(
+        '/app/signups/new?starter=bake-sale&copyError=not_found',
+      );
+      expect(await used()).toBe(0);
+      expect(await created()).toHaveLength(0);
+    });
+
+    it('keeps whatever the query it is sent holds in New signup’s own query', async () => {
+      registry.starters = [];
+      const to = await makeCopy('bake-sale', 'starter=x#/../../evil?a=1');
+      const url = new URL(to, 'https://example.test');
+      expect(url.pathname).toBe('/app/signups/new');
+      expect(url.hash).toBe('');
+      expect(url.searchParams.get('copyError')).toBe('not_found');
     });
   });
 });

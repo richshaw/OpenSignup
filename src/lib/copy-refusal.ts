@@ -39,8 +39,9 @@ const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = ['copyError', 'copyRea
 const MAX_WAIT_MINUTES = 60;
 
 /**
- * What the "Use it again" card says for a refused copy, in the translator's
- * language, or null when the query holds none. Worded like every organizer
+ * What the Settings tab's "Use it again" card, or New signup's card for a
+ * site's example, says for a refused copy, in the translator's language, or
+ * null when the query holds none. Worded like every organizer
  * refusal (`refusalText`): a title that's too short as the New signup form
  * and the Build tab say it, and the create quota as the New signup form says
  * it, with the minutes to wait. Anything that isn't a code, or a wait that
