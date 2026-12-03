@@ -43,13 +43,15 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
   // A draft just made from a site's example (`?starter=1`, from New signup's
   // Make my copy) says its dates and details are the example's, as Magic
   // Compose's draft says it's the AI's. Rendered here, with no script of its
-  // own: its Dismiss is a link to the tab without the flag.
+  // own: its Dismiss is a link to the tab without the flag. Its margin is
+  // twice the gap it leaves, since the tab's sheet pulls itself up by one
+  // gap to meet the tabs.
   const notice = starter === '1' && sig.status === 'draft';
   const n = getServerTranslator(organizerLocale, 'organizer.starter.notice');
   return (
     <>
       {notice ? (
-        <div className="mb-6">
+        <div className="mb-12">
           <Banner
             kind="aiDraft"
             title={n('title')}
