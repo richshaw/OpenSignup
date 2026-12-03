@@ -158,13 +158,14 @@ describe('SignupHeader on a computer', () => {
     expect(archived.computer.getByText('Archived · 3 of 21 spots taken')).toBeInTheDocument();
   });
   // The layout offers it on a finished signup, to anyone who can copy it.
-  it('puts Run it again after Preview on a finished signup, to the Use it again card', () => {
+  // Before Preview, so Reopen signup stays next to Preview, as help says.
+  it('puts Run it again before Preview on a finished signup, to the Use it again card', () => {
     const closed = renderFinished('closed');
     expect(computerActions(closed.computer)).toEqual([
       'Copy public link',
       'Open public page',
-      'Preview',
       'Run it again',
+      'Preview',
       'Reopen signup',
     ]);
     expect(closed.computer.getByRole('link', { name: 'Run it again' })).toHaveAttribute(
@@ -176,8 +177,8 @@ describe('SignupHeader on a computer', () => {
     expect(computerActions(renderFinished('archived').computer)).toEqual([
       'Copy public link',
       'Open public page',
-      'Preview',
       'Run it again',
+      'Preview',
     ]);
     cleanup();
 
@@ -185,8 +186,8 @@ describe('SignupHeader on a computer', () => {
     expect(computerActions(renderFinished('open').computer)).toEqual([
       'Copy public link',
       'Open public page',
-      'Preview',
       'Run it again',
+      'Preview',
       'Share',
       'More actions',
     ]);
@@ -250,7 +251,7 @@ describe('SignupHeader on a phone', () => {
     expect(sheetItems(sheet)).toEqual(['Preview']);
   });
 
-  it('puts Run it again in ⋯ on a finished signup, after Preview', () => {
+  it('puts Run it again in ⋯ on a finished signup, before Preview', () => {
     const items = (status: SignupStatus) => {
       const { phone } = renderFinished(status);
       expect(phone.queryByRole('link', { name: 'Run it again' })).toBeNull();
@@ -264,9 +265,9 @@ describe('SignupHeader on a phone', () => {
       cleanup();
       return read;
     };
-    expect(items('closed')).toEqual(['Preview', 'Run it again', 'Reopen signup']);
-    expect(items('archived')).toEqual(['Preview', 'Run it again']);
-    expect(items('open')).toEqual(['Preview', 'Run it again', 'Close signup']);
+    expect(items('closed')).toEqual(['Run it again', 'Preview', 'Reopen signup']);
+    expect(items('archived')).toEqual(['Run it again', 'Preview']);
+    expect(items('open')).toEqual(['Run it again', 'Preview', 'Close signup']);
   });
 
   it('has no Run it again in ⋯ when the layout doesn’t offer it', () => {

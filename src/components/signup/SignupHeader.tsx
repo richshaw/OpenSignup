@@ -138,10 +138,10 @@ export function SignupHeader({
           }
           linkItems={
             <>
-              <PhonePreviewItem href={previewHref} label={t('preview')} />
               {runAgain ? (
                 <PhoneRunAgainItem href={runAgainPath(signupId, 'menu')} label={t('runAgain')} />
               ) : null}
+              <PhonePreviewItem href={previewHref} label={t('preview')} />
             </>
           }
           text={text}
@@ -154,7 +154,8 @@ export function SignupHeader({
       </div>
       {/* Preview, then Publish and share on a draft, on an open signup
           Share and the ⋯ that holds Close signup, or on a closed one Reopen
-          signup. A finished signup has Run it again after Preview. Publish's
+          signup. A finished signup has Run it again before Preview, so the
+          status action stays next to Preview, as help says. Publish's
           refusal shows on its own full-width line under the header, not by
           the buttons, and so does Reopen signup's; Close signup's shows in
           its panel, which runs it. */}
@@ -191,15 +192,6 @@ export function SignupHeader({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              <Link
-                href={previewHref}
-                target="_blank"
-                rel="noreferrer"
-                className={`${HEADER_BUTTON} ${OUTLINED}`}
-              >
-                <Eye size={15} aria-hidden="true" />
-                {t('preview')}
-              </Link>
               {runAgain ? (
                 <Link
                   href={runAgainPath(signupId, 'header')}
@@ -209,6 +201,15 @@ export function SignupHeader({
                   {t('runAgain')}
                 </Link>
               ) : null}
+              <Link
+                href={previewHref}
+                target="_blank"
+                rel="noreferrer"
+                className={`${HEADER_BUTTON} ${OUTLINED}`}
+              >
+                <Eye size={15} aria-hidden="true" />
+                {t('preview')}
+              </Link>
               {status === 'draft' ? <PublishButton variant="desktop" text={text.publish} /> : null}
               {status === 'open' ? (
                 <>

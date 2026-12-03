@@ -20,8 +20,8 @@ interface MobileSignupHeaderProps {
   /** `PhoneStanding`, rendered on the server: the draft line, or the link. */
   standing: ReactNode;
   /**
-   * The More actions sheet's links, rendered on the server: `PhonePreviewItem`,
-   * and `PhoneRunAgainItem` on a finished signup.
+   * The More actions sheet's links, rendered on the server: `PhoneRunAgainItem`
+   * on a finished signup, then `PhonePreviewItem`.
    */
   linkItems: ReactNode;
   /** The words of its buttons, the bar's and the sheet's, from the server. */
@@ -77,7 +77,7 @@ export function MobileSignupHeader({
               {title}
             </h1>
           </div>
-          {/* The menu holds Preview, and Run it again on a finished signup,
+          {/* The menu holds Run it again on a finished signup, and Preview,
               with Close signup once it's open and Reopen signup once it's
               closed. */}
           <button

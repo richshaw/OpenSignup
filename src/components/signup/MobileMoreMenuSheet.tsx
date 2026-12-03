@@ -19,7 +19,7 @@ type MobileMoreMenuSheetProps = {
   title: string;
   /** The title's `lang`: the signup's language, where it isn't the header's. */
   titleLang?: CatalogLocale;
-  /** `PhonePreviewItem`, and `PhoneRunAgainItem` on a finished signup, rendered on the server. */
+  /** `PhoneRunAgainItem` on a finished signup, then `PhonePreviewItem`, rendered on the server. */
   linkItems: ReactNode;
   /** The words of its ✕ and its items, from the server. */
   text: SignupHeaderText;
@@ -29,8 +29,8 @@ type MobileMoreMenuSheetProps = {
 };
 
 /**
- * The phone's More actions: Preview, which a computer has beside Publish and
- * share, and Run it again on a finished signup, then on an open signup Close
+ * The phone's More actions: Run it again on a finished signup, Preview, which
+ * a computer has beside Publish and share, then on an open signup Close
  * signup, which asks first, or on a closed one Reopen signup, which doesn't.
  * Publish and Share are in the bar at the bottom of the screen. Close signup
  * runs in a scope of its own here, and Reopen signup in another.
