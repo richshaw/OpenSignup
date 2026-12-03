@@ -96,7 +96,7 @@ export async function sendWorkerEmail(
     await send();
   } catch (err) {
     if (!isPermanentSendFailure(err)) throw err;
-    // `err` is send()'s copy, cleaned of the address (see toSendFailure).
+    // `err` is send()'s copy, cleaned of the address (see sendScrubbed).
     log.warn(
       { commitmentId: row.commitment.id, eventType: events.refused, err },
       'email refused for good; not sending it again for this slot time',

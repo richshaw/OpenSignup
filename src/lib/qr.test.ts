@@ -61,16 +61,14 @@ describe('qrSide and qrPngLayout', () => {
   });
 
   it('picks whole pixels per module, enough to reach the width asked for', () => {
-    const { scale, width } = layout('');
-    expect(scale).toBe(35);
+    const { width } = layout('');
     expect(width).toBe(35 * qrSide(smallest));
     expect(width).toBeGreaterThanOrEqual(1000);
-    expect((scale - 1) * qrSide(smallest)).toBeLessThan(1000);
+    expect(34 * qrSide(smallest)).toBeLessThan(1000);
   });
 
   it('is the square code alone when there is no title', () => {
     expect(layout('')).toEqual({
-      scale: 35,
       width: 1015,
       height: 1015,
       fontPx: 51,

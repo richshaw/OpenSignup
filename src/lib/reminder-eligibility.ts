@@ -1,24 +1,42 @@
+import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+
 /**
  * The one rule deciding whether a commitment will get a reminder, shared by the
  * dispatcher that sends them and the confirmation email that promises them.
  *
  * These two had drifted: the confirmation promised a reminder whenever the
  * signup had reminders on and the slot had a date, while the dispatcher also
- * requires the slot to still be ahead and the commitment to have settled for an
- * hour. Sign up at 09:00 for a 09:40 slot and the receipt promised a reminder
- * that could never arrive. Keeping the threshold and the predicate here means a
+ * requires the slot to still be ahead and the commitment to be old enough.
+ * Sign up at 09:00 for a 09:40 slot and the receipt promised a reminder that
+ * could never arrive. Keeping the threshold and the predicate here means a
  * change to one is a change to both.
  */
 
 /**
- * How long a commitment must exist before its reminder is eligible.
- *
- * Someone who signed up minutes ago does not need a "coming up soon" email on
- * the heels of their confirmation. The dispatcher applies this as
- * `created_at < now() - interval`, so a slot inside this window of the signup
- * never has a scan that can select it.
+ * How long a commitment must exist before its reminder could go out: no
+ * reminder lands within an hour of its own confirmation.
  */
-export const REMINDER_SETTLE_HOURS = 1;
+const REMINDER_SETTLE_HOURS = 1;
+
+/**
+ * How far ahead of its slot a commitment must be made to get a reminder: the
+ * lead time plus the settle hour, so everyone who gets one gets it the day
+ * before, at least an hour after their confirmation.
+ *
+ * Someone who signs up closer to their slot gets none. Their confirmation
+ * already has the slot's details and the link to change or cancel, and a
+ * reminder an hour later would only repeat it, reading like a second sign-up
+ * or a change. This used to go the other way, when the lead could be as long
+ * as 72 hours: cutting off at the reminder point would then have left people
+ * who signed up two days ahead with nothing. With the lead fixed at a day
+ * (`REMINDER_LEAD_HOURS`), a late sign-up is one made less than
+ * `REMINDER_CUTOFF_HOURS` before the slot, too late for a reminder the day before.
+ *
+ * The dispatcher applies this as `created_at < slot_at - interval`, against
+ * the slot's current time, so a late sign-up whose slot the organizer moves
+ * later gets the reminder for the new time.
+ */
+export const REMINDER_CUTOFF_HOURS = REMINDER_LEAD_HOURS + REMINDER_SETTLE_HOURS;
 
 /**
  * How long a slot must sit still after its last move before the people holding
@@ -39,8 +57,8 @@ const MS_PER_HOUR = 3_600_000;
  * `slot_at <= now() + lead` are either true at commit time or can only
  * change later, and a receipt cannot see the future. This covers what is
  * knowable and wrong to promise — reminders switched off, the participant
- * opted out, a slot with no date, and a slot too close to the sign-up for
- * any scan to reach it.
+ * opted out, a slot with no date, and a slot too close to the sign-up to get
+ * one (`REMINDER_CUTOFF_HOURS`).
  */
 export function willSendReminder(input: {
   sendReminders: boolean;
@@ -55,5 +73,5 @@ export function willSendReminder(input: {
   const { slotAt } = input;
   if (!slotAt || Number.isNaN(slotAt.getTime())) return false;
   const createdAt = input.createdAt ?? new Date();
-  return slotAt.getTime() > createdAt.getTime() + REMINDER_SETTLE_HOURS * MS_PER_HOUR;
+  return slotAt.getTime() > createdAt.getTime() + REMINDER_CUTOFF_HOURS * MS_PER_HOUR;
 }

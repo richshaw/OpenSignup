@@ -126,7 +126,7 @@ export function WysiwygSlot({
     return (
       <div
         data-testid={`wysiwyg-slot-${row.id}`}
-        className="border-b border-t border-surface-sunk bg-surface-raised first:rounded-t-[11px] first:border-t-0"
+        className="border-b border-t border-surface-sunk bg-surface-raised first:rounded-t-[13px] first:border-t-0"
       >
         <SlotEditor
           row={row}
@@ -169,7 +169,7 @@ export function WysiwygSlot({
         }
       }}
       className={
-        'group relative border-t transition-colors duration-180 first:rounded-t-[11px] first:border-t-0 ' +
+        'group relative border-t transition-colors duration-180 first:rounded-t-[13px] first:border-t-0 ' +
         (isDragging
           ? 'border-transparent bg-brand-soft opacity-50'
           : isDropTarget

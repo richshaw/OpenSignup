@@ -10,15 +10,14 @@ import { parseInputSafe } from '@/lib/parse';
 import type { Actor } from '@/lib/policy';
 import {
   byOrder,
-  findReminderFields,
   isCalendarDate,
   isRealDate,
   isRealTime,
   MIN_DATE_YEAR,
   resolveAnchorRef,
-  slotTimeOfDay,
 } from '@/lib/reminder-fields';
 import { err, ok, type Result } from '@/lib/result';
+import { slotInstantOf } from '@/lib/slot-instant';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import {
   TEXT_DEFAULT_MAX_LENGTH,
@@ -94,18 +93,16 @@ export async function listFieldsForSignup(
  * midnight UTC was two days early for everyone west of Greenwich. Anything
  * reading the instant back must ask `slotTimeOfDay` whether the slot has a
  * time — noon is not a sentinel, a genuine `12:00` slot stores the same bytes.
+ * The rule itself is `slotInstantOf`, which the Build tab shares.
  */
 export function extractSlotAt(
   settings: StoredSignupSettings,
   fields: SlotFieldDefinition[],
   values: Record<string, unknown>,
 ): Date | null {
-  const { dateField } = findReminderFields(settings, fields);
-  if (!dateField) return null;
-  const dateVal = values[dateField.ref];
-  if (typeof dateVal !== 'string' || !isRealDate(dateVal)) return null;
-  const timeOfDay = slotTimeOfDay(settings, fields, values);
-  const at = new Date(`${dateVal}T${timeOfDay ? `${timeOfDay}:00` : '12:00:00'}.000Z`);
+  const instant = slotInstantOf(settings.reminderFromFieldRef ?? '', fields, values);
+  if (instant === null) return null;
+  const at = new Date(`${instant}:00.000Z`);
   // An unparseable instant is null, never an Invalid Date. A NaN date is not
   // equal to itself, so rebuildSlotAt's change check never matches
   // and it would send that row back to the database on every single pass.
@@ -473,16 +470,23 @@ export async function updateField(
 
     // A Number field that became Text or a List keeps its values, as text.
     // Only the slots that held a number are written, so a type change that
-    // converts nothing touches no slot row. Each write takes that slot's row
-    // lock, and so waits for anyone part-way through signing up for it; a
+    // converts nothing touches no slot row. The write takes those slots' row
+    // locks, and so waits for anyone part-way through signing up for one; a
     // type change is rare enough for that to be fine. Written whole: every
     // service that writes slot values takes the signup lock this holds, so
-    // the row read above is still the row.
-    for (const slot of converted) {
+    // the row read above is still the row. One statement for every slot, not
+    // one per slot, as in rebuildSlotAt: the signup lock is held until this
+    // transaction ends, and every round trip spent here keeps other saves to
+    // the signup, and anyone signing up for a slot already written, waiting.
+    // The text is decided above (`String(n)`), not by Postgres's own cast.
+    if (converted.length > 0) {
+      const wanted = sql`jsonb_to_recordset(${JSON.stringify(converted)}::jsonb)
+        as wanted(id text, values jsonb)`;
       await tx
         .update(slots)
-        .set({ values: slot.values, updatedAt: new Date() })
-        .where(and(eq(slots.id, slot.id), eq(slots.signupId, current.signupId)));
+        .set({ values: sql`wanted.values`, updatedAt: new Date() })
+        .from(wanted)
+        .where(and(eq(slots.signupId, current.signupId), sql`${slots.id} = wanted.id`));
     }
 
     // Retyping the anchor away from `date` would leave reminderFromFieldRef
@@ -538,8 +542,11 @@ function configMismatch(data: SlotFieldUpdateInput, currentType: string): Servic
   return serviceError('invalid_input', 'config.fieldType must match the field type');
 }
 
-/** Whether an update has nothing in it: no key, or only keys left undefined. */
-function asksForNothing(data: SlotFieldUpdateInput): boolean {
+/**
+ * Whether an update has nothing in it: no key, or only keys left undefined.
+ * `updateField` and `updateSlot` both refuse one.
+ */
+export function asksForNothing(data: object): boolean {
   return Object.values(data).every((v) => v === undefined);
 }
 

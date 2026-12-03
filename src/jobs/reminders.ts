@@ -5,7 +5,7 @@ import { commitments } from '@/db/schema/commitments';
 import { slots } from '@/db/schema/slots';
 import { alreadyRecorded } from '@/lib/activity';
 import { log } from '@/lib/log';
-import { REMINDER_SETTLE_HOURS } from '@/lib/reminder-eligibility';
+import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { sendReminder } from '@/email/send';
 import {
@@ -40,8 +40,10 @@ const reminderDueRules = {
   ...notifiableRules,
   // Inside the reminder lead time.
   'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,
-  // Not still in the afterglow of their own confirmation (see selectDueReminders).
-  'signed up too recently': sql`${commitments.createdAt} < now() - make_interval(hours => ${REMINDER_SETTLE_HOURS})`,
+  // Made long enough before the slot that the reminder isn't a repeat of the
+  // confirmation (see REMINDER_CUTOFF_HOURS). Not in notifiableRules: a late
+  // sign-up still hears when the organizer moves their slot.
+  'signed up within a day of the slot': sql`${commitments.createdAt} < ${slots.slotAt} - make_interval(hours => ${REMINDER_CUTOFF_HOURS})`,
   // Not while the organizer may still be moving the slot, as for slot-change
   // emails: a reminder between two saves would name a time that never stuck.
   'slot still moving': slotSettled,
@@ -114,13 +116,16 @@ const reminderDueCondition = allOf(reminderDueRules);
  * a due test re-selects those commitments on the next healthy tick, so an
  * outage delays reminders instead of losing them.
  *
- * The created_at guard suppresses only the genuinely redundant case: someone
- * who signed up in the last hour does not need a "coming up soon" email on the
- * heels of their confirmation. It is deliberately relative to *now* and not to
- * the reminder's due point — a guard of `created_at < slot_at - lead` reads
- * naturally but silently denies a reminder to anyone who commits inside the
- * lead window, so at a 72h lead every participant who signed up two days ahead
- * would get nothing at all.
+ * The created_at guard skips anyone who signed up less than
+ * `REMINDER_CUTOFF_HOURS` before the slot's current time: their confirmation
+ * already has everything a reminder would say, and a second email an hour
+ * later reads like another sign-up or a change. It is relative to the slot,
+ * not to now, on purpose. A guard relative to now (`created_at < now() - 1h`)
+ * was the rule while the lead could be 72 hours, when cutting off at the
+ * reminder point would have left everyone who signed up two days ahead with
+ * nothing; with the lead fixed at a day it only sent late sign-ups their
+ * confirmation twice. Inside the lead time, this guard implies the hour's
+ * settle that one gave.
  */
 export async function selectDueReminders(db: Db): Promise<{ commitmentId: string }[]> {
   return joinCommitmentTables(

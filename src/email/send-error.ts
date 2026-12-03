@@ -1,4 +1,5 @@
 import { redactSignInCodes, redactUrlQueryStrings } from './console';
+import type { EmailMessage, EmailResult, EmailTransport } from './transport';
 
 // What a failed send rejects with, cleaned of the recipient's address: a mail
 // server or Resend refusing an address names it, and that error goes on to a
@@ -55,12 +56,28 @@ export function describeSendError(reason: unknown): SendError {
 }
 
 /**
- * An Error holding no more than describeSendError(reason) does, which reads
- * back the same from it. A send rejects with this in place of the
- * transport's own error, so whatever logs the rejection (Auth.js's logger,
- * the confirmation's catch, the worker's queues) sees no address.
+ * Sends `message` through `transport`, and on a refusal rejects with
+ * toSendFailure's copy of the transport's error rather than the error itself.
+ * A mail server or Resend refusing an address names it (in nodemailer's
+ * `rejected` and `response`, or in Resend's response body), and whatever logs
+ * the rejection (Auth.js's logger, the confirmation's catch, the worker's
+ * queues) would print it. It still rejects, so the worker's jobs still retry.
+ * The sign-in email and the participant emails both send through here.
  */
-export function toSendFailure(reason: unknown): Error {
+export function sendScrubbed(
+  transport: EmailTransport,
+  message: EmailMessage,
+): Promise<EmailResult> {
+  return transport.send(message).catch((reason: unknown) => {
+    throw toSendFailure(reason);
+  });
+}
+
+/**
+ * An Error holding no more than describeSendError(reason) does, which reads
+ * back the same from it.
+ */
+function toSendFailure(reason: unknown): Error {
   const { message, code, responseCode, command, enhancedStatus, cause } = describeSendError(reason);
   const failure = new Error(
     message,

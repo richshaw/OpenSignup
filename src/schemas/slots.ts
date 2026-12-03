@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import { MAX_JSON_BODY_BYTES } from '@/lib/request-body';
-import { boundedArray, SortOrderSchema } from './common';
+import { boundedArray, MAX_INT4, SortOrderSchema } from './common';
 
 const SLOT_STATUSES = ['open', 'closed'] as const;
 export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 const SlotValuesSchema = z.record(z.string(), z.unknown());
 
-/** How many people a slot takes: a whole number from 1, or null for no limit. */
-export const SlotCapacitySchema = z.number().int().positive().nullable();
+/**
+ * How many people a slot takes: a whole number from 1, or null for no limit.
+ * Capped at the int `capacity` column's maximum, so a larger number is
+ * invalid_input on capacity rather than an out-of-range error from Postgres.
+ */
+export const SlotCapacitySchema = z.number().int().positive().max(MAX_INT4).nullable();
 
 export const SlotCreateInputSchema = z.object({
   values: SlotValuesSchema.default({}),

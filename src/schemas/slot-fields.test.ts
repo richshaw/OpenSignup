@@ -75,6 +75,36 @@ describe('SlotFieldConfigSchema', () => {
     ).toThrow();
   });
 
+  it('stores enum choices trimmed', () => {
+    expect(SlotFieldConfigSchema.parse({ fieldType: 'enum', choices: [' PM ', 'AM'] })).toEqual({
+      fieldType: 'enum',
+      choices: ['PM', 'AM'],
+    });
+  });
+
+  it('rejects an enum choice that is only spaces', () => {
+    expect(
+      SlotFieldConfigSchema.safeParse({ fieldType: 'enum', choices: [' ', 'AM'] }).success,
+    ).toBe(false);
+  });
+
+  it('rejects an enum choice given twice, including once padded', () => {
+    for (const choices of [
+      ['AM', 'AM'],
+      ['AM', ' AM '],
+    ]) {
+      const parsed = SlotFieldConfigSchema.safeParse({ fieldType: 'enum', choices });
+      expect(parsed.success).toBe(false);
+      if (parsed.success) continue;
+      expect(parsed.error.issues).toEqual([
+        expect.objectContaining({
+          path: ['choices', 1],
+          message: expect.stringContaining('unique'),
+        }),
+      ]);
+    }
+  });
+
   it('rejects unknown field type', () => {
     expect(() => SlotFieldConfigSchema.parse({ fieldType: 'bogus' })).toThrow();
   });
@@ -247,6 +277,10 @@ describe('sanitizeEnumChoices', () => {
     expect(sanitizeEnumChoices(undefined)).toEqual([]);
     const many = Array.from({ length: MAX_CHOICES + 5 }, (_, i) => `Choice ${i + 1}`);
     expect(sanitizeEnumChoices(many)).toHaveLength(MAX_CHOICES);
+  });
+
+  it('drops a repeated choice, keeping the first, once trimmed', () => {
+    expect(sanitizeEnumChoices(['AM', 'PM', ' AM ', 'PM'])).toEqual(['AM', 'PM']);
   });
 });
 

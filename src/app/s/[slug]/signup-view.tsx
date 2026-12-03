@@ -252,7 +252,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 {group.label}
               </h2>
             ) : null}
-            <ul className="overflow-hidden rounded-2xl border border-surface-sunk bg-white">
+            <ul className="overflow-hidden rounded-lg border border-surface-sunk bg-white">
               {group.slots.map((slot, idx) => {
                 const left = spotsLeft(slot.capacity, slot.committed);
                 const full = left === 0;

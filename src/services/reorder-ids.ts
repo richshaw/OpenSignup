@@ -3,7 +3,7 @@ import type { Queryable } from '@/db/client';
 import { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { serviceError, type ServiceError } from '@/lib/errors';
-import { MAX_SORT_ORDER } from '@/schemas/common';
+import { MAX_INT4 } from '@/schemas/common';
 
 /** The tables whose rows a signup keeps in a `sort_order`: its slots and its fields. */
 type OrderedTable = typeof slots | typeof slotFields;
@@ -64,7 +64,7 @@ export async function nextSortOrder(
     .select({
       next: sql<number>`least(
         greatest(coalesce(max(${table.sortOrder}), -1)::bigint + 1, count(*)),
-        ${MAX_SORT_ORDER}
+        ${MAX_INT4}
       )::int`,
     })
     .from(table)

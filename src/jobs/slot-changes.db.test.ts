@@ -232,6 +232,25 @@ describe('slot-change emails (db)', () => {
     ]);
   });
 
+  it('emails someone who signed up less than a day before the slot, who gets no reminder', async () => {
+    // Late sign-ups go without a reminder, since their confirmation is fresh,
+    // but a move is news to them all the same.
+    const s = await makeScenario(fx, 'Late sign-up, moved');
+    const [commitmentId] = s.commitmentIds;
+    await fx.db
+      .update(slots)
+      .set({ slotAt: sql`now() + make_interval(hours => 6)` })
+      .where(eq(slots.id, s.slotId));
+    await fx.db
+      .update(commitments)
+      .set({ createdAt: sql`now() - make_interval(mins => 30)` })
+      .where(eq(commitments.id, commitmentId!));
+
+    await moveSlot(fx, s.slotId, dayFromNow(3));
+    await ageMoves(fx.db, s.signupId, 11);
+    expect(await dueIds()).toContain(commitmentId);
+  });
+
   it('emails each participant once, about 10 minutes after the move', async () => {
     const s = await makeScenario(fx, 'One email each', { people: 2 });
     const newDay = dayFromNow(22);
