@@ -64,6 +64,13 @@ export function RunASignupAgain() {
           </Link>
           . The copy has a new link, so share that one.
         </p>
+        <p>
+          If you&apos;ve{' '}
+          <Link href="/help/connect-an-ai-assistant" className="text-brand underline">
+            connected an AI assistant
+          </Link>
+          , you can ask it to make the copy instead.
+        </p>
       </section>
 
       <section className="space-y-4">

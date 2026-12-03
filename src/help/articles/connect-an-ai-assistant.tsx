@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { ACCESS_TOKEN_LIFETIME, CONNECTION_IDLE_LIMIT, GRANT_LIFETIME } from '@/lib/lifetimes';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { MCP_RESOURCE_PATH } from '@/oauth/config';
@@ -29,6 +30,14 @@ export function ConnectAnAiAssistant() {
           <li>
             Make a new signup with all its slots. It starts as a draft, so nobody can sign up until
             it&apos;s published.
+          </li>
+          <li>
+            Make a copy of a signup to{' '}
+            <Link href="/help/run-a-signup-again" className="text-brand underline">
+              run it again
+            </Link>
+            . It can move the copy&apos;s dates so they start on a day you choose. The copy is a new
+            draft, and nobody who signed up comes with it.
           </li>
           <li>
             Change a signup&apos;s title, description, closing time, reminder emails, fields and
@@ -202,6 +211,14 @@ export function ConnectAnAiAssistant() {
         <p>
           When it looks right, publish it yourself or ask the assistant to. Then it&apos;s open, and
           anyone with the link can sign up.
+        </p>
+        <p>To run the same signup again, like next season, ask the assistant for a copy:</p>
+        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
+          Copy my snack duty signup for the spring games, starting 6 March.
+        </blockquote>
+        <p>
+          The copy is a new draft, also on the <Ui>{UI.yourSignups}</Ui> page. The signup you copied
+          stays as it is.
         </p>
       </section>
 
