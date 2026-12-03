@@ -8,6 +8,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup, newSignupLocale } from '@/i18n/locale';
 import {
   activityActor,
+  listActivityForSignup,
   recordActivities,
   recordActivity,
   recordActivityBestEffort,
@@ -44,7 +45,7 @@ import {
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot } from './commitments';
+import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
@@ -240,7 +241,6 @@ export async function createSignup(
         slug,
         title: data.title,
         description: data.description,
-        visibility: data.visibility,
         tags: data.tags,
         settings,
         closesAt: data.closesAt ? new Date(data.closesAt) : null,
@@ -313,6 +313,37 @@ export async function getSignupForOrganizer(
       ? { ...row, slots: signupSlots, fields, committedBySlot: filled }
       : { ...row, slots: signupSlots, fields },
   );
+}
+
+/**
+ * What the responses CSV holds: the signup with its fields and slots, its
+ * sign-ups, and how each cancelled one ended. The guard runs first, then the
+ * four reads go out together, so it costs the same two rounds as
+ * `getSignupForOrganizer` with no third.
+ */
+export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: string) {
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  const row = loaded.value;
+  const [fields, slots, commitments, ended] = await Promise.all([
+    listFieldsForSignup(db, signupId),
+    listSlotsForSignup(db, signupId),
+    listCommitmentsForSignup(db, signupId),
+    howCommitmentsEnded(db, row),
+  ]);
+  return ok({ signup: row, fields, slots, commitments, ended });
+}
+
+/** The signup's activity log, newest first, at most `limit` rows. */
+export async function listActivity(
+  db: Db,
+  actor: Actor,
+  signupId: string,
+  limit: number,
+): Promise<Result<Awaited<ReturnType<typeof listActivityForSignup>>, ServiceError>> {
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  return ok(await listActivityForSignup(db, signupId, limit));
 }
 
 /**
@@ -825,6 +856,15 @@ const signupSummaryColumns = {
   closesAt: signups.closesAt,
   createdAt: signups.createdAt,
   updatedAt: signups.updatedAt,
+};
+
+/**
+ * The summary columns and, of the settings, only `locale`, as stored, so Your
+ * signups can mark each title with its signup's language (`localeOfSignup`)
+ * in the same statement.
+ */
+const signupSummaryPageColumns = {
+  ...signupSummaryColumns,
   locale: sql<string | null>`${signups.settings}->>'locale'`,
 };
 
@@ -837,15 +877,14 @@ export type SignupSummary = Pick<
 /**
  * The same rows as listSignupsForWorkspace, reading only the columns a list
  * shows, so up to WORKSPACE_LIST_LIMIT long descriptions aren't read from Postgres and thrown
- * away. Of the settings, only `locale`, as stored, so Your signups can mark
- * each title with its signup's language (`localeOfSignup`) in the same statement.
+ * away.
  */
 export async function listSignupSummariesForWorkspace(
   db: Db,
   actor: Actor,
   workspaceId: string,
   filter: { status?: SignupStatus } = {},
-): Promise<Result<(SignupSummary & { locale: string | null })[], ServiceError>> {
+): Promise<Result<SignupSummary[], ServiceError>> {
   requireWorkspaceAccess(actor, workspaceId);
   const rows = await db
     .select(signupSummaryColumns)
@@ -898,7 +937,7 @@ export async function listSignupSummaryPageForWorkspace(
 
   if (!opts.before && !opts.after) {
     const rows = await db
-      .select(signupSummaryColumns)
+      .select(signupSummaryPageColumns)
       .from(signups)
       .where(live)
       .orderBy(desc(signups.createdAt), desc(signups.id))
@@ -915,14 +954,14 @@ export async function listSignupSummaryPageForWorkspace(
 
   const rows = opts.before
     ? await db
-        .select(signupSummaryColumns)
+        .select(signupSummaryPageColumns)
         .from(signups)
         .where(and(live, sql`${key} < ${placeOf(opts.before)}`))
         .orderBy(desc(signups.createdAt), desc(signups.id))
         .limit(WORKSPACE_LIST_LIMIT)
     : (
         await db
-          .select(signupSummaryColumns)
+          .select(signupSummaryPageColumns)
           .from(signups)
           .where(and(live, sql`${key} > ${placeOf(opts.after ?? '')}`))
           .orderBy(asc(signups.createdAt), asc(signups.id))

@@ -1,9 +1,11 @@
-import type { commitments as commitmentsTable } from '@/db/schema/commitments';
+import type { CommitmentStatus } from '@/db/schema/commitments';
 import type { Translator } from '@/i18n/translator';
 import type { SignupStatus } from '@/schemas/signups';
-import { ACTIVE_COMMITMENT_STATUSES, shownCommitmentStatus } from '@/services/commitments';
-
-type Status = (typeof commitmentsTable.$inferSelect)['status'];
+import {
+  ACTIVE_COMMITMENT_STATUSES,
+  shownCommitmentStatus,
+  type CommitmentEnding,
+} from '@/services/commitments';
 
 /**
  * The line above the Responses table: "5 sign-ups · 1 cancelled · 1 removed",
@@ -13,8 +15,8 @@ type Status = (typeof commitmentsTable.$inferSelect)['status'];
  * part that would read 0 is left out.
  */
 export function summarizeResponses(
-  commitments: readonly { id: string; status: Status }[],
-  ended: ReadonlyMap<string, 'removed' | 'moved'>,
+  commitments: readonly { id: string; status: CommitmentStatus }[],
+  ended: ReadonlyMap<string, CommitmentEnding>,
   t: Translator<'organizer.responses'>,
 ): { count: string; rest: string[] } {
   let active = 0;

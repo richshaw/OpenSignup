@@ -1182,6 +1182,51 @@ describe('field and slot tools on Postgres', () => {
     ]);
   }
 
+  it('update_field stores List choices trimmed, and refuses blank or repeated ones', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createWithFields(client, 'List choices');
+    const added = await client.callTool({
+      name: 'add_field',
+      arguments: {
+        signupId: c.signup.id,
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'enum',
+        choices: ['AM'],
+      },
+    });
+    expect(added.isError, JSON.stringify(added.structuredContent)).toBeFalsy();
+    const fieldId = (added.structuredContent as { field: { id: string } }).field.id;
+
+    const padded = await client.callTool({
+      name: 'update_field',
+      arguments: { fieldId, config: { fieldType: 'enum', choices: [' PM ', 'AM'] } },
+    });
+    expect(padded.isError, JSON.stringify(padded.structuredContent)).toBeFalsy();
+    expect((padded.structuredContent as { field: { config: unknown } }).field.config).toEqual({
+      fieldType: 'enum',
+      choices: ['PM', 'AM'],
+    });
+    const slot = await client.callTool({
+      name: 'add_slots',
+      arguments: { signupId: c.signup.id, rows: [{ values: { what: 'Desk', shift: 'PM' } }] },
+    });
+    expect(slot.isError, JSON.stringify(slot.structuredContent)).toBeFalsy();
+
+    for (const choices of [
+      [' ', 'AM'],
+      ['AM', 'AM'],
+    ]) {
+      const refused = await client.callTool({
+        name: 'update_field',
+        arguments: { fieldId, config: { fieldType: 'enum', choices } },
+      });
+      expect((refused.structuredContent as { error: { code: string } }).error.code).toBe(
+        'invalid_input',
+      );
+    }
+  });
+
   it('add_field with beforeFieldId puts the new field first, and get_signup agrees', async () => {
     const client = await connectTestClient(ctx, TOOLS);
     const c = await createWithFields(client, 'Field first');

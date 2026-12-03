@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOG_LOCALES } from '@/i18n/config';
+import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import { noResponsesLine, summarizeResponses } from './responses-summary';
 
@@ -51,7 +51,7 @@ describe('summarizeResponses', () => {
   it('prints large counts without a separator, as before', () => {
     const rows = Array.from({ length: 1234 }, (_, i) => ({
       id: `c${i}`,
-      status: i < 1000 ? 'cancelled' : 'confirmed',
+      status: i < 1000 ? ('cancelled' as const) : ('confirmed' as const),
     }));
     expect(text(summarizeResponses(rows, new Map(), english))).toBe(
       '234 sign-ups · 1000 cancelled',
@@ -77,7 +77,7 @@ describe('noResponsesLine', () => {
     // "Closed", in the header, already says people can't sign up now; "archived" doesn't.
     expect(noResponsesLine('closed', english)).toBe('Nobody signed up.');
     expect(noResponsesLine('archived', english)).toBe(
-      'Nobody signed up. People can’t sign up now.',
+      "Nobody signed up. People can't sign up now.",
     );
   });
 
@@ -88,10 +88,7 @@ describe('noResponsesLine', () => {
   });
 });
 
-/** Every language with a catalog but English. */
-const OTHER_LOCALES = CATALOG_LOCALES.filter((locale) => locale !== 'en');
-
-describe.each(OTHER_LOCALES)('in %s', (locale) => {
+describe.each(TEST_LOCALES)('in %s', (locale) => {
   const t = getStandInTranslator(locale, 'organizer.responses');
   const say = (key: string) => `organizer.responses.${key} in ${locale}`;
 

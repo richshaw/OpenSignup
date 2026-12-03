@@ -5,7 +5,7 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { publicSignupPath } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';
@@ -70,7 +70,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
         <Link
           href="/app/signups/new"
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover"
         >
           {t('newSignup')}
         </Link>

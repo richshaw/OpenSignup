@@ -312,14 +312,53 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).not.toContain(commitmentId);
   });
 
-  it('still reminds someone who committed inside the lead window', async () => {
-    // Regression: a `created_at < slot_at - lead` guard reads naturally but
-    // silently denies a reminder to everyone who commits within the lead
-    // window — at 24h, everyone who signs up the day before.
-    const { commitmentId } = await makeScenario(fx, 'Committed inside the window', {
+  it('does not remind someone who signed up less than a day before the slot', async () => {
+    // Their confirmation already has the slot's details and their link; a
+    // reminder an hour later would only repeat it. One signed up 20 hours
+    // before its slot just now; another 20 hours before its slot 18 hours ago,
+    // whose slot is now two hours away. Neither is selected.
+    const { commitmentId } = await makeScenario(fx, 'Signed up the day itself', {
       slotInHours: 20,
-      committedHoursAgo: 2,
+      committedHoursAgo: 0,
     });
+    expect(await dueIds()).not.toContain(commitmentId);
+    const later = await makeScenario(fx, 'Signed up the day itself, later', {
+      slotInHours: 2,
+      committedHoursAgo: 18,
+    });
+    expect(await dueIds()).not.toContain(later.commitmentId);
+  });
+
+  it('reminds someone who signed up a little more than a day before the slot', async () => {
+    const { commitmentId } = await makeScenario(fx, 'Signed up 26 hours ahead', {
+      slotInHours: 20,
+      committedHoursAgo: 6,
+    });
+    expect(await dueIds()).toContain(commitmentId);
+  });
+
+  it('reminds a late sign-up the day before, once the organizer moves the slot days later', async () => {
+    // The cutoff counts from the slot's current time, so a move gives the
+    // participant the reminder for the new one.
+    const { commitmentId, signupId, slotId } = await makeScenario(fx, 'Late, then moved', {
+      slotInHours: 6,
+      committedHoursAgo: 0,
+      dated: true,
+    });
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    const threeDaysOn = new Date(Date.now() + 3 * 24 * 3600_000).toISOString().slice(0, 10);
+    await moveSlotTo(fx, slotId, threeDaysOn, 6 + 72);
+    await ageMoves(fx.db, signupId, SLOT_CHANGE_SETTLE_MINUTES + 1);
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    // Three days pass, until the new time is 6 hours away.
+    await letTimePassBy(fx.db, signupId, slotId, 72 * 3600_000);
+    await ageActivity(fx.db, signupId, 72 * 60);
+    await fx.db
+      .update(commitments)
+      .set({ createdAt: sql`${commitments.createdAt} - make_interval(hours => 72)` })
+      .where(eq(commitments.id, commitmentId));
     expect(await dueIds()).toContain(commitmentId);
   });
 
