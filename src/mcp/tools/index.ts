@@ -5,6 +5,7 @@ import { getSignup, listSignups } from './signups-read';
 import {
   archiveSignupTool,
   closeSignupTool,
+  copySignupTool,
   createSignupTool,
   deleteSignupTool,
   publishSignupTool,
@@ -20,6 +21,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   listSignups,
   getSignup,
   createSignupTool,
+  copySignupTool,
   updateSignupTool,
   publishSignupTool,
   closeSignupTool,

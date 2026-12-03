@@ -8,9 +8,11 @@ import { RateLimits, consumeRateLimit } from '@/lib/rate-limit';
 import { ok } from '@/lib/result';
 import {
   SIGNUP_INPUT_REASONS,
+  SignupCopyInputSchema,
   SignupSettingsSchema,
   SignupUpdateInputSchema,
 } from '@/schemas/signups';
+import { copySignup } from '@/services/copy-signup';
 import {
   archiveSignup,
   checkSignupLocale,
@@ -21,7 +23,7 @@ import {
   reopenSignup,
   updateSignup,
 } from '@/services/signups';
-import { resolveWorkspaceId } from '../context';
+import { resolveWorkspaceId, type ToolContext } from '../context';
 import { defineTool } from '../registry';
 import { FIELD_GUIDE } from './guides';
 import { UNREAD_SETTINGS, signupDetail, signupWithContents, signupWithLinks } from './signups-read';
@@ -71,22 +73,69 @@ export const createSignupTool = defineTool({
       ...(sent.value === undefined ? {} : { locale: sent.value }),
     });
     if (!persisted.ok) return persisted;
-    // Read it back so ids and order are the stored ones, exactly as get_signup
-    // shows them. No `warnings`: a strict create refuses anything it cannot
-    // represent, so there is never a dropped value left to report.
-    const { signup } = persisted.value;
-    const found = await getSignupForOrganizer(ctx.db, ctx.actor, signup.id).catch(
-      (error: unknown) => ({ ok: false as const, error }),
-    );
-    if (found.ok) return ok(signupWithContents(found.value));
-    // The signup exists by now. An error here would invite a retry that creates
-    // it twice, so report the create and point at get_signup for the rest.
-    log.warn({ err: found.error, signupId: signup.id }, 'mcp: create_signup read-back failed');
-    return ok({
-      ...signupWithLinks(signup),
-      note:
-        'Created, but its fields and slots could not be read back. ' +
-        'Call get_signup with this id; do not create it again.',
+    // No `warnings`: a strict create refuses anything it cannot represent, so
+    // there is never a dropped value left to report.
+    return readBackNew(ctx, persisted.value.signup, 'create_signup', {
+      done: 'Created',
+      again: 'create it again',
+    });
+  },
+});
+
+/**
+ * A signup a tool has just made, read back so ids and order are the stored
+ * ones, exactly as get_signup shows them. The signup exists by then, so a
+ * read that fails, or throws, still reports it: an error would invite a
+ * retry that makes it twice. The note says so and points at get_signup.
+ */
+async function readBackNew(
+  ctx: ToolContext,
+  signup: Parameters<typeof signupWithLinks>[0],
+  tool: string,
+  words: { done: string; again: string },
+) {
+  const found = await getSignupForOrganizer(ctx.db, ctx.actor, signup.id).catch(
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  if (found.ok) return ok(signupWithContents(found.value));
+  log.warn({ err: found.error, signupId: signup.id }, `mcp: ${tool} read-back failed`);
+  return ok({
+    ...signupWithLinks(signup),
+    note:
+      `${words.done}, but its fields and slots could not be read back. ` +
+      `Call get_signup with this id; do not ${words.again}.`,
+  });
+}
+
+export const copySignupTool = defineTool({
+  name: 'copy_signup',
+  scope: 'signups:write',
+  title: 'Copy signup',
+  description:
+    "Make a new signup from an existing one, to run it again: the same description, tags, fields, slots (their values and capacity, in the same order) and settings, in the original's workspace. Its participants get the language the original's participants get. Who signed up is never copied, nor the activity or the closing time, so every slot in the copy starts with no places filled, and the original does not change. title is the copy's title; without it the copy has the original's. firstDate, as YYYY-MM-DD, moves every date in the slots by the same whole number of days, so the earliest date falls on firstDate and the days between dates stay the same; times, and dates written in text fields, stay as they are. Without firstDate every date stays as it is. The result is the copy as get_signup returns it, with its own id, fields, slots and links. It starts as a draft that participants cannot see until publish_signup; links.public only says the signup is not ready yet until it is published. If the result has a note instead of fields and slots, the copy was still made, and get_signup with its id returns it.",
+  // Purely additive: it makes a new draft and leaves the original alone.
+  annotations: { readOnlyHint: false, destructiveHint: false },
+  inputSchema: SignupCopyInputSchema.extend({
+    signupId: z.string().describe('The signup to copy.'),
+    title: SignupCopyInputSchema.shape.title.describe(
+      "The copy's title. Defaults to the original's.",
+    ),
+    firstDate: SignupCopyInputSchema.shape.firstDate.describe(
+      'YYYY-MM-DD. The day the earliest date in the slots moves to; every other date moves by the same number of days. Without it the dates stay as they are.',
+    ),
+  }),
+  // The title's checks are the schema's, so its refusal needs the service's reasons.
+  inputReasons: SIGNUP_INPUT_REASONS,
+  handler: async (ctx, input) => {
+    const { signupId, ...copy } = input;
+    // The service guards the workspace and checks the input before it charges
+    // the per-organizer create quota, as create_signup does, so a refused
+    // copy costs nothing. Charging here too would count a copy twice.
+    const copied = await copySignup(ctx.db, ctx.actor, signupId, copy);
+    if (!copied.ok) return copied;
+    return readBackNew(ctx, copied.value, 'copy_signup', {
+      done: 'Copied',
+      again: 'copy it again',
     });
   },
 });
