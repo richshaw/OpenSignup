@@ -31,7 +31,12 @@ import {
   withSignupWriteLock,
 } from './locks';
 import { isActiveCommitment, placesTaken } from './commitments';
-import { extractSlotAt, listFieldsForSignup, validateSlotValues } from './slot-fields';
+import {
+  asksForNothing,
+  extractSlotAt,
+  listFieldsForSignup,
+  validateSlotValues,
+} from './slot-fields';
 import { everyIdOnceError, nextSortOrder, writeOrder } from './reorder-ids';
 
 export async function addSlot(
@@ -256,8 +261,12 @@ export async function updateSlot(
   // reads a body that is not JSON as `{}`, and MCP `update_slot` can send the
   // slot id alone: answering either as saved would bump updatedAt and record
   // a slot.updated with nothing changed.
-  if (Object.values(data).every((v) => v === undefined)) {
-    return err(serviceError('invalid_input', 'nothing to update'));
+  if (asksForNothing(data)) {
+    return err(
+      serviceError('invalid_input', 'nothing to update', {
+        suggestion: 'pass values, capacity or status',
+      }),
+    );
   }
 
   const existing = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
