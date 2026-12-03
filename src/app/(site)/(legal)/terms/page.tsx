@@ -30,9 +30,10 @@ export default function TermsPage() {
 
       <section className="space-y-3">
         <p>
-          These terms apply when you create an account on {INSTANCE_NAME} or sign up for a slot on
-          it. In them, &ldquo;we&rdquo; and &ldquo;us&rdquo; mean {operator}, who runs this site.
-          The software it runs is open source, under the GNU AGPL-3.0 license:{' '}
+          These terms apply to anyone who uses {INSTANCE_NAME}, including by creating an account or
+          signing up for a slot. By using it, you agree to them. In them, &ldquo;we&rdquo; and
+          &ldquo;us&rdquo; mean {operator}, who runs this site. {INSTANCE_NAME} is built on
+          OpenSignup, open-source software under the GNU AGPL-3.0 license:{' '}
           <a href={SOURCE_URL} className="text-brand underline">
             {SOURCE_DISPLAY}
           </a>
@@ -44,7 +45,7 @@ export default function TermsPage() {
         <h2 className="text-xl font-semibold tracking-tight">Who can use it</h2>
         <p>
           You must be 18 or older to create an organizer account. Children under 13 must not sign up
-          for slots themselves: a parent or guardian signs up for them.
+          for slots themselves; a parent or guardian can sign up for them.
         </p>
       </section>
 
@@ -56,8 +57,8 @@ export default function TermsPage() {
           <li>Organize anything illegal.</li>
           <li>Send spam.</li>
           <li>
-            Ask people for health or medical details, government ID numbers, or bank or card
-            details.
+            Ask people for government ID numbers, bank or card details, or more health details than
+            your signup needs.
           </li>
           <li>Post anything that infringes someone else&apos;s rights.</li>
           <li>Get at data that isn&apos;t yours, or interfere with how the service runs.</li>
@@ -67,7 +68,7 @@ export default function TermsPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">If you run a signup</h2>
         <p>
-          What you add stays yours. You let us store, show and send it as needed to run your signup.
+          What you add stays yours. You let us store, show and send it as needed to run the service.
           You are responsible for:
         </p>
         <ul className="list-disc space-y-1 pl-6">
@@ -86,16 +87,21 @@ export default function TermsPage() {
           </li>
         </ul>
         <p>
-          If someone makes a claim against us because of what you put in a signup, or because you
-          broke these terms, you agree to cover our reasonable costs of dealing with that claim, as
-          far as the law allows. This does not apply to the extent the claim was caused by something
-          we did.
+          If someone makes a claim against us because of what you put in a signup, how you ran it or
+          used people&apos;s details, or because you broke these terms, you agree to cover our
+          reasonable costs and losses from that claim, as far as the law allows. This does not apply
+          to the extent the claim was caused by something we did.
         </p>
         <p>
-          How we handle the details of people who sign up is in the{' '}
+          You and we each answer for our own use of the details of people who sign up. Ours is in
+          the{' '}
           <Link href="/privacy" className="text-brand underline">
             privacy policy
           </Link>
+          . If your organization needs a data processing agreement with us, email{' '}
+          <a href={SUPPORT_MAILTO} className="text-brand underline">
+            {SUPPORT_EMAIL}
+          </a>
           .
         </p>
       </section>
@@ -108,8 +114,9 @@ export default function TermsPage() {
           password: anyone who has it can see, change or cancel your place, so don&apos;t share it.
         </p>
         <p>
-          What you arrange through a signup is between you and its organizer. We provide the tool;
-          we are not part of the arrangement.
+          What you arrange through a signup is between you and its organizer. We provide the tool.
+          We are not part of the arrangement, and we are not responsible for what organizers,
+          participants or other companies&apos; services do.
         </p>
       </section>
 
@@ -117,10 +124,10 @@ export default function TermsPage() {
         <h2 className="text-xl font-semibold tracking-tight">Other services and connected apps</h2>
         <p>
           If you sign in with another company&apos;s account, or connect an app or AI assistant,
-          that company&apos;s own terms also apply. An app you connect acts as you, with the
-          permissions you approve, and what it does counts as your own action. Sharing
-          participants&apos; details with it is your decision. We may block an app that abuses the
-          service.
+          that company&apos;s own terms also apply. An app you connect acts as you, in every
+          workspace you belong to, with the permissions you approve, and what it does counts as your
+          own action. Sharing participants&apos; details with it is your decision. We may block an
+          app that abuses the service.
         </p>
       </section>
 
@@ -129,7 +136,7 @@ export default function TermsPage() {
         <p>
           We try to keep {INSTANCE_NAME} running, but we do not promise it will always be available
           or free of errors. We may change it or stop running it. If we plan to stop, we will try to
-          tell organizers first so they can download their signups.
+          tell organizers first so they can download their responses.
         </p>
         <p>
           Emails can be late, land in spam, or not arrive. Don&apos;t rely on them alone: confirm
@@ -138,7 +145,7 @@ export default function TermsPage() {
         </p>
         <p>
           We may remove a signup, or end anyone&apos;s access, at any time, for example for breaking
-          these terms. Where we can, we will tell you why.
+          these terms. We will tell you why, unless the law stops us or we have no way to reach you.
         </p>
       </section>
 
@@ -155,17 +162,20 @@ export default function TermsPage() {
           </strong>
         </p>
         <p>
-          None of this limits liability that the law does not allow us to limit, such as for fraud,
-          or, under UK and EU consumer law, for death or personal injury caused by negligence. Where
-          the law that protects you does not allow a limit, that limit does not apply to you.
+          None of this limits our liability for fraud, for harm we cause on purpose or through gross
+          negligence, for death or personal injury caused by our negligence, or for anything else
+          the law does not let us limit. Where the law that protects you does not allow a limit,
+          that limit does not apply to you. These limits also protect the contributors to the
+          OpenSignup software and anyone who helps us run {INSTANCE_NAME}.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Changes to these terms</h2>
         <p>
-          We may change these terms. If a change matters, we will tell organizers by email before it
-          takes effect.
+          We may change these terms. If a change reduces your rights, we will email organizers at
+          least 14 days before it takes effect. If you keep using {INSTANCE_NAME} after that, the
+          new terms apply.
         </p>
       </section>
 

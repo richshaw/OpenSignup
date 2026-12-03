@@ -62,16 +62,19 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-6">
           <li>Your email address, which you sign in with.</li>
           <li>
-            If you sign in with another provider, such as Google: the name, profile picture link and
-            account details it gives us.
+            If you sign in with another provider, such as Google: the name, profile picture link,
+            account identifier and sign-in tokens it gives us, which we use to sign you in.
           </li>
           <li>Your language.</li>
           <li>The signups, slots and settings you create.</li>
           <li>
             A record of activity in your account, such as sign-ins, changes to your signups, which
-            of your pages you open, sign-ups to your signups, and the emails we send about them.
+            of your pages you open and on what kind of device, sign-ups to your signups, and the
+            emails we send about them.
           </li>
-          <li>The sign-in links and codes we email you, until they are used or expire.</li>
+          <li>
+            The sign-in links and codes we email you, until shortly after they are used or expire.
+          </li>
           <li>If you connect an app or AI assistant, its approval and what keeps it connected.</li>
           {added ? (
             <li>Whatever &ldquo;{ADDED_HEADING}&rdquo; below says this site keeps.</li>
@@ -85,12 +88,13 @@ export default function PrivacyPage() {
         </h2>
         <p>People who sign up for a slot never create an account. We keep:</p>
         <ul className="list-disc space-y-1 pl-6">
-          <li>Your name.</li>
+          <li>Your name, which you need to give to sign up.</li>
           <li>
-            Your email address, if you give one. We use it to send you a confirmation with your link
-            to change or cancel, and, if the organizer has reminders on, a reminder and an email if
-            your slot moves to a new date or time. If you leave it blank where that is allowed, we
-            send you no email, and you get your link on screen and in your browser instead.
+            Your email address, which you need to give unless the organizer has made it optional. We
+            use it to send you a confirmation with your link to change or cancel, and, if the
+            organizer has reminders on, a reminder and an email if your slot moves to a new date or
+            time. If you leave it blank, we send you no email, and you get your link on screen and
+            in your browser instead.
           </li>
           <li>
             Which slot you took, how many places, and your note. The organizer sees your note, so
@@ -114,6 +118,7 @@ export default function PrivacyPage() {
           </Link>{' '}
           has the details.
         </p>
+        <p>If you sign someone else up, let them know, and point them to this page.</p>
       </section>
 
       <section className="space-y-3">
@@ -122,8 +127,9 @@ export default function PrivacyPage() {
           We count visits to our pages and to signup pages, and clicks on some buttons, to see how
           the site is used. A count records the page or button, the kind of browser, the site you
           came from and, on a signup page, whether this browser has signed up to it; not your name,
-          email address or IP address. We don&apos;t count a visit when your browser sends a Do Not
-          Track or Global Privacy Control signal.
+          email address or IP address. We don&apos;t make these counts when your browser sends a Do
+          Not Track or Global Privacy Control signal. That doesn&apos;t apply to the record of
+          activity in an organizer&apos;s own account, described above.
         </p>
         <p>
           To prevent abuse, we keep the IP address behind sign-ins, sign-ups and some other
@@ -139,8 +145,8 @@ export default function PrivacyPage() {
           address a confirmation and, if the organizer has reminders on, a reminder before their
           slot and an email if the slot moves to a new date or time. Each of these participant
           emails has a private link to change or cancel, so don&apos;t forward them. Reminders and
-          moved-slot emails also have a link that stops both for that signup. {sender} sends no
-          marketing email.
+          moved-slot emails also have a link that stops both for that signup. We may also email
+          organizers about changes to our terms or this policy. {sender} sends no marketing email.
           {added ? (
             <>
               {' '}
@@ -154,8 +160,8 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold tracking-tight">Who else handles your data</h2>
         <p>
           Besides the organizer, your data is handled by the providers that host this site and send
-          its email, to provide those services. We don&apos;t sell personal data or use it for
-          advertising.
+          its email, to provide those services. We don&apos;t sell personal data, use it for
+          advertising, or let other companies track you on this site.
         </p>
         {added ? (
           <p>
@@ -231,10 +237,10 @@ export default function PrivacyPage() {
         <ul className="list-disc space-y-1 pl-6">
           <li>
             Organizer accounts, signups, the people signed up to them, and activity records: we
-            don&apos;t delete these on a schedule yet. They are kept until someone asks us to erase
-            them, even after an organizer deletes a signup, which takes it off the site.
+            don&apos;t delete these on a schedule yet, so they can stay until someone asks us to
+            erase them. Deleting a signup takes it off the site but doesn&apos;t erase it.
           </li>
-          <li>Sign-in links and codes: until they are used or expire.</li>
+          <li>Sign-in links and codes: until shortly after they are used or expire.</li>
           <li>Abuse-prevention records: normally a few hours.</li>
           <li>Connected-app approvals: until they expire or the organizer disconnects the app.</li>
           {added?.sections.map((section, i) => (
@@ -260,7 +266,7 @@ export default function PrivacyPage() {
           <a href={SUPPORT_MAILTO} className="text-brand underline">
             {SUPPORT_EMAIL}
           </a>{' '}
-          to find out where they are.
+          to find out where they are and how your data is protected there.
         </p>
       </section>
 
@@ -269,12 +275,12 @@ export default function PrivacyPage() {
         <p>
           {INSTANCE_NAME} is not for children under 13 to use on their own. When a signup is for a
           child, such as a class rota or a team&apos;s snack list, a parent or guardian should sign
-          up for them, with their own email address. If you think a child has given us their
-          details, email{' '}
+          up for them, with their own email address. If you think a child under 13 has signed up on
+          their own, email{' '}
           <a href={SUPPORT_MAILTO} className="text-brand underline">
             {SUPPORT_EMAIL}
-          </a>{' '}
-          and we will delete them.
+          </a>
+          . We will check and delete their details.
         </p>
       </section>
 
@@ -287,17 +293,17 @@ export default function PrivacyPage() {
             {SUPPORT_EMAIL}
           </a>
           . If you signed up for a slot, you can also ask the organizer about their own use of your
-          details. If you are not happy with how we handle a request, you can complain to the data
-          protection authority where you live or work.
+          details. You can also complain to the data protection authority where you live or work.
         </p>
       </section>
 
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Changes to this policy</h2>
         <p>
-          When we change this policy, we change the date at the top of this page. If a change
-          matters, we will also tell organizers by email before it takes effect. If someone else
-          takes over running this site, the data goes to them, and this policy still applies to it.
+          When we change this policy, we change the date at the top of this page. If a change means
+          using your data in a new way, we will tell organizers by email before it takes effect. If
+          someone else takes over running this site, your data goes to them, and we will tell
+          organizers by email first.
         </p>
       </section>
 

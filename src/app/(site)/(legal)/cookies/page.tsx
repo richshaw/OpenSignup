@@ -86,6 +86,10 @@ export default function CookiesPage() {
           data. On a shared computer, the next person to sign up in that browser could see your
           details, so clear this site&apos;s data when you have finished.
         </p>
+        <p>
+          While an organizer reviews an AI-drafted signup, the browser tab also keeps that
+          draft&apos;s warnings until the tab is closed.
+        </p>
       </section>
 
       <section className="space-y-3">
