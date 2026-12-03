@@ -13,12 +13,12 @@ import { SignupSettingsSchema } from '@/schemas/signups';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ starter?: string | string[] }>;
+  searchParams: Promise<{ exampleDraft?: string | string[] }>;
 };
 
 export default async function BuildTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { starter } = await searchParams;
+  const { exampleDraft } = await searchParams;
   const session = await requireOrganizerSession();
   const actor = toActor(session);
   const result = await loadSignupForOrganizer(actor, id);
@@ -40,13 +40,15 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
     workspaceId: sig.workspaceId,
     eventType: 'signup.viewed',
   });
-  // A draft just made from a site's example (`?starter=1`, from New signup's
-  // Make my copy) says its dates and details are the example's, as Magic
-  // Compose's draft says it's the AI's. Rendered here, with no script of its
-  // own: its Dismiss is a link to the tab without the flag. Its margin is
+  // A draft just made from a site's example (`?exampleDraft=1`, from New
+  // signup's Make my copy) says its dates and details are the example's, as
+  // Magic Compose's draft says it's the AI's. Rendered here, with no script of
+  // its own, since the tab's JavaScript is at its budget: its Dismiss is a
+  // link to the tab without the flag, and it isn't a live region, since it's
+  // there when the page loads and nothing changes it after. Its margin is
   // twice the gap it leaves, since the tab's sheet pulls itself up by one
   // gap to meet the tabs.
-  const notice = starter === '1' && sig.status === 'draft';
+  const notice = exampleDraft === '1' && sig.status === 'draft';
   const n = getServerTranslator(organizerLocale, 'organizer.starter.notice');
   return (
     <>
@@ -57,6 +59,7 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
             title={n('title')}
             body={n('body')}
             link={{ href: signupTabPath(id, 'build'), label: n('dismiss') }}
+            live={false}
           />
         </div>
       ) : null}

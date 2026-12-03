@@ -74,7 +74,7 @@ vi.mock('@/components/build-wysiwyg/BuildWysiwyg', () => ({
 const { default: BuildTab } = await import('./page');
 
 async function open(query: Record<string, string | string[]> = {}) {
-  render(
+  return render(
     await BuildTab({
       params: Promise.resolve({ id: 'sig_1' }),
       searchParams: Promise.resolve(query),
@@ -165,30 +165,33 @@ describe('Build tab: the organizer’s language', () => {
 });
 
 describe('Build tab: a draft made from a site’s example', () => {
+  // The builder renders nothing here, so the notice is all the page shows.
   it('says its dates and details are the example’s, with a link that hides it', async () => {
-    await open({ starter: '1' });
-    const notice = screen.getByRole('status');
-    expect(notice).toHaveTextContent('This draft started from an example');
-    expect(notice).toHaveTextContent(
-      "Its dates and details are the example's. Change them to your own before you publish.",
+    const { container } = await open({ exampleDraft: '1' });
+    expect(screen.getByText('This draft started from an example')).toBeInTheDocument();
+    expect(container).toHaveTextContent(
+      "This draft started from an exampleIts dates and details are the example's. Change them to your own before you publish. Dismiss",
     );
     expect(screen.getByRole('link', { name: 'Dismiss' })).toHaveAttribute(
       'href',
       '/app/signups/sig_1/build',
     );
+    // It's there when the page loads, and nothing changes it after.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     // The tab is there below it, as on any draft.
     expect(builder.props).toBeDefined();
   });
 
   it.each([
     ['without the flag', 'draft', {}],
-    ['with another value', 'draft', { starter: 'bake-sale' }],
-    ['with the flag twice', 'draft', { starter: ['1', '1'] }],
-    ['once it has been published', 'open', { starter: '1' }],
+    ['with another value', 'draft', { exampleDraft: 'bake-sale' }],
+    ['with the flag twice', 'draft', { exampleDraft: ['1', '1'] }],
+    ['with New signup’s key for an example', 'draft', { starter: '1' }],
+    ['once it has been published', 'open', { exampleDraft: '1' }],
   ])('says nothing %s', async (_, status, query) => {
     stored.status = status;
-    await open(query);
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    const { container } = await open(query);
+    expect(container).toBeEmptyDOMElement();
     expect(builder.props).toBeDefined();
   });
 
@@ -197,11 +200,9 @@ describe('Build tab: a draft made from a site’s example', () => {
     ship('participant', ['en', OTHER_LOCALE]);
     stored.organizerLocale = OTHER_LOCALE;
     stored.settings = { locale: 'en' };
-    await open({ starter: '1' });
+    const { container } = await open({ exampleDraft: '1' });
     const t = (key: string) => `organizer.starter.notice.${key} in ${OTHER_LOCALE}`;
-    expect(screen.getByRole('status')).toHaveTextContent(
-      `${t('title')}${t('body')} ${t('dismiss')}`,
-    );
+    expect(container).toHaveTextContent(`${t('title')}${t('body')} ${t('dismiss')}`);
     expect(screen.getByRole('link', { name: t('dismiss') })).toBeInTheDocument();
   });
 });

@@ -327,7 +327,7 @@ describe('createSignupAction (db)', () => {
     it('makes a draft from the example, charges the create quota, and opens its Build tab with the notice', async () => {
       const to = await makeCopy('bake-sale', 'starter=bake-sale');
       const [row] = await created();
-      expect(to).toBe(`/app/signups/${row?.id}/build?starter=1`);
+      expect(to).toBe(`/app/signups/${row?.id}/build?exampleDraft=1`);
       const [signup] = await db
         .select({ title: signups.title, status: signups.status })
         .from(signups)

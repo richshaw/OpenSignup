@@ -70,12 +70,13 @@ export async function createSignupAction(
  * names, made only by this POST, never by opening the page
  * (`createFromStarter`: write access to their workspace, then the create
  * quota this page's form charges, then the create every new signup goes
- * through). On success it goes to the draft's Build tab with `?starter=1`,
- * which shows the notice that its dates and details are the example's.
- * Refused (the quota, a starter the site no longer has), it comes back to the
- * card, the page's query (`query`, as the card had it) kept, with the
- * refusal's code, which the card words (`copyRefusalPath`). A plain form, so
- * it works before the page's script has loaded.
+ * through). On success it goes to the draft's Build tab with
+ * `?exampleDraft=1`, which shows the notice that its dates and details are
+ * the example's. Refused (the quota, a starter the site no longer has), it
+ * comes back to New signup, the page's query (`query`, as the card had it)
+ * kept, with the refusal's code (`copyRefusalPath`), which the card words, or,
+ * once the site has no such starter, the page above its first screen. A
+ * plain form, so it works before the page's script has loaded.
  */
 export async function createFromStarterAction(key: string, query: string) {
   const session = await requireOrganizerSession();
@@ -89,5 +90,5 @@ export async function createFromStarterAction(key: string, query: string) {
     // trusted: whatever it holds stays in the query of this one page.
     redirect(copyRefusalPath(`/app/signups/new?${new URLSearchParams(query)}`, result.error));
   }
-  redirect(`${signupTabPath(result.value.id, 'build')}?starter=1`);
+  redirect(`${signupTabPath(result.value.id, 'build')}?exampleDraft=1`);
 }
