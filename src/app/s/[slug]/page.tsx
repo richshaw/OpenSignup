@@ -8,6 +8,7 @@ import { type CatalogLocale, openGraphLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { ServiceException } from '@/lib/errors';
+import { homePath } from '@/lib/landing-cta';
 import { commitmentEditUrl } from '@/lib/links';
 import { publicSignupPath } from '@/lib/participant-paths';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
@@ -210,10 +211,14 @@ export default async function PublicSignupPage({ params }: PageParams) {
           renders it on prefetch today — that needs a `loading.tsx` in the tree
           or PPR, and the repo has neither — but this link is a one-off brand
           mark nobody races to follow, so there is no reason to leave the
-          coupling in place. */}
+          coupling in place.
+
+          The ref tells the home page which of this site's links led there
+          (`INVITE_REFS`): this one is the baseline the sign-up sheet's line
+          under Done is measured against. */}
         <div className="container-tight mb-7 text-[13px]">
           <Link
-            href="/"
+            href={homePath('signup_brand')}
             prefetch={false}
             className="font-semibold tracking-tight text-ink hover:underline"
           >
