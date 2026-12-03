@@ -6,15 +6,38 @@
  * HELP_SCREENSHOTS=1 (`pnpm help:screenshots`) the computer's run also
  * refreshes the article's pictures.
  */
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import { UI } from '@/help/articles/run-a-signup-again.ui';
 import { loginAsSeededOrganizer } from '../helpers/auth';
 import { helpElementShot } from '../helpers/help-shots';
+import { createOrganizerIn } from '../helpers/organizer-language';
 import { createPublishedSignup } from '../helpers/signups';
 
 const SLUG = 'run-a-signup-again';
 const TITLE = 'Snack duty — Spring season';
 const NEXT_TITLE = 'Snack duty — Autumn season';
+
+/**
+ * Signs in as an organizer of this test's own, who stores no language, so the
+ * app is in English as it is for the seeded organizer. Making the signup and
+ * its copy each count against the organizer's hourly limit on new signups (a
+ * copy is a new signup), and the seeded organizer's is shared by the rest of
+ * the suite. `device` keeps this file's two tests apart, and the project's
+ * name Playwright's projects, since they run side by side.
+ */
+async function signInAsOwnOrganizer(context: BrowserContext, device: 'computer' | 'phone') {
+  const organizer = await createOrganizerIn(
+    null,
+    `run-again-${device}-${test.info().project.name}`,
+  );
+  await loginAsSeededOrganizer(context, { sessionToken: organizer.sessionToken });
+}
 
 interface StoredSlot {
   values: { what?: string; date?: string };
@@ -75,7 +98,7 @@ async function stored(request: APIRequestContext, id: string) {
 async function openUseItAgain(page: Page, id: string) {
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: UI.yourSignups })).toBeVisible();
-  // Every run makes a signup with this title, so this one is found by where it goes.
+  // Found by where it goes rather than by its title, which a copy keeps.
   await page.locator(`a[href="/app/signups/${id}/build"]`).click();
   await page.waitForURL(new RegExp(`/app/signups/${id}/build$`));
   await page.getByRole('tab', { name: UI.settings, exact: true }).click();
@@ -113,7 +136,7 @@ test.describe('help: run a signup again', () => {
 
   test('the steps work as written', async ({ page, context, browser, isMobile }) => {
     test.skip(isMobile, 'the phone path is its own test below');
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context, 'computer');
     const signup = await snackDuty(page.request);
     const before = await slotLines(page.request, signup.id);
 
@@ -195,7 +218,7 @@ test.describe('help: run a signup again', () => {
       page,
       context,
     }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context, 'phone');
       const signup = await snackDuty(page.request);
       const before = await slotLines(page.request, signup.id);
 
