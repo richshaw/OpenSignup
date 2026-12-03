@@ -25,17 +25,14 @@ const NEXT_TITLE = 'Snack duty — Autumn season';
 
 /**
  * Signs in as an organizer of this test's own, who stores no language, so the
- * app is in English as it is for the seeded organizer. Making the signup and
- * its copy each count against the organizer's hourly limit on new signups (a
- * copy is a new signup), and the seeded organizer's is shared by the rest of
- * the suite. `device` keeps this file's two tests apart, and the project's
+ * app is in English as it is for the seeded organizer. Making a signup and a
+ * copy each count against the organizer's hourly limit on new signups (a copy
+ * is a new signup), and the seeded organizer's is shared by the rest of the
+ * suite. `key` keeps this file's tests apart, one for each, and the project's
  * name Playwright's projects, since they run side by side.
  */
-async function signInAsOwnOrganizer(context: BrowserContext, device: 'computer' | 'phone') {
-  const organizer = await createOrganizerIn(
-    null,
-    `run-again-${device}-${test.info().project.name}`,
-  );
+async function signInAsOwnOrganizer(context: BrowserContext, key: string) {
+  const organizer = await createOrganizerIn(null, `run-again-${key}-${test.info().project.name}`);
   await loginAsSeededOrganizer(context, { sessionToken: organizer.sessionToken });
 }
 
@@ -250,7 +247,7 @@ test.describe('help: run a signup again', () => {
 
   test('Run it again is there once your signup is over', async ({ page, context, isMobile }) => {
     test.skip(isMobile, 'the phone path is its own test below');
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context, 'over');
     const signup = await snackDuty(page.request);
 
     // Open, with its slots still to come: not yet.
@@ -352,7 +349,7 @@ test.describe('help: run a signup again', () => {
       page,
       context,
     }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context, 'over-phone');
       const signup = await snackDuty(page.request);
       await close(page.request, signup.id);
 
