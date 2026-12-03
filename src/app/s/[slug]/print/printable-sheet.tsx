@@ -43,9 +43,12 @@ function shownLink(url: string): string {
  * it (`LocalDay`).
  *
  * The code is drawn here, on the server, so the sheet runs no code in the
- * browser but its Print button and that day. On screen the sheet is a page on a grey
- * ground with Print above it; on paper it's black on white, with nothing
- * around it, and slots aren't split across pages (`KEEP_TOGETHER`).
+ * browser but its Print button and that day. On screen the sheet is a page on
+ * a grey ground with Print above it; on paper it's black on white, with
+ * nothing around it, the code about 6 cm across, to scan from a step back,
+ * and slots aren't split across pages (`KEEP_TOGETHER`). What holds the
+ * groups and rows is laid out as plain blocks, not flex columns, since every
+ * browser keeps a block whole across pages but not all keep a flex item.
  */
 export function PrintableSheet({
   signup,
@@ -86,7 +89,7 @@ export function PrintableSheet({
       <div className="mx-auto mb-4 flex max-w-3xl justify-end print:hidden">
         <PrintButton label={t('print')} />
       </div>
-      <article className="mx-auto flex max-w-3xl flex-col gap-8 rounded-lg border border-surface-sunk bg-white p-6 shadow-card sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black print:shadow-none">
+      <article className="mx-auto max-w-3xl space-y-8 rounded-lg border border-surface-sunk bg-white p-6 shadow-card sm:p-10 print:max-w-none print:rounded-none print:border-0 print:p-0 print:text-black print:shadow-none">
         <header className="flex break-inside-avoid flex-col gap-6 sm:flex-row sm:items-start sm:justify-between print:flex-row print:items-start print:justify-between">
           <div className="min-w-0 flex-1 space-y-2">
             <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
@@ -98,13 +101,13 @@ export function PrintableSheet({
               </p>
             ) : null}
           </div>
-          <figure className="flex w-44 shrink-0 flex-col items-center gap-2 self-center text-center sm:self-start print:self-start">
+          <figure className="flex w-44 shrink-0 flex-col items-center gap-2 self-center text-center sm:self-start print:w-60 print:self-start">
             {/* The link under it says what the code holds, in words. */}
             <QrSvg
               side={qrSide(code)}
               path={qrSvgPath(code)}
               aria-hidden="true"
-              className="aspect-square w-40"
+              className="aspect-square w-40 print:w-56"
             />
             <figcaption className="text-balance text-sm font-medium">{t('scan')}</figcaption>
             <a
@@ -121,11 +124,11 @@ export function PrintableSheet({
           </figure>
         </header>
 
-        <div className="flex flex-col gap-6">
+        <div className="space-y-6">
           {groups.map((group) => (
             <section
               key={group.key}
-              className={`flex flex-col gap-2 ${
+              className={`space-y-2 ${
                 group.slots.length <= KEEP_TOGETHER ? 'break-inside-avoid' : ''
               }`}
             >
