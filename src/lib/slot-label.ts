@@ -29,7 +29,37 @@ export interface LabelledField {
  * own, so each is built from its parts as a UTC moment and formatted in UTC
  * (`TIME_ZONE`): neither the server's zone nor the browser's can move it to
  * another day or hour.
+ *
+ * Building an `Intl.DateTimeFormat` costs far more than formatting with one,
+ * and a long signup formats hundreds of values per render, so each language's
+ * formatter is built once and kept for the life of the process.
  */
+
+const dateFormats = new Map<CatalogLocale, Intl.DateTimeFormat>();
+const timeFormats = new Map<CatalogLocale, Intl.DateTimeFormat>();
+
+function dateFormat(locale: CatalogLocale): Intl.DateTimeFormat {
+  let format = dateFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: TIME_ZONE,
+    });
+    dateFormats.set(locale, format);
+  }
+  return format;
+}
+
+function timeFormat(locale: CatalogLocale): Intl.DateTimeFormat {
+  let format = timeFormats.get(locale);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: TIME_ZONE });
+    timeFormats.set(locale, format);
+  }
+  return format;
+}
 
 /**
  * A `date` field's stored YYYY-MM-DD as people read it: "Sat, Apr 25" in
@@ -44,12 +74,7 @@ export function formatSlotDate(
 ): string | null {
   if (!iso || !isRealDate(iso)) return null;
   const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(locale, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    timeZone: TIME_ZONE,
-  }).format(Date.UTC(year, month - 1, day));
+  return dateFormat(locale).format(Date.UTC(year, month - 1, day));
 }
 
 /**
@@ -70,9 +95,7 @@ export function formatSlotTime(
     const period = hour < 12 ? 'AM' : 'PM';
     return `${hour % 12 || 12}:${hhmm.slice(3)}\u00a0${period}`;
   }
-  return new Intl.DateTimeFormat(locale, { timeStyle: 'short', timeZone: TIME_ZONE }).format(
-    Date.UTC(1970, 0, 1, hour, Number(hhmm.slice(3))),
-  );
+  return timeFormat(locale).format(Date.UTC(1970, 0, 1, hour, Number(hhmm.slice(3))));
 }
 
 /**
