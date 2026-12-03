@@ -27,6 +27,7 @@ import {
 } from '@/lib/policy';
 import { err, ok, type Result } from '@/lib/result';
 import { chooseAnchorRef } from '@/lib/reminder-fields';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { defaultTemplate, type SignupTemplate } from '@/lib/signup-templates';
 import { slugBase, toSlug } from '@/lib/slug';
 import {
@@ -129,7 +130,8 @@ export interface SignupWithSlots extends SignupRow {
  * language its participants will get (`localeOfSignup`).
  *
  * `opts.copy` is for `copySignup`: the signup the template was copied from,
- * and the days its dates moved, which `signup.created` records.
+ * the days its dates moved, and where the organizer chose Run it again, if
+ * they came that way, which `signup.created` records.
  */
 export async function createSignup(
   db: Db,
@@ -139,7 +141,7 @@ export async function createSignup(
   opts: {
     template?: SignupTemplate;
     organizer?: { locale: string | null };
-    copy?: { from: string; shiftedDays: number };
+    copy?: { from: string; shiftedDays: number; via?: RunAgainEntryPoint | undefined };
   } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   requireOrganizer(actor);
@@ -291,6 +293,7 @@ export async function createSignup(
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
         ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
+        ...(opts.copy?.via ? { via: opts.copy.via } : {}),
         ...(settings.locale === undefined
           ? {}
           : {

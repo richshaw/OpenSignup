@@ -2,21 +2,29 @@ import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ServiceError } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 
 /**
  * Where a refused Make a copy sends the organizer: back to the Settings tab,
  * at the "Use it again" card (`#use-again`), with the refusal in the query, so
  * the card can word it. Its code (`copyError`), the reason its title was
  * refused (`copyReason`), and for the create quota the minutes to wait
- * (`copyWait`), never the service's English message.
+ * (`copyWait`), never the service's English message. Where they chose Run it
+ * again, if they came that way (`via`), goes back too, so the card sends it
+ * with the next try.
  */
-export function copyRefusalPath(settingsPath: string, error: ServiceError): string {
+export function copyRefusalPath(
+  settingsPath: string,
+  error: ServiceError,
+  via?: RunAgainEntryPoint,
+): string {
   const query = new URLSearchParams({ copyError: error.code });
   if (error.details?.reason === 'title_too_short') query.set('copyReason', error.details.reason);
   const seconds = error.details?.retryAfterSeconds;
   if (error.code === 'rate_limited' && typeof seconds === 'number') {
     query.set('copyWait', String(waitMinutes(seconds)));
   }
+  if (via) query.set('via', via);
   return `${settingsPath}?${query.toString()}#use-again`;
 }
 
