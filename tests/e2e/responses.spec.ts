@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Locator, type Page } from '@
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { cancelledPage } from '@/app/s/[slug]/cancelled-message';
 import { getTestTranslator } from '@/i18n/testing/translator';
-import { loginAsSeededOrganizer } from './helpers/auth';
+import { signInAsOwnOrganizer } from './helpers/own-organizer';
 
 // The participant's cancelled page, in English, from the catalog.
 const CANCELLED_PAGE = cancelledPage(getTestTranslator('participant.cancelledPage'));
@@ -22,6 +22,9 @@ const QUESTION =
 /**
  * A fresh published signup per test, with one single-spot slot: the test owns
  * its state, and the slot offering "Sign up" again shows the spot came back.
+ * Each test makes it as an organizer of its own (signInAsOwnOrganizer), since
+ * a new signup counts against its organizer's hourly limit, and the seeded
+ * organizer's is shared by the whole suite.
  */
 async function createSignupWithSlot(page: Page) {
   const created = await page.request.post('/api/signups', {
@@ -107,7 +110,7 @@ test.describe('Responses tab', () => {
     context,
     browser,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slug, slotId } = await createSignupWithSlot(page);
 
     // The participant signs up from a browser of their own, which keeps the
@@ -193,7 +196,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     await signUp(page.request, slotId);
     const added = await page.request.post(`/api/signups/${signupId}/slots`, {
@@ -240,7 +243,7 @@ test.describe('Responses tab', () => {
   });
 
   test('Status says moved for the sign-up a move left behind', async ({ page, context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     const added = await page.request.post(`/api/signups/${signupId}/slots`, {
       data: { capacity: 1, values: { what: 'Orange slices' } },
@@ -280,7 +283,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     const download = page.getByRole('link', { name: 'Download CSV' });
 
@@ -299,7 +302,7 @@ test.describe('Responses tab', () => {
   });
 
   test('Keep and Escape wait while a removal is in flight', async ({ page, context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     await signUp(page.request, slotId);
 
@@ -329,7 +332,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     const { signupId, slotId } = await createSignupWithSlot(page);
     await signUp(page.request, slotId);
 
@@ -364,7 +367,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     await page.setViewportSize({ width: 390, height: 844 });
     const { signupId, slotId } = await createSignupWithSlot(page);
     await signUp(page.request, slotId);
@@ -460,7 +463,7 @@ test.describe('Responses tab', () => {
     page,
     context,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
     await page.setViewportSize({ width: 390, height: 844 });
     const { signupId } = await createSignupWithSlot(page);
     await page.goto(`/app/signups/${signupId}/responses`);
