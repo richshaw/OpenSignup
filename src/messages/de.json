@@ -763,6 +763,21 @@
         "descriptionCut": "Die Beschreibung der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf sie unten."
       }
     },
+    "starter": {
+      "heading": "Mit diesem Beispiel starten",
+      "intro": "Erstelle daraus einen eigenen Entwurf, in dem noch niemand eingetragen ist. Sichtbar wird er erst, wenn du ihn veröffentlichst.",
+      "dates": "Die Datumsangaben beginnen frühestens in einer Woche, an denselben Wochentagen wie im Beispiel.",
+      "summary": "{slots, plural, one {{slots, number} Aufgabe} other {{slots, number} Aufgaben}}, {fields, plural, one {{fields, number} Feld} other {{fields, number} Felder}}",
+      "fields": "Felder",
+      "make": "Meine Kopie erstellen",
+      "making": "Deine Kopie wird erstellt…",
+      "scratch": "Stattdessen mit einer leeren Liste starten",
+      "notice": {
+        "title": "Dieser Entwurf stammt aus einem Beispiel",
+        "body": "Datumsangaben und Details stammen aus dem Beispiel. Ersetze sie durch deine eigenen, bevor du die Liste veröffentlichst.",
+        "dismiss": "Ausblenden"
+      }
+    },
     "status": {
       "draft": "Entwurf",
       "open": "offen",

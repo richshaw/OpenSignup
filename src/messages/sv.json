@@ -702,6 +702,21 @@
         "descriptionCut": "Beskrivningen som AI:n skrev var längre än {max, number} tecken, så slutet klipptes bort. Kontrollera den nedan."
       }
     },
+    "starter": {
+      "heading": "Utgå från det här exemplet",
+      "intro": "Skapa ett eget utkast av exemplet. Ingen är anmäld till det från början, och inget syns förrän du publicerar det.",
+      "dates": "Datumen börjar tidigast en vecka från i dag, på samma veckodagar som i exemplet.",
+      "summary": "{slots, number} pass, {fields, number} fält",
+      "fields": "Fält",
+      "make": "Skapa min kopia",
+      "making": "Skapar din kopia…",
+      "scratch": "Börja med en tom lista i stället",
+      "notice": {
+        "title": "Det här utkastet utgår från ett exempel",
+        "body": "Datumen och uppgifterna kommer från exemplet. Byt ut dem mot dina egna innan du publicerar.",
+        "dismiss": "Dölj"
+      }
+    },
     "publicPage": {
       "strip": {
         "label": "Arrangör",
