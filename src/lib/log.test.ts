@@ -42,6 +42,48 @@ function keyInsertError() {
   );
 }
 
+const SECRET_NAMES = [
+  'password',
+  'token',
+  'editToken',
+  'idempotencyKey',
+  'apiKey',
+  'RESEND_API_KEY',
+  'SMTP_PASSWORD',
+  'LLM_API_KEY',
+  'AUTH_SECRET',
+  'GOOGLE_CLIENT_SECRET',
+  'OAUTH_STATIC_CLIENTS',
+  'refreshToken',
+  'accessToken',
+  'callbackUrl',
+];
+
+describe('the redact list covers every secret name, top level and one level down', () => {
+  const VALUE = 'SECRET-VALUE-3f9a';
+
+  it('drops each name in both positions and keeps a plain field', () => {
+    const { logger, output } = capture();
+    for (const name of SECRET_NAMES) {
+      logger.warn({ [name]: VALUE }, `top level ${name}`);
+      logger.warn({ signup: { [name]: VALUE } }, `one level down ${name}`);
+    }
+    logger.warn({ signupId: 'sig_0123456789' }, 'a plain field');
+    const text = output();
+    expect(text).not.toContain(VALUE);
+    expect(text).toContain('sig_0123456789');
+  });
+
+  it('keeps an error code, which is not a secret', () => {
+    const { logger, output } = capture();
+    logger.warn({ code: 'E_SIGNUP_FULL' }, 'a full signup');
+    logger.warn({ err: Object.assign(new Error('boom'), { code: '23505' }) }, 'a driver error');
+    const text = output();
+    expect(text).toContain('E_SIGNUP_FULL');
+    expect(text).toContain('23505');
+  });
+});
+
 describe('log: query errors', () => {
   it('logs the query and the driver error, never the params or the detail', () => {
     const { logger, output } = capture();
