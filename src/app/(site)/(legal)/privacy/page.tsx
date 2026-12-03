@@ -22,7 +22,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-11-15';
+const PAGE_UPDATED = '2026-12-03';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -128,16 +128,18 @@ export default function PrivacyPage() {
             wrote), which of your own pages you open and whether on a phone or a computer (never the
             browser&rsquo;s full identifying string), participant commitments on your signups, and
             reminder dispatches. For a copy or a share it records only which button it was and the
-            signup&rsquo;s status: never the message, and nothing about who the link went to. When
-            your account is created with a language, it records which one. When a new signup is
-            given a language, it records which one and what chose it: the language saved on your
-            account, this site&rsquo;s default, the app that created the signup, or none of these
-            (English). This exists so an organizer can audit what happened in their own workspace,
-            so the operator can investigate abuse, and so the operator can count, in aggregate,
-            where organizers get stuck between starting a signup and sharing it, and which languages
-            new signups start in. The same log records anonymous view telemetry on the marketing
-            home page and on your public signup pages (see &ldquo;Logs and rate-limiting&rdquo;
-            below).
+            signup&rsquo;s status: never the message, and nothing about who the link went to. For a
+            sign-in email it records only the part of the address after the @, how long the link
+            lasts, and whether signing in was to start a new signup, to connect an app, or for
+            anything else: never the address or the link. When your account is created with a
+            language, it records which one. When a new signup is given a language, it records which
+            one and what chose it: the language saved on your account, this site&rsquo;s default,
+            the app that created the signup, or none of these (English). This exists so an organizer
+            can audit what happened in their own workspace, so the operator can investigate abuse,
+            and so the operator can count, in aggregate, where organizers get stuck between starting
+            a signup and sharing it, and which languages new signups start in. The same log records
+            anonymous view telemetry on the marketing home page and on your public signup pages (see
+            &ldquo;Logs and rate-limiting&rdquo; below).
           </li>
           <li>
             After a sign-in email is sent, the sign-in link&apos;s token (stored as a hash, next to

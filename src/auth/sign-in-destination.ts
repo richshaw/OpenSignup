@@ -5,7 +5,8 @@ import { safeCallbackUrl } from './callback-url';
  * Where someone signing in is headed, as a closed set: making a new signup
  * (the New signup page, whatever its query), connecting an app (an OAuth
  * consent page), or anywhere else. `/login` words its heading and intro by
- * it.
+ * it, and `auth.magic_link_sent` records it as `next`, so the sign-in step can
+ * be counted for people who are starting out apart from people coming back.
  */
 export type SignInDestination = 'new_signup' | 'connect' | 'other';
 
@@ -27,4 +28,23 @@ export function signInDestination(
   if (path === NEW_SIGNUP_PATH) return 'new_signup';
   if (path !== undefined && isConsentPath(path)) return 'connect';
   return 'other';
+}
+
+/**
+ * The destination of the magic link Auth.js hands `sendVerificationRequest`:
+ * its `callbackUrl`, which Auth.js has made an absolute URL on this site (its
+ * `redirect` callback turns `/app` into `<origin>/app` and anything off the
+ * site into the origin). Only the path and query are read; the origin may be
+ * the request's own host rather than `AUTH_URL`'s, as `canonicalizeMagicLinkUrl`
+ * explains. A link with no readable callback is `other`.
+ */
+export function magicLinkDestination(link: string): SignInDestination {
+  let callback: URL;
+  try {
+    const url = new URL(link);
+    callback = new URL(url.searchParams.get('callbackUrl') ?? '', url);
+  } catch {
+    return 'other';
+  }
+  return signInDestination(`${callback.pathname}${callback.search}`);
 }

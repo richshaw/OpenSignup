@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { consentPath } from '@/oauth/config';
-import { signInDestination } from './sign-in-destination';
+import { magicLinkDestination, signInDestination } from './sign-in-destination';
 
 describe('signInDestination', () => {
   it('is new_signup for the New signup page, whatever its query or fragment', () => {
@@ -102,5 +102,39 @@ describe('signInDestination', () => {
     expect(signInDestination('/app/./signups/new')).toBe('new_signup');
     expect(signInDestination('/app/signups/%2e%2e/signups/new')).toBe('new_signup');
     expect(signInDestination(`/app/..${consentPath('abc')}`)).toBe('connect');
+  });
+});
+
+describe('magicLinkDestination', () => {
+  /** A link shaped as Auth.js builds it, with its callback made absolute. */
+  const link = (callbackUrl: string | null) => {
+    const params = new URLSearchParams({ token: 'not-a-real-token', email: 'pat@example.com' });
+    if (callbackUrl !== null) params.set('callbackUrl', callbackUrl);
+    return `http://localhost:3000/api/auth/callback/nodemailer?${params}`;
+  };
+
+  it('reads where the link sends someone once it signs them in', () => {
+    expect(magicLinkDestination(link('http://localhost:3000/app/signups/new?manual=1'))).toBe(
+      'new_signup',
+    );
+    expect(magicLinkDestination(link(`http://localhost:3000${consentPath('abc')}`))).toBe(
+      'connect',
+    );
+    expect(magicLinkDestination(link('http://localhost:3000/app/settings'))).toBe('other');
+    // On a host other than AUTH_URL's, as a request behind a proxy makes it.
+    expect(magicLinkDestination(link('https://internal.example/app/signups/new'))).toBe(
+      'new_signup',
+    );
+    // A relative callback, which Auth.js doesn't write, reads the same.
+    expect(magicLinkDestination(link('/app/signups/new'))).toBe('new_signup');
+  });
+
+  it('is other for a link it can’t read', () => {
+    expect(magicLinkDestination(link(null))).toBe('other');
+    expect(magicLinkDestination('not a url')).toBe('other');
+    expect(magicLinkDestination(link('http://[bad'))).toBe('other');
+    expect(magicLinkDestination(link('http://localhost:3000//evil.example/app/signups/new'))).toBe(
+      'other',
+    );
   });
 });
