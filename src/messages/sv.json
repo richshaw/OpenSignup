@@ -460,6 +460,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",

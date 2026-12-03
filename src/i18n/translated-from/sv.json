@@ -352,6 +352,7 @@
   "organizer.responses.table.email": "Email",
   "organizer.responses.table.slot": "Slot",
   "organizer.responses.table.spots": "Spots",
+  "organizer.responses.table.notes": "Notes",
   "organizer.responses.table.status": "Status",
   "organizer.responses.table.actions": "Actions",
   "organizer.responses.table.noEmail": "No email",

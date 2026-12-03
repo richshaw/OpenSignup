@@ -524,6 +524,7 @@ declare const messages: {
         "email": "Email",
         "slot": "Slot",
         "spots": "Spots",
+        "notes": "Notes",
         "status": "Status",
         "actions": "Actions",
         "noEmail": "No email",
