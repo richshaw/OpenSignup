@@ -114,6 +114,19 @@ export const logOptions = {
       '*.accessToken',
       'callbackUrl',
       '*.callbackUrl',
+      // Auth.js account rows and oidc-provider use snake_case names.
+      'refresh_token',
+      '*.refresh_token',
+      'access_token',
+      '*.access_token',
+      'id_token',
+      '*.id_token',
+      // The database URL carries the database password; sessionToken is the
+      // Auth.js session, which is the sign-in cookie.
+      'DATABASE_URL',
+      '*.DATABASE_URL',
+      'sessionToken',
+      '*.sessionToken',
       '*.headers.authorization',
     ],
     remove: true,

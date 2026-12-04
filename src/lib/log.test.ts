@@ -57,6 +57,11 @@ const SECRET_NAMES = [
   'refreshToken',
   'accessToken',
   'callbackUrl',
+  'refresh_token',
+  'access_token',
+  'id_token',
+  'DATABASE_URL',
+  'sessionToken',
 ];
 
 describe('the redact list covers every secret name, top level and one level down', () => {
