@@ -887,7 +887,9 @@
           "2027-05-29"
         ],
         "groupBy_should_be_null": true,
-        "rationale": "#993: a Swedish date range (\"alla lördagar från 24 april till 29 maj\") has to expand to every Saturday in it, and only those."
+        "fields.labels_must_not_match_any": ["match"],
+        "must_not_exceed_limits": { "max_fields": 2 },
+        "rationale": "#993: a Swedish date range (\"alla lördagar från 24 april till 29 maj\") has to expand to every Saturday in it, and only those. #1029: the date already tells each family which Saturday is theirs, so no column numbering the matches (\"Hemmamatch 1\" to \"Hemmamatch 6\"); at most the date and one what-to-bring field."
       }
     },
     {

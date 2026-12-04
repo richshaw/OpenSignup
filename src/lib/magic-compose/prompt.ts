@@ -230,7 +230,7 @@ LANGUAGE — write the title, description, field labels, enum choices, text valu
 
 ${FIELD_TYPE_GUIDE}
 
-DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F.
+DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B.
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
@@ -273,7 +273,7 @@ OUTPUT:
   "groupBy": "class"
 }
 
-Example B — weekly snack roster, 6 dated games:
+Example B — weekly snack roster, 6 dated games, so the date alone tells them apart:
 
 USER: "Snack duty for U9 soccer. 6 Saturday games starting April 25. Two families per game."
 
@@ -282,16 +282,15 @@ OUTPUT:
   "title": "U9 snack duty, Spring",
   "description": "Two families bring snacks and drinks each Saturday.",
   "fields": [
-    { "ref": "game", "label": "Game", "fieldType": "text", "choices": [] },
     { "ref": "date", "label": "Date", "fieldType": "date", "choices": [] }
   ],
   "slots": [
-    { "values": { "game": "Game 1", "date": "2026-04-25" }, "capacity": 2 },
-    { "values": { "game": "Game 2", "date": "2026-05-02" }, "capacity": 2 },
-    { "values": { "game": "Game 3", "date": "2026-05-09" }, "capacity": 2 },
-    { "values": { "game": "Game 4", "date": "2026-05-16" }, "capacity": 2 },
-    { "values": { "game": "Game 5", "date": "2026-05-23" }, "capacity": 2 },
-    { "values": { "game": "Game 6", "date": "2026-05-30" }, "capacity": 2 }
+    { "values": { "date": "2026-04-25" }, "capacity": 2 },
+    { "values": { "date": "2026-05-02" }, "capacity": 2 },
+    { "values": { "date": "2026-05-09" }, "capacity": 2 },
+    { "values": { "date": "2026-05-16" }, "capacity": 2 },
+    { "values": { "date": "2026-05-23" }, "capacity": 2 },
+    { "values": { "date": "2026-05-30" }, "capacity": 2 }
   ],
   "groupBy": null
 }
@@ -362,7 +361,7 @@ OUTPUT:
 
 LOAD-BEARING RULES:
 
-1. ${SLOTS_ARE_THE_ATOM} Per-slot context fields are fine and expected ("class" enum, "game" text, "time" value) — they describe the slot the participant signs up FOR. ${NO_INTAKE_FORMS} If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
+1. ${SLOTS_ARE_THE_ATOM} Per-slot context fields are fine and expected ("class" enum, "opponent" text, "time" value) — they describe the slot the participant signs up FOR. ${NO_INTAKE_FORMS} If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
 
 2. fieldType is exactly one of: text, date, time, number, enum. No other values.
 
