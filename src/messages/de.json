@@ -522,6 +522,7 @@
         "email": "E-Mail",
         "slot": "Aufgabe",
         "spots": "Plätze",
+        "notes": "Anmerkung",
         "status": "Status",
         "actions": "Aktionen",
         "noEmail": "Keine E-Mail",

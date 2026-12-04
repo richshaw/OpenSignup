@@ -54,12 +54,26 @@ async function createSignupWithSlot(page: Page) {
  */
 const SIGN_UP_HEADERS = { 'x-forwarded-for': '203.0.113.77' };
 
-/** Signs Sam Example, or someone else, up for the slot, and returns their edit link. */
-async function signUp(request: APIRequestContext, slotId: string, name = 'Sam Example') {
+/**
+ * The notes test's sign-ups come from a second one: with them, this spec's
+ * own sign-ups ran over 10 in a minute too.
+ */
+const NOTES_SIGN_UP_HEADERS = { 'x-forwarded-for': '203.0.113.78' };
+
+/**
+ * Signs Sam Example, or someone else, up for the slot, with a note if given,
+ * and returns their edit link.
+ */
+async function signUp(
+  request: APIRequestContext,
+  slotId: string,
+  name = 'Sam Example',
+  { notes, headers = SIGN_UP_HEADERS }: { notes?: string; headers?: Record<string, string> } = {},
+) {
   const email = `${name.split(' ')[0]?.toLowerCase()}+${Date.now()}@example.test`;
   const committed = await request.post(`/api/slots/${slotId}/commitments`, {
-    headers: SIGN_UP_HEADERS,
-    data: { name, email, quantity: 1 },
+    headers,
+    data: { name, email, quantity: 1, ...(notes ? { notes } : {}) },
   });
   expect(committed.ok()).toBe(true);
   return (await committed.json()).data.editUrl as string;
@@ -457,6 +471,61 @@ test.describe('Responses tab', () => {
     await expectOnScreen(page, removed);
     await expectUncovered(removed);
     expect(await fits()).toBe(true);
+  });
+
+  test('notes get a column once someone writes one, and on a phone end the card', async ({
+    page,
+    context,
+  }) => {
+    await signInAsOwnOrganizer(context);
+    const { signupId, slotId } = await createSignupWithSlot(page);
+    await signUp(page.request, slotId, 'Sam Example', { headers: NOTES_SIGN_UP_HEADERS });
+    const columnHeader = page.getByRole('columnheader', { name: 'Notes', exact: true });
+    await page.goto(`/app/signups/${signupId}/responses`);
+    await expect(page.getByText('1 sign-up', { exact: true })).toBeVisible();
+    await expect(columnHeader).toHaveCount(0);
+
+    // A note long enough to wrap, and someone who wrote none.
+    const note =
+      'Chocolate brownies, about two dozen. They contain eggs, milk and wheat, and ' +
+      'are made in a kitchen that also handles peanuts.';
+    const added = await page.request.post(`/api/signups/${signupId}/slots`, {
+      data: { capacity: 2, values: { what: 'Dessert' } },
+    });
+    expect(added.ok()).toBe(true);
+    const dessert = (await added.json()).data.id as string;
+    await signUp(page.request, dessert, 'Alex Example', {
+      notes: note,
+      headers: NOTES_SIGN_UP_HEADERS,
+    });
+    await page.reload();
+    await expect(columnHeader).toBeVisible();
+    const alex = page.getByRole('row').filter({ hasText: 'Alex Example' });
+    const sam = page.getByRole('row').filter({ hasText: 'Sam Example' });
+    const alexNote = alex.getByRole('cell', { name: note, exact: true });
+    await expect(alexNote).toBeVisible();
+    await expectOnScreen(page, alexNote);
+    // Sam's is there, empty, so the columns line up.
+    await expect(sam.getByRole('cell')).toHaveCount(await alex.getByRole('cell').count());
+
+    // On a phone the note ends Alex's card, under its own heading, and wraps
+    // rather than pushing the card wider than the screen. Sam's card has none.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(alexNote).toBeVisible();
+    await expect(alexNote.getByText('Notes', { exact: true })).toBeVisible();
+    await expectOnScreen(page, alexNote);
+    const [slot, email, noteBox] = await Promise.all([
+      alex.getByRole('cell', { name: 'Dessert', exact: true }).boundingBox(),
+      alex.getByRole('cell', { name: /@example\.test$/ }).boundingBox(),
+      alexNote.boundingBox(),
+    ]);
+    if (!slot || !email || !noteBox) throw new Error('not on the page');
+    expect(noteBox.y).toBeGreaterThanOrEqual(slot.y + slot.height);
+    expect(noteBox.y).toBeGreaterThanOrEqual(email.y + email.height);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    ).toBe(true);
+    await expect(sam.getByText('Notes', { exact: true })).toHaveCount(0);
   });
 
   test('on a phone, a closed signup’s ⋯ holds Reopen signup, and an archived one has none', async ({
