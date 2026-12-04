@@ -15,7 +15,7 @@ export const FIELD_TYPE_GUIDE = `FIELD TYPE GUIDE — pick the most specific typ
 - time  → times of day. Values are "HH:MM" 24-hour. Use for appointment slots, shift starts. NEVER use enum to fake a time column.
 - number → quantities. Use for counts (e.g. cookies needed = 80).
 - enum  → CLOSED set of named labels with no natural type. Examples: a teacher's name, a station name, a class section ("Maple", "Cedar"). NEVER use enum for times, dates, or numbers.
-- text  → free-form short labels (game name "Game 1", opponent "Hawks", item "Snack + drinks").`;
+- text  → free-form short labels (opponent "Hawks", item "Snack + drinks").`;
 
 /** Starts mid-sentence: each side supplies its own "when there is a grid" opening. */
 export const ONE_SLOT_PER_COMBINATION = `produce ONE slot per combination, not one slot per dimension. That means N×M slots total.`;

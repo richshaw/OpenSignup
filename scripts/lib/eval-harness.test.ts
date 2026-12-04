@@ -584,6 +584,42 @@ describe('the Swedish cases, ev_046 to ev_050', () => {
     ).toEqual(['slots.count', 'slot_dates.set_must_equal']);
   });
 
+  it('pass ev_048 with a Fika column beside the date, and fail a column that numbers the matches', async () => {
+    const dates = [
+      '2027-04-24',
+      '2027-05-01',
+      '2027-05-08',
+      '2027-05-15',
+      '2027-05-22',
+      '2027-05-29',
+    ];
+    const withFika = draftOf({
+      title: 'Fikalista för P12:s hemmamatcher',
+      description: 'En familj per lördag tar med fika till kiosken.',
+      fields: [field('datum', 'Datum', 'date'), field('fika', 'Fika')],
+      slots: dates.map((datum) => ({ values: { datum, fika: 'Fika till kiosken' }, capacity: 1 })),
+      groupBy: undefined,
+    });
+    expect(await failures(withFika, 'ev_048')).toEqual([]);
+
+    const numbered = draftOf({
+      ...draftIn(withFika),
+      fields: [
+        field('match', 'Hemmamatch'),
+        field('datum', 'Datum', 'date'),
+        field('fika', 'Fika'),
+      ],
+      slots: dates.map((datum, i) => ({
+        values: { match: `Hemmamatch ${i + 1}`, datum, fika: 'Fika till kiosken' },
+        capacity: 1,
+      })),
+    });
+    expect(await failures(numbered, 'ev_048')).toEqual([
+      'fields.labels_must_not_match_any',
+      'must_not_exceed_limits',
+    ]);
+  });
+
   it('pass ev_049 on asking when with fika as the option, and fail English options', async () => {
     expect(
       await failures(asks({ topics: ['when', 'how_many'], whatOptions: ['Fika'] }), 'ev_049'),
