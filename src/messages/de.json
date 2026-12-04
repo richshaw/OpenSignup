@@ -237,6 +237,11 @@
       "dayRange": "{first} bis {last}",
       "twoDays": "{first} und {second}",
       "threeDays": "{first}, {second} und {third}"
+    },
+    "print": {
+      "print": "Drucken",
+      "scan": "Scannen, um dich einzutragen oder zu sehen, was noch frei ist",
+      "asOf": "Freie Plätze, Stand: <day>{date}</day>. Erstellt mit {instance}."
     }
   },
   "email": {
@@ -870,6 +875,10 @@
         "save": "Bild speichern",
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
+      },
+      "print": {
+        "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
+        "open": "Aushang drucken"
       },
       "chip": {
         "label": "Öffentlicher Link",
