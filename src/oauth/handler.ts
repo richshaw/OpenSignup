@@ -4,11 +4,17 @@ import { signInLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { waitInMinutes } from '@/lib/format-duration';
 import { log } from '@/lib/log';
-import { RateLimits, chargeRateLimit, ipSubject, type RateLimitPolicy } from '@/lib/rate-limit';
+import {
+  RateLimits,
+  chargeRateLimit,
+  ipSubject,
+  tooManyRequestsJson,
+  type RateLimitPolicy,
+} from '@/lib/rate-limit';
 import { OAUTH_ROUTES, oauthIssuer } from './config';
 import { getProvider } from './instance';
 import { invokeNodeHandler } from './node-shim';
-import { renderErrorPage } from './provider';
+import { errorPageResponse } from './provider';
 
 /**
  * The one entry point every OAuth route handler calls. Meters the request,
@@ -64,10 +70,6 @@ export function policyFor(rawPath: string): RateLimitPolicy {
 }
 
 function rateLimited(request: Request, retryAfterSeconds: number): Response {
-  const headers: Record<string, string> = {
-    'Retry-After': String(retryAfterSeconds),
-    'Cache-Control': 'no-store',
-  };
   const wantsHtml = (request.headers.get('accept') ?? '').includes('text/html');
   if (wantsHtml) {
     // Nobody is known before the provider runs, so the page is in the
@@ -75,16 +77,12 @@ function rateLimited(request: Request, retryAfterSeconds: number): Response {
     const locale = signInLocale();
     const wait = waitInMinutes(retryAfterSeconds, locale);
     const t = getServerTranslator(locale, 'auth.oauthErrors');
-    return new Response(
-      renderErrorPage(
-        { error: 'too_many_requests', error_description: t('tooManyRequests', { wait }) },
-        locale,
-      ),
-      { status: 429, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } },
+    return errorPageResponse(
+      { error: 'too_many_requests', error_description: t('tooManyRequests', { wait }) },
+      locale,
+      429,
+      { 'Retry-After': String(retryAfterSeconds) },
     );
   }
-  return Response.json(
-    { error: 'too_many_requests', error_description: 'too many requests' },
-    { status: 429, headers },
-  );
+  return tooManyRequestsJson(retryAfterSeconds);
 }

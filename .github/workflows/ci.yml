@@ -49,6 +49,10 @@ jobs:
           # The merge commit and its base, so `pnpm budgets` can report what a
           # pull request adds and removes.
           fetch-depth: 2
+          # Don't leave the job's token in .git/config, where every dependency
+          # install script and test step after this could read it. Nothing
+          # later talks to GitHub: `pnpm budgets` only runs local git commands.
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -101,6 +105,9 @@ jobs:
       OAUTH_STATIC_CLIENTS: '[{"client_id":"e2e-client","client_name":"E2E test client","redirect_uris":["http://localhost:3000/e2e/oauth-callback"]}]'
     steps:
       - uses: actions/checkout@v7
+        with:
+          # As in lint-type-test: keep the token out of .git/config.
+          persist-credentials: false
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

@@ -25,6 +25,7 @@ describe('buildSitemap', () => {
       'https://example.test/help/create-and-publish-a-signup',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
+      'https://example.test/help/run-a-signup-again',
       'https://example.test/help/connect-an-ai-assistant',
     ]);
     expect(urls.length).toBe(INDEXABLE_ROUTES.length);
@@ -123,6 +124,19 @@ describe('pageMetadata', () => {
       title: 'Help · Acme Signups',
       description: 'Short guides.',
     });
+  });
+
+  it('uses the title as-is when absoluteTitle is set', () => {
+    const absolute = pageMetadata({
+      path: '/',
+      title: 'Acme Signups',
+      description: 'Short guides.',
+      siteName: 'Acme Signups',
+      absoluteTitle: true,
+    });
+    expect(absolute.title).toEqual({ absolute: 'Acme Signups' });
+    expect(absolute.openGraph?.title).toBe('Acme Signups');
+    expect(absolute.twitter?.title).toBe('Acme Signups');
   });
 
   it('keeps the share image, which a page-level openGraph would drop', () => {

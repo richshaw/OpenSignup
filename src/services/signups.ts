@@ -8,6 +8,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup, newSignupLocale } from '@/i18n/locale';
 import {
   activityActor,
+  listActivityForSignup,
   recordActivities,
   recordActivity,
   recordActivityBestEffort,
@@ -43,8 +44,9 @@ import {
   WORKSPACE_LIST_LIMIT,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot } from './commitments';
+import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
@@ -121,18 +123,25 @@ export interface SignupWithSlots extends SignupRow {
  * Create a draft signup, with the template's fields and slots, in one
  * transaction. Its language is the `settings.locale` in `rawInput` if the
  * caller sent one, refused unless it has shipped to participants, with source
- * `api` on `signup.created`. Without one, `opts.organizer`'s language for new
- * signups (`newSignupLocale`, which records the step that chose it), and
- * without an organizer, none. Without `opts.template` it starts from
- * `defaultTemplate`, its columns named in the language its participants will
- * get (`localeOfSignup`).
+ * `api` on `signup.created` (`copy` for a copy, `opts.copy`). Without one,
+ * `opts.organizer`'s language for new signups (`newSignupLocale`, which
+ * records the step that chose it), and without an organizer, none. Without
+ * `opts.template` it starts from `defaultTemplate`, its columns named in the
+ * language its participants will get (`localeOfSignup`).
+ *
+ * `opts.copy` is for `copySignup`: the signup the template was copied from,
+ * and the days its dates moved, which `signup.created` records.
  */
 export async function createSignup(
   db: Db,
   actor: Actor,
   workspaceId: string,
   rawInput: unknown,
-  opts: { template?: SignupTemplate; organizer?: { locale: string | null } } = {},
+  opts: {
+    template?: SignupTemplate;
+    organizer?: { locale: string | null };
+    copy?: { from: string; shiftedDays: number };
+  } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   requireOrganizer(actor);
   requireWorkspaceWrite(actor, workspaceId);
@@ -240,7 +249,6 @@ export async function createSignup(
         slug,
         title: data.title,
         description: data.description,
-        visibility: data.visibility,
         tags: data.tags,
         settings,
         closesAt: data.closesAt ? new Date(data.closesAt) : null,
@@ -283,9 +291,13 @@ export async function createSignup(
         templateId: template.id,
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
+        ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
         ...(settings.locale === undefined
           ? {}
-          : { locale: settings.locale, localeSource: chosen?.source ?? 'api' }),
+          : {
+              locale: settings.locale,
+              localeSource: chosen?.source ?? (opts.copy ? 'copy' : 'api'),
+            }),
       },
     });
     return inserted;
@@ -313,6 +325,37 @@ export async function getSignupForOrganizer(
       ? { ...row, slots: signupSlots, fields, committedBySlot: filled }
       : { ...row, slots: signupSlots, fields },
   );
+}
+
+/**
+ * What the responses CSV holds: the signup with its fields and slots, its
+ * sign-ups, and how each cancelled one ended. The guard runs first, then the
+ * four reads go out together, so it costs the same two rounds as
+ * `getSignupForOrganizer` with no third.
+ */
+export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: string) {
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  const row = loaded.value;
+  const [fields, slots, commitments, ended] = await Promise.all([
+    listFieldsForSignup(db, signupId),
+    listSlotsForSignup(db, signupId),
+    listCommitmentsForSignup(db, signupId),
+    howCommitmentsEnded(db, row),
+  ]);
+  return ok({ signup: row, fields, slots, commitments, ended });
+}
+
+/** The signup's activity log, newest first, at most `limit` rows. */
+export async function listActivity(
+  db: Db,
+  actor: Actor,
+  signupId: string,
+  limit: number,
+): Promise<Result<Awaited<ReturnType<typeof listActivityForSignup>>, ServiceError>> {
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  return ok(await listActivityForSignup(db, signupId, limit));
 }
 
 /**
@@ -637,9 +680,10 @@ export async function closeSignup(
 /**
  * Takes sign-ups again on a closed signup, at the same link. Everyone already
  * signed up keeps their spot, and the first publish's `opensAt` stays. Only a
- * closed signup reopens: a draft is published, and an archived one stays put
- * away. A closing time that has passed is removed (see `transitionStatus`),
- * and one still to come is kept.
+ * signup that shows as closed reopens: a closed one, or an open one whose
+ * closing time has passed (its activity row then says `from: 'open'`). A draft
+ * is published, and an archived one stays put away. A closing time that has
+ * passed is removed (see `transitionStatus`), and one still to come is kept.
  */
 export async function reopenSignup(
   db: Db,
@@ -717,7 +761,13 @@ async function transitionStatus(
   // had they run one after the other.
   const result = await withSignupWriteLock(db, actor, signupId, async (tx, row) => {
     workspaceId = row.workspaceId;
-    if (from !== null && row.status !== from) {
+    const now = new Date();
+    // A reopen goes by the status the signup shows (`shownSignupStatus`): an
+    // open signup whose closing time has passed takes no sign-ups and shows
+    // as closed, so it reopens like a closed one.
+    const status =
+      eventType === 'signup.reopened' ? shownSignupStatus(row, now.getTime()) : row.status;
+    if (from !== null && status !== from) {
       const verb = eventType === 'signup.reopened' ? 'reopen' : to;
       return err(
         serviceError('conflict', `cannot ${verb} a signup that is ${row.status}`, {
@@ -749,7 +799,6 @@ async function transitionStatus(
       }
     }
 
-    const now = new Date();
     // A publish or a reopen takes sign-ups straight away, so a closing time
     // that has passed goes: kept, it would refuse everyone from the start
     // (`signupShutReason`), and the web app has no way to change it. At now as
@@ -825,6 +874,15 @@ const signupSummaryColumns = {
   closesAt: signups.closesAt,
   createdAt: signups.createdAt,
   updatedAt: signups.updatedAt,
+};
+
+/**
+ * The summary columns and, of the settings, only `locale`, as stored, so Your
+ * signups can mark each title with its signup's language (`localeOfSignup`)
+ * in the same statement.
+ */
+const signupSummaryPageColumns = {
+  ...signupSummaryColumns,
   locale: sql<string | null>`${signups.settings}->>'locale'`,
 };
 
@@ -837,15 +895,14 @@ export type SignupSummary = Pick<
 /**
  * The same rows as listSignupsForWorkspace, reading only the columns a list
  * shows, so up to WORKSPACE_LIST_LIMIT long descriptions aren't read from Postgres and thrown
- * away. Of the settings, only `locale`, as stored, so Your signups can mark
- * each title with its signup's language (`localeOfSignup`) in the same statement.
+ * away.
  */
 export async function listSignupSummariesForWorkspace(
   db: Db,
   actor: Actor,
   workspaceId: string,
   filter: { status?: SignupStatus } = {},
-): Promise<Result<(SignupSummary & { locale: string | null })[], ServiceError>> {
+): Promise<Result<SignupSummary[], ServiceError>> {
   requireWorkspaceAccess(actor, workspaceId);
   const rows = await db
     .select(signupSummaryColumns)
@@ -898,7 +955,7 @@ export async function listSignupSummaryPageForWorkspace(
 
   if (!opts.before && !opts.after) {
     const rows = await db
-      .select(signupSummaryColumns)
+      .select(signupSummaryPageColumns)
       .from(signups)
       .where(live)
       .orderBy(desc(signups.createdAt), desc(signups.id))
@@ -915,14 +972,14 @@ export async function listSignupSummaryPageForWorkspace(
 
   const rows = opts.before
     ? await db
-        .select(signupSummaryColumns)
+        .select(signupSummaryPageColumns)
         .from(signups)
         .where(and(live, sql`${key} < ${placeOf(opts.before)}`))
         .orderBy(desc(signups.createdAt), desc(signups.id))
         .limit(WORKSPACE_LIST_LIMIT)
     : (
         await db
-          .select(signupSummaryColumns)
+          .select(signupSummaryPageColumns)
           .from(signups)
           .where(and(live, sql`${key} > ${placeOf(opts.after ?? '')}`))
           .orderBy(asc(signups.createdAt), asc(signups.id))

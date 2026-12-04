@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
-import { getDb, type Db } from '@/db/client';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import postgres from 'postgres';
+import { getDb, SESSION_SETTINGS, type Db } from '@/db/client';
+import * as schema from '@/db/schema';
 import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -8,6 +11,7 @@ import { signups } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
+import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import {
@@ -885,6 +889,68 @@ describe('slot-fields service (db)', () => {
       expect(r.error.code).toBe('invalid_input');
     });
 
+    it('stores padded List choices trimmed, so a slot can be set to one', async () => {
+      const sigId = await createTestSignup(fx, 'Padded choices');
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: [' PM ', 'AM'] },
+      });
+      if (!created.ok) throw new Error(`setup failed: ${JSON.stringify(created)}`);
+      expect(created.value.config).toEqual({ fieldType: 'enum', choices: ['PM', 'AM'] });
+
+      const updated = await updateField(fx.db, fx.actor, created.value.id, {
+        config: { fieldType: 'enum', choices: ['AM', '  Evening', 'PM  '] },
+      });
+      if (!updated.ok) throw new Error(`update failed: ${JSON.stringify(updated)}`);
+      const [row] = await fx.db
+        .select({ config: slotFields.config })
+        .from(slotFields)
+        .where(eq(slotFields.id, created.value.id));
+      expect(row?.config).toEqual({ fieldType: 'enum', choices: ['AM', 'Evening', 'PM'] });
+
+      const slot = await addSlot(fx.db, fx.actor, sigId, { values: { shift: 'PM' } });
+      expect(slot.ok, JSON.stringify(slot)).toBe(true);
+      if (!slot.ok) return;
+      const edited = await updateSlot(fx.db, fx.actor, slot.value.id, {
+        values: { shift: 'Evening' },
+      });
+      expect(edited.ok, JSON.stringify(edited)).toBe(true);
+    });
+
+    it('refuses a blank or repeated List choice, adding or changing a field', async () => {
+      const sigId = await createTestSignup(fx, 'Blank and repeated choices');
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: ['AM', 'PM'] },
+      });
+      if (!created.ok) throw new Error('setup failed');
+      for (const choices of [
+        [' ', 'AM'],
+        ['AM', 'AM'],
+      ]) {
+        const added = await addField(fx.db, fx.actor, sigId, {
+          ref: 'other',
+          label: 'Other',
+          fieldType: 'enum',
+          config: { fieldType: 'enum', choices },
+        });
+        expect(added.ok ? null : added.error.code).toBe('invalid_input');
+        const updated = await updateField(fx.db, fx.actor, created.value.id, {
+          config: { fieldType: 'enum', choices },
+        });
+        expect(updated.ok ? null : updated.error.code).toBe('invalid_input');
+      }
+      const [row] = await fx.db
+        .select({ config: slotFields.config })
+        .from(slotFields)
+        .where(eq(slotFields.id, created.value.id));
+      expect(row?.config).toEqual({ fieldType: 'enum', choices: ['AM', 'PM'] });
+    });
+
     it('rejects tightening enum choices that drops an in-use value', async () => {
       const sigId = await createTestSignup(fx, 'Tighten enum');
       const created = await addField(fx.db, fx.actor, sigId, {
@@ -906,6 +972,155 @@ describe('slot-fields service (db)', () => {
       expect(r.ok).toBe(false);
       if (r.ok) return;
       expect(r.error.code).toBe('conflict');
+    });
+
+    /** A signup with a Number field `qty` and one slot per value given. */
+    async function numberFieldWithSlots(
+      title: string,
+      values: unknown[],
+    ): Promise<{ fieldId: string; slotIds: string[] }> {
+      const sigId = await createTestSignup(fx, title);
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'qty',
+        label: 'Quantity',
+        fieldType: 'number',
+        config: { fieldType: 'number' },
+      });
+      if (!created.ok) throw new Error('setup failed');
+      const slotIds: string[] = [];
+      for (const qty of values) {
+        const slot = await addSlot(fx.db, fx.actor, sigId, { values: { qty } });
+        if (!slot.ok) throw new Error(`slot setup failed: ${JSON.stringify(slot)}`);
+        slotIds.push(slot.value.id);
+      }
+      return { fieldId: created.value.id, slotIds };
+    }
+
+    async function storedQty(slotIds: string[]): Promise<unknown[]> {
+      const out: unknown[] = [];
+      for (const id of slotIds) {
+        const [row] = await fx.db
+          .select({ values: slots.values })
+          .from(slots)
+          .where(eq(slots.id, id));
+        out.push(row?.values.qty);
+      }
+      return out;
+    }
+
+    it('turns stored numbers into text when a Number field becomes Text', async () => {
+      const { fieldId, slotIds } = await numberFieldWithSlots('Number to text', [2, 3.5, null]);
+
+      const r = await updateField(fx.db, fx.actor, fieldId, {
+        fieldType: 'text',
+        config: { fieldType: 'text', maxLength: 200 },
+      });
+      expect(r.ok, JSON.stringify(r)).toBe(true);
+      expect(await storedQty(slotIds)).toEqual(['2', '3.5', null]);
+
+      const [logged] = await fx.db
+        .select({ payload: activity.payload })
+        .from(activity)
+        .where(and(eq(activity.eventType, 'field.updated'), sql`payload->>'fieldId' = ${fieldId}`));
+      expect(logged?.payload).toMatchObject({ convertedSlotValues: 2 });
+    });
+
+    it('turns stored numbers into choices when a Number field becomes a List', async () => {
+      const { fieldId, slotIds } = await numberFieldWithSlots('Number to list', [2, 3.5]);
+
+      const r = await updateField(fx.db, fx.actor, fieldId, {
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: ['2', '3.5'] },
+      });
+      expect(r.ok, JSON.stringify(r)).toBe(true);
+      expect(await storedQty(slotIds)).toEqual(['2', '3.5']);
+    });
+
+    it('sends as many statements converting 50 numbers to text as converting 5', async () => {
+      // A client of its own with a debug hook, as in src/app/query-budget.db.test.ts,
+      // so the count is every statement the service sends, BEGIN and COMMIT
+      // included. The array-type lookup postgres.js runs once per connection is
+      // left out, so the count doesn't depend on how warm the pool is.
+      let statements = 0;
+      const countingClient = postgres(getEnv().DATABASE_URL, {
+        max: 1,
+        prepare: false,
+        connection: SESSION_SETTINGS,
+        debug: (_connection, query) => {
+          if (!query.includes('pg_catalog.pg_type')) statements += 1;
+        },
+      });
+      const countingDb: Db = drizzle(countingClient, { schema, casing: 'snake_case' });
+      const convert = async (n: number) => {
+        const values = Array.from({ length: n }, (_, i) => i + 0.5);
+        const { fieldId, slotIds } = await numberFieldWithSlots(`Convert ${n}`, values);
+        statements = 0;
+        const r = await updateField(countingDb, fx.actor, fieldId, {
+          fieldType: 'text',
+          config: { fieldType: 'text', maxLength: 200 },
+        });
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        expect(await storedQty(slotIds)).toEqual(values.map(String));
+        return statements;
+      };
+      try {
+        const few = await convert(5);
+        const many = await convert(50);
+        expect(many).toBe(few);
+      } finally {
+        await countingClient.end();
+      }
+    });
+
+    it('refuses a Number field becoming a List without every stored number, and changes nothing', async () => {
+      const { fieldId, slotIds } = await numberFieldWithSlots('Number to short list', [2, 3.5]);
+
+      const r = await updateField(fx.db, fx.actor, fieldId, {
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: ['2'] },
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) {
+        expect(r.error).toMatchObject({
+          code: 'conflict',
+          details: { reason: 'invalidates_slot_values', slotIds: [slotIds[1]], count: 1 },
+        });
+      }
+      expect(await storedQty(slotIds)).toEqual([2, 3.5]);
+      const [field] = await fx.db.select().from(slotFields).where(eq(slotFields.id, fieldId));
+      expect(field?.fieldType).toBe('number');
+    });
+
+    it('refuses a Number field becoming Text too short for a stored number', async () => {
+      const { fieldId, slotIds } = await numberFieldWithSlots('Number to short text', [12345]);
+
+      const r = await updateField(fx.db, fx.actor, fieldId, {
+        fieldType: 'text',
+        config: { fieldType: 'text', maxLength: 3 },
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe('conflict');
+      expect(await storedQty(slotIds)).toEqual([12345]);
+    });
+
+    it('still refuses a Text field with words in it becoming a Number', async () => {
+      const sigId = await createTestSignup(fx, 'Text to number');
+      const created = await addField(fx.db, fx.actor, sigId, {
+        ref: 'qty',
+        label: 'Quantity',
+        fieldType: 'text',
+        config: { fieldType: 'text', maxLength: 200 },
+      });
+      if (!created.ok) throw new Error('setup failed');
+      const slot = await addSlot(fx.db, fx.actor, sigId, { values: { qty: '2 dozen' } });
+      if (!slot.ok) throw new Error('slot setup failed');
+
+      const r = await updateField(fx.db, fx.actor, created.value.id, {
+        fieldType: 'number',
+        config: { fieldType: 'number' },
+      });
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error.code).toBe('conflict');
     });
 
     it('checks stored values against a slot add in flight', async () => {

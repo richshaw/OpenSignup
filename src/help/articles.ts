@@ -21,7 +21,7 @@ export interface HelpArticleMeta {
 
 /** The meta description of `/help` itself, held to the same length. */
 export const HELP_INDEX_DESCRIPTION =
-  'Step-by-step guides for people who make signups: create, publish, close and reopen one, take someone off a slot, and let an AI assistant help.';
+  'Step-by-step guides for people who make signups: create, publish, close, reopen and copy one, take someone off a slot, and let an AI assistant help.';
 
 export const HELP_ARTICLES = [
   {
@@ -45,6 +45,14 @@ export const HELP_ARTICLES = [
       "Pause or stop sign-ups, and let people sign up again at the same link when you're ready.",
     description:
       'Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link.',
+  },
+  {
+    slug: 'run-a-signup-again',
+    title: 'Run a signup again',
+    summary:
+      "Copy a signup you've run before, with its slots and fields, and move its dates to the next time.",
+    description:
+      "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet.",
   },
   {
     slug: 'connect-an-ai-assistant',

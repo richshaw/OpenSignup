@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter } from '@/components/site-footer';
-import { SHARE_IMAGES, buildLandingJsonLd, serializeJsonLd } from '@/lib/seo';
+import { inviteRef, newSignupPath } from '@/lib/landing-cta';
+import { buildLandingJsonLd, pageMetadata, serializeJsonLd } from '@/lib/seo';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { recordLandingView, trackAfterResponse } from '@/lib/view-tracker';
 import { DemoVideoCta } from './_components/DemoVideoCta';
@@ -13,37 +13,29 @@ const PAGE_TITLE = `${INSTANCE_NAME} — free, ad-free sign-up sheets`;
 const PAGE_DESCRIPTION =
   'Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Ad-free, open-source, and no accounts for participants — just share a link.';
 
-export const metadata: Metadata = {
-  // Absolute title so the homepage isn't suffixed with the instance name twice.
-  title: { absolute: PAGE_TITLE },
+export const metadata = pageMetadata({
+  path: '/',
+  title: PAGE_TITLE,
   description: PAGE_DESCRIPTION,
-  alternates: { canonical: '/' },
-  // Next merges metadata shallowly: defining `openGraph`/`twitter` here replaces
-  // the root layout's objects wholesale, so re-state type/siteName/locale/card
-  // and the share image.
-  openGraph: {
-    type: 'website',
-    siteName: INSTANCE_NAME,
-    locale: 'en_US',
-    url: '/',
-    title: PAGE_TITLE,
-    description: PAGE_DESCRIPTION,
-    images: SHARE_IMAGES.openGraph,
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: PAGE_TITLE,
-    description: PAGE_DESCRIPTION,
-    images: SHARE_IMAGES.twitter,
-  },
-};
+  siteName: INSTANCE_NAME,
+  absoluteTitle: true,
+});
 
-export default async function LandingPage() {
+type PageProps = { searchParams: Promise<{ ref?: string | string[] }> };
+
+export default async function LandingPage({ searchParams }: PageProps) {
   const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL;
   const demoVideoUrl = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL;
   const demoVideoPoster = process.env.NEXT_PUBLIC_DEMO_VIDEO_POSTER;
 
-  await trackAfterResponse(recordLandingView, {});
+  // Which of this site's own links led here (`INVITE_REFS`), or none: any
+  // other value is dropped. Recorded on the view, and carried on Start a
+  // signup to New signup, through sign-in, which records it again on the
+  // draft. The page was already dynamic (the view reads the request's
+  // headers), so reading the query costs nothing more, and its canonical URL
+  // has no query, so a ref makes no second page for search engines.
+  const ref = inviteRef((await searchParams).ref);
+  await trackAfterResponse(recordLandingView, { ref });
 
   // JSON-LD payload is composed entirely of trusted, build-time values
   // (INSTANCE_NAME from NEXT_PUBLIC_*, APP_ORIGIN derived via `new URL().origin`,
@@ -81,7 +73,7 @@ export default async function LandingPage() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
             <StartSignupCta
-              href="/app/signups/new"
+              href={newSignupPath(ref)}
               className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-brand px-5 py-3 text-base font-semibold text-white transition hover:bg-brand-hover lg:text-[15px]"
             >
               Start a signup

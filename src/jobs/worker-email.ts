@@ -2,21 +2,23 @@
  * What the worker's emails to a participant about a slot they hold (the
  * reminder and the slot-change email) share: loading the commitment the job
  * names and logging why it was skipped, the links every such email carries,
- * and the activity row that records it went out.
+ * and sending it, with the activity row that records it went out or was
+ * refused for good.
  */
 import type { SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import type { ActivityEvent } from '@/db/schema/activity';
-import { localeOfSignup } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
+import { isPermanentSendFailure } from '@/email/send-error';
 import { log } from '@/lib/log';
-import { commitmentEditUrl, reminderUnsubscribePostUrl, reminderUnsubscribeUrl } from '@/lib/links';
+import { reminderUnsubscribePostUrl, reminderUnsubscribeUrl } from '@/lib/links';
 import { editTokenFor } from '@/lib/token';
 import { reminderOptOutTokenFor } from '@/services/reminder-optout';
-import { loadCommitmentRow, slotText } from '@/email/commitment-row';
+import {
+  commitmentEmailProps,
+  loadCommitmentRow,
+  type CommitmentRow,
+} from '@/email/commitment-row';
 import { skipReasons } from './notify-rules';
-
-type CommitmentRow = NonNullable<Awaited<ReturnType<typeof loadCommitmentRow>>>;
 
 /**
  * The commitment as it is now, if it still passes `condition` (every rule in
@@ -55,36 +57,60 @@ export async function loadDueRow(
  */
 export async function workerEmailParts(db: Db, row: CommitmentRow) {
   const optOutToken = reminderOptOutTokenFor(row.participant.id);
-  const locale = localeOfSignup(row.signup.settings.locale);
   return {
     props: {
-      locale,
-      participantName: row.name,
-      signupTitle: row.signup.title,
       // Edit tokens are HMAC(secret, commitment_id), so the job can re-derive
       // the participant's own link without storing anything recoverable.
-      manageUrl: commitmentEditUrl(
-        row.signup.slug,
-        row.commitment.id,
-        editTokenFor(row.commitment.id),
-      ),
+      ...(await commitmentEmailProps(db, row, editTokenFor(row.commitment.id))),
       unsubscribeUrl: reminderUnsubscribeUrl(row.signup.slug, row.participant.id, optOutToken),
-      ...(await slotText(db, row.signup.id, row.slot.values, locale)),
-      notes: row.commitment.notes,
-      quantity: row.commitment.quantity,
     },
     unsubscribePostUrl: reminderUnsubscribePostUrl(row.participant.id, optOutToken),
   };
 }
 
+type WorkerEmailEvents =
+  | { sent: 'reminder.sent'; refused: 'reminder.refused' }
+  | { sent: 'slot.change_sent'; refused: 'slot.change_refused' };
+
 /**
- * Records that the email went out, for the slot time it named. The row is
- * what the jobs' own checks find before sending again.
+ * Sends the email with `send`, then records `events.sent` for the slot time it
+ * named: the row the jobs' own checks find before sending again.
+ *
+ * A send the mail server or Resend refused for good, for this address
+ * (`isPermanentSendFailure`), records `events.refused` for that time instead
+ * and returns, so the job isn't retried and the scans stop picking the
+ * commitment for that time, as they would after a sent email. Sending again
+ * would only be refused again, every scan until the slot passed, and that
+ * costs the instance its standing with its mail relay. Any other failure
+ * rejects as before, and the job retries: an outage delays the email rather
+ * than losing it.
  */
-export async function recordWorkerEmailSent(
+export async function sendWorkerEmail(
   db: Db,
   row: CommitmentRow,
-  eventType: Extract<ActivityEvent, 'reminder.sent' | 'slot.change_sent'>,
+  slotAt: Date,
+  events: WorkerEmailEvents,
+  send: () => Promise<unknown>,
+): Promise<void> {
+  try {
+    await send();
+  } catch (err) {
+    if (!isPermanentSendFailure(err)) throw err;
+    // `err` is send()'s copy, cleaned of the address (see sendScrubbed).
+    log.warn(
+      { commitmentId: row.commitment.id, eventType: events.refused, err },
+      'email refused for good; not sending it again for this slot time',
+    );
+    await recordWorkerEmail(db, row, events.refused, slotAt);
+    return;
+  }
+  await recordWorkerEmail(db, row, events.sent, slotAt);
+}
+
+async function recordWorkerEmail(
+  db: Db,
+  row: CommitmentRow,
+  eventType: WorkerEmailEvents['sent'] | WorkerEmailEvents['refused'],
   slotAt: Date,
 ): Promise<void> {
   await recordActivity(db, {

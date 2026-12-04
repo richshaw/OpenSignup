@@ -4,9 +4,10 @@ import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import type { Namespace } from '@/i18n/translator';
 import { formatSlotDate } from '@/lib/slot-label';
 import { participantErrorCopy } from '@/app/s/[slug]/participant-error';
+import { printedDay } from '@/app/s/[slug]/print/printed-day';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { loadSeed } from './helpers/fixtures';
-import { escaped, gotoIn, messagesIn, remember, signUpButton } from './helpers/languages';
+import { escaped, gotoIn, matching, messagesIn, remember, signUpButton } from './helpers/languages';
 import { noEnglishCheck } from './helpers/no-english';
 import { expectSignupLayoutIn } from './helpers/signup-layout';
 import { translationShot } from './helpers/translation-shots';
@@ -81,6 +82,45 @@ for (const locale of TEST_LOCALES) {
       // The page around <main> too: <html lang>, og:locale and the footer.
       await expectSignupLayoutIn(page, locale);
       await shot(page, 'page-open');
+    });
+
+    // The sheet an organizer prints and puts up (/s/[slug]/print): the same
+    // slots under the same headings, each with its count from the catalog,
+    // a code to scan, and a line dating the counts, with the site's name.
+    // The browser dates them in its own zone, which is this machine's; read
+    // before and after, in case the day turns while the page loads.
+    test(`gives its printed sheet its text in ${language}`, async ({ page }) => {
+      const dayBefore = printedDay(new Date(), locale);
+      await goto(page, `/s/${slug}/print`);
+      const main = page.locator('main');
+      const print = say('participant.print');
+      const slot = say('participant.slot');
+      const view = say('participant.signupView');
+      await expect(main.getByRole('heading', { level: 1, name: title })).toBeVisible();
+      await expect(main.getByRole('heading', { name: noDateHeading })).toBeVisible();
+      await expect(main.getByRole('button', { name: print('print') })).toBeVisible();
+      await expect(main.getByRole('figure')).toContainText(print('scan'));
+      const row = (label: string) => main.locator('li').filter({ hasText: label });
+      // 19 of 20 as seeded; any number, as other tests sign up on it.
+      await expect(
+        row(slots.many).getByText(
+          matching(slot('leftOf', { left: 19, capacity: 20 }), { locale, count: 19 }),
+        ),
+      ).toBeVisible();
+      // Paper has no Sign up button to say a one-spot slot is free.
+      await expect(row(slots.one)).toContainText(slot('left', { left: 1 }));
+      await expect(row(slots.full)).toContainText(view('full'));
+      await expect(row(slots.unlimitedOne)).toContainText(slot('signedUp', { count: 1 }));
+      await expect(row(slots.unlimitedTwo)).toContainText(slot('signedUp', { count: 2 }));
+      // The build's NEXT_PUBLIC_INSTANCE_NAME, which the root layout puts in this tag.
+      const instance = await page.locator('meta[name="application-name"]').getAttribute('content');
+      expect(instance, 'no application-name meta tag').toBeTruthy();
+      const dayAfter = printedDay(new Date(), locale);
+      const asOf = (date: string) =>
+        main.getByText(print.markup('asOf', { date, instance: instance ?? '', day: plain }));
+      await expect(asOf(dayBefore).or(asOf(dayAfter))).toBeVisible();
+      await expectNoEnglish(main);
+      await shot(page, 'print-sheet');
     });
 
     // The browser takes an address at `localhost` as an email; the server
@@ -656,6 +696,34 @@ for (const locale of TEST_LOCALES) {
       await shot(page, 'page-closed-yours');
     });
 
+    // The printed sheet of each gives the message its page does, and no sheet.
+    test(`gives a printed sheet’s link the same messages, in ${language}`, async ({ page }) => {
+      const main = page.locator('main');
+      const expectMessage = async (path: string, title: string, body: string) => {
+        await goto(page, path);
+        await expect(main.getByRole('heading', { level: 1 })).toHaveText(title);
+        await expect(main).toContainText(body);
+        await expect(main.getByRole('figure')).toHaveCount(0);
+        await expectNoEnglish(main);
+      };
+      await expectMessage(
+        `/s/${build.slug}/print`,
+        signupPage('draft.title'),
+        signupPage('draft.body'),
+      );
+      await expectMessage(
+        `/s/${archived.slug}/print`,
+        signupPage('archived.title'),
+        signupPage('archived.body'),
+      );
+      await expectMessage(
+        `/s/${closed.slug}/print`,
+        view('closedBanner.title'),
+        view('closedBanner.body'),
+      );
+      await shot(page, 'print-sheet-closed');
+    });
+
     test(`says on its edit page that it has closed, in ${language}`, async ({ page }) => {
       await goto(page, closed.editPath);
       const editPage = say('participant.editPage');
@@ -682,6 +750,7 @@ for (const locale of TEST_LOCALES) {
     const { build, archived } = seed.languages[locale];
     for (const { name, path, status } of [
       { name: 'its page', path: `/s/${slug}`, status: 200 },
+      { name: 'its printed sheet', path: `/s/${slug}/print`, status: 200 },
       { name: 'its edit page', path: editPath, status: 200 },
       { name: 'its unsubscribe page', path: unsubscribePath, status: 200 },
       { name: 'a broken edit link', path: badToken(editPath), status: 404 },

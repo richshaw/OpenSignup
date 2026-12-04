@@ -9,10 +9,16 @@ import type { SlotFieldConfig } from './slot-fields';
 export const FIELD_TYPES = ['text', 'date', 'time', 'number', 'enum'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
+/** The longest a field's name may be. */
+export const LABEL_MAX_LENGTH = 80;
+
 export const MAX_CHOICES = 20;
 export const CHOICE_MAX_LENGTH = 60;
-/** The Build tab's list picker shows a new item's character count from this length on. */
-export const CHOICE_COUNT_FROM = CHOICE_MAX_LENGTH - 10;
+
+/** The Build tab shows a box's character count once it is within this many characters of `max`. */
+const COUNT_REMAINING_WINDOW = 10;
+export const countFrom = (max: number) => max - COUNT_REMAINING_WINDOW;
+
 /** A text field's `maxLength` when the organizer hasn't set one. */
 export const TEXT_DEFAULT_MAX_LENGTH = 200;
 
@@ -36,11 +42,14 @@ export function toFieldRef(name: string, existingRefs: readonly string[]): strin
   }
 }
 
-/** A list of enum choices, trimmed, without blanks, and cut to `MAX_CHOICES`. */
+/**
+ * A list of enum choices, trimmed, without blanks or repeats (the first copy
+ * stays), and cut to `MAX_CHOICES`.
+ */
 export function sanitizeEnumChoices(choices: string[] | undefined): string[] {
   return (choices ?? [])
     .map((c) => c.trim())
-    .filter((c) => c.length > 0)
+    .filter((c, i, all) => c.length > 0 && all.indexOf(c) === i)
     .slice(0, MAX_CHOICES);
 }
 

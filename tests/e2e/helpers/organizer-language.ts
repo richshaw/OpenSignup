@@ -83,6 +83,12 @@ async function remove(db: Db, email: string, workspaceSlug: string): Promise<voi
  * language and tag. Their signups store no language, so they're in the
  * instance's: what's in the organizer's language on their pages is the
  * organizer's own text.
+ *
+ * With `stored` null it's also an English organizer of a spec's own, for one
+ * that makes signups through the app: each spends the organizer's hourly
+ * limit on new signups (`signupCreatePerOrganizer`), and the seeded
+ * organizer's is shared by the rest of the suite. Its own two signups are
+ * made through the services, which charge nothing.
  */
 export async function createOrganizerIn(
   stored: CatalogLocale | null,
@@ -166,6 +172,15 @@ async function makeSignup(db: Db, actor: Actor, workspaceId: string, title: stri
     }),
     `createSignup(${title})`,
   );
+}
+
+/**
+ * Renames one of the organizer's signups, written straight into the row, for
+ * a spec that needs a title of a given length on a signup `createOrganizerIn`
+ * made.
+ */
+export async function retitleSignup(signupId: string, title: string): Promise<void> {
+  await getDb().update(signups).set({ title }).where(eq(signups.id, signupId));
 }
 
 /** A signup of the organizer's whose language is another than theirs. */

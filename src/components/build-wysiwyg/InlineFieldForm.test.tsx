@@ -6,6 +6,9 @@ import type { BuildField } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
+import { LABEL_MAX_LENGTH, countFrom } from '@/schemas/slot-field-basics';
+
+const LABEL_COUNT_FROM = countFrom(LABEL_MAX_LENGTH);
 
 /** Renders `ui` with the Build tab's messages in English, as its page gives them. */
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
@@ -400,4 +403,137 @@ describe('InlineFieldForm — reminder checkbox', () => {
     });
     expect(onSave.mock.calls[0]![0]).not.toHaveProperty('reminder');
   });
+});
+
+describe('InlineFieldForm — name length', () => {
+  const modes = [
+    ['create', { mode: 'create' }],
+    ['edit', { mode: 'edit', field: makeField() }],
+  ] as const;
+
+  it.each(modes)('limits the name box to the schema limit in %s mode', (_mode, formMode) => {
+    render(
+      <InlineFieldForm
+        defaults={DEFAULTS}
+        formMode={formMode}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const input = screen.getByLabelText('Field name') as HTMLInputElement;
+    expect(input.maxLength).toBe(LABEL_MAX_LENGTH);
+  });
+
+  it.each(modes)('cuts a longer name to the limit when saving in %s mode', (_mode, formMode) => {
+    const onSave = vi.fn();
+    render(
+      <InlineFieldForm
+        defaults={DEFAULTS}
+        formMode={formMode}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    // A change event sets the value directly, past maxLength, as a script could.
+    fireEvent.change(screen.getByLabelText('Field name'), {
+      target: { value: 'x'.repeat(LABEL_MAX_LENGTH + 5) },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: formMode.mode === 'edit' ? 'Save' : 'Add field' }),
+    );
+    const saved: string = onSave.mock.calls[0]![0].name;
+    expect(saved).toBe('x'.repeat(LABEL_MAX_LENGTH));
+  });
+
+  const renderForm = (formMode: (typeof modes)[number][1]) =>
+    render(
+      <InlineFieldForm
+        defaults={DEFAULTS}
+        formMode={formMode}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+  it.each(modes)('counts only near the limit, in the same place, in %s mode', (_mode, formMode) => {
+    renderForm(formMode);
+    const input = screen.getByLabelText('Field name');
+    const count = screen.getByTestId('name-count');
+    expect(count.getAttribute('aria-hidden')).toBe('true');
+
+    expect(count.textContent).toBe('\u00a0');
+
+    fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_COUNT_FROM - 1) } });
+    expect(screen.getByTestId('name-count')).toBe(count);
+    expect(count.textContent).toBe('\u00a0');
+
+    fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_COUNT_FROM) } });
+    expect(screen.getByTestId('name-count')).toBe(count);
+    expect(count.textContent).toBe(`${LABEL_COUNT_FROM}/${LABEL_MAX_LENGTH}`);
+    expect(count.className).toContain('text-ink-soft');
+
+    fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_MAX_LENGTH - 1) } });
+    expect(count.textContent).toBe(`${LABEL_MAX_LENGTH - 1}/${LABEL_MAX_LENGTH}`);
+    expect(count.className).toContain('text-ink-soft');
+  });
+
+  it.each(modes)(
+    'marks the limit with the warning colour and a word, keeping size and place, in %s mode',
+    (_mode, formMode) => {
+      renderForm(formMode);
+      const input = screen.getByLabelText('Field name');
+      const count = screen.getByTestId('name-count');
+      const layout = count.className.replace('text-ink-soft', '');
+
+      fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_MAX_LENGTH) } });
+      expect(screen.getByTestId('name-count')).toBe(count);
+      expect(count.textContent).toBe(`${LABEL_MAX_LENGTH}/${LABEL_MAX_LENGTH} \u00b7 max`);
+      expect(count.className).toContain('text-warn');
+      expect(count.className).not.toContain('text-ink-soft');
+      expect(count.className.replace('text-warn', '')).toBe(layout);
+    },
+  );
+
+  it('shows the count from the start when editing a name already near the limit', () => {
+    renderForm({ mode: 'edit', field: makeField({ name: 'x'.repeat(LABEL_MAX_LENGTH) }) });
+    expect(screen.getByTestId('name-count').textContent).toBe(
+      `${LABEL_MAX_LENGTH}/${LABEL_MAX_LENGTH} \u00b7 max`,
+    );
+  });
+
+  it('puts the count under the box at its right edge, as the list picker does', () => {
+    renderForm({ mode: 'create' });
+    const input = screen.getByLabelText('Field name');
+    const count = screen.getByTestId('name-count');
+    const caption = screen.getByText('Name', { selector: 'span' });
+    expect(count.parentElement).toBe(input.parentElement);
+    expect(caption.parentElement).toBe(input.parentElement);
+    expect(input.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(count.className).toContain('text-right');
+    expect(count.className).toContain('block');
+  });
+
+  it.each(modes)(
+    'describes the name box by its limit, not by the live count, in %s mode',
+    (_mode, formMode) => {
+      renderForm(formMode);
+      const input = screen.getByLabelText('Field name');
+      const describedBy = input.getAttribute('aria-describedby');
+      expect(describedBy).toBeTruthy();
+      const description = document.getElementById(describedBy!);
+      expect(description?.textContent).toBe(`Up to ${LABEL_MAX_LENGTH} characters`);
+      expect(description?.getAttribute('aria-live')).toBeNull();
+
+      fireEvent.change(input, { target: { value: 'x'.repeat(LABEL_MAX_LENGTH) } });
+      expect(input.getAttribute('aria-describedby')).toBe(describedBy);
+      // The accessible name stays the box's own label.
+      expect(screen.getByLabelText('Field name')).toBe(input);
+    },
+  );
 });

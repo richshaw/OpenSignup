@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { getDb, SESSION_SETTINGS, type Db, type Tx } from '@/db/client';
@@ -173,6 +173,18 @@ async function changeSentRows(db: Db, commitmentId: string) {
     );
 }
 
+async function changeRefusedRows(db: Db, commitmentId: string) {
+  return db
+    .select({ payload: activity.payload })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.eventType, 'slot.change_refused'),
+        sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
+      ),
+    );
+}
+
 describe('slot-change emails (db)', () => {
   let fx: Fixture;
 
@@ -218,6 +230,25 @@ describe('slot-change emails (db)', () => {
         to: moved.slotAt!.toISOString(),
       },
     ]);
+  });
+
+  it('emails someone who signed up less than a day before the slot, who gets no reminder', async () => {
+    // Late sign-ups go without a reminder, since their confirmation is fresh,
+    // but a move is news to them all the same.
+    const s = await makeScenario(fx, 'Late sign-up, moved');
+    const [commitmentId] = s.commitmentIds;
+    await fx.db
+      .update(slots)
+      .set({ slotAt: sql`now() + make_interval(hours => 6)` })
+      .where(eq(slots.id, s.slotId));
+    await fx.db
+      .update(commitments)
+      .set({ createdAt: sql`now() - make_interval(mins => 30)` })
+      .where(eq(commitments.id, commitmentId!));
+
+    await moveSlot(fx, s.slotId, dayFromNow(3));
+    await ageMoves(fx.db, s.signupId, 11);
+    expect(await dueIds()).toContain(commitmentId);
   });
 
   it('emails each participant once, about 10 minutes after the move', async () => {
@@ -453,6 +484,63 @@ describe('slot-change emails (db)', () => {
     await expectNoSend(s.commitmentIds[0]!, 'slot still moving');
   });
 
+  describe('when the mail server refuses the address', () => {
+    /** A nodemailer-style refusal at RCPT TO, with the server's whole reply. */
+    const refusal = (response: string) =>
+      Object.assign(new Error(`Can't send mail - all recipients were rejected: ${response}`), {
+        code: 'EENVELOPE',
+        response,
+        responseCode: Number(response.slice(0, 3)),
+        command: 'RCPT TO',
+      });
+    const unknownUser = refusal('550 5.1.1 <pat@example.com>: Recipient address rejected');
+
+    it('records a permanent refusal and stops trying for that time', async () => {
+      const s = await dueScenario('Change refused for good');
+      const commitmentId = s.commitmentIds[0]!;
+      const [slot] = await fx.db.select().from(slots).where(eq(slots.id, s.slotId));
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
+      try {
+        await expect(sendSlotChangeJob({ commitmentId })).resolves.toBeUndefined();
+        expect(await dueIds()).not.toContain(commitmentId);
+        await sendSlotChangeJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+      } finally {
+        send.mockRestore();
+      }
+      expect(await changeRefusedRows(fx.db, commitmentId)).toEqual([
+        {
+          payload: expect.objectContaining({
+            commitmentId,
+            channel: 'email',
+            slotAt: slot!.slotAt!.toISOString(),
+          }),
+        },
+      ]);
+      expect(await changeSentRows(fx.db, commitmentId)).toEqual([]);
+
+      // Moved again, to a time the refusal wasn't for: worth one more try.
+      await moveSlot(fx, s.slotId, dayFromNow(34));
+      await ageMoves(fx.db, s.signupId, 11);
+      expect(await dueIds()).toContain(commitmentId);
+    });
+
+    it('rethrows a temporary refusal, so the job retries and the email stays due', async () => {
+      const s = await dueScenario('Change refused for now');
+      const commitmentId = s.commitmentIds[0]!;
+      const send = vi
+        .spyOn(getEmailTransport(), 'send')
+        .mockRejectedValue(refusal('421 4.7.0 Try again later'));
+      try {
+        await expect(sendSlotChangeJob({ commitmentId })).rejects.toThrow();
+      } finally {
+        send.mockRestore();
+      }
+      expect(await changeRefusedRows(fx.db, commitmentId)).toEqual([]);
+      expect(await dueIds()).toContain(commitmentId);
+    });
+  });
+
   describe('the reminder that follows', () => {
     /** Brings the slot, and the times recorded for it, 20 hours from now. */
     async function bringWithinReminderLead(s: Scenario) {
@@ -469,7 +557,12 @@ describe('slot-change emails (db)', () => {
             ((${activity.payload}->>'slotAt')::timestamptz - make_interval(secs => ${shift / 1000}))
           ))`,
         })
-        .where(and(eq(activity.signupId, s.signupId), eq(activity.eventType, 'slot.change_sent')));
+        .where(
+          and(
+            eq(activity.signupId, s.signupId),
+            inArray(activity.eventType, ['slot.change_sent', 'slot.change_refused']),
+          ),
+        );
       // And the move that put it there, so the slot is still where it was moved to.
       await fx.db
         .update(activity)
@@ -495,6 +588,32 @@ describe('slot-change emails (db)', () => {
       }
       // And the reminder, being for the time they were told, sends no change email.
       expect(await dueIds()).not.toContain(s.commitmentIds[0]);
+    });
+
+    it('says the time changed when the change email was refused', async () => {
+      const s = await dueScenario('Change email refused, then reminded');
+      const refused = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(
+        Object.assign(new Error('550 5.1.1 unknown user'), {
+          response: '550 5.1.1 unknown user',
+          responseCode: 550,
+          command: 'RCPT TO',
+        }),
+      );
+      try {
+        await runDue(s);
+      } finally {
+        refused.mockRestore();
+      }
+      await bringWithinReminderLead(s);
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      try {
+        await sendReminderJob({ commitmentId: s.commitmentIds[0]! });
+        expect(send).toHaveBeenCalledTimes(1);
+        // The participant never got the change email, so the reminder says so.
+        expect(send.mock.calls[0]![0].subject).toMatch(/^Time changed: /);
+      } finally {
+        send.mockRestore();
+      }
     });
 
     it('says the time changed when no change email went out first', async () => {

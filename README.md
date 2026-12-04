@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://opensignup.org"><strong>Use it free at opensignup.org →</strong></a>
   <br />
-  No credit card. Publish a signup in minutes, or try the live example on the homepage without signing in.
+  No credit card. Publish a signup in minutes.
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@ Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for s
 
 - **No accounts for participants.** People click a link, pick a slot, and they're done.
 - **Ad-free, structurally.** The code is AGPL-3.0 open source — "we won't bait-and-switch you" is enforced by the license, not a pricing page.
-- **Slots, not forms.** Each signup has its own fields (text, date, time, number, or a list of choices). Slots stop taking people when they're full, and participants can get a reminder email the day before.
+- **Slots, not forms.** Each signup has its own fields (text, date, time, number, or a list of choices). Slots stop taking people when they're full. Participants can get a reminder email the day before, and an email if the organizer moves their slot to a new date or time.
 - **Self-hostable.** One Docker Compose file runs everything. The only outside service you need is email.
 - **Works with AI assistants.** Organizers can connect Claude, ChatGPT, or any MCP client to create and manage signups. See [`docs/connect-ai-assistant.md`](docs/connect-ai-assistant.md).
 - **In English and Swedish.** Each organizer picks their own language, and each signup has one, for its page and its emails. The home, help and legal pages are English. To add a language, see [`docs/translating.md`](docs/translating.md).
@@ -44,7 +44,7 @@ pnpm dev               # http://localhost:3000
 
 Open `http://localhost:3000` and sign in with any email address. Nothing is sent: with `EMAIL_TRANSPORT=console`, the sign-in email is printed in the `pnpm dev` terminal.
 
-Reminder emails need the worker. Run it in a second terminal:
+Reminders and the emails about moved slots need the worker. Run it in a second terminal:
 
 ```bash
 pnpm worker
@@ -52,7 +52,7 @@ pnpm worker
 
 ## Self-host
 
-The easiest way to run your own OpenSignup is Docker Compose. It runs the web app, the reminder worker and a Postgres database, and it prepares the database for you. There is no ready-made image yet, so Compose builds one from the source code. The first build takes a few minutes.
+The easiest way to run your own OpenSignup is Docker Compose. It runs the web app, a background worker and a Postgres database, and it prepares the database for you. There is no ready-made image yet, so Compose builds one from the source code. The first build takes a few minutes.
 
 1. Copy the example settings:
 
@@ -87,6 +87,13 @@ When you change `.env`, run the same command again. Values that start with `NEXT
 
 Organizers can connect AI assistants with no extra setup, as long as `AUTH_URL` is your site's HTTPS address. See [For self-hosters](docs/connect-ai-assistant.md#for-self-hosters).
 
+### Optional features
+
+These are off until you set them:
+
+- **Sign in with Google**, as well as by email link: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `.env.example` says how to get them.
+- **AI drafting**: an organizer describes their signup in their own words and gets a draft to edit. Set `LLM_BASE_URL` and `LLM_MODEL`, and `LLM_API_KEY` if your provider needs one. Any OpenAI-compatible service works, including Ollama.
+
 ### If something goes wrong
 
 - To see what happened, read the logs: `docker compose -f docker-compose.prod.yml logs migrate web worker`.
@@ -98,7 +105,7 @@ You can run the image from the `Dockerfile` on any container host, or run the ap
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
 - The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code.
-- `pnpm worker`, which sends reminder emails. It runs next to the web app, as a second process. Run exactly one: two workers can send the same reminder twice.
+- `pnpm worker`, which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 
@@ -121,7 +128,7 @@ These values are built into the app, so they must be set when you build it. Sett
 - **Fly.io**: copy the template (`cp fly.example.toml fly.toml`) and set your values under `[build.args]`. Git ignores `fly.toml`, so your settings stay out of the repository. `fly secrets` only apply when the app starts, so they do not work here.
 - **Local development** (`pnpm dev`): put them in `.env.local`. Next.js reads it each time it starts.
 
-`DEFAULT_LOCALE` sets your instance's language, for an instance that serves one language community. It accepts `en` and `sv`. Any other value stops the app: the reminder worker exits at startup, and every page that needs the database fails with an "Invalid environment" error. Set to `sv`, it puts everything that has no language of its own in Swedish at once: every signup that stores none, which includes every signup made before signups had a language, and every organizer whose account stores none, with the sign-in pages and the sign-in email. So an instance that set `sv` before Swedish shipped turns Swedish with the upgrade that ships it. While it's set, a new account stores no language and follows it until its organizer chooses another in account Settings. Left unset, a new account stores its browser's top language if it has shipped and isn't English (so Swedish, today), and everything with none stored is in English. Each new signup stores the language it starts in, so a later change to `DEFAULT_LOCALE` moves only the signups made before that release. Give the web app and the reminder worker the same value, or a signup's pages and its reminders can be in different languages; Docker Compose gives both the same `.env`. The table in [docs/translating.md](docs/translating.md#an-organizers-language) shows each case.
+`DEFAULT_LOCALE` sets your instance's language, for an instance that serves one language community. It accepts `en` and `sv`. It also accepts `de`, but that does nothing yet: German isn't finished, so the site stays in English. Any other value stops the app: the reminder worker exits at startup, and every page that needs the database fails with an "Invalid environment" error. Set to `sv`, it puts everything that has no language of its own in Swedish at once: every signup that stores none, which includes every signup made before signups had a language, and every organizer whose account stores none, with the sign-in pages and the sign-in email. So an instance that set `sv` before Swedish shipped turns Swedish with the upgrade that ships it. While it's set, a new account stores no language and follows it until its organizer chooses another in account Settings. Left unset, a new account stores its browser's top language if it has shipped and isn't English (so Swedish, today), and everything with none stored is in English. Each new signup stores the language it starts in, so a later change to `DEFAULT_LOCALE` moves only the signups made before that release. Give the web app and the reminder worker the same value, or a signup's pages and its reminders can be in different languages; Docker Compose gives both the same `.env`. The table in [docs/translating.md](docs/translating.md#an-organizers-language) shows each case.
 
 Unlike the values above, `DEFAULT_LOCALE` is read when the app starts, so changing it needs a restart, not a rebuild:
 
@@ -131,6 +138,8 @@ Unlike the values above, `DEFAULT_LOCALE` is read when the app starts, so changi
 - **Local development** (`pnpm dev`): put it in `.env.local`.
 
 To link pages of your own from the footer of every page, list them in `src/lib/footer-links.ts`. This one is a code change, not an environment variable. The file holds only that list, so your copy merges cleanly when you update.
+
+If your site does more than the OpenSignup software does, such as sending an email of its own, say so on the privacy page by filling in `src/lib/privacy-additions.ts`: the date your sections last changed, written YYYY-MM-DD, and one or more sections, each with a heading, paragraphs of plain text saying what you collect or send, an item for "Why we use your data" (what it's for, and what allows it), and one for "How long we keep it". The page shows the sections under "Added on this site", lists each section's reason and retention with its own, points to the sections wherever it would otherwise read as the whole story, and shows the later of its own date and yours as "Last updated". A date that isn't a real day stops the build. Like the footer list, the file holds only that value, so your copy merges cleanly. It covers the privacy page only: the cookies page has no place for cookies of your own. Anything you add is something you, as the site's operator, decide to do and are responsible for. Like any change to the code, it also means pointing `NEXT_PUBLIC_SOURCE_URL` at where your copy's code can be read, if your site is open to other people.
 
 ## Contributing
 

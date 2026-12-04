@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@/lib/errors';
+import { serviceError, type ErrorCode, type ServiceError } from '@/lib/errors';
 import type { MagicComposeError } from '@/lib/magic-compose/llm-client';
 
 export interface MappedMagicComposeError {
@@ -23,10 +23,12 @@ export function mapMagicComposeError(e: MagicComposeError): MappedMagicComposeEr
         ...(Object.keys(details).length > 0 ? { details } : {}),
       };
     }
-    case 'aborted':
+    case 'aborted': {
       // Client closed the connection; the response is dropped anyway. Code
       // matters for log/Sentry classification — not a user input error.
-      return { code: 'internal', message: 'request cancelled' };
+      const { code, message } = requestCancelled();
+      return { code, message };
+    }
     case 'timeout':
       // Organizers read this. The limit that ran out is in the route's
       // log.warn (llm-client's message names how long it waited).
@@ -62,4 +64,27 @@ export function mapMagicComposeError(e: MagicComposeError): MappedMagicComposeEr
         message: 'AI provider returned an unexpected response shape. Try again.',
       };
   }
+}
+
+/**
+ * The reply to an organizer who left before their draft was saved. The client
+ * has gone, so nobody reads it; its code keeps it out of the input errors.
+ */
+export function requestCancelled(): ServiceError {
+  return serviceError('internal', 'request cancelled');
+}
+
+/** The route's whole reply when the AI provider fails. */
+export function magicComposeFailure(e: MagicComposeError): ServiceError {
+  const mapped = mapMagicComposeError(e);
+  const details: Record<string, unknown> = {
+    llmErrorCode: e.code,
+    ...(mapped.details ?? {}),
+  };
+  if (e.status !== undefined) details.upstreamStatus = e.status;
+  // Intentionally NOT shipping e.upstreamBody to the client — it can contain
+  // provider stack traces, internal hostnames, and account identifiers that
+  // bypass pino's redaction. The route's log.warn keeps the body for
+  // operators.
+  return serviceError(mapped.code, mapped.message, { details });
 }

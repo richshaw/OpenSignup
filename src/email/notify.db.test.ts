@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import pino from 'pino';
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
@@ -9,6 +10,7 @@ import { workspaces } from '@/db/schema/workspaces';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
+import { log, logOptions } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
@@ -131,12 +133,18 @@ async function confirmationRows(db: Db, commitmentId: string): Promise<number> {
 }
 
 /**
- * Commits once with the slot set 20 hours out — far enough ahead that a
- * reminder is genuinely promiseable — then sends the confirmation and returns
- * what the receipt itself says, html and text together. `optedOut` records the
- * participant's "Stop reminders" first, the state #423 is about.
+ * Commits once with the slot `slotInHours` out (by default three days, far
+ * enough ahead that a reminder is genuinely promiseable), then sends the
+ * confirmation and returns what the receipt itself says, html and text
+ * together. `optedOut` records the participant's "Stop reminders" first, the
+ * state #423 is about.
  */
-async function receiptBody(fx: Fixture, title: string, optedOut: boolean): Promise<string> {
+async function receiptBody(
+  fx: Fixture,
+  title: string,
+  optedOut: boolean,
+  slotInHours = 72,
+): Promise<string> {
   const { commitmentId, participantId, editToken } = await commitOnce(fx, title);
   if (optedOut) {
     await fx.db
@@ -151,7 +159,7 @@ async function receiptBody(fx: Fixture, title: string, optedOut: boolean): Promi
   if (!row) throw new Error('commitment vanished');
 
   const createdAt = new Date();
-  const slotAt = new Date(createdAt.getTime() + 20 * 3_600_000);
+  const slotAt = new Date(createdAt.getTime() + slotInHours * 3_600_000);
   await fx.db.update(commitments).set({ createdAt }).where(eq(commitments.id, commitmentId));
   await fx.db.update(slots).set({ slotAt }).where(eq(slots.id, row.slotId));
 
@@ -211,6 +219,40 @@ describe('notifyCommitmentCreated (db)', () => {
     } finally {
       send.mockRestore();
     }
+    expect(await confirmationRows(fx.db, commitmentId)).toBe(0);
+  });
+
+  it('logs a refused address without the address', async () => {
+    const { commitmentId, editToken } = await commitOnce(fx, 'Refused address');
+    const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(
+      Object.assign(
+        new Error(
+          "Can't send mail - all recipients were rejected: 550 5.1.1 <pat@example.com>: Recipient address rejected",
+        ),
+        {
+          code: 'EENVELOPE',
+          responseCode: 550,
+          response: '550 5.1.1 <pat@example.com>: Recipient address rejected: User unknown',
+          rejected: ['pat@example.com'],
+        },
+      ),
+    );
+    // Lines written by the production logger's own serializers and hooks.
+    const lines: string[] = [];
+    const capture = pino(logOptions, { write: (line: string) => void lines.push(line) });
+    const error = vi
+      .spyOn(log, 'error')
+      .mockImplementation((obj: unknown, msg?: string) => capture.error(obj, msg));
+    try {
+      await notifyCommitmentCreated(fx.db, commitmentId, editToken);
+    } finally {
+      send.mockRestore();
+      error.mockRestore();
+    }
+    const logged = lines.join('');
+    expect(logged).toContain('confirmation email failed');
+    expect(logged).toContain('EENVELOPE');
+    expect(logged).not.toContain('pat@example.com');
     expect(await confirmationRows(fx.db, commitmentId)).toBe(0);
   });
 
@@ -330,6 +372,11 @@ describe('notifyCommitmentCreated (db)', () => {
     it('is gone from the receipt once the participant opted out', async () => {
       expect(await receiptBody(fx, 'Receipt without promise', true)).not.toMatch(PROMISE);
     });
+
+    it('is not in the receipt for a sign-up 6 hours before the slot', async () => {
+      // No reminder follows a sign-up made less than a day ahead.
+      expect(await receiptBody(fx, 'Receipt the day itself', false, 6)).not.toMatch(/reminder/i);
+    });
   });
 
   describe('the reminder it promises', () => {
@@ -397,15 +444,22 @@ describe('notifyCommitmentCreated (db)', () => {
     });
 
     it('promises one when the dispatcher will in fact send it', async () => {
-      const { promised, dispatched } = await agreesWithDispatcher('Slot 20h out', 20 * 60, 2);
+      const { promised, dispatched } = await agreesWithDispatcher('Slot 26h out', 26 * 60, 8);
       expect(promised).toBe(true);
       expect(dispatched).toBe(true);
+    });
+
+    it('promises none for a sign-up less than a day before the slot, and sends none', async () => {
+      // Signed up 20 hours before the slot, which is now 18 hours away.
+      const { promised, dispatched } = await agreesWithDispatcher('Slot 20h out', 20 * 60, 2);
+      expect(promised).toBe(false);
+      expect(dispatched).toBe(false);
     });
 
     it('promises none, and the dispatcher sends none, once the participant opted out', async () => {
       // "Stop reminders" and then a re-sign-up: the participant row keeps the
       // timestamp, so the promise and the dispatcher have to agree on nothing.
-      const { promised, dispatched } = await agreesWithDispatcher('Opted out', 20 * 60, 2, {
+      const { promised, dispatched } = await agreesWithDispatcher('Opted out', 26 * 60, 8, {
         optedOut: true,
       });
       expect(promised).toBe(false);

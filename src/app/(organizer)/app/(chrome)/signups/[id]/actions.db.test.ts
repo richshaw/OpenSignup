@@ -5,21 +5,24 @@ import { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
+import { rateLimits } from '@/db/schema/rate-limits';
 import { signups } from '@/db/schema/signups';
 import { slots as slotsTable } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
-import { CATALOG_LOCALES } from '@/i18n/config';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import type { Actor } from '@/lib/policy';
+import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { publishCheckCopy, publishCheckTarget, type PublishCheck } from '@/lib/publish-check';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, publishSignup, updateSignup } from '@/services/signups';
-import { addSlot } from '@/services/slots';
+import { addSlot, listSlotsForSignup } from '@/services/slots';
 import {
   closeAction,
   closeQuestionAction,
+  copySignupAction,
   deleteSignupAction,
   publishAction,
   removeCommitmentAction,
@@ -407,7 +410,7 @@ describe('a viewer choosing Publish, Close, Reopen or Delete (db)', () => {
 
   it('Publish says the viewer can’t edit and leaves the draft as it was', async () => {
     session.actor = viewer;
-    expect(await publishAction(signupId)).toEqual({ error: 'You don’t have edit access.' });
+    expect(await publishAction(signupId)).toEqual({ error: "You don't have edit access." });
     expect((await row())?.status).toBe('draft');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -429,7 +432,7 @@ describe('a viewer choosing Publish, Close, Reopen or Delete (db)', () => {
 
   it('Close says the viewer can’t edit and leaves the signup open', async () => {
     session.actor = viewer;
-    expect(await closeAction(signupId)).toEqual({ error: 'You don’t have edit access.' });
+    expect(await closeAction(signupId)).toEqual({ error: "You don't have edit access." });
     expect((await row())?.status).toBe('open');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -445,7 +448,7 @@ describe('a viewer choosing Publish, Close, Reopen or Delete (db)', () => {
 
   it('Reopen says the viewer can’t edit and leaves the signup closed', async () => {
     session.actor = viewer;
-    expect(await reopenAction(signupId)).toEqual({ error: 'You don’t have edit access.' });
+    expect(await reopenAction(signupId)).toEqual({ error: "You don't have edit access." });
     expect((await row())?.status).toBe('closed');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -613,7 +616,7 @@ describe('Publish’s check (db)', () => {
   it('refuses a viewer before checking anything', async () => {
     const { id } = await draft();
     session.actor = viewer;
-    expect(await publishAction(id)).toEqual({ error: 'You don’t have edit access.' });
+    expect(await publishAction(id)).toEqual({ error: "You don't have edit access." });
     expect(await statusOf(id)).toBe('draft');
   });
 
@@ -694,7 +697,7 @@ describe('closeQuestionAction (db)', () => {
     workspaceIds: [workspaceId],
     workspaceRoles: { [workspaceId]: 'owner' },
   };
-  const after = ' People can’t sign up until you reopen it.';
+  const after = " People can't sign up until you reopen it.";
   let signupId: string;
   let slotId: string;
 
@@ -757,7 +760,7 @@ describe('closeQuestionAction (db)', () => {
     // What Close signup itself would say next.
     session.actor = { kind: 'anonymous' };
     expect(await closeQuestionAction(signupId)).toEqual({
-      error: 'Couldn’t close the signup. Try again.',
+      error: "Couldn't close the signup. Try again.",
     });
 
     session.actor = owner;
@@ -843,13 +846,13 @@ describe('removeCommitmentAction (db)', () => {
   it('tells a viewer they can’t edit, in English with no language stored, and leaves the person on', async () => {
     session.actor = viewer;
     expect(await removeCommitmentAction(signupId, commitmentId)).toEqual({
-      error: 'You don’t have edit access.',
+      error: "You don't have edit access.",
     });
     expect(await status()).toBe('confirmed');
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it.each(CATALOG_LOCALES.filter((locale) => locale !== 'en'))(
+  it.each(TEST_LOCALES)(
     'words each refusal in the language stored on the organizer’s account, %s',
     async (locale) => {
       ship('organizer', ['en', locale]);
@@ -871,5 +874,160 @@ describe('removeCommitmentAction (db)', () => {
     expect(await removeCommitmentAction(signupId, commitmentId)).toBeNull();
     expect(await status()).toBe('cancelled');
     expect(revalidatePath).toHaveBeenCalledWith(`/app/signups/${signupId}`, 'layout');
+  });
+});
+
+// The same tab's Make a copy, under Run it again.
+describe('copySignupAction (db)', () => {
+  const db = getDb();
+  const organizerId = makeId('org');
+  const workspaceId = makeId('ws');
+  const slug = `test-${workspaceId.slice(-8).toLowerCase()}`;
+  const owner: Actor = {
+    kind: 'organizer',
+    id: organizerId,
+    email: `${slug}@example.test`,
+    workspaceIds: [workspaceId],
+    workspaceRoles: { [workspaceId]: 'owner' },
+  };
+  const viewer: Actor = {
+    kind: 'organizer',
+    id: makeId('org'),
+    email: 'viewer@example.test',
+    workspaceIds: [workspaceId],
+    workspaceRoles: { [workspaceId]: 'viewer' },
+  };
+  const quota = RateLimits.signupCreatePerOrganizer;
+  const charged = and(eq(rateLimits.bucket, quota.bucket), eq(rateLimits.subject, organizerId));
+  let signupId: string;
+
+  /** The card's form as the browser sends it; a blank New first date sends an empty string. */
+  function copyForm(title: string, firstDate = ''): FormData {
+    const form = new FormData();
+    form.set('title', title);
+    form.set('firstDate', firstDate);
+    return form;
+  }
+  const copy = (form: FormData, id = signupId) => redirectOf(() => copySignupAction(id, form));
+  const titled = async (title: string) =>
+    db
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.workspaceId, workspaceId), eq(signups.title, title)));
+  const refusedTo = (query: string, id = signupId) =>
+    `/app/signups/${id}/settings?${query}#use-again`;
+
+  beforeAll(async () => {
+    await db.transaction(async (tx) => {
+      await tx.insert(organizers).values({ id: organizerId, email: owner.email, name: 'Test Org' });
+      await tx.insert(workspaces).values({
+        id: workspaceId,
+        slug,
+        name: 'Test Workspace',
+        type: 'personal',
+        plan: 'free',
+      });
+      await tx.insert(workspaceMembers).values({
+        id: makeId('mem'),
+        workspaceId,
+        organizerId,
+        role: 'owner',
+        status: 'active',
+      });
+    });
+    // A new signup's What and Date fields, with two slots a week apart.
+    const created = await createSignup(db, owner, workspaceId, { title: 'Snack duty' });
+    if (!created.ok) throw new Error(created.error.message);
+    signupId = created.value.id;
+    const [empty] = await listSlotsForSignup(db, signupId);
+    await db.delete(slotsTable).where(eq(slotsTable.id, empty!.id));
+    for (const values of [
+      { what: 'Fruit', date: '2026-04-04' },
+      { what: 'Drinks', date: '2026-04-11' },
+    ]) {
+      const added = await addSlot(db, owner, signupId, { values, capacity: 2 });
+      if (!added.ok) throw new Error(added.error.message);
+    }
+  });
+
+  beforeEach(async () => {
+    session.actor = owner;
+    session.locale = null;
+    await db.delete(rateLimits).where(charged);
+  });
+
+  afterAll(async () => {
+    await db.delete(rateLimits).where(charged);
+    await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
+    await db.delete(organizers).where(eq(organizers.id, organizerId));
+  });
+
+  it('makes the copy, with the dates moved, and goes to its Build tab', async () => {
+    const url = await copy(copyForm('Snack duty — Fall', '2026-09-05'));
+    const [made] = await titled('Snack duty — Fall');
+    expect(url).toBe(`/app/signups/${made!.id}/build`);
+    const moved = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values);
+    expect(moved).toEqual([
+      { what: 'Fruit', date: '2026-09-05' },
+      { what: 'Drinks', date: '2026-09-12' },
+    ]);
+    const [used] = await db.select({ count: rateLimits.count }).from(rateLimits).where(charged);
+    expect(used?.count).toBe(1);
+  });
+
+  it('keeps the dates when New first date is left blank', async () => {
+    const url = await copy(copyForm('Snack duty — Same dates'));
+    const [made] = await titled('Snack duty — Same dates');
+    expect(url).toBe(`/app/signups/${made!.id}/build`);
+    const kept = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values.date);
+    expect(kept).toEqual(['2026-04-04', '2026-04-11']);
+  });
+
+  // The signup stores no language and reads in English (the test
+  // environment sets no DEFAULT_LOCALE); its organizer's account has since
+  // chosen another. The copy reads as the original does.
+  it('makes the copy in the language the original reads in, not the organizer’s', async () => {
+    ship('participant', ['en', OTHER_LOCALE]);
+    session.locale = OTHER_LOCALE;
+    await copy(copyForm('Snack duty — In English'));
+    const [made] = await titled('Snack duty — In English');
+    const [row] = await db
+      .select({ settings: signups.settings })
+      .from(signups)
+      .where(eq(signups.id, made!.id));
+    expect(row?.settings.locale).toBe('en');
+  });
+
+  it('comes back to the card with a viewer’s refusal as its code, and copies nothing', async () => {
+    session.actor = viewer;
+    expect(await copy(copyForm('Viewer copy'))).toBe(
+      refusedTo('copyError=forbidden&copyTitle=Viewer+copy'),
+    );
+    expect(await titled('Viewer copy')).toHaveLength(0);
+  });
+
+  it('comes back with the reason a title is refused, and what was typed', async () => {
+    expect(await copy(copyForm(' a ', '2026-09-05'))).toBe(
+      refusedTo(
+        'copyError=invalid_input&copyReason=title_too_short&copyTitle=+a+&copyFirstDate=2026-09-05',
+      ),
+    );
+  });
+
+  it('comes back with a signup that is gone as not_found', async () => {
+    expect(await copy(copyForm('From nowhere'), 'sig_nope')).toBe(
+      refusedTo('copyError=not_found&copyTitle=From+nowhere', 'sig_nope'),
+    );
+  });
+
+  it('comes back with the minutes to wait once the create quota is used up', async () => {
+    await chargeRateLimit(db, quota, organizerId, quota.max);
+    const url = await copy(copyForm('One too many'));
+    expect(url).toMatch(
+      new RegExp(
+        `^/app/signups/${signupId}/settings\\?copyError=rate_limited&copyWait=\\d+&copyTitle=One\\+too\\+many#use-again$`,
+      ),
+    );
+    expect(await titled('One too many')).toHaveLength(0);
   });
 });

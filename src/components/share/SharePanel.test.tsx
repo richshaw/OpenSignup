@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
-import { CATALOG_LOCALES } from '@/i18n/config';
+import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import { SharePanel, type SharePanelProps } from './SharePanel';
 import { shareText } from './share-text';
@@ -108,7 +108,7 @@ describe('<SharePanel /> on a computer', () => {
     writeText.mockRejectedValue(new Error('denied'));
     render(<Owner />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    const notice = await screen.findByText('Couldn’t copy. Select the link and copy it.');
+    const notice = await screen.findByText("Couldn't copy. Select the link and copy it.");
     // Right under the row of the button that was refused.
     expect(notice.previousElementSibling).toContainElement(
       screen.getByRole('button', { name: 'Copy link' }),
@@ -123,18 +123,18 @@ describe('<SharePanel /> on a computer', () => {
     writeText.mockResolvedValue(undefined);
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
     await screen.findByText('Link copied');
-    expect(screen.queryByText('Couldn’t copy. Select the link and copy it.')).toBeNull();
+    expect(screen.queryByText("Couldn't copy. Select the link and copy it.")).toBeNull();
   });
 
   it('says so when the clipboard refuses the message, and selects it', async () => {
     writeText.mockRejectedValue(new Error('denied'));
     render(<Owner />);
     fireEvent.click(screen.getByRole('button', { name: 'Copy message' }));
-    const notice = await screen.findByText('Couldn’t copy. Select the message and copy it.');
+    const notice = await screen.findByText("Couldn't copy. Select the message and copy it.");
     expect(notice.previousElementSibling).toContainElement(
       screen.getByRole('button', { name: 'Copy message' }),
     );
-    expect(screen.queryByText('Couldn’t copy. Select the link and copy it.')).toBeNull();
+    expect(screen.queryByText("Couldn't copy. Select the link and copy it.")).toBeNull();
     expect(emit).not.toHaveBeenCalled();
     const box = screen.getByLabelText<HTMLTextAreaElement>('A message to send with it');
     expect(box).toHaveFocus();
@@ -275,7 +275,7 @@ describe('<SharePanel /> on a phone', () => {
     render(<Owner variant="phone" />);
     expect(screen.queryByLabelText('Public link')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    const notice = await screen.findByText('Couldn’t copy. Select the link and copy it.');
+    const notice = await screen.findByText("Couldn't copy. Select the link and copy it.");
     const field = screen.getByLabelText<HTMLInputElement>('Public link');
     expect(field).toHaveValue(LINK);
     // Beside the link's box, above Copy link, not under the message.
@@ -307,7 +307,7 @@ describe('<SharePanel /> on a phone', () => {
     render(<Owner variant="phone" />);
     expect(screen.getByRole('button', { name: 'Share…' })).toHaveFocus();
     expect(
-      screen.getByText('Opens your phone’s share menu, with the message and link.'),
+      screen.getByText("Opens your phone's share menu, with the message and link."),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Copy message' })).not.toBeInTheDocument();
@@ -322,7 +322,7 @@ describe('<SharePanel /> on a phone', () => {
       target: { value: 'Bake sale on Saturday, can you help?' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Share…' }));
-    await screen.findByText('Sent from your phone’s share menu.');
+    await screen.findByText("Sent from your phone's share menu.");
     expect(emit).toHaveBeenCalledExactlyOnceWith('sig_1', 'shared', 'share_menu');
     expect(share).toHaveBeenCalledExactlyOnceWith({
       title: 'Bake sale helpers',
@@ -340,35 +340,85 @@ describe('<SharePanel /> on a phone', () => {
     await waitFor(() => expect(share).toHaveBeenCalled());
     await Promise.resolve();
     expect(
-      screen.getByText('Opens your phone’s share menu, with the message and link.'),
+      screen.getByText("Opens your phone's share menu, with the message and link."),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Sent from your phone’s share menu.')).not.toBeInTheDocument();
+    expect(screen.queryByText("Sent from your phone's share menu.")).not.toBeInTheDocument();
     expect(emit).not.toHaveBeenCalled();
   });
 });
 
-describe.each(CATALOG_LOCALES.filter((locale) => locale !== 'en'))(
-  '<SharePanel /> in %s',
-  (locale) => {
-    const text = shareText(getStandInTranslator(locale, 'organizer.share'), 'Bake sale').panel;
-    const words = (key: string) => `organizer.share.${key} in ${locale}`;
+describe('<SharePanel /> Print sheet', () => {
+  /** Clicks the link without leaving the page, which jsdom can't do. */
+  function openSheet(name = 'Print sheet') {
+    const stay = (e: Event) => e.preventDefault();
+    window.addEventListener('click', stay);
+    fireEvent.click(screen.getByRole('link', { name }));
+    window.removeEventListener('click', stay);
+  }
 
-    it('offers a phone’s share menu in words from the catalog in that language', async () => {
-      giveShareMenu(async () => {});
-      render(<Owner variant="phone" text={text} />);
-      fireEvent.click(await screen.findByRole('button', { name: words('shareMenu') }));
-      expect(await screen.findByText(words('shareMenuSent'))).toBeInTheDocument();
-      expect(screen.getByLabelText(words('messageLabel'))).toHaveValue(MESSAGE);
-    });
+  it.each(['desktop', 'phone'] as const)(
+    'opens the signup’s sheet to print in a new tab, and records it as a share, on a %s',
+    (variant) => {
+      render(<Owner variant={variant} />);
+      expect(
+        screen.getByText('A sheet to print and put up, with the QR code and the spots left.'),
+      ).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: 'Print sheet' });
+      expect(link).toHaveAttribute('href', `${LINK}/print`);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener');
+      expect(emit).not.toHaveBeenCalled();
+      openSheet();
+      expect(emit).toHaveBeenCalledExactlyOnceWith('sig_1', 'shared', 'print');
+    },
+  );
 
-    it('says the clipboard refused, and what was copied, in that language', async () => {
-      render(<Owner text={text} />);
-      writeText.mockRejectedValueOnce(new Error('denied'));
-      fireEvent.click(screen.getByRole('button', { name: words('copyLink') }));
-      expect(await screen.findByText(words('linkRefused'))).toBeInTheDocument();
-      fireEvent.click(screen.getByRole('button', { name: words('copyLink') }));
-      expect(await screen.findByText(words('linkCopied'))).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: words('copied') })).toBeInTheDocument();
-    });
-  },
-);
+  it('is there beside a phone’s share menu too', () => {
+    giveShareMenu(async () => {});
+    render(<Owner variant="phone" />);
+    expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
+  });
+
+  it('adds /print to a link that ends in a slash without doubling it', () => {
+    render(<Owner url={`${LINK}/`} />);
+    expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
+  });
+});
+
+describe.each(TEST_LOCALES)('<SharePanel /> in %s', (locale) => {
+  const text = shareText(getStandInTranslator(locale, 'organizer.share'), 'Bake sale').panel;
+  const words = (key: string) => `organizer.share.${key} in ${locale}`;
+
+  it('offers a phone’s share menu in words from the catalog in that language', async () => {
+    giveShareMenu(async () => {});
+    render(<Owner variant="phone" text={text} />);
+    fireEvent.click(await screen.findByRole('button', { name: words('shareMenu') }));
+    expect(await screen.findByText(words('shareMenuSent'))).toBeInTheDocument();
+    expect(screen.getByLabelText(words('messageLabel'))).toHaveValue(MESSAGE);
+  });
+
+  it('offers the sheet to print in that language', () => {
+    render(<Owner text={text} />);
+    expect(screen.getByText(words('print.lead'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: words('print.open') })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
+  });
+
+  it('says the clipboard refused, and what was copied, in that language', async () => {
+    render(<Owner text={text} />);
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    fireEvent.click(screen.getByRole('button', { name: words('copyLink') }));
+    expect(await screen.findByText(words('linkRefused'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: words('copyLink') }));
+    expect(await screen.findByText(words('linkCopied'))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: words('copied') })).toBeInTheDocument();
+  });
+});

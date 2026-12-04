@@ -5,9 +5,12 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 
+import type { CommitmentStatus } from '@/db/schema/commitments';
 import { CATALOG_LOCALES } from '@/i18n/config';
+import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
+import type { CommitmentEnding } from '@/services/commitments';
 
 // Unit tests have no server environment. The instance sets no language.
 // English comes from the catalog; any other language answers with the key it
@@ -22,8 +25,10 @@ type Commitment = {
   slotId: string;
   participantName: string;
   participantEmail: string | null;
-  status: string;
+  status: CommitmentStatus;
   quantity: number;
+  /** What they wrote in Notes; none when left out. */
+  notes?: string;
 };
 
 // The signup and its sign-ups as the page loads them, and what the page needs
@@ -32,7 +37,7 @@ type Commitment = {
 const stored = vi.hoisted(() => ({
   status: 'open',
   commitments: [] as Commitment[],
-  ended: new Map<string, 'removed' | 'moved'>(),
+  ended: new Map<string, CommitmentEnding>(),
   /** The language stored on the organizer's account. */
   organizerLocale: null as string | null,
   /** The language stored on the signup, its participants'. */
@@ -47,32 +52,30 @@ vi.mock('@/auth/session', () => ({
   toActor: () => ({ kind: 'anonymous' }),
 }));
 vi.mock('@/services/signups.cached', () => ({
-  loadSignupForOrganizer: async () => ({
+  loadResponsesForOrganizer: async () => ({
     ok: true,
     value: {
-      id: 'sig_1',
-      workspaceId: 'ws_1',
-      status: stored.status,
-      settings: stored.signupLocale ? { locale: stored.signupLocale } : {},
-      fields: [{ ref: 'what', label: 'What', fieldType: 'text' }, ...stored.moreFields],
-      slots: [
-        {
-          id: 'slot_fruit',
-          ref: 'fruit',
-          values: { what: 'Fruit and water', ...stored.moreValues },
-        },
-        // Nothing written in it yet, so it goes by its ref.
-        { id: 'slot_blank', ref: 'slot-2', values: {} },
-      ],
+      signup: {
+        id: 'sig_1',
+        workspaceId: 'ws_1',
+        status: stored.status,
+        settings: stored.signupLocale ? { locale: stored.signupLocale } : {},
+        fields: [{ ref: 'what', label: 'What', fieldType: 'text' }, ...stored.moreFields],
+        slots: [
+          {
+            id: 'slot_fruit',
+            ref: 'fruit',
+            values: { what: 'Fruit and water', ...stored.moreValues },
+          },
+          // Nothing written in it yet, so it goes by its ref.
+          { id: 'slot_blank', ref: 'slot-2', values: {} },
+        ],
+      },
+      commitments: stored.commitments.map((c) => ({ notes: '', ...c })),
+      ended: stored.ended,
     },
   }),
 }));
-vi.mock('@/services/commitments', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/services/commitments')>()),
-  listCommitmentsForSignup: async () => stored.commitments,
-  howCommitmentsEnded: async () => stored.ended,
-}));
-vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
 vi.mock('../actions', () => ({ removeCommitmentAction: vi.fn() }));
 // A submit button shows its loading label only while its form is pending,
@@ -91,9 +94,6 @@ const { default: ResponsesTab } = await import('./page');
 async function renderTab() {
   return render(await ResponsesTab({ params: Promise.resolve({ id: 'sig_1' }) }));
 }
-
-/** Every language with a catalog but English. */
-const OTHER_LOCALES = CATALOG_LOCALES.filter((locale) => locale !== 'en');
 
 /**
  * Pat holds one spot, Sam two on the slot with nothing written in it, Kim one
@@ -231,7 +231,7 @@ async function expectTab(words: Words) {
 
 describe('Responses tab: its words', () => {
   it('reads as before in English, with no language stored', async () => {
-    const after = 'up for someone else. They won’t get an email about it.';
+    const after = "up for someone else. They won't get an email about it.";
     await expectTab({
       headers: ['Name', 'Email', 'Slot', 'Spots', 'Status', 'Actions'],
       summary: '3 sign-ups · 1 cancelled · 1 removed',
@@ -255,7 +255,7 @@ describe('Responses tab: its words', () => {
     });
   });
 
-  it.each(OTHER_LOCALES)('is in the organizer’s language, %s', async (other) => {
+  it.each(TEST_LOCALES)('is in the organizer’s language, %s', async (other) => {
     ship('organizer', ['en', other]);
     stored.organizerLocale = other;
     const say = (key: string) => `organizer.responses.${key} in ${other}`;
@@ -357,12 +357,77 @@ describe('Responses tab: the slots’ values', () => {
   );
 });
 
+describe('Responses tab: notes', () => {
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
+
+  /** The sign-ups above, Pat and Ann with a note, Sam's only spaces. */
+  function withNotes() {
+    stored.commitments = SIGN_UPS.map((c) =>
+      c.id === 'com_pat'
+        ? { ...c, notes: '  Chicken noodle soup ' }
+        : c.id === 'com_ann'
+          ? { ...c, notes: 'Vegan, contains celery' }
+          : c.id === 'com_sam'
+            ? { ...c, notes: '   ' }
+            : c,
+    );
+  }
+
+  it('has no column while nobody has written one, spaces included', async () => {
+    stored.commitments = SIGN_UPS.map((c) => (c.id === 'com_sam' ? { ...c, notes: '   ' } : c));
+    await renderTab();
+    expect(headers()).toEqual(['Name', 'Email', 'Slot', 'Spots', 'Status', 'Actions']);
+    expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+  });
+
+  it('shows each note after the slot, as written, a cancelled row’s too', async () => {
+    withNotes();
+    await renderTab();
+    expect(headers()).toEqual(['Name', 'Email', 'Slot', 'Spots', 'Notes', 'Status', 'Actions']);
+    // The heading a phone shows over the note is hidden from screen readers,
+    // which hear the column's, so the cell is named by the note alone.
+    const pat = within(row('Pat Example')).getAllByRole('cell');
+    expect(pat[4]).toHaveAccessibleName('Chicken noodle soup');
+    expect(within(pat[4]!).getByText('Notes')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(row('Ann Example')).getAllByRole('cell')[4]).toHaveAccessibleName(
+      'Vegan, contains celery',
+    );
+    // A row without a note keeps its place in the column, empty, so a phone
+    // can leave it out.
+    for (const name of ['Sam Example', 'Kim Example', 'Bo Example']) {
+      const cells = within(row(name)).getAllByRole('cell');
+      expect(cells).toHaveLength(7);
+      expect(cells[4]).toBeEmptyDOMElement();
+    }
+  });
+
+  it('isn’t marked with the signup’s language, like the rest of what people gave', async () => {
+    ship('participant', CATALOG_LOCALES);
+    ship('organizer', CATALOG_LOCALES);
+    stored.signupLocale = CATALOG_LOCALES.find((l) => l !== 'en');
+    withNotes();
+    await renderTab();
+    expect(screen.getByRole('cell', { name: 'Chicken noodle soup' })).not.toHaveAttribute('lang');
+  });
+
+  it.each(TEST_LOCALES)('is headed in the organizer’s language, %s', async (other) => {
+    ship('organizer', ['en', other]);
+    stored.organizerLocale = other;
+    withNotes();
+    await renderTab();
+    const notes = `organizer.responses.table.notes in ${other}`;
+    expect(headers()).toContain(notes);
+    expect(within(row('Pat Example')).getByText(notes)).toHaveAttribute('aria-hidden', 'true');
+  });
+});
+
 describe('Responses tab: nobody signed up', () => {
   const english = {
     draft: 'Nobody has signed up yet. People can sign up once you publish and share it.',
     open: 'Nobody has signed up yet. Share the public link to start collecting.',
     closed: 'Nobody signed up.',
-    archived: 'Nobody signed up. People can’t sign up now.',
+    archived: "Nobody signed up. People can't sign up now.",
   };
 
   it.each(Object.entries(english))('says so for a %s signup, as before', async (status, line) => {
@@ -373,7 +438,7 @@ describe('Responses tab: nobody signed up', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it.each(OTHER_LOCALES)('says so in the organizer’s language, %s', async (other) => {
+  it.each(TEST_LOCALES)('says so in the organizer’s language, %s', async (other) => {
     ship('organizer', ['en', other]);
     stored.organizerLocale = other;
     for (const status of Object.keys(english)) {
