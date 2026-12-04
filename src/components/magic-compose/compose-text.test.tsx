@@ -31,11 +31,10 @@ afterEach(() => {
  * English. What's left is the organizer's own: their description, and the
  * draft the AI made from it.
  */
-const LOCALE = OTHER_LOCALE;
-const standIns = standInMessages(LOCALE, MAGIC_COMPOSE_NAMESPACES);
+const standIns = standInMessages(OTHER_LOCALE, MAGIC_COMPOSE_NAMESPACES);
 const inStandIns = (ui: ReactElement) => render(ui, { wrapper: standIns });
 const isMessage = (text: string) =>
-  new RegExp(`^organizer\\.(compose|errors)\\.[\\w.]+ in ${LOCALE}$`).test(text);
+  new RegExp(`^organizer\\.(compose|errors)\\.[\\w.]+ in ${OTHER_LOCALE}$`).test(text);
 
 /** Every word on the page people read or hear: text, and the attributes that carry words. */
 function wordsOnPage(): string[] {
@@ -90,22 +89,24 @@ describe('Magic Compose’s own words', () => {
     const { rerender } = inStandIns(<Compose prompt="" setPrompt={setPrompt} onDraft={() => {}} />);
     expect(strays([])).toEqual([]);
     expect(screen.getByRole('textbox')).toHaveAccessibleName(
-      `organizer.compose.describe in ${LOCALE}`,
+      `organizer.compose.describe in ${OTHER_LOCALE}`,
     );
 
     // An example puts its description, in that language, in the box.
-    fireEvent.click(screen.getByText(`organizer.compose.starters.classroom.label in ${LOCALE}`));
-    expect(prompt).toBe(`organizer.compose.starters.classroom.body in ${LOCALE}`);
+    fireEvent.click(
+      screen.getByText(`organizer.compose.starters.classroom.label in ${OTHER_LOCALE}`),
+    );
+    expect(prompt).toBe(`organizer.compose.starters.classroom.body in ${OTHER_LOCALE}`);
     rerender(<Compose prompt={prompt} setPrompt={setPrompt} onDraft={() => {}} />);
-    expect(screen.getByText(`organizer.compose.loaded in ${LOCALE}`)).toBeInTheDocument();
+    expect(screen.getByText(`organizer.compose.loaded in ${OTHER_LOCALE}`)).toBeInTheDocument();
     // The organizer didn't write it, so filling in by hand starts blank.
     expect(
-      screen.getByRole('link', { name: `organizer.compose.skip in ${LOCALE}` }),
+      screen.getByRole('link', { name: `organizer.compose.skip in ${OTHER_LOCALE}` }),
     ).toHaveAttribute('href', '/app/signups/new?manual=1');
 
     const long = 'a'.repeat(4500);
     rerender(<Compose prompt={long} setPrompt={setPrompt} onDraft={() => {}} />);
-    expect(screen.getByText(`organizer.compose.countOver in ${LOCALE}`)).toBeInTheDocument();
+    expect(screen.getByText(`organizer.compose.countOver in ${OTHER_LOCALE}`)).toBeInTheDocument();
     expect(strays([long])).toEqual([]);
   });
 
@@ -113,14 +114,14 @@ describe('Magic Compose’s own words', () => {
     inStandIns(
       <Drafting
         prompt="Bake sale"
-        locale={LOCALE}
+        locale={OTHER_LOCALE}
         draft={null}
         onCancel={() => {}}
         onAnimationDone={() => {}}
       />,
     );
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      `organizer.compose.drafting.readingTitle in ${LOCALE}`,
+      `organizer.compose.drafting.readingTitle in ${OTHER_LOCALE}`,
     );
     expect(strays([])).toEqual([]);
   });
@@ -131,7 +132,7 @@ describe('Magic Compose’s own words', () => {
     inStandIns(
       <Drafting
         prompt="Bake sale"
-        locale={LOCALE}
+        locale={OTHER_LOCALE}
         draft={DRAFT}
         onCancel={() => {}}
         onAnimationDone={done}
@@ -143,8 +144,12 @@ describe('Magic Compose’s own words', () => {
       });
     }
     expect(done).toHaveBeenCalled();
-    expect(screen.getAllByText(`organizer.compose.drafting.more in ${LOCALE}`)).toHaveLength(2);
-    expect(screen.getAllByText(`organizer.compose.drafting.shown in ${LOCALE}`)).toHaveLength(2);
+    expect(screen.getAllByText(`organizer.compose.drafting.more in ${OTHER_LOCALE}`)).toHaveLength(
+      2,
+    );
+    expect(screen.getAllByText(`organizer.compose.drafting.shown in ${OTHER_LOCALE}`)).toHaveLength(
+      2,
+    );
     expect(strays(DRAFT_CONTENT)).toEqual([]);
   });
 
@@ -153,7 +158,7 @@ describe('Magic Compose’s own words', () => {
     inStandIns(
       <Drafting
         prompt="Bake sale"
-        locale={LOCALE}
+        locale={OTHER_LOCALE}
         followUp={{ what: { picked: ['Staff the table'], added: ['Bake'] }, howMany: [2, null] }}
         draft={null}
         onCancel={() => {}}
@@ -161,12 +166,12 @@ describe('Magic Compose’s own words', () => {
       />,
     );
     await screen.findByRole('region', {
-      name: `organizer.compose.draftingFrom.label in ${LOCALE}`,
+      name: `organizer.compose.draftingFrom.label in ${OTHER_LOCALE}`,
     });
     // The steps on one line, for a phone.
-    await screen.findByText(`organizer.compose.steps.readShort in ${LOCALE}`);
+    await screen.findByText(`organizer.compose.steps.readShort in ${OTHER_LOCALE}`);
     expect(
-      screen.getByText(`organizer.compose.draftingFrom.noLimit in ${LOCALE}`),
+      screen.getByText(`organizer.compose.draftingFrom.noLimit in ${OTHER_LOCALE}`),
     ).toBeInTheDocument();
     expect(strays(['Staff the table', 'Bake'])).toEqual([]);
   });
@@ -190,9 +195,11 @@ describe('Magic Compose’s own words', () => {
     );
     inStandIns(<MagicComposeRoot />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Bake sale' } });
-    fireEvent.click(screen.getByRole('button', { name: `organizer.compose.draft in ${LOCALE}` }));
+    fireEvent.click(
+      screen.getByRole('button', { name: `organizer.compose.draft in ${OTHER_LOCALE}` }),
+    );
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      `organizer.compose.errors.hourlyLimit in ${LOCALE}`,
+      `organizer.compose.errors.hourlyLimit in ${OTHER_LOCALE}`,
     );
     expect(strays(['Bake sale'])).toEqual([]);
   });
@@ -216,7 +223,7 @@ describe('Magic Compose’s own words', () => {
           ),
       ),
     );
-    const message = (key: string) => `organizer.compose.${key} in ${LOCALE}`;
+    const message = (key: string) => `organizer.compose.${key} in ${OTHER_LOCALE}`;
     inStandIns(<MagicComposeRoot />);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Bake sale' } });
     fireEvent.click(screen.getByRole('button', { name: message('draft') }));

@@ -28,10 +28,12 @@ describe('warningText', () => {
   });
 
   it("words each code from the catalog, in the organizer's language", () => {
-    const locale = OTHER_LOCALE;
-    const t = getStandInTranslator(locale, 'organizer.aiDraft.warnings');
+    const t = getStandInTranslator(OTHER_LOCALE, 'organizer.aiDraft.warnings');
     const words = (warning: DraftWarning) =>
-      warningText(warning, t, locale).replace(/^organizer\.aiDraft\.warnings\.| in \w+$/g, '');
+      warningText(warning, t, OTHER_LOCALE).replace(
+        /^organizer\.aiDraft\.warnings\.| in \w+$/g,
+        '',
+      );
     expect(SAMPLES.map(words)).toEqual([
       'valuesBlanked',
       'valuesBlanked',

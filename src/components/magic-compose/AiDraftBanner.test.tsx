@@ -139,12 +139,14 @@ describe('<AiDraftBanner />', () => {
   });
 
   it('takes every word of the warnings from the messages the layout passes', async () => {
-    const locale = OTHER_LOCALE;
     const english = messagesFor('en', 'organizer.aiDraft.warnings') as {
       organizer: { aiDraft: { warnings: Record<string, unknown> } };
     };
     const standIns = Object.fromEntries(
-      Object.keys(english.organizer.aiDraft.warnings).map((key) => [key, `${key} in ${locale}`]),
+      Object.keys(english.organizer.aiDraft.warnings).map((key) => [
+        key,
+        `${key} in ${OTHER_LOCALE}`,
+      ]),
     );
     writeAiDraftWarnings('sig_test', [...WARNINGS, { code: 'text_cut', field: 'title', max: 120 }]);
     render(
@@ -152,15 +154,15 @@ describe('<AiDraftBanner />', () => {
         signupId="sig_test"
         signupStatus="draft"
         text={{ title: 'title', body: 'body', dismiss: 'dismiss' }}
-        locale={locale}
+        locale={OTHER_LOCALE}
         warningMessages={{ organizer: { aiDraft: { warnings: standIns } } }}
       />,
     );
-    expect(await warningItems(`heading in ${locale}`)).toEqual([
-      `valuesBlanked in ${locale}`,
-      `enumFieldsToText in ${locale}`,
-      `descriptionCut in ${locale}`,
-      `titleCut in ${locale}`,
+    expect(await warningItems(`heading in ${OTHER_LOCALE}`)).toEqual([
+      `valuesBlanked in ${OTHER_LOCALE}`,
+      `enumFieldsToText in ${OTHER_LOCALE}`,
+      `descriptionCut in ${OTHER_LOCALE}`,
+      `titleCut in ${OTHER_LOCALE}`,
     ]);
   });
 

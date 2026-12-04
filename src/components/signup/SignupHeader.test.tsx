@@ -250,11 +250,10 @@ describe('SignupHeader’s title', () => {
   );
 
   it('is marked in the phone’s More actions sheet too', () => {
-    const other = OTHER_LOCALE;
-    const { phone } = renderHeader('open', SPOTS, undefined, 'en', other);
+    const { phone } = renderHeader('open', SPOTS, undefined, 'en', OTHER_LOCALE);
     fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
     const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
-    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', other);
+    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', OTHER_LOCALE);
   });
 
   it('isn’t marked in the sheet in the organizer’s language', () => {

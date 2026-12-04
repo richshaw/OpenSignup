@@ -402,10 +402,9 @@ describe('formatOneDay', () => {
 describe('the words around the answers', () => {
   // A language besides English, whatever its catalog holds so far: each line
   // is the message asked for, in that language.
-  const LOCALE = OTHER_LOCALE;
-  const problemsIn = getStandInTranslator(LOCALE, 'organizer.compose.questions.problems');
-  const wordsIn = getStandInTranslator(LOCALE, 'organizer.compose.answers');
-  const message = (key: string) => `organizer.compose.${key} in ${LOCALE}`;
+  const problemsIn = getStandInTranslator(OTHER_LOCALE, 'organizer.compose.questions.problems');
+  const wordsIn = getStandInTranslator(OTHER_LOCALE, 'organizer.compose.answers');
+  const message = (key: string) => `organizer.compose.${key} in ${OTHER_LOCALE}`;
 
   it("say why answers can't go in the organizer's language", () => {
     const check = (change: Partial<Answers>) =>
@@ -420,17 +419,17 @@ describe('the words around the answers', () => {
 
   it("write Back's lines and the times in the organizer's language", () => {
     const counted = { ...answered, from: '09:00', to: '13:00' };
-    expect(appendAnswers('Bake sale', ALL, counted, LOCALE, wordsIn, NOW)).toBe(
+    expect(appendAnswers('Bake sale', ALL, counted, OTHER_LOCALE, wordsIn, NOW)).toBe(
       ['Bake sale', message('answers.what'), message('answers.when')].join('\n'),
     );
     const day = { kind: 'one_day' as const, date: '2026-11-14' };
-    expect(formatOneDay({ ...day, from: '09:00', to: '13:00' }, LOCALE, wordsIn, NOW).times).toBe(
-      message('answers.fromTo'),
-    );
-    expect(formatOneDay({ ...day, from: '09:00' }, LOCALE, wordsIn, NOW).times).toBe(
+    expect(
+      formatOneDay({ ...day, from: '09:00', to: '13:00' }, OTHER_LOCALE, wordsIn, NOW).times,
+    ).toBe(message('answers.fromTo'));
+    expect(formatOneDay({ ...day, from: '09:00' }, OTHER_LOCALE, wordsIn, NOW).times).toBe(
       message('answers.from'),
     );
-    expect(formatOneDay({ ...day, to: '13:00' }, LOCALE, wordsIn, NOW).times).toBe(
+    expect(formatOneDay({ ...day, to: '13:00' }, OTHER_LOCALE, wordsIn, NOW).times).toBe(
       message('answers.until'),
     );
   });
