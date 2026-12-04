@@ -118,8 +118,9 @@ test.describe('accessibility', () => {
     });
   }
 
-  // A sign-up's own pages, in English and in each test signup's language,
-  // which the whole page takes, from <html lang> to the footer.
+  // A sign-up's own pages, and a signup's printed sheet, in English and in
+  // each test signup's language, which the whole page takes, from <html lang>
+  // to the footer.
   for (const { name, path, locale } of [
     {
       name: 'an edit page',
@@ -127,6 +128,7 @@ test.describe('accessibility', () => {
       locale: null,
     },
     { name: 'an unsubscribe page', path: `/s/${seed.publicSlug}/unsubscribe`, locale: null },
+    { name: 'a printed sheet', path: `/s/${seed.publicSlug}/print`, locale: null },
     ...TEST_LOCALES.flatMap((locale) => [
       {
         name: `the ${englishName(locale)} test signup’s edit page`,
@@ -136,6 +138,11 @@ test.describe('accessibility', () => {
       {
         name: `the ${englishName(locale)} test signup’s unsubscribe page`,
         path: seed.languages[locale].open.unsubscribePath,
+        locale,
+      },
+      {
+        name: `the ${englishName(locale)} test signup’s printed sheet`,
+        path: `/s/${seed.languages[locale].open.slug}/print`,
         locale,
       },
     ]),

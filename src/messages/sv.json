@@ -89,7 +89,8 @@
       "linkCopied": "Länk kopierad",
       "copied": "Länken är kopierad.",
       "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv.",
-      "done": "Klart"
+      "done": "Klart",
+      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
     },
     "errors": {
       "capacity": {
@@ -236,6 +237,11 @@
       "dayRange": "{first} – {last}",
       "twoDays": "{first} och {second}",
       "threeDays": "{first}, {second} och {third}"
+    },
+    "print": {
+      "print": "Skriv ut",
+      "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
+      "asOf": "Platser kvar den <day>{date}</day>. Skapat med {instance}."
     }
   },
   "email": {
@@ -316,11 +322,11 @@
         "none": "Inga påminnelser: passen har inget datumfält."
       },
       "copy": {
-        "title": "Använd den igen",
-        "body": "Skapa ett nytt utkast med den här anmälningslistans beskrivning, fält, pass och inställningar, så att du kan använda den igen. Ingen är anmäld till utkastet från början, och den här anmälningslistan ändras inte.",
-        "titleLabel": "Titel",
-        "firstDate": "Första datumet",
-        "firstDateHelp": "Lämna tomt för att behålla datumen. Välj en dag, så flyttas det tidigaste datumet i dina pass till den. Alla andra datum flyttas lika många dagar.",
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
         "submit": "Skapa kopia",
         "submitting": "Kopierar…"
       },
@@ -469,6 +475,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",
@@ -878,6 +885,10 @@
         "save": "Spara bilden",
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
+      },
+      "print": {
+        "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
+        "open": "Skriv ut anslag"
       },
       "chip": {
         "label": "Offentlig länk",

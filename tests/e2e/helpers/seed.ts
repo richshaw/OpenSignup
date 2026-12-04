@@ -882,9 +882,11 @@ export async function seedE2E(): Promise<SeedData> {
     workspaceRoles: { [workspaceId]: 'owner' },
   };
 
-  // Public signup: one open slot, one full slot.
+  // Public signup: one open slot, one full slot. Twenty spots in the open
+  // one, so the specs that sign up there, on each device and on a retry,
+  // never fill it.
   const publicSignup = await makePublishedSignup(db, actor, workspaceId, 'Bake Sale', [
-    { label: 'Cookies', capacity: 5 },
+    { label: 'Cookies', capacity: 20 },
     { label: 'Brownies', capacity: 1 },
   ]);
   unwrap(

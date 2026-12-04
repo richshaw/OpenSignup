@@ -18,7 +18,8 @@ import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
 import { RefusalInView } from '@/components/ui/refusal-in-view';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
-import { copyRefusal, type CopyRefusalQuery } from './copy-refusal';
+import { copyDates, type CopyDates } from './copy-dates';
+import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from './copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
@@ -64,9 +65,9 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   // they're on and where to change them (#592), since it's where organizers
   // look. Otherwise it keeps what has no better home: whether the sign-up
   // form asks for an email, the signup's language once there's a choice,
-  // making a copy to run it again, and deletion. The first two are one form with one Save (#899's tophat: with a
-  // Save on each card, saving one dropped an unsaved change in the other
-  // without a word).
+  // making a copy to run it again, and deletion. The first two are one form
+  // with one Save (#899's tophat: with a Save on each card, saving one dropped
+  // an unsaved change in the other without a word).
   const current = signupLanguage(sig.settings.locale);
   return (
     <section className="max-w-2xl space-y-6">
@@ -167,8 +168,9 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
       <CopySignupCard
         signupId={id}
         title={sig.title}
-        hasDateField={sig.fields.some((field) => field.fieldType === 'date')}
+        dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
         refusal={copyRefused}
+        typed={copyTyped(copyQuery)}
         via={via}
         t={t}
       />
@@ -251,37 +253,46 @@ const BOX =
   'focus:border-brand focus:ring-brand w-full rounded-lg border border-surface-sunk bg-white px-4 py-3 shadow-sm focus:outline-none focus:ring-1';
 
 /**
- * "Use it again": Make a copy, a new draft of this signup to run it again
+ * Run it again: Make a copy, a new draft of this signup to run it again
  * (`copySignupAction`). A plain form of its own, apart from the tab's Save,
- * so it works before any script has loaded. The title starts as this
- * signup's. First date shows only when the slots have a date field, since
- * there's nothing else to move; left blank, the dates stay. A refused copy
- * comes back here with its code, worded in `refusal`. That line is the
- * card's one bit of script (`RefusalInView`): the card is far down the tab,
- * and after the action's redirect in the browser the address has lost its
+ * so it works before any script has loaded. New title starts as this
+ * signup's, named "new" so the copy gets a name of its own. New first date
+ * shows only when a slot has a date to move (`dates`), with where the dates
+ * start now and their weekday under it, to pick against; left blank, the
+ * dates stay. When every date has passed, that line says so in the warning
+ * colour, since a copy left as it is would open with last time's dates.
+ *
+ * A refused copy comes back here with its code, worded in `refusal`, and
+ * with what was typed (`typed`), which the boxes show again. The form is
+ * keyed on both, so it's built afresh with them rather than keeping, or
+ * resetting to, what it showed before. The refusal line is the card's one
+ * bit of script (`RefusalInView`): the card is far down the tab, and after
+ * the action's redirect in the browser the address has lost its
  * `#use-again`, so the line brings the card into view and takes the focus
  * itself.
  *
  * A viewer sees it as they see the rest of the tab, and is refused on
  * pressing it, with the line every screen gives a viewer.
  *
- * Reached by Run it again (`via`), the Title box takes the focus, since the
- * organizer came here to make a copy, and the form sends `via` with it.
+ * Reached by Run it again (`via`), the New title box takes the focus, since
+ * the organizer came here to make a copy, and the form sends `via` with it.
  * Back from a refused copy, the refusal line takes the focus instead
  * (`RefusalInView`), so it is read first.
  */
 function CopySignupCard({
   signupId,
   title,
-  hasDateField,
+  dates,
   refusal,
+  typed,
   via,
   t,
 }: {
   signupId: string;
   title: string;
-  hasDateField: boolean;
+  dates: CopyDates | null;
   refusal: string | null;
+  typed: CopyTyped;
   via: RunAgainEntryPoint | undefined;
   t: Translator<'organizer.signupSettings'>;
 }) {
@@ -302,7 +313,11 @@ function CopySignupCard({
           <FormError>{refusal}</FormError>
         </RefusalInView>
       ) : null}
-      <form action={copySignupAction.bind(null, signupId)} className="flex flex-col gap-4">
+      <form
+        key={`${refusal ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
+        action={copySignupAction.bind(null, signupId)}
+        className="flex flex-col gap-4"
+      >
         {via ? <input type="hidden" name="via" value={via} /> : null}
         <label className="block">
           <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
@@ -321,12 +336,12 @@ function CopySignupCard({
             required
             minLength={TITLE_MIN_LENGTH}
             maxLength={TITLE_MAX_LENGTH}
-            defaultValue={title}
+            defaultValue={typed.title ?? title}
             autoFocus={via !== undefined && refusal === null}
             className={BOX}
           />
         </label>
-        {hasDateField ? (
+        {dates ? (
           <div>
             <label htmlFor="copy-first-date" className="mb-1 block text-sm font-medium">
               {t('copy.firstDate')}
@@ -337,11 +352,19 @@ function CopySignupCard({
               name="firstDate"
               min={`${MIN_DATE_YEAR}-01-01`}
               max="9999-12-31"
+              defaultValue={typed.firstDate ?? ''}
               aria-describedby="copy-first-date-help"
               className={`${BOX} sm:w-auto`}
             />
-            <p id="copy-first-date-help" className="mt-2 text-sm text-ink-muted">
-              {t('copy.firstDateHelp')}
+            <p
+              id="copy-first-date-help"
+              className={`mt-2 text-sm ${dates.passed ? 'text-warn' : 'text-ink-muted'}`}
+            >
+              {t('copy.firstDateHelp', {
+                first: dates.first,
+                weekday: dates.weekday,
+                passed: dates.passed ? 'yes' : 'no',
+              })}
             </p>
           </div>
         ) : null}

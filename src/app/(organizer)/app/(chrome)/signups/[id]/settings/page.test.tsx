@@ -8,6 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { CATALOG_LOCALES, languageName } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
+import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 
 // Unit tests have no server environment. The instance sets no language
 // unless a test sets one. English comes from the catalog; any other language
@@ -23,6 +24,7 @@ vi.mock('@/i18n/server', async () => ({
 const stored = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   fields: [] as { ref: string; label: string; fieldType: string; sortOrder: number }[],
+  slots: [] as { values: Record<string, unknown> }[],
   /** The language stored on the organizer's account. */
   organizerLocale: null as string | null,
 }));
@@ -39,6 +41,7 @@ vi.mock('@/services/signups.cached', () => ({
       title: 'Snack duty — Spring season',
       settings: stored.settings,
       fields: stored.fields,
+      slots: stored.slots,
     },
   }),
 }));
@@ -77,6 +80,7 @@ afterEach(() => {
   views.track.mockClear();
   stored.settings = {};
   stored.fields = [];
+  stored.slots = [];
   stored.organizerLocale = null;
   instance.defaultLocale = undefined;
 });
@@ -339,9 +343,10 @@ describe('Settings tab: its words', () => {
     expect(danger.getByRole('button', { name: say('delete.start') })).toBeInTheDocument();
   }
 
-  /** The Use it again card, with a date field so First date shows. */
+  /** The Run it again card, with a dated slot so New first date shows. */
   async function expectCopyCard(say: (key: string) => string) {
     stored.fields = [{ ref: 'date', label: 'Date', fieldType: 'date', sortOrder: 0 }];
+    stored.slots = [{ values: { date: '2999-09-14' } }];
     await renderTab();
     const card = within(screen.getByRole('region', { name: say('copy.title') }));
     expect(card.getByText(say('copy.body'))).toBeInTheDocument();
@@ -378,13 +383,13 @@ describe('Settings tab: its words', () => {
       'delete.confirm': 'Yes, delete signup',
       'delete.deleting': 'Deleting…',
       'delete.cancel': 'Cancel',
-      'copy.title': 'Use it again',
+      'copy.title': 'Run it again',
       'copy.body':
-        "Make a new draft with this signup's description, fields, slots and settings, so you can run it again. It starts with nobody signed up, and this signup stays as it is.",
-      'copy.titleLabel': 'Title',
-      'copy.firstDate': 'First date',
+        'Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.',
+      'copy.titleLabel': 'New title',
+      'copy.firstDate': 'New first date',
       'copy.firstDateHelp':
-        'Leave it blank to keep the dates. Pick a day, and the earliest date in your slots moves to it. Every other date moves by the same number of days.',
+        'Your first date is Sat, Sep 14, 2999. Every date moves with the day you pick, so pick a Saturday to keep the same days of the week. Leave it blank to keep the dates.',
       'copy.submit': 'Make a copy',
       'copy.submitting': 'Copying…',
     };
@@ -407,15 +412,29 @@ describe('Settings tab: its words', () => {
   });
 });
 
-describe('Settings tab: Use it again', () => {
-  const card = () => within(screen.getByRole('region', { name: 'Use it again' }));
+describe('Settings tab: Run it again', () => {
+  const card = () => within(screen.getByRole('region', { name: 'Run it again' }));
   const date = { ref: 'date', label: 'Date', fieldType: 'date', sortOrder: 1 };
   const what = { ref: 'what', label: 'What', fieldType: 'text', sortOrder: 0 };
+  /** A Saturday rota of three weeks, from Sat, Sep 12, 2026. */
+  const rota = [
+    { values: { what: 'Oranges', date: '2026-09-19' } },
+    { values: { what: 'Water', date: '2026-09-12' } },
+    { values: { what: 'Oranges', date: '2026-09-26' } },
+  ];
+
+  // Whether the dates have passed is judged against today.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   it('is a form of its own, with the title to start from and the button', async () => {
     stored.fields = [what, date];
     await renderTab();
-    const title = card().getByRole('textbox', { name: 'Title' });
+    const title = card().getByRole('textbox', { name: 'New title' });
     expect(title).toHaveValue('Snack duty — Spring season');
     expect(title).toHaveAttribute('name', 'title');
     expect(title).toBeRequired();
@@ -425,21 +444,89 @@ describe('Settings tab: Use it again', () => {
     expect(form).not.toContainElement(screen.getByRole('button', { name: 'Save' }));
   });
 
-  it('asks for a first date, left blank, when the slots have a date field', async () => {
+  it('asks for a new first date, left blank, saying where the dates start now', async () => {
+    vi.setSystemTime(new Date('2026-09-01T12:00:00Z'));
     stored.fields = [what, date];
+    stored.slots = rota;
     await renderTab();
-    const firstDate = card().getByLabelText('First date');
+    const firstDate = card().getByLabelText('New first date');
     expect(firstDate).toHaveAttribute('type', 'date');
     expect(firstDate).toHaveAttribute('name', 'firstDate');
     expect(firstDate).toHaveValue('');
     expect(firstDate).not.toBeRequired();
+    expect(firstDate).toHaveAccessibleDescription(
+      'Your first date is Sat, Sep 12, 2026. Every date moves with the day you pick, so pick a Saturday to keep the same days of the week. Leave it blank to keep the dates.',
+    );
+    expect(card().getByText(/^Your first date is/)).toHaveClass('text-ink-muted');
   });
 
-  it('has no first date when there is no date to move', async () => {
-    stored.fields = [what];
+  it('says first, in the warning colour, when every date has passed', async () => {
+    vi.setSystemTime(new Date('2026-09-27T12:00:00Z'));
+    stored.fields = [what, date];
+    stored.slots = rota;
     await renderTab();
-    expect(card().queryByLabelText('First date')).not.toBeInTheDocument();
+    expect(card().getByLabelText('New first date')).toHaveAccessibleDescription(
+      'All your dates have passed. Your first date was Sat, Sep 12, 2026. Every date moves with the day you pick, so pick a Saturday to keep the same days of the week.',
+    );
+    expect(card().getByText(/^All your dates have passed/)).toHaveClass('text-warn');
+  });
+
+  it('doesn’t call the dates passed while the last is still to come', async () => {
+    vi.setSystemTime(new Date('2026-09-26T12:00:00Z'));
+    stored.fields = [what, date];
+    stored.slots = rota;
+    await renderTab();
+    expect(card().getByText(/^Your first date is Sat, Sep 12, 2026/)).toBeInTheDocument();
+  });
+
+  it('has no first date when no slot has a date to move', async () => {
+    stored.fields = [what];
+    stored.slots = [{ values: { what: 'Bread' } }];
+    await renderTab();
+    expect(card().queryByLabelText('New first date')).not.toBeInTheDocument();
     expect(card().getByRole('button', { name: 'Make a copy' })).toBeInTheDocument();
+    cleanup();
+
+    // A date field whose every slot is blank has nothing to move either.
+    stored.fields = [what, date];
+    stored.slots = [{ values: { what: 'Bread', date: '' } }, { values: { what: 'Cheese' } }];
+    await renderTab();
+    expect(card().queryByLabelText('New first date')).not.toBeInTheDocument();
+  });
+
+  it('shows what was typed again after a refused copy', async () => {
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    stored.fields = [what, date];
+    stored.slots = rota;
+    await renderTab({
+      copyError: 'invalid_input',
+      copyReason: 'title_too_short',
+      copyTitle: ' a',
+      copyFirstDate: '2027-03-06',
+    });
+    expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(' a');
+    expect(card().getByLabelText('New first date')).toHaveValue('2027-03-06');
+  });
+
+  it('puts nothing in the boxes from a link without a refusal, or that they couldn’t hold', async () => {
+    stored.fields = [what, date];
+    stored.slots = rota;
+    await renderTab({ copyTitle: 'Somebody else’s words', copyFirstDate: '2027-03-06' });
+    expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(
+      'Snack duty — Spring season',
+    );
+    expect(card().getByLabelText('New first date')).toHaveValue('');
+    cleanup();
+
+    await renderTab({
+      copyError: 'forbidden',
+      copyTitle: 'x'.repeat(TITLE_MAX_LENGTH + 1),
+      copyFirstDate: 'next Saturday',
+    });
+    expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(
+      'Snack duty — Spring season',
+    );
+    expect(card().getByLabelText('New first date')).toHaveValue('');
   });
 
   it('words a refused copy in the card, from the code the action sends', async () => {
@@ -487,12 +574,12 @@ describe('Settings tab: Use it again', () => {
 // Run it again, on a finished signup's header, its phone menu and its row on
 // Your signups, comes here with where it was chosen (`?via=`).
 describe('Settings tab: reached by Run it again', () => {
-  const card = () => within(screen.getByRole('region', { name: 'Use it again' }));
-  const title = () => card().getByRole('textbox', { name: 'Title' });
+  const card = () => within(screen.getByRole('region', { name: 'Run it again' }));
+  const title = () => card().getByRole('textbox', { name: 'New title' });
   const viaSent = () => (title() as HTMLInputElement).form!.querySelector('input[name="via"]');
 
   it.each(['header', 'menu', 'list'])(
-    'sends %s with the copy, and puts the caret in Title',
+    'sends %s with the copy, and puts the caret in New title',
     async (via) => {
       await renderTab({ via });
       expect(viaSent()).toHaveAttribute('type', 'hidden');
@@ -525,7 +612,7 @@ describe('Settings tab: reached by Run it again', () => {
 
   // Back from a refused copy, the alert is what to read first, and the visit
   // was counted the first time.
-  it('keeps it after a refused copy, with the focus on the refusal, not Title', async () => {
+  it('keeps it after a refused copy, with the focus on the refusal, not New title', async () => {
     await renderTab({ copyError: 'forbidden', via: 'list' });
     expect(card().getByRole('alert').parentElement).toHaveFocus();
     expect(viaSent()).toHaveValue('list');

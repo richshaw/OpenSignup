@@ -159,7 +159,7 @@ describe('SignupHeader on a computer', () => {
   });
   // The layout offers it on a finished signup, to anyone who can copy it.
   // Before Preview, so Reopen signup stays next to Preview, as help says.
-  it('puts Run it again before Preview on a finished signup, to the Use it again card', () => {
+  it('puts Run it again before Preview on a finished signup, to the Run it again card', () => {
     const closed = renderFinished('closed');
     expect(computerActions(closed.computer)).toEqual([
       'Copy public link',

@@ -877,7 +877,7 @@ describe('removeCommitmentAction (db)', () => {
   });
 });
 
-// The same tab's Make a copy, under "Use it again".
+// The same tab's Make a copy, under Run it again.
 describe('copySignupAction (db)', () => {
   const db = getDb();
   const organizerId = makeId('org');
@@ -902,7 +902,7 @@ describe('copySignupAction (db)', () => {
   let signupId: string;
 
   /**
-   * The card's form as the browser sends it; a blank First date sends an
+   * The card's form as the browser sends it; a blank New first date sends an
    * empty string. A card reached by Run it again also sends where it was
    * chosen, from the tab's address.
    */
@@ -987,7 +987,7 @@ describe('copySignupAction (db)', () => {
     expect(used?.count).toBe(1);
   });
 
-  it('keeps the dates when First date is left blank', async () => {
+  it('keeps the dates when New first date is left blank', async () => {
     const url = await copy(copyForm('Snack duty — Same dates'));
     const [made] = await titled('Snack duty — Same dates');
     expect(url).toBe(`/app/signups/${made!.id}/build`);
@@ -1012,19 +1012,23 @@ describe('copySignupAction (db)', () => {
 
   it('comes back to the card with a viewer’s refusal as its code, and copies nothing', async () => {
     session.actor = viewer;
-    expect(await copy(copyForm('Viewer copy'))).toBe(refusedTo('copyError=forbidden'));
+    expect(await copy(copyForm('Viewer copy'))).toBe(
+      refusedTo('copyError=forbidden&copyTitle=Viewer+copy'),
+    );
     expect(await titled('Viewer copy')).toHaveLength(0);
   });
 
-  it('comes back with the reason a title is refused', async () => {
-    expect(await copy(copyForm(' a '))).toBe(
-      refusedTo('copyError=invalid_input&copyReason=title_too_short'),
+  it('comes back with the reason a title is refused, and what was typed', async () => {
+    expect(await copy(copyForm(' a ', '2026-09-05'))).toBe(
+      refusedTo(
+        'copyError=invalid_input&copyReason=title_too_short&copyTitle=+a+&copyFirstDate=2026-09-05',
+      ),
     );
   });
 
   it('comes back with a signup that is gone as not_found', async () => {
     expect(await copy(copyForm('From nowhere'), 'sig_nope')).toBe(
-      refusedTo('copyError=not_found', 'sig_nope'),
+      refusedTo('copyError=not_found&copyTitle=From+nowhere', 'sig_nope'),
     );
   });
 
@@ -1046,7 +1050,7 @@ describe('copySignupAction (db)', () => {
   it('keeps where Run it again was chosen when it comes back refused', async () => {
     session.actor = viewer;
     expect(await copy(copyForm('Viewer copy', '', 'header'))).toBe(
-      refusedTo('copyError=forbidden&via=header'),
+      refusedTo('copyError=forbidden&copyTitle=Viewer+copy&via=header'),
     );
   });
 
@@ -1055,7 +1059,7 @@ describe('copySignupAction (db)', () => {
     const url = await copy(copyForm('One too many'));
     expect(url).toMatch(
       new RegExp(
-        `^/app/signups/${signupId}/settings\\?copyError=rate_limited&copyWait=\\d+#use-again$`,
+        `^/app/signups/${signupId}/settings\\?copyError=rate_limited&copyWait=\\d+&copyTitle=One\\+too\\+many#use-again$`,
       ),
     );
     expect(await titled('One too many')).toHaveLength(0);

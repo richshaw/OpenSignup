@@ -2219,6 +2219,57 @@ describe('signups service (db)', () => {
         expect(await reopenedRows(signupId)).toEqual([{ from: 'closed', to: 'open' }]);
       });
 
+      it('reopens an open signup whose closing time has passed, removing it, and takes sign-ups again', async () => {
+        const { signupId, slotId } = await draftWithOneSlot('Open past its closing time');
+        if (!(await publishSignup(fx.db, fx.actor, signupId)).ok) throw new Error('setup failed');
+        const passed = new Date(Date.now() - 60 * 60 * 1000);
+        const set = await updateSignup(fx.db, fx.actor, signupId, {
+          closesAt: passed.toISOString(),
+        });
+        if (!set.ok) throw new Error('setup failed');
+        const turnedAway = await commitToSlot(fx.db, slotId, {
+          name: 'Sam Example',
+          email: 'sam@example.com',
+          quantity: 1,
+        });
+        expect(turnedAway.ok).toBe(false);
+
+        const r = await reopenSignup(fx.db, fx.actor, signupId);
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        if (!r.ok) return;
+        expect(r.value.status).toBe('open');
+        expect(r.value.closesAt).toBeNull();
+        expect(await reopenedRows(signupId)).toEqual([
+          { from: 'open', to: 'open', clearedClosesAt: passed.toISOString() },
+        ]);
+        const signedUp = await commitToSlot(fx.db, slotId, {
+          name: 'Sam Example',
+          email: 'sam@example.com',
+          quantity: 1,
+        });
+        expect(signedUp.ok, JSON.stringify(signedUp)).toBe(true);
+      });
+
+      it('still refuses an open signup whose closing time is still to come', async () => {
+        const { signupId } = await draftWithOneSlot('Open before its closing time');
+        if (!(await publishSignup(fx.db, fx.actor, signupId)).ok) throw new Error('setup failed');
+        const later = new Date(Date.now() + 60 * 60 * 1000);
+        const set = await updateSignup(fx.db, fx.actor, signupId, {
+          closesAt: later.toISOString(),
+        });
+        if (!set.ok) throw new Error('setup failed');
+
+        const r = await reopenSignup(fx.db, fx.actor, signupId);
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.error.code).toBe('conflict');
+        expect(r.error.field).toBe('status');
+        expect(r.error.received).toBe('open');
+        expect(r.error.expected).toBe('closed');
+        expect(r.error.details).toEqual({ reason: 'status_changed' });
+        expect(await reopenedRows(signupId)).toEqual([]);
+      });
+
       it('refuses a signup with no slots left, saying reopen, and records no refused publish', async () => {
         const { signupId, slotId } = await closedWithOneSlot('Reopen with no slots');
         const deleted = await deleteSlot(fx.db, fx.actor, slotId, { force: true });

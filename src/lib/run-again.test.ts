@@ -12,7 +12,7 @@ const HOUR = 60 * 60 * 1000;
 const at = (offsetHours: number) => new Date(NOW + offsetHours * HOUR);
 
 describe('runAgainPath', () => {
-  it('goes to the Settings tab’s Use it again card, saying where it was chosen', () => {
+  it('goes to the Settings tab’s Run it again card, saying where it was chosen', () => {
     expect(runAgainPath('sig_1', 'header')).toBe(
       '/app/signups/sig_1/settings?via=header#use-again',
     );

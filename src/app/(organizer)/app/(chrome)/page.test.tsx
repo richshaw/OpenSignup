@@ -110,6 +110,30 @@ describe('Your signups', () => {
     expect(screen.getByText('draft', { exact: true })).toBeInTheDocument();
   });
 
+  it('shows an open signup whose closing time has passed as closed', async () => {
+    request.rows = [
+      {
+        id: 'sig_1',
+        title: 'Bake Sale',
+        slug: 'bake-sale',
+        status: 'open',
+        closesAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+      {
+        id: 'sig_2',
+        title: 'Picnic',
+        slug: 'picnic',
+        status: 'open',
+        closesAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    ];
+    await renderPage();
+    expect(screen.getByText('closed', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('open', { exact: true })).toBeInTheDocument();
+    // Its link stays, as a closed signup's does.
+    expect(screen.getByText('/s/bake-sale')).toBeInTheDocument();
+  });
+
   it('has no pager while every signup fits on one page', async () => {
     request.rows = [{ id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'open' }];
     await renderPage();
@@ -221,7 +245,7 @@ describe('Your signups', () => {
     const runAgainLinks = () => screen.queryAllByRole('link', { name: 'Run it again' });
 
     // Finished: closed or archived, or open with every slot over a day ago.
-    it('is under each finished signup’s row, going to its Use it again card', async () => {
+    it('is under each finished signup’s row, going to its Run it again card', async () => {
       request.rows = [
         { id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' },
         { id: 'sig_2', title: 'Car wash', slug: 'car-wash', status: 'archived' },

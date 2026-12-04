@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysBetween, earliestDate, shiftSlotDates } from './shift-dates';
+import { addDays, dateRange, daysBetween, earliestDate, shiftSlotDates } from './shift-dates';
 
 describe('daysBetween', () => {
   it('counts whole days from one date to the next', () => {
@@ -65,6 +65,33 @@ describe('earliestDate', () => {
   it('passes over a value that is not a real date', () => {
     const slots = [{ date: 'next Saturday' }, { date: '1066-10-14' }, { date: '2026-09-05' }];
     expect(earliestDate(slots, ['date'])).toBe('2026-09-05');
+  });
+});
+
+describe('dateRange', () => {
+  it('is the earliest and latest date in any of the date fields', () => {
+    const slots = [
+      { what: 'Snacks', date: '2026-09-12', setup: '2026-09-26' },
+      { what: 'Drinks', date: '2026-09-05' },
+      { what: 'Cups', date: '2026-09-19', setup: '2026-09-04' },
+    ];
+    expect(dateRange(slots, ['date'])).toEqual({ first: '2026-09-05', last: '2026-09-19' });
+    expect(dateRange(slots, ['date', 'setup'])).toEqual({
+      first: '2026-09-04',
+      last: '2026-09-26',
+    });
+  });
+
+  it('starts and ends on the same day when only one date is set', () => {
+    expect(dateRange([{ date: '2026-09-05' }, { date: '' }], ['date'])).toEqual({
+      first: '2026-09-05',
+      last: '2026-09-05',
+    });
+  });
+
+  it('is null when no slot has a real date', () => {
+    expect(dateRange([{ what: 'Snacks' }, { date: 'next Saturday' }], ['date'])).toBeNull();
+    expect(dateRange([{ date: '2026-09-05' }], [])).toBeNull();
   });
 });
 

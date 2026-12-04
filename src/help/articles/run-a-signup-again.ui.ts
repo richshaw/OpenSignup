@@ -12,20 +12,21 @@ export const UI = {
   build: 'Build',
   // The Settings tab's card for making a copy, by its heading, above the
   // card to delete the signup.
-  useItAgain: 'Use it again',
+  runItAgain: 'Run it again',
   deleteThisSignup: 'Delete this signup',
   // The card's boxes: the copy's title, and the day its dates move to, which
-  // shows only when the slots have a date field.
-  title: 'Title',
-  firstDate: 'First date',
+  // shows only when a slot has a date.
+  title: 'New title',
+  firstDate: 'New first date',
   // The card's button.
   makeACopy: 'Make a copy',
   // The copy's status, beside its title.
   draft: 'draft',
-  // A finished signup's link to Use it again: under its row on Your signups,
-  // and at the top of its page, before Preview. On a phone it's behind the
-  // three dots, an icon-only button the article describes in words.
-  runItAgain: 'Run it again',
+  // A finished signup's link to the Run it again card, named as the card is:
+  // under its row on Your signups, and at the top of its page, before
+  // Preview. On a phone it's behind the three dots, an icon-only button the
+  // article describes in words.
+  runItAgainLink: 'Run it again',
   preview: 'Preview',
   moreActions: 'More actions',
 } as const;
@@ -45,13 +46,13 @@ export const FROM_CATALOG: {
   yourSignups: 'organizer.dashboard.title',
   settings: 'organizer.signup.tabs.settings',
   build: 'organizer.signup.tabs.build',
-  useItAgain: 'organizer.signupSettings.copy.title',
+  runItAgain: 'organizer.signupSettings.copy.title',
   deleteThisSignup: 'organizer.signupSettings.delete.title',
   title: 'organizer.signupSettings.copy.titleLabel',
   firstDate: 'organizer.signupSettings.copy.firstDate',
   makeACopy: 'organizer.signupSettings.copy.submit',
   draft: 'organizer.status.draft',
-  runItAgain: 'organizer.signup.runAgain',
+  runItAgainLink: 'organizer.signup.runAgain',
   preview: 'organizer.signup.preview',
   moreActions: 'organizer.signup.moreActions',
 };

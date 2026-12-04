@@ -125,11 +125,12 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold tracking-tight">Everyone who visits</h2>
         <p>
           We count visits to our pages and to signup pages, and clicks on some buttons, to see how
-          the site is used. A count records the page or button, the kind of browser, the site you
-          came from and, on a signup page, whether this browser has signed up to it; not your name,
-          email address or IP address. We don&apos;t make these counts when your browser sends a Do
-          Not Track or Global Privacy Control signal. That doesn&apos;t apply to the record of
-          activity in an organizer&apos;s own account, described above.
+          the site is used. A count records the page or button, the kind of browser, the site, or
+          which of our own links, you came from and, on a signup page, whether this browser has
+          signed up to it; not your name, email address or IP address. We don&apos;t make these
+          counts when your browser sends a Do Not Track or Global Privacy Control signal. That
+          doesn&apos;t apply to the record of activity in an organizer&apos;s own account, described
+          above.
         </p>
         <p>
           To prevent abuse, we keep the IP address behind sign-ins, sign-ups and some other

@@ -62,7 +62,7 @@ interface SignupHeaderProps {
   /**
    * Whether to offer Run it again: the signup has run its course
    * (`signupFinished`) and the organizer can make a copy of it (a viewer
-   * can't). It goes to the Settings tab's Use it again card.
+   * can't). It goes to the Settings tab's Run it again card.
    */
   runAgain: boolean;
 }

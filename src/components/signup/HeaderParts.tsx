@@ -81,7 +81,7 @@ export function PhonePreviewItem({ href, label }: { href: string; label: string 
 
 /**
  * Run it again in a phone's More actions sheet, on a finished signup: the
- * Settings tab's Use it again card, in this tab (`runAgainPath`, `menu`).
+ * Settings tab's Run it again card, in this tab (`runAgainPath`, `menu`).
  */
 export function PhoneRunAgainItem({ href, label }: { href: string; label: string }) {
   return (

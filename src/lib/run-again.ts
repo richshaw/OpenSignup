@@ -1,4 +1,4 @@
-// Run it again: the links on a finished signup that go to the "Use it again"
+// Run it again: the links on a finished signup that go to the Run it again
 // card on its Settings tab, where Make a copy is. There is one copy form; these
 // only lead to it, from where an organizer is once their event is over.
 import { signupTabPath } from './organizer-paths';
@@ -20,8 +20,8 @@ export function runAgainEntryPoint(value: unknown): RunAgainEntryPoint | undefin
 }
 
 /**
- * The Settings tab at its "Use it again" card, saying where the organizer
- * came from. The card's Title box takes the focus when `via` is there.
+ * The Settings tab at its Run it again card, saying where the organizer
+ * came from. The card's New title box takes the focus when `via` is there.
  */
 export function runAgainPath(signupId: string, via: RunAgainEntryPoint): string {
   return `${signupTabPath(signupId, 'settings')}?via=${via}#use-again`;

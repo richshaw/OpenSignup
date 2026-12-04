@@ -107,8 +107,9 @@ async function rowOnYourSignups(page: Page, id: string) {
 }
 
 /**
- * "It takes you straight to Use it again, so you can start at step 3": the
- * card, with its Title box ready to type in. Returns the card.
+ * "It takes you straight to Run it again on the Settings tab, so you can
+ * start at step 3": the card, with its New title box ready to type in.
+ * Returns the card.
  */
 async function startsAtTitle(page: Page, id: string, via: string) {
   await page.waitForURL(
@@ -117,7 +118,7 @@ async function startsAtTitle(page: Page, id: string, via: string) {
       url.searchParams.get('via') === via &&
       url.hash === '#use-again',
   );
-  const card = page.getByRole('region', { name: UI.useItAgain });
+  const card = page.getByRole('region', { name: UI.runItAgain });
   await expect(card).toBeVisible();
   const title = card.getByRole('textbox', { name: UI.title });
   await expect(title).toHaveValue(TITLE);
@@ -127,9 +128,9 @@ async function startsAtTitle(page: Page, id: string, via: string) {
 
 /**
  * "On the Your signups page, choose the signup you want to run again. Choose
- * the Settings tab." Returns the Use it again card.
+ * the Settings tab." Returns the Run it again card.
  */
-async function openUseItAgain(page: Page, id: string) {
+async function openRunItAgain(page: Page, id: string) {
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: UI.yourSignups })).toBeVisible();
   // Found by where it goes rather than by its title, which a copy keeps.
@@ -137,7 +138,7 @@ async function openUseItAgain(page: Page, id: string) {
   await page.waitForURL(new RegExp(`/app/signups/${id}/build$`));
   await page.getByRole('tab', { name: UI.settings, exact: true }).click();
   await page.waitForURL(new RegExp(`/app/signups/${id}/settings$`));
-  const card = page.getByRole('region', { name: UI.useItAgain });
+  const card = page.getByRole('region', { name: UI.runItAgain });
   await expect(card).toBeVisible();
   // "Near the bottom, above Delete this signup"
   const danger = page.getByRole('region', { name: UI.deleteThisSignup });
@@ -189,15 +190,21 @@ test.describe('help: run a signup again', () => {
       await participant.close();
     }
 
-    const card = await openUseItAgain(page, signup.id);
-    // "In Title, give the copy its own title. It starts with your signup's title."
+    const card = await openRunItAgain(page, signup.id);
+    // "In New title, give the copy its own title. It starts with your
+    // signup's title."
     const title = card.getByRole('textbox', { name: UI.title });
     await expect(title).toHaveValue(TITLE);
     await title.fill(NEXT_TITLE);
-    // "In First date, choose the day the copy starts." A Saturday, as the
-    // earliest slot is, so each slot stays on its day of the week.
+    // "In New first date, choose the day the copy starts. Under the box you
+    // can see the day your dates start now." "To keep each slot on the same
+    // day of the week, choose the same day of the week as your first date.
+    // The line under the box names it." A Saturday, as the first slot is.
     const firstDate = card.getByLabel(UI.firstDate);
     await expect(firstDate).toHaveValue('');
+    await expect(firstDate).toHaveAccessibleDescription(
+      /first date (is|was) Sat, Apr 6, 2030\. .* pick a Saturday /,
+    );
     await firstDate.fill('2030-09-07');
     if (process.env.HELP_SCREENSHOTS === '1') {
       // No focus ring on the date box in the picture, and at a phone's width:
@@ -253,18 +260,18 @@ test.describe('help: run a signup again', () => {
     // Open, with its slots still to come: not yet.
     let row = await rowOnYourSignups(page, signup.id);
     await expect(row).toBeVisible();
-    await expect(row.getByRole('link', { name: UI.runItAgain })).toHaveCount(0);
+    await expect(row.getByRole('link', { name: UI.runItAgainLink })).toHaveCount(0);
     await page.goto(`/app/signups/${signup.id}/build`);
     await expect(
       page.getByRole('link', { name: UI.preview }).locator('visible=true'),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: UI.runItAgain })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: UI.runItAgainLink })).toHaveCount(0);
 
     // "When your signup is closed, you'll see Run it again." "On the Your
     // signups page, it's under your signup."
     await close(page.request, signup.id);
     row = await rowOnYourSignups(page, signup.id);
-    const fromList = row.getByRole('link', { name: UI.runItAgain });
+    const fromList = row.getByRole('link', { name: UI.runItAgainLink });
     await expect(fromList).toBeVisible();
     const title = row.getByText(TITLE, { exact: true });
     const [titleBox, linkBox] = await Promise.all([title.boundingBox(), fromList.boundingBox()]);
@@ -287,7 +294,7 @@ test.describe('help: run a signup again', () => {
 
     // "On your signup's page, it's at the top, before Preview."
     await page.goto(`/app/signups/${signup.id}/build`);
-    const fromHeader = page.getByRole('link', { name: UI.runItAgain }).locator('visible=true');
+    const fromHeader = page.getByRole('link', { name: UI.runItAgainLink }).locator('visible=true');
     const preview = page.getByRole('link', { name: UI.preview }).locator('visible=true');
     await expect(fromHeader).toBeVisible();
     const [headerBox, previewBox] = await Promise.all([
@@ -302,11 +309,11 @@ test.describe('help: run a signup again', () => {
     await fromHeader.click();
     await startsAtTitle(page, signup.id, 'header');
     // It's at the top of every tab, the Settings tab itself too: chosen
-    // there, the Title box still takes the focus.
+    // there, the New title box still takes the focus.
     await page.getByRole('tab', { name: UI.settings, exact: true }).click();
     await page.waitForURL(new RegExp(`/app/signups/${signup.id}/settings$`));
     await expect(
-      page.getByRole('region', { name: UI.useItAgain }).getByRole('textbox', { name: UI.title }),
+      page.getByRole('region', { name: UI.runItAgain }).getByRole('textbox', { name: UI.title }),
     ).not.toBeFocused();
     await fromHeader.click();
     const card = await startsAtTitle(page, signup.id, 'header');
@@ -321,7 +328,7 @@ test.describe('help: run a signup again', () => {
     const over = await snackDuty(page.request, ['2020-04-04', '2020-04-11']);
     expect((await stored(page.request, over.id)).status).toBe('open');
     row = await rowOnYourSignups(page, over.id);
-    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+    await expect(row.getByRole('link', { name: UI.runItAgainLink })).toBeVisible();
 
     // "You'll see it too once an AI assistant has archived your signup, or
     // once a closing time it gave your signup has passed." Both through the
@@ -330,7 +337,7 @@ test.describe('help: run a signup again', () => {
     const archive = await page.request.post(`/api/signups/${archived.id}/archive`);
     expect(archive.ok(), await archive.text()).toBe(true);
     row = await rowOnYourSignups(page, archived.id);
-    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+    await expect(row.getByRole('link', { name: UI.runItAgainLink })).toBeVisible();
     const pastClosing = await snackDuty(page.request);
     const closesAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
     const timed = await page.request.patch(`/api/signups/${pastClosing.id}`, {
@@ -339,7 +346,7 @@ test.describe('help: run a signup again', () => {
     expect(timed.ok(), await timed.text()).toBe(true);
     expect((await stored(page.request, pastClosing.id)).status).toBe('open');
     row = await rowOnYourSignups(page, pastClosing.id);
-    await expect(row.getByRole('link', { name: UI.runItAgain })).toBeVisible();
+    await expect(row.getByRole('link', { name: UI.runItAgainLink })).toBeVisible();
   });
 
   test.describe('on a phone', () => {
@@ -357,12 +364,12 @@ test.describe('help: run a signup again', () => {
       await page.goto(`/app/signups/${signup.id}/build`);
       await page.getByRole('button', { name: UI.moreActions }).click();
       const sheet = page.getByRole('dialog', { name: TITLE });
-      await sheet.getByRole('link', { name: UI.runItAgain }).click();
+      await sheet.getByRole('link', { name: UI.runItAgainLink }).click();
       await expect(sheet).toBeHidden();
       await startsAtTitle(page, signup.id, 'menu');
     });
 
-    test('Use it again is on the Settings tab, and a blank first date keeps the dates', async ({
+    test('Run it again is on the Settings tab, and a blank first date keeps the dates', async ({
       page,
       context,
     }) => {
@@ -370,7 +377,7 @@ test.describe('help: run a signup again', () => {
       const signup = await snackDuty(page.request);
       const before = await slotLines(page.request, signup.id);
 
-      const card = await openUseItAgain(page, signup.id);
+      const card = await openRunItAgain(page, signup.id);
       await expect(card.getByRole('textbox', { name: UI.title })).toHaveValue(TITLE);
       // "To keep the dates as they are, leave it blank."
       await expect(card.getByLabel(UI.firstDate)).toHaveValue('');
