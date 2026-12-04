@@ -2,10 +2,11 @@
 
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
+import { INVITE_REFS } from '@/lib/landing-cta';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { messagesFor } from '@/i18n/translator';
 import type { SignupStarter } from '@/lib/signup-starters';
@@ -18,14 +19,13 @@ vi.mock('@/i18n/server', async () => ({
   getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
 }));
 
-// The organizer, with the language stored on their account, and a workspace
-// only when a test gives one, so the page records the view it would (which
-// needs a database) only then, here.
+// The organizer, with the language stored on their account, and no
+// workspace unless a test gives one: with one, the page records its view,
+// which is caught here (writing it needs a database).
 const stored = vi.hoisted(() => ({
   locale: null as string | null,
   magic: false,
   workspaceId: null as string | null,
-  views: [] as unknown[],
 }));
 vi.mock('@/auth/session', () => ({
   requireOrganizerSession: async () => ({
@@ -35,9 +35,10 @@ vi.mock('@/auth/session', () => ({
   getOrganizerSession: async () => ({ locale: stored.locale }),
   toActor: () => ({ kind: 'anonymous' }),
 }));
+const views = vi.hoisted(() => [] as Array<{ eventType: string; payload?: unknown }>);
 vi.mock('@/lib/view-tracker', () => ({
-  trackOrganizerView: async (view: unknown) => {
-    stored.views.push(view);
+  trackOrganizerView: async (view: { eventType: string; payload?: unknown }) => {
+    views.push(view);
   },
 }));
 vi.mock('@/lib/env', () => ({
@@ -99,7 +100,7 @@ afterEach(() => {
   stored.locale = null;
   stored.magic = false;
   stored.workspaceId = null;
-  stored.views = [];
+  views.length = 0;
   bound.args = undefined;
   registry.starters = [];
   compose.props = undefined;
@@ -281,7 +282,7 @@ describe('New signup: a site’s example', () => {
     registry.starters = [TEST_STARTER];
     stored.workspaceId = 'ws_1';
     await open({ starter: 'bake-sale' });
-    expect(stored.views).toEqual([
+    expect(views).toEqual([
       expect.objectContaining({
         eventType: 'signup.draft_started',
         workspaceId: 'ws_1',
@@ -300,7 +301,7 @@ describe('New signup: a site’s example', () => {
     await open(query);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('New signup');
     expect(screen.getByRole('button', { name: 'Create signup' })).toBeInTheDocument();
-    expect(stored.views).toEqual([expect.objectContaining({ payload: { mode: 'manual' } })]);
+    expect(views).toEqual([expect.objectContaining({ payload: { mode: 'manual' } })]);
   });
 
   // The site took the example away between its card and Make my copy, so
@@ -354,4 +355,47 @@ describe('New signup: a site’s example', () => {
       );
     },
   );
+});
+
+describe('New signup: the view it records', () => {
+  beforeEach(() => {
+    stored.workspaceId = 'ws_1';
+  });
+
+  it('records the form it showed, and no ref when it was opened without one', async () => {
+    await open();
+    expect(views).toEqual([
+      expect.objectContaining({
+        eventType: 'signup.draft_started',
+        workspaceId: 'ws_1',
+        payload: { mode: 'manual' },
+      }),
+    ]);
+  });
+
+  it.each(INVITE_REFS)('records the ref the home page carried here (%s)', async (ref) => {
+    stored.magic = true;
+    await open({ ref });
+    expect(views).toEqual([
+      expect.objectContaining({
+        eventType: 'signup.draft_started',
+        payload: { mode: 'magic', ref },
+      }),
+    ]);
+  });
+
+  it('records the ref beside an example’s card too', async () => {
+    registry.starters = [TEST_STARTER];
+    await open({ starter: 'bake-sale', ref: 'signup_brand' });
+    expect(views).toEqual([
+      expect.objectContaining({
+        payload: { mode: 'starter', starter: 'bake-sale', ref: 'signup_brand' },
+      }),
+    ]);
+  });
+
+  it('drops a ref that is not on the list', async () => {
+    await open({ ref: 'newsletter' });
+    expect(views).toEqual([expect.objectContaining({ payload: { mode: 'manual' } })]);
+  });
 });

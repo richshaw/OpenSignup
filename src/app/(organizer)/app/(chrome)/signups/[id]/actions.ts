@@ -192,29 +192,32 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
 }
 
 /**
- * The Settings tab's Make a copy, under "Use it again": a new draft of this
+ * The Settings tab's Make a copy, under Run it again: a new draft of this
  * signup, with the title in its box and, if one was picked, every date moved
- * so the earliest is the First date (`copySignup`, which charges the create
- * quota the New signup form charges). On success it goes to the copy's Build
- * tab, as the New signup form does. Refused (a viewer's role, the quota, a
- * title too short once trimmed, the signup deleted meanwhile), it comes back
- * to the card with the refusal's code, which the card words
- * (`copyRefusalPath`). A plain form, so it works before the page's script
- * has loaded.
+ * so the earliest is the New first date (`copySignup`, which charges the
+ * create quota the New signup form charges). On success it goes to the copy's
+ * Build tab, as the New signup form does. Refused (a viewer's role, the quota,
+ * a title too short once trimmed, the signup deleted meanwhile), it comes back
+ * to the card with the refusal's code, which the card words, and with what
+ * was typed, which the card shows again (`copyRefusalPath`). A plain form, so
+ * it works before the page's script has loaded.
  */
 export async function copySignupAction(signupId: string, formData: FormData) {
   const session = await requireOrganizerSession();
   const title = formData.get('title');
   const firstDate = formData.get('firstDate');
+  const typed = {
+    ...(typeof title === 'string' ? { title } : {}),
+    // A date box left blank sends an empty string: keep the dates.
+    ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
+  };
   const result = await refusalAsResult(() =>
-    copySignup(getDb(), toActor(session), signupId, {
-      ...(typeof title === 'string' ? { title } : {}),
-      // A date box left blank sends an empty string: keep the dates.
-      ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
-    }),
+    copySignup(getDb(), toActor(session), signupId, typed),
   );
   if (!result.ok) {
-    redirect(copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error));
+    redirect(
+      copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error, typed),
+    );
   }
   redirect(signupTabPath(result.value.id, 'build'));
 }

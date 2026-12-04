@@ -12,7 +12,8 @@ type LayoutParams = { params: Promise<{ slug: string }> };
  * `rootMetadata`, with link previews told the signup's language (og:locale).
  * Next replaces a parent's `openGraph` rather than merging it, so the signup
  * page names its own; this is what the pages that set none get: the edit and
- * unsubscribe pages, and a draft's, an archived signup's and a not-found page.
+ * unsubscribe pages, the printed sheet, and a draft's, an archived signup's
+ * and a not-found page.
  */
 export async function generateMetadata({ params }: LayoutParams): Promise<Metadata> {
   const locale = await signupLocaleForSlug((await params).slug);
@@ -23,13 +24,13 @@ export async function generateMetadata({ params }: LayoutParams): Promise<Metada
 }
 
 /**
- * The root layout for a signup's pages: the signup itself, an edit link and
- * unsubscribe. Its `<html lang>` and footer are in the signup's language
- * (`signupLocaleForSlug`), read through the same cached row as the signup
- * page, so on that page it costs no statement; an unknown or deleted slug has
- * no row and gets the instance's language for participants. Each page still
- * marks its own `<main>` with the language, because a client-side navigation
- * renders a page without its layout.
+ * The root layout for a signup's pages: the signup itself, its printed sheet,
+ * an edit link and unsubscribe. Its `<html lang>` and footer are in the
+ * signup's language (`signupLocaleForSlug`), read through the same cached row
+ * as the signup page, so on that page it costs no statement; an unknown or
+ * deleted slug has no row and gets the instance's language for participants.
+ * Each page still marks its own `<main>` with the language, because a
+ * client-side navigation renders a page without its layout.
  */
 export default async function ParticipantLayout({
   children,
@@ -40,7 +41,10 @@ export default async function ParticipantLayout({
     <RootShell lang={locale}>
       <div className="flex min-h-[100svh] flex-col bg-surface text-ink">
         <div className="flex-1">{children}</div>
-        <SiteFooter locale={locale} />
+        {/* Not on paper: a printed sheet (./print) carries its own line. */}
+        <div className="print:hidden">
+          <SiteFooter locale={locale} />
+        </div>
       </div>
     </RootShell>
   );

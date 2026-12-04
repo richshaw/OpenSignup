@@ -12,12 +12,12 @@ export const UI = {
   build: 'Build',
   // The Settings tab's card for making a copy, by its heading, above the
   // card to delete the signup.
-  useItAgain: 'Use it again',
+  runItAgain: 'Run it again',
   deleteThisSignup: 'Delete this signup',
   // The card's boxes: the copy's title, and the day its dates move to, which
-  // shows only when the slots have a date field.
-  title: 'Title',
-  firstDate: 'First date',
+  // shows only when a slot has a date.
+  title: 'New title',
+  firstDate: 'New first date',
   // The card's button.
   makeACopy: 'Make a copy',
   // The copy's status, beside its title.
@@ -39,7 +39,7 @@ export const FROM_CATALOG: {
   yourSignups: 'organizer.dashboard.title',
   settings: 'organizer.signup.tabs.settings',
   build: 'organizer.signup.tabs.build',
-  useItAgain: 'organizer.signupSettings.copy.title',
+  runItAgain: 'organizer.signupSettings.copy.title',
   deleteThisSignup: 'organizer.signupSettings.delete.title',
   title: 'organizer.signupSettings.copy.titleLabel',
   firstDate: 'organizer.signupSettings.copy.firstDate',

@@ -44,6 +44,7 @@ import {
   WORKSPACE_LIST_LIMIT,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
 import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
@@ -709,9 +710,10 @@ export async function closeSignup(
 /**
  * Takes sign-ups again on a closed signup, at the same link. Everyone already
  * signed up keeps their spot, and the first publish's `opensAt` stays. Only a
- * closed signup reopens: a draft is published, and an archived one stays put
- * away. A closing time that has passed is removed (see `transitionStatus`),
- * and one still to come is kept.
+ * signup that shows as closed reopens: a closed one, or an open one whose
+ * closing time has passed (its activity row then says `from: 'open'`). A draft
+ * is published, and an archived one stays put away. A closing time that has
+ * passed is removed (see `transitionStatus`), and one still to come is kept.
  */
 export async function reopenSignup(
   db: Db,
@@ -789,7 +791,13 @@ async function transitionStatus(
   // had they run one after the other.
   const result = await withSignupWriteLock(db, actor, signupId, async (tx, row) => {
     workspaceId = row.workspaceId;
-    if (from !== null && row.status !== from) {
+    const now = new Date();
+    // A reopen goes by the status the signup shows (`shownSignupStatus`): an
+    // open signup whose closing time has passed takes no sign-ups and shows
+    // as closed, so it reopens like a closed one.
+    const status =
+      eventType === 'signup.reopened' ? shownSignupStatus(row, now.getTime()) : row.status;
+    if (from !== null && status !== from) {
       const verb = eventType === 'signup.reopened' ? 'reopen' : to;
       return err(
         serviceError('conflict', `cannot ${verb} a signup that is ${row.status}`, {
@@ -821,7 +829,6 @@ async function transitionStatus(
       }
     }
 
-    const now = new Date();
     // A publish or a reopen takes sign-ups straight away, so a closing time
     // that has passed goes: kept, it would refuse everyone from the start
     // (`signupShutReason`), and the web app has no way to change it. At now as

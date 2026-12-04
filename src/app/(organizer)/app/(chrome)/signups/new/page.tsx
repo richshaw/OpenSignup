@@ -4,6 +4,7 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
+import { inviteRef } from '@/lib/landing-cta';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { copyRefusal } from '@/lib/copy-refusal';
@@ -43,14 +44,20 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
 
   if (session.defaultWorkspaceId) {
     const workspaceId = session.defaultWorkspaceId;
+    // The home page's ref, carried here on Start a signup and through
+    // sign-in in `callbackUrl`: only a value on the closed list, else none.
+    const ref = inviteRef(query.ref);
     await trackOrganizerView({
       actor: toActor(session),
       signupId: null,
       workspaceId,
       eventType: 'signup.draft_started',
-      payload: starter
-        ? { mode: 'starter', starter: starter.key }
-        : { mode: useMagic ? 'magic' : 'manual' },
+      payload: {
+        ...(starter
+          ? { mode: 'starter', starter: starter.key }
+          : { mode: useMagic ? 'magic' : 'manual' }),
+        ...(ref ? { ref } : {}),
+      },
     });
   }
 

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { serviceError } from '@/lib/errors';
-import { copyRefusal, copyRefusalPath } from './copy-refusal';
+import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
+import { copyRefusal, copyRefusalPath, copyTyped } from './copy-refusal';
 
 const t = getTestTranslator('organizer.errors');
 const SETTINGS = '/app/signups/sig_1/settings';
@@ -14,7 +15,7 @@ function said(error: Parameters<typeof copyRefusalPath>[1]) {
 }
 
 describe('copyRefusalPath', () => {
-  it('goes back to the Use it again card with the code, never the message', () => {
+  it('goes back to the Run it again card with the code, never the message', () => {
     const path = copyRefusalPath(
       CARD,
       serviceError('forbidden', 'your role cannot modify this workspace'),
@@ -41,10 +42,60 @@ describe('copyRefusalPath', () => {
 
   it('keeps the query the page had, and replaces an earlier refusal', () => {
     const back =
-      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=forbidden&copyWait=9';
+      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=forbidden&copyWait=9&copyTitle=Old&copyFirstDate=2027-03-06';
     expect(copyRefusalPath(back, serviceError('internal', 'boom'))).toBe(
       '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=internal',
     );
+  });
+});
+
+describe('copyRefusalPath and copyTyped', () => {
+  /** What the card's boxes show after the action refused `typed`. */
+  function shownAgain(typed: Parameters<typeof copyRefusalPath>[2]) {
+    const path = copyRefusalPath(CARD, serviceError('forbidden', 'no'), typed);
+    const url = new URL(path, 'https://your-site.example');
+    return copyTyped(Object.fromEntries(url.searchParams));
+  }
+
+  it('carries what was typed back to the card, as typed', () => {
+    expect(
+      copyRefusalPath(CARD, serviceError('forbidden', 'no'), {
+        title: 'Snacks & drinks — 2027',
+        firstDate: '2027-03-06',
+      }),
+    ).toBe(
+      `${SETTINGS}?copyError=forbidden&copyTitle=Snacks+%26+drinks+%E2%80%94+2027&copyFirstDate=2027-03-06#use-again`,
+    );
+    expect(shownAgain({ title: ' a ', firstDate: '2027-03-06' })).toEqual({
+      title: ' a ',
+      firstDate: '2027-03-06',
+    });
+    expect(shownAgain({ title: 'Spring' })).toEqual({ title: 'Spring' });
+    expect(shownAgain({})).toEqual({});
+  });
+
+  it('puts nothing back without a refusal, so a link can’t fill the boxes', () => {
+    expect(copyTyped({ copyTitle: 'Spring', copyFirstDate: '2027-03-06' })).toEqual({});
+    expect(
+      copyTyped({ copyError: 'not a code', copyTitle: 'Spring', copyFirstDate: '2027-03-06' }),
+    ).toEqual({});
+  });
+
+  it('puts back only what the boxes could hold', () => {
+    expect(
+      copyTyped({
+        copyError: 'forbidden',
+        copyTitle: 'x'.repeat(TITLE_MAX_LENGTH + 1),
+        copyFirstDate: 'next Saturday',
+      }),
+    ).toEqual({});
+    expect(
+      copyTyped({
+        copyError: 'forbidden',
+        copyTitle: 'x'.repeat(TITLE_MAX_LENGTH),
+        copyFirstDate: '2027-02-30',
+      }),
+    ).toEqual({ title: 'x'.repeat(TITLE_MAX_LENGTH) });
   });
 });
 

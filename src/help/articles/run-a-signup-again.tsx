@@ -29,7 +29,7 @@ export function RunASignupAgain() {
           <Step>
             <p>
               Choose the <Ui>{UI.settings}</Ui> tab. Near the bottom, above{' '}
-              <Ui>{UI.deleteThisSignup}</Ui>, you&apos;ll see <Ui>{UI.useItAgain}</Ui>.
+              <Ui>{UI.deleteThisSignup}</Ui>, you&apos;ll see <Ui>{UI.runItAgain}</Ui>.
             </p>
           </Step>
           <Step>
@@ -40,14 +40,14 @@ export function RunASignupAgain() {
           </Step>
           <Step>
             <p>
-              In the <Ui>{UI.firstDate}</Ui> box, choose the day the copy starts. To keep the dates
-              as they are, leave it blank.
+              In the <Ui>{UI.firstDate}</Ui> box, choose the day the copy starts. Under the box you
+              can see the day your dates start now. To keep the dates as they are, leave it blank.
             </p>
             <Screenshot
               src="/help/run-a-signup-again/use-it-again.png"
-              alt="Use it again on the Settings tab, with the title Snack duty — Autumn season, a first date of 7 September 2030, and a Make a copy button."
+              alt="Run it again on the Settings tab, with the new title Snack duty — Autumn season, a new first date of 7 September 2030, the line under it giving the first date now, Saturday 6 April 2030, and a Make a copy button."
               width={358}
-              height={476}
+              height={456}
             />
           </Step>
           <Step>
@@ -75,14 +75,18 @@ export function RunASignupAgain() {
           </li>
           <li>
             To keep each slot on the same day of the week, choose the same day of the week as your
-            earliest slot.
+            first date. The line under the box names it.
+          </li>
+          <li>
+            If all your dates have passed, the line under the box says so. Choose a new first date,
+            or the copy keeps the old dates.
           </li>
           <li>
             Only dates in a date field move. Times stay the same, and so does a date typed into a
             text field, like &ldquo;Sat 9am&rdquo;.
           </li>
           <li>
-            You&apos;ll see <Ui>{UI.firstDate}</Ui> only when your slots have a date field.
+            You&apos;ll see <Ui>{UI.firstDate}</Ui> only when your slots have dates.
           </li>
           <li>If your signup sends reminder emails, they follow the new dates.</li>
         </ul>

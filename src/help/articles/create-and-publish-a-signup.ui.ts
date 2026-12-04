@@ -66,6 +66,9 @@ export const UI = {
   qrOnPhone: 'QR code',
   hideQrCode: 'Hide QR code',
   saveImage: 'Save image',
+  // The panel's link to the signup's page to print, and that page's own button.
+  printSheet: 'Print sheet',
+  print: 'Print',
   // Only on phones with a share menu, so a unit test checks it, not the walkthrough.
   shareOnPhone: 'Share…',
   // An open signup's button where Publish and share was, which opens the panel again.
@@ -151,6 +154,8 @@ export const FROM_CATALOG: {
   qrOnPhone: 'organizer.share.qr.show',
   hideQrCode: 'organizer.share.qr.hide',
   saveImage: 'organizer.share.qr.save',
+  printSheet: 'organizer.share.print.open',
+  print: 'participant.print.print',
   shareOnPhone: 'organizer.share.shareMenu',
   share: 'organizer.share.button',
   signUp: 'participant.dialog.signUp',

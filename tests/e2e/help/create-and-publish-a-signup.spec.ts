@@ -202,6 +202,26 @@ test.describe('help: create and publish your first signup', () => {
     await expect(qr).toHaveAttribute('download', /^snack-duty-spring-season[-\w]*-qr\.png$/);
     const [download] = await Promise.all([page.waitForEvent('download'), qr.click()]);
     expect(download.suggestedFilename()).toMatch(/^snack-duty-spring-season[-\w]*-qr\.png$/);
+    // Print sheet opens a page to print in a new tab: the signup's title, its
+    // slots with the spots left in each, the code, and Print.
+    const [printed] = await Promise.all([
+      page.waitForEvent('popup'),
+      panel.getByRole('link', { name: UI.printSheet }).click(),
+    ]);
+    await expect(printed).toHaveURL(/\/s\/snack-duty-spring-season[-\w]*\/print$/);
+    await expect(printed.getByRole('heading', { level: 1 })).toHaveText(
+      'Snack duty — Spring season',
+    );
+    // The two slots of two spots each, nobody signed up yet.
+    await expect(printed.getByRole('listitem')).toHaveText([
+      /Fruit and water.*2 of 2 spots left/,
+      /Fruit and water.*2 of 2 spots left/,
+    ]);
+    await expect(printed.getByRole('figure')).toContainText('Scan to sign up');
+    await expect(printed.getByRole('button', { name: UI.print })).toBeVisible();
+    // Says which day its counts are from.
+    await expect(printed.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+    await printed.close();
 
     // Escape closes it, back to Share; Share opens it again, as the article says.
     await page.keyboard.press('Escape');
@@ -485,6 +505,10 @@ test.describe('help: create and publish your first signup', () => {
       await expect(code).toBeHidden();
       await expect(qr).toHaveAttribute('aria-expanded', 'false');
       await expect(sheet.getByRole('link', { name: UI.emailIt })).toBeInViewport();
+      // Print sheet is there on a phone too, last, opening the page to print.
+      const printSheet = sheet.getByRole('link', { name: UI.printSheet });
+      await expect(printSheet).toHaveAttribute('href', /\/s\/phone-publish-\d+[-\w]*\/print$/);
+      await expect(printSheet).toHaveAttribute('target', '_blank');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 

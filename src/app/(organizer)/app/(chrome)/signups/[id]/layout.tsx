@@ -3,6 +3,7 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { countActiveCommitmentsForSignup } from '@/services/commitments';
 import { publicSignupUrl } from '@/lib/links';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { shareMessage } from '@/lib/share-message';
 import { spotCounts } from '@/lib/spot-counts';
 import { BuildBridge } from '@/components/signup/BuildBridge';
@@ -66,7 +67,10 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
     );
   }
   const publicUrl = publicSignupUrl(sig.slug);
-  const status = sig.status as SignupStatus;
+  // The status people see (`shownSignupStatus`, the public page's rule): an
+  // open signup whose closing time has passed takes no sign-ups, so its header
+  // says closed and offers Reopen signup.
+  const status = shownSignupStatus(sig) as SignupStatus;
   const aiDraft = getServerTranslator(locale, 'organizer.aiDraft');
   const slots = {
     count: sig.slots.length,

@@ -2,22 +2,32 @@ import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ServiceError } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
+import { isCalendarDate } from '@/lib/reminder-fields';
+import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
+
+/** What the organizer typed into the card's boxes, as the form sent it. */
+export interface CopyTyped {
+  title?: string;
+  firstDate?: string;
+}
 
 /**
  * Where a refused copy sends the organizer: back to `back`, the page whose
  * form they pressed, its own query and `#` part kept, with the refusal added
  * to the query, so the page can word it: its code (`copyError`), the reason
  * its title was refused (`copyReason`), and for the create quota the minutes
- * to wait (`copyWait`), never the service's English message. An earlier
- * refusal's are replaced. The Settings tab's Make a copy comes back to its
- * "Use it again" card (`#use-again`), and New signup's Make my copy, for a
- * site's example, to the example's card, the first thing on that page. The
- * `#use-again` reaches the browser only on a full page load (before any
- * script has loaded, or with none); after the redirect in the browser Next
- * drops it, and the card's refusal line brings the card into view itself
- * (`RefusalInView`).
+ * to wait (`copyWait`), never the service's English message. What was typed
+ * in the boxes comes back too (`copyTitle`, `copyFirstDate`), so the card
+ * shows it again rather than the original's title and no date, which a quick
+ * retry would copy. An earlier refusal's are replaced. The Settings tab's
+ * Make a copy comes back to its Run it again card (`#use-again`), and New
+ * signup's Make my copy, for a site's example, to the example's card, the
+ * first thing on that page. The `#use-again` reaches the browser only on a
+ * full page load (before any script has loaded, or with none); after the
+ * redirect in the browser Next drops it, and the card's refusal line brings
+ * the card into view itself (`RefusalInView`).
  */
-export function copyRefusalPath(back: string, error: ServiceError): string {
+export function copyRefusalPath(back: string, error: ServiceError, typed: CopyTyped = {}): string {
   const url = new URL(back, 'https://refusal.invalid');
   const query = url.searchParams;
   for (const key of REFUSAL_KEYS) query.delete(key);
@@ -27,6 +37,8 @@ export function copyRefusalPath(back: string, error: ServiceError): string {
   if (error.code === 'rate_limited' && typeof seconds === 'number') {
     query.set('copyWait', String(waitMinutes(seconds)));
   }
+  if (typed.title !== undefined) query.set('copyTitle', typed.title);
+  if (typed.firstDate !== undefined) query.set('copyFirstDate', typed.firstDate);
   return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
@@ -35,15 +47,42 @@ export interface CopyRefusalQuery {
   copyError?: string;
   copyReason?: string;
   copyWait?: string;
+  copyTitle?: string;
+  copyFirstDate?: string;
 }
 
-const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = ['copyError', 'copyReason', 'copyWait'];
+const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = [
+  'copyError',
+  'copyReason',
+  'copyWait',
+  'copyTitle',
+  'copyFirstDate',
+];
+
+/**
+ * What to put back in the card's boxes after a refused copy: the title and
+ * first date the organizer sent, from the query `copyRefusalPath` wrote. Only
+ * alongside a refusal, and only what the boxes could hold (a title no longer
+ * than the box takes, a YYYY-MM-DD date), so a link can't fill them with
+ * anything else.
+ */
+export function copyTyped({ copyError, copyTitle, copyFirstDate }: CopyRefusalQuery): CopyTyped {
+  if (!isErrorCode(copyError)) return {};
+  return {
+    ...(typeof copyTitle === 'string' && copyTitle.length <= TITLE_MAX_LENGTH
+      ? { title: copyTitle }
+      : {}),
+    ...(typeof copyFirstDate === 'string' && isCalendarDate(copyFirstDate)
+      ? { firstDate: copyFirstDate }
+      : {}),
+  };
+}
 
 /** The create quota's window, in minutes: no wait it reports is longer. */
 const MAX_WAIT_MINUTES = 60;
 
 /**
- * What the Settings tab's "Use it again" card, or New signup's card for a
+ * What the Settings tab's Run it again card, or New signup's card for a
  * site's example, says for a refused copy, in the translator's language, or
  * null when the query holds none. Worded like every organizer
  * refusal (`refusalText`): a title that's too short as the New signup form
