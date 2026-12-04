@@ -65,8 +65,12 @@ type MoveNote = 'movedTo' | 'atTop' | 'atBottom' | null;
 const EDITOR_ACTION_CLASS =
   'inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium';
 
-/** Move up and Move down: dimmed, and still focusable, at their end of the group. */
-const MOVE_CLASS = `${EDITOR_ACTION_CLASS} text-ink-muted hover:bg-surface-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted`;
+/**
+ * Move up and Move down: dimmed, and still focusable, at their end of the
+ * group. On a phone they're arrows alone, at least 24px square, so the
+ * header's buttons fit on one line; their words stay as their names.
+ */
+const MOVE_CLASS = `${EDITOR_ACTION_CLASS} min-h-6 min-w-6 justify-center text-ink-muted hover:bg-surface-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted`;
 
 /**
  * Inline accordion editor for a single slot. Auto-fit grid keeps small
@@ -155,10 +159,13 @@ export function SlotEditor({
       data-slot-editor={row.id}
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-        <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+        {/* Not on a phone, where it would push the buttons onto a second
+            line. The open editor is plain to see there, and its group's name
+            says the same to a screen reader. */}
+        <span className="hidden text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft sm:inline">
           {t('editor.title')}
         </span>
-        <div className="flex flex-wrap justify-end gap-1">
+        <div className="ml-auto flex flex-wrap justify-end gap-0.5 sm:gap-1">
           <button
             ref={upRef}
             type="button"
@@ -167,7 +174,7 @@ export function SlotEditor({
             className={MOVE_CLASS}
           >
             <ArrowUp size={11} />
-            {t('editor.moveUp')}
+            <span className="sr-only sm:not-sr-only">{t('editor.moveUp')}</span>
           </button>
           <button
             ref={downRef}
@@ -177,7 +184,7 @@ export function SlotEditor({
             className={MOVE_CLASS}
           >
             <ArrowDown size={11} />
-            {t('editor.moveDown')}
+            <span className="sr-only sm:not-sr-only">{t('editor.moveDown')}</span>
           </button>
           <button
             type="button"
