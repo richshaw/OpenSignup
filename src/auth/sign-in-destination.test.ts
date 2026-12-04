@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { NEW_SIGNUP_PATH } from '@/lib/organizer-paths';
 import { consentPath } from '@/oauth/config';
 import { magicLinkDestination, signInDestination } from './sign-in-destination';
 
 describe('signInDestination', () => {
   it('is new_signup for the New signup page, whatever its query or fragment', () => {
     for (const callback of [
-      '/app/signups/new',
-      '/app/signups/new?manual=1',
-      '/app/signups/new?title=Bake%20sale&description=x',
-      '/app/signups/new#top',
-      '/app/signups/new?',
+      NEW_SIGNUP_PATH,
+      `${NEW_SIGNUP_PATH}?manual=1`,
+      `${NEW_SIGNUP_PATH}?title=Bake%20sale&description=x`,
+      `${NEW_SIGNUP_PATH}#top`,
+      `${NEW_SIGNUP_PATH}?`,
     ]) {
       expect(signInDestination(callback), callback).toBe('new_signup');
     }

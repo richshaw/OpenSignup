@@ -261,9 +261,12 @@ any query), as for a signed-out visitor who chose "Start a signup" on the home
 page; `connect` when it is an app's consent screen (`/oauth/consent/<uid>`), as
 for someone connecting an AI assistant; and `other` for anything else.
 `/login` changes its heading for the first and adds a line for the second
-(`signInDestination` in `src/auth/sign-in-destination.ts` decides both, from
-the path the page would go to, so the wording and the count always agree).
-Rows written before `next` was added have none.
+(`SIGN_IN_DESTINATIONS` in `src/auth/sign-in-destination.ts` decides both,
+from the path the page would go to, so the wording and the count always
+agree). `new_signup` says where someone is headed, not that they are new: an
+organizer whose session ended who chooses Start a signup is counted there too,
+so `new_accounts` below is the count of people who are new. Rows written before
+`next` was added have none.
 
 ### Connected apps (OAuth)
 

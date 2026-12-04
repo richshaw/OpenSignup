@@ -1,3 +1,4 @@
+import { NEW_SIGNUP_PATH } from '@/lib/organizer-paths';
 import { isConsentPath } from '@/oauth/config';
 import { safeCallbackUrl } from './callback-url';
 
@@ -6,28 +7,40 @@ import { safeCallbackUrl } from './callback-url';
  * (the New signup page, whatever its query), connecting an app (an OAuth
  * consent page), or anywhere else. `/login` words its heading and intro by
  * it, and `auth.magic_link_sent` records it as `next`, so the sign-in step can
- * be counted for people who are starting out apart from people coming back.
+ * be counted for people headed to New signup apart from everyone else.
  */
 export type SignInDestination = 'new_signup' | 'connect' | 'other';
 
-const NEW_SIGNUP_PATH = '/app/signups/new';
+/**
+ * Which callback paths get their own words on `/login`: the heading, intro
+ * and tab title there, and the `next` that `auth.magic_link_sent` records,
+ * all come from this table. A path no row matches is `other`, the page's
+ * plain wording.
+ */
+const SIGN_IN_DESTINATIONS: readonly {
+  destination: Exclude<SignInDestination, 'other'>;
+  matches: (path: string) => boolean;
+}[] = [
+  { destination: 'new_signup', matches: (path) => path === NEW_SIGNUP_PATH },
+  { destination: 'connect', matches: isConsentPath },
+];
+
+/** Only for parsing a path; nothing is ever fetched from it. */
+const ANY_ORIGIN = 'https://sign-in.invalid';
 
 /**
  * The destination of a sign-in that comes back to `callbackUrl`. Only the
- * path `safeCallbackUrl` makes of it counts, so a callback the page wouldn't
- * go to is `other`, as it falls back to the dashboard, and nothing in its
- * query or fragment can choose the wording. `safeCallbackUrl` writes back a
- * parsed path, whose own `?` and `#` are percent-encoded, so the path is what
- * comes before the first of them. An encoded path (`/app/signups/%6Eew`) is
- * compared as written: it is `other`, the wording the page had before.
+ * path of the page `safeCallbackUrl` says the sign-in goes to counts, so a
+ * callback it refuses is `other`, as it falls back to the dashboard, and
+ * nothing in a query or fragment can choose the wording. An encoded path
+ * (`/app/signups/%6Eew`) is compared as written: it is `other`, the wording
+ * the page had before.
  */
 export function signInDestination(
   callbackUrl: string | string[] | undefined | null,
 ): SignInDestination {
-  const [path] = safeCallbackUrl(callbackUrl).split(/[?#]/, 1);
-  if (path === NEW_SIGNUP_PATH) return 'new_signup';
-  if (path !== undefined && isConsentPath(path)) return 'connect';
-  return 'other';
+  const { pathname } = new URL(safeCallbackUrl(callbackUrl), ANY_ORIGIN);
+  return SIGN_IN_DESTINATIONS.find((row) => row.matches(pathname))?.destination ?? 'other';
 }
 
 /**

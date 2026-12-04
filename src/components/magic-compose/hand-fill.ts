@@ -1,5 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { starterPrompts, type MagicComposeStarter } from '@/lib/magic-compose/templates';
+import { NEW_SIGNUP_PATH } from '@/lib/organizer-paths';
 
 /** The longest one-line description that comes over as the title. */
 const TITLE_LIKE_MAX_LENGTH = 60;
@@ -43,7 +44,7 @@ export function handFillHref(
     const titleLike = !text.includes('\n') && text.length <= TITLE_LIKE_MAX_LENGTH;
     params.set(titleLike ? 'title' : 'description', fitEncoded(text, CARRIED_MAX_ENCODED_LENGTH));
   }
-  return `/app/signups/new?${params}`;
+  return `${NEW_SIGNUP_PATH}?${params}`;
 }
 
 /** `handFillHref` for a screen under `ClientMessages`, with the examples in its language. */
