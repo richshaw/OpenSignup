@@ -9,21 +9,26 @@ import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/
 import { refusalFromQuery } from '@/lib/organizer-errors';
 import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
-import { saveSignupSettingsAction } from '../actions';
+import { RefusalInView } from '@/components/ui/refusal-in-view';
+import { copySignupAction, saveSignupSettingsAction } from '../actions';
+import { copyDates, type CopyDates } from './copy-dates';
+import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from './copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string } & CopyRefusalQuery>;
 };
 
 export default async function SettingsTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { error, saved } = await searchParams;
+  const { error, saved, ...copyQuery } = await searchParams;
   const session = await requireOrganizerSession();
   const result = await loadSignupForOrganizer(toActor(session), id);
   if (!result.ok) return null;
@@ -45,16 +50,17 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   const locale = localeOfOrganizer(session);
   const t = getServerTranslator(locale, 'organizer.signupSettings');
   const savedText = getServerTranslator(locale, 'organizer.saveNotice')('saved');
-  const refusal = refusalFromQuery(getServerTranslator(locale, 'organizer.errors'), error);
+  const errors = getServerTranslator(locale, 'organizer.errors');
+  const refusal = refusalFromQuery(errors, error);
 
   // Reminders are configured on the date field itself, in the Build tab's
   // field editor, so there's one switch (#200). This tab only says whether
   // they're on and where to change them (#592), since it's where organizers
   // look. Otherwise it keeps what has no better home: whether the sign-up
-  // form asks for an email, the signup's language once there's a choice, and
-  // deletion. The first two are one form with one Save (#899's tophat: with a
-  // Save on each card, saving one dropped an unsaved change in the other
-  // without a word).
+  // form asks for an email, the signup's language once there's a choice,
+  // making a copy to run it again, and deletion. The first two are one form
+  // with one Save (#899's tophat: with a Save on each card, saving one dropped
+  // an unsaved change in the other without a word).
   const current = signupLanguage(sig.settings.locale);
   return (
     <section className="max-w-2xl space-y-6">
@@ -152,6 +158,14 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
               : t('reminders.off', { label: reminders.label })}
         </p>
       </section>
+      <CopySignupCard
+        signupId={id}
+        title={sig.title}
+        dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
+        refusal={copyRefusal(errors, copyQuery)}
+        typed={copyTyped(copyQuery)}
+        t={t}
+      />
       <section
         aria-labelledby="delete-signup-heading"
         className="space-y-3 rounded-xl border border-danger/30 bg-danger/5 p-6"
@@ -222,6 +236,120 @@ function SignupLanguageSection({
           {t('language.help')}
         </p>
       </fieldset>
+    </section>
+  );
+}
+
+/** A date box's input, like the New signup form's title box. */
+const BOX =
+  'focus:border-brand focus:ring-brand w-full rounded-lg border border-surface-sunk bg-white px-4 py-3 shadow-sm focus:outline-none focus:ring-1';
+
+/**
+ * Run it again: Make a copy, a new draft of this signup to run it again
+ * (`copySignupAction`). A plain form of its own, apart from the tab's Save,
+ * so it works before any script has loaded. New title starts as this
+ * signup's, named "new" so the copy gets a name of its own. New first date
+ * shows only when a slot has a date to move (`dates`), with where the dates
+ * start now and their weekday under it, to pick against; left blank, the
+ * dates stay. When every date has passed, that line says so in the warning
+ * colour, since a copy left as it is would open with last time's dates.
+ *
+ * A refused copy comes back here with its code, worded in `refusal`, and
+ * with what was typed (`typed`), which the boxes show again. The form is
+ * keyed on both, so it's built afresh with them rather than keeping, or
+ * resetting to, what it showed before. The refusal line is the card's one
+ * bit of script (`RefusalInView`): the card is far down the tab, and after
+ * the action's redirect in the browser the address has lost its
+ * `#use-again`, so the line brings the card into view and takes the focus
+ * itself.
+ *
+ * A viewer sees it as they see the rest of the tab, and is refused on
+ * pressing it, with the line every screen gives a viewer.
+ */
+function CopySignupCard({
+  signupId,
+  title,
+  dates,
+  refusal,
+  typed,
+  t,
+}: {
+  signupId: string;
+  title: string;
+  dates: CopyDates | null;
+  refusal: string | null;
+  typed: CopyTyped;
+  t: Translator<'organizer.signupSettings'>;
+}) {
+  return (
+    <section
+      id="use-again"
+      aria-labelledby="copy-signup-heading"
+      className="scroll-mt-4 space-y-4 rounded-xl border border-surface-sunk bg-white p-6"
+    >
+      <div>
+        <h2 id="copy-signup-heading" className="text-sm font-semibold">
+          {t('copy.title')}
+        </h2>
+        <p className="mt-1 text-sm text-ink-muted">{t('copy.body')}</p>
+      </div>
+      {refusal ? (
+        <RefusalInView anchorId="use-again">
+          <FormError>{refusal}</FormError>
+        </RefusalInView>
+      ) : null}
+      <form
+        key={`${refusal ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
+        action={copySignupAction.bind(null, signupId)}
+        className="flex flex-col gap-4"
+      >
+        <label className="block">
+          <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
+          <input
+            name="title"
+            required
+            minLength={TITLE_MIN_LENGTH}
+            maxLength={TITLE_MAX_LENGTH}
+            defaultValue={typed.title ?? title}
+            className={BOX}
+          />
+        </label>
+        {dates ? (
+          <div>
+            <label htmlFor="copy-first-date" className="mb-1 block text-sm font-medium">
+              {t('copy.firstDate')}
+            </label>
+            <input
+              id="copy-first-date"
+              type="date"
+              name="firstDate"
+              min={`${MIN_DATE_YEAR}-01-01`}
+              max="9999-12-31"
+              defaultValue={typed.firstDate ?? ''}
+              aria-describedby="copy-first-date-help"
+              className={`${BOX} sm:w-auto`}
+            />
+            <p
+              id="copy-first-date-help"
+              className={`mt-2 text-sm ${dates.passed ? 'text-warn' : 'text-ink-muted'}`}
+            >
+              {t('copy.firstDateHelp', {
+                first: dates.first,
+                weekday: dates.weekday,
+                passed: dates.passed ? 'yes' : 'no',
+              })}
+            </p>
+          </div>
+        ) : null}
+        <div>
+          <AsyncSubmitButton
+            loadingLabel={t('copy.submitting')}
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:brightness-90"
+          >
+            {t('copy.submit')}
+          </AsyncSubmitButton>
+        </div>
+      </form>
     </section>
   );
 }

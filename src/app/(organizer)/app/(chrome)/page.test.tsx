@@ -16,7 +16,14 @@ const request = vi.hoisted(() => ({
     defaultWorkspaceId: 'ws_1' as string | null,
     locale: null as string | null,
   },
-  rows: [] as { id: string; title: string; slug: string; status: string; locale?: string | null }[],
+  rows: [] as {
+    id: string;
+    title: string;
+    slug: string;
+    status: string;
+    closesAt?: Date | null;
+    locale?: string | null;
+  }[],
   // Where the page sits when the workspace runs to more than one.
   paging: { offset: 0, nextBefore: null as string | null, prevAfter: null as string | null },
   total: 0,
@@ -87,6 +94,30 @@ describe('Your signups', () => {
     // Each row's status, in the words it always had.
     expect(screen.getByText('open', { exact: true })).toBeInTheDocument();
     expect(screen.getByText('draft', { exact: true })).toBeInTheDocument();
+  });
+
+  it('shows an open signup whose closing time has passed as closed', async () => {
+    request.rows = [
+      {
+        id: 'sig_1',
+        title: 'Bake Sale',
+        slug: 'bake-sale',
+        status: 'open',
+        closesAt: new Date(Date.now() - 60 * 60 * 1000),
+      },
+      {
+        id: 'sig_2',
+        title: 'Picnic',
+        slug: 'picnic',
+        status: 'open',
+        closesAt: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    ];
+    await renderPage();
+    expect(screen.getByText('closed', { exact: true })).toBeInTheDocument();
+    expect(screen.getByText('open', { exact: true })).toBeInTheDocument();
+    // Its link stays, as a closed signup's does.
+    expect(screen.getByText('/s/bake-sale')).toBeInTheDocument();
   });
 
   it('has no pager while every signup fits on one page', async () => {

@@ -347,6 +347,50 @@ describe('<SharePanel /> on a phone', () => {
   });
 });
 
+describe('<SharePanel /> Print sheet', () => {
+  /** Clicks the link without leaving the page, which jsdom can't do. */
+  function openSheet(name = 'Print sheet') {
+    const stay = (e: Event) => e.preventDefault();
+    window.addEventListener('click', stay);
+    fireEvent.click(screen.getByRole('link', { name }));
+    window.removeEventListener('click', stay);
+  }
+
+  it.each(['desktop', 'phone'] as const)(
+    'opens the signup’s sheet to print in a new tab, and records it as a share, on a %s',
+    (variant) => {
+      render(<Owner variant={variant} />);
+      expect(
+        screen.getByText('A sheet to print and put up, with the QR code and the spots left.'),
+      ).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: 'Print sheet' });
+      expect(link).toHaveAttribute('href', `${LINK}/print`);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener');
+      expect(emit).not.toHaveBeenCalled();
+      openSheet();
+      expect(emit).toHaveBeenCalledExactlyOnceWith('sig_1', 'shared', 'print');
+    },
+  );
+
+  it('is there beside a phone’s share menu too', () => {
+    giveShareMenu(async () => {});
+    render(<Owner variant="phone" />);
+    expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
+  });
+
+  it('adds /print to a link that ends in a slash without doubling it', () => {
+    render(<Owner url={`${LINK}/`} />);
+    expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
+  });
+});
+
 describe.each(TEST_LOCALES)('<SharePanel /> in %s', (locale) => {
   const text = shareText(getStandInTranslator(locale, 'organizer.share'), 'Bake sale').panel;
   const words = (key: string) => `organizer.share.${key} in ${locale}`;
@@ -357,6 +401,15 @@ describe.each(TEST_LOCALES)('<SharePanel /> in %s', (locale) => {
     fireEvent.click(await screen.findByRole('button', { name: words('shareMenu') }));
     expect(await screen.findByText(words('shareMenuSent'))).toBeInTheDocument();
     expect(screen.getByLabelText(words('messageLabel'))).toHaveValue(MESSAGE);
+  });
+
+  it('offers the sheet to print in that language', () => {
+    render(<Owner text={text} />);
+    expect(screen.getByText(words('print.lead'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: words('print.open') })).toHaveAttribute(
+      'href',
+      `${LINK}/print`,
+    );
   });
 
   it('says the clipboard refused, and what was copied, in that language', async () => {
