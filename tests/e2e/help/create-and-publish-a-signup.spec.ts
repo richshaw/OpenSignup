@@ -26,8 +26,10 @@ test.describe('help: create and publish your first signup', () => {
     await loginAsSeededOrganizer(context);
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
 
-    // Create the signup
-    await page.goto('/app');
+    // Create the signup: step 1's Sign in link, which goes straight on to
+    // Your signups for someone already signed in.
+    await page.goto(`/help/${SLUG}`);
+    await page.getByRole('main').getByRole('link', { name: 'Sign in', exact: true }).click();
     await expect(page.getByRole('heading', { name: UI.yourSignups })).toBeVisible();
     await page.getByRole('link', { name: UI.newSignup, exact: true }).click();
     // Sites with drafting switched on ask first; the article says to skip it.
@@ -53,6 +55,9 @@ test.describe('help: create and publish your first signup', () => {
     // Under the title, the draft line, and no link to send yet.
     await expect(
       page.getByText(UI.draftOnly, { exact: true }).locator('visible=true'),
+    ).toBeVisible();
+    await expect(
+      page.getByText(UI.draftHowPeopleSignUp, { exact: true }).locator('visible=true'),
     ).toBeVisible();
     await expect(
       page.getByText(UI.publicLink, { exact: true }).locator('visible=true'),
@@ -212,6 +217,26 @@ test.describe('help: create and publish your first signup', () => {
     await expect(qr).toHaveAttribute('download', /^snack-duty-spring-season[-\w]*-qr\.png$/);
     const [download] = await Promise.all([page.waitForEvent('download'), qr.click()]);
     expect(download.suggestedFilename()).toMatch(/^snack-duty-spring-season[-\w]*-qr\.png$/);
+    // Print sheet opens a page to print in a new tab: the signup's title, its
+    // slots with the spots left in each, the code, and Print.
+    const [printed] = await Promise.all([
+      page.waitForEvent('popup'),
+      panel.getByRole('link', { name: UI.printSheet }).click(),
+    ]);
+    await expect(printed).toHaveURL(/\/s\/snack-duty-spring-season[-\w]*\/print$/);
+    await expect(printed.getByRole('heading', { level: 1 })).toHaveText(
+      'Snack duty — Spring season',
+    );
+    // The two slots of two spots each, nobody signed up yet.
+    await expect(printed.getByRole('listitem')).toHaveText([
+      /Fruit and water.*2 of 2 spots left/,
+      /Fruit and water.*2 of 2 spots left/,
+    ]);
+    await expect(printed.getByRole('figure')).toContainText('Scan to sign up');
+    await expect(printed.getByRole('button', { name: UI.print })).toBeVisible();
+    // Says which day its counts are from.
+    await expect(printed.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+    await printed.close();
 
     // Escape closes it, back to Share; Share opens it again, as the article says.
     await page.keyboard.press('Escape');
@@ -234,6 +259,7 @@ test.describe('help: create and publish your first signup', () => {
     const count = header.getByText('0 of 4 spots taken', { exact: true });
     await expect(count).toBeVisible();
     await expect(header.getByText(UI.draftOnly, { exact: true })).toHaveCount(0);
+    await expect(header.getByText(UI.draftHowPeopleSignUp, { exact: true })).toHaveCount(0);
     if (CAPTURE) {
       // Each site has its own address; show a stand-in, not this test server's.
       // Only the text changes: the copy button still copies the real link.
@@ -296,6 +322,9 @@ test.describe('help: create and publish your first signup', () => {
 
     await page.goto(`/app/signups/${signup.id}/build`);
     await page.getByRole('tab', { name: UI.settings }).click();
+    // "To check whether reminders are on, look under Reminders on your
+    // signup's Settings tab."
+    await expect(page.getByRole('region', { name: UI.reminders })).toBeVisible();
     const ask = page
       .getByRole('region', { name: UI.signupForm })
       .getByRole('group', { name: UI.askForEmail });
@@ -459,7 +488,7 @@ test.describe('help: create and publish your first signup', () => {
       await slotEditor.getByRole('button', { name: UI.done }).click();
       await expect(publish).toBeFocused();
       await expect(
-        page.getByRole('status').filter({ hasText: 'Publish and share when you’re ready.' }),
+        page.getByRole('status').filter({ hasText: "Publish and share when you're ready." }),
       ).toHaveCount(1);
 
       await publish.click();
@@ -491,6 +520,10 @@ test.describe('help: create and publish your first signup', () => {
       await expect(code).toBeHidden();
       await expect(qr).toHaveAttribute('aria-expanded', 'false');
       await expect(sheet.getByRole('link', { name: UI.emailIt })).toBeInViewport();
+      // Print sheet is there on a phone too, last, opening the page to print.
+      const printSheet = sheet.getByRole('link', { name: UI.printSheet });
+      await expect(printSheet).toHaveAttribute('href', /\/s\/phone-publish-\d+[-\w]*\/print$/);
+      await expect(printSheet).toHaveAttribute('target', '_blank');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 

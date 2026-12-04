@@ -6,14 +6,15 @@ import {
   TITLE_MIN_LENGTH,
   TITLE_TOO_SHORT_MESSAGE,
 } from '@/lib/signup-limits';
-import { NameSchema, TagsSchema } from './common';
+import { boundedArray, NameSchema, TagsSchema } from './common';
 
 export { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH };
 
 export const SIGNUP_STATUSES = ['draft', 'open', 'closed', 'archived'] as const;
 export type SignupStatus = (typeof SIGNUP_STATUSES)[number];
 
-const SIGNUP_VISIBILITIES = ['public', 'unlisted', 'password'] as const;
+const VISIBILITY_UNCHANGEABLE =
+  "visibility can't be changed: anyone with a signup's link can open it";
 
 /** The most signups a workspace list returns, newest first. */
 export const WORKSPACE_LIST_LIMIT = 200;
@@ -29,7 +30,7 @@ export const SignupSettingsSchema = z
     sendReminders: z.boolean().default(true),
     confirmationMessage: z.string().max(500).optional(),
     /** Slot-field refs to group by in the participant view. v1 caps at length 1; nested grouping deferred. */
-    groupByFieldRefs: z.array(z.string()).max(1).default([]),
+    groupByFieldRefs: boundedArray(z.string(), { max: 1 }).default([]),
     /**
      * The date field that gives every slot its instant (`slots.slot_at`): what
      * "Add to calendar" exports, what slots order by, and when a reminder is
@@ -117,21 +118,32 @@ export const SignupCreateInputSchema = z.object({
   organizerDisplayName: NameSchema.optional(),
   tags: TagsSchema,
   closesAt: z.string().datetime().optional(),
-  visibility: z.enum(SIGNUP_VISIBILITIES).default('unlisted'),
+  // Nothing reads visibility: every signup opens for anyone with its link, and
+  // none is listed or indexed. 'unlisted', the only value a signup has, is still
+  // accepted so existing callers that send it keep working; any other value is
+  // refused rather than stored, so a caller is not told it took effect.
+  visibility: z
+    .literal('unlisted', { errorMap: () => ({ message: VISIBILITY_UNCHANGEABLE }) })
+    .optional(),
   settings: SignupSettingsSchema,
 });
+
+/**
+ * What a copy of a signup takes (`copySignup`): a title for the copy, else the
+ * original's, and a day to move its dates to, as YYYY-MM-DD, so that the
+ * earliest date in its slots falls on it. `copySignup` checks the day is a
+ * real one. Strict, so a misspelt key is refused rather than ignored.
+ */
+export const SignupCopyInputSchema = z
+  .object({
+    title: TitleSchema.optional(),
+    firstDate: z.string().optional(),
+  })
+  .strict();
 
 export const SignupUpdateInputSchema = SignupCreateInputSchema.partial().extend({
   /** `null` clears the closing time; omitted leaves it alone. */
   closesAt: z.string().datetime().nullable().optional(),
-  // Nothing reads visibility: every signup opens for anyone with its link, and
-  // none is listed or indexed. Refused rather than stripped, so a caller is not
-  // told a change worked when nothing changed.
-  visibility: z
-    .undefined({
-      errorMap: () => ({
-        message: "visibility can't be changed: anyone with a signup's link can open it",
-      }),
-    })
-    .optional(),
+  // Refused outright on update, 'unlisted' included: there is nothing to change.
+  visibility: z.undefined({ errorMap: () => ({ message: VISIBILITY_UNCHANGEABLE }) }).optional(),
 });

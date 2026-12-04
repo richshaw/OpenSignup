@@ -2,12 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildIcs, calendarFileName } from './ics';
 
 describe('buildIcs', () => {
-  it('renders a minimal event with required fields', () => {
+  it('renders a minimal event, ending an hour after it starts', () => {
     const ics = buildIcs({
       uid: 'com_abc@opensignup.org',
       title: 'Saturday snack',
       start: new Date('2026-05-02T15:00:00Z'),
-      end: new Date('2026-05-02T16:00:00Z'),
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).toContain('BEGIN:VCALENDAR');
@@ -20,18 +19,6 @@ describe('buildIcs', () => {
     expect(lines).toContain('DTSTART:20260502T150000');
     expect(lines).toContain('DTEND:20260502T160000');
     expect(lines).toContain('DTSTAMP:20260430T120000Z');
-  });
-
-  it('defaults end to start + 1 hour when not provided', () => {
-    const ics = buildIcs({
-      uid: 'com_x@opensignup.org',
-      title: 'Pickup',
-      start: new Date('2026-05-02T15:00:00Z'),
-      now: new Date('2026-04-30T12:00:00Z'),
-    });
-    const lines = ics.split('\r\n');
-    expect(lines).toContain('DTSTART:20260502T150000');
-    expect(lines).toContain('DTEND:20260502T160000');
   });
 
   it('escapes commas, semicolons, backslashes, and newlines in text fields', () => {
@@ -91,7 +78,7 @@ describe('buildIcs', () => {
     expect(ics.split('\r\n')[0]).toBe('BEGIN:VCALENDAR');
   });
 
-  it('omits DESCRIPTION/LOCATION/URL when not provided', () => {
+  it('omits DESCRIPTION/URL when not provided', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
       title: 'Pickup',
@@ -99,7 +86,6 @@ describe('buildIcs', () => {
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).not.toContain('DESCRIPTION');
-    expect(ics).not.toContain('LOCATION');
     expect(ics).not.toContain('URL');
   });
 
@@ -187,17 +173,15 @@ describe('buildIcs', () => {
     expect(ics).not.toMatch(/\r\n /);
   });
 
-  it('includes optional URL and LOCATION', () => {
+  it('includes an optional URL', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
       title: 'Pickup',
       url: 'https://opensignup.org/s/team/c/com_x?token=abc',
-      location: 'Main gym',
       start: new Date('2026-05-02T15:00:00Z'),
       now: new Date('2026-04-30T12:00:00Z'),
     });
     expect(ics).toContain('URL:https://opensignup.org/s/team/c/com_x?token=abc');
-    expect(ics).toContain('LOCATION:Main gym');
   });
 
   describe('all-day events', () => {
@@ -231,19 +215,6 @@ describe('buildIcs', () => {
       });
       expect(ics).toContain('DTSTART;VALUE=DATE:20261231');
       expect(ics).toContain('DTEND;VALUE=DATE:20270101');
-    });
-
-    it('ignores an explicit end for an all-day event', () => {
-      const ics = buildIcs({
-        uid: 'com_x@opensignup.org',
-        title: 'Bake sale',
-        start: new Date('2026-05-02T12:00:00Z'),
-        end: new Date('2026-05-02T13:00:00Z'),
-        allDay: true,
-        now: new Date('2026-04-30T12:00:00Z'),
-      });
-      expect(ics).toContain('DTEND;VALUE=DATE:20260503');
-      expect(ics).not.toContain('DTEND:');
     });
 
     it('still exports a timed event when allDay is false', () => {

@@ -9,7 +9,7 @@ import {
 } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SlotStatus } from '@/schemas/slots';
-import type { SignupViewSignup, SignupViewSlot } from './signup-view-types';
+import type { SignupViewField, SignupViewSignup, SignupViewSlot } from './signup-view-types';
 
 interface SourceSlot {
   id: string;
@@ -42,7 +42,7 @@ export function toSignupViewSignup(
     settings: unknown;
   },
   now: number = Date.now(),
-): Required<SignupViewSignup> {
+): SignupViewSignup {
   return {
     title: signup.title,
     description: signup.description.trim(),
@@ -81,6 +81,32 @@ export function toSignupViewSlots(
       committed: committedBySlot?.[slot.id] ?? 0,
     };
   });
+}
+
+/**
+ * Everything the signup's view needs from a signup as a service loads it,
+ * with the sign-up counts per slot; the live page and the organizer's
+ * preview both pass them, so a preview of a live signup shows the spots
+ * left, and the printed sheet (`./print`) lists the same groups. A field
+ * definition already fits `SignupViewField`, so the fields go as they are.
+ */
+export function toSignupViewProps(
+  signup: SourceSignup & Parameters<typeof toSignupViewSignup>[0] & { slug: string },
+  committedBySlot?: Record<string, number>,
+): {
+  signup: SignupViewSignup;
+  fields: SignupViewField[];
+  groupByRef: string | null;
+  slots: SignupViewSlot[];
+  slug: string;
+} {
+  return {
+    signup: toSignupViewSignup(signup),
+    fields: signup.fields,
+    groupByRef: signup.settings.groupByFieldRefs?.[0] ?? null,
+    slots: toSignupViewSlots(signup, committedBySlot),
+    slug: signup.slug,
+  };
 }
 
 /**

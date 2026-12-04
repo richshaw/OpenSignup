@@ -2,7 +2,6 @@ export interface IcsEventInput {
   uid: string;
   title: string;
   description?: string;
-  location?: string;
   url?: string;
   /**
    * The organizer's wall-clock time pinned to UTC, which is what
@@ -10,14 +9,13 @@ export interface IcsEventInput {
    * 15:15Z. A timed event writes those UTC fields back out with no zone (RFC
    * 5545's floating time), which a calendar shows at 3:15 PM wherever the
    * viewer is, as the signup page does. A real instant from anywhere else
-   * would come out at its UTC hour, not its local one.
+   * would come out at its UTC hour, not its local one. A timed event lasts
+   * an hour.
    */
   start: Date;
-  /** Read the same way as `start`. Defaults to an hour after it. */
-  end?: Date;
   /**
    * Export as an all-day event on `start`'s UTC calendar day (RFC 5545
-   * `VALUE=DATE`), ignoring `end` and `start`'s time of day. A date-only slot
+   * `VALUE=DATE`), ignoring `start`'s time of day. A date-only slot
    * is stored at noon UTC (see `extractSlotAt`); exported as a timed event it
    * would become a noon appointment nobody asked for.
    */
@@ -124,7 +122,7 @@ export function buildIcs(input: IcsEventInput): string {
         // slot in November showed at 7:15 AM in Los Angeles and 2:15 AM the
         // next day in Sydney.
         `DTSTART:${formatFloating(start)}`,
-        `DTEND:${formatFloating(input.end ?? new Date(start.getTime() + 60 * 60 * 1000))}`,
+        `DTEND:${formatFloating(new Date(start.getTime() + 60 * 60 * 1000))}`,
       ];
 
   const rawLines = [
@@ -140,7 +138,6 @@ export function buildIcs(input: IcsEventInput): string {
     `SUMMARY:${escapeText(input.title)}`,
   ];
   if (input.description) rawLines.push(`DESCRIPTION:${escapeText(input.description)}`);
-  if (input.location) rawLines.push(`LOCATION:${escapeText(input.location)}`);
   if (input.url) rawLines.push(`URL:${stripBreaks(input.url)}`);
   rawLines.push('END:VEVENT', 'END:VCALENDAR');
 

@@ -245,7 +245,6 @@ describe('buildReducer SET_SAVE_STATUS', () => {
     const status = {
       kind: 'error',
       code: 'conflict',
-      field: 'slotId',
       details: { reason: 'slot_has_signups', filled: 2 },
     } as const;
     const next = buildReducer(state, { type: 'SET_SAVE_STATUS', status });
@@ -545,7 +544,6 @@ describe('useBuildState moveField', () => {
     expect(status).toEqual({
       kind: 'error',
       code: 'invalid_input',
-      field: 'fieldIds',
       details: { reason: 'field_ids_mismatch', unknown: ['c'] },
     });
     expect(status.kind === 'error' && saveErrorMessage(status, english)).toBe(
@@ -759,7 +757,6 @@ describe('useBuildState moveRow', () => {
     expect(status).toEqual({
       kind: 'error',
       code: 'invalid_input',
-      field: 'slotIds',
       details: { reason: 'slot_ids_mismatch', missing: ['r3'] },
     });
     expect(status.kind === 'error' && saveErrorMessage(status, english)).toBe(
@@ -925,7 +922,6 @@ describe('useBuildState moveRow into another group', () => {
     expect(status).toEqual({
       kind: 'error',
       code: 'invalid_input',
-      field: 'slotIds',
       details: { reason: 'slot_ids_mismatch', missing: ['d'] },
     });
     expect(status.kind === 'error' && saveErrorMessage(status, english)).toBe(
@@ -1280,7 +1276,6 @@ describe('useBuildState updateSignupMeta', () => {
     expect(status).toEqual({
       kind: 'error',
       code: 'invalid_input',
-      field: 'title',
       details: { reason: 'title_too_short' },
     });
     expect(status.kind === 'error' && saveErrorMessage(status, english)).toBe(
@@ -2140,6 +2135,48 @@ describe('useBuildState renameGroup', () => {
     ]);
     expect(result.current.state.saveStatus.kind).toBe('error');
   });
+
+  it('sends a Number heading that is not a number, so the server refuses it rather than blanking the field', async () => {
+    const tableField = makeApiField({
+      id: 'f-table',
+      ref: 'table',
+      label: 'Table',
+      fieldType: 'number',
+      config: { fieldType: 'number' },
+    });
+    const tableSlots: BuildSlot[] = [
+      { id: 'r1', capacity: null, sortOrder: 0, values: { table: 3, item: 'Cups' } },
+      { id: 'r2', capacity: null, sortOrder: 1, values: { table: 3, item: 'Plates' } },
+    ];
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse(
+          { error: { code: 'invalid_input', message: '"table" must be a number' } },
+          { ok: false, status: 400 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { result } = renderHook(() =>
+      useBuildState('sig_test', [tableField], tableSlots, defaultSettings),
+    );
+    let saved: boolean | undefined;
+    await act(async () => {
+      saved = await result.current.renameGroup('table', ['r1', 'r2'], 'abc');
+    });
+
+    const bodies = (fetchMock.mock.calls as [string, RequestInit][]).map(
+      ([, init]) => JSON.parse(String(init.body)) as { values: Record<string, unknown> },
+    );
+    expect(bodies.map((b) => b.values)).toEqual([
+      { table: 'abc', item: 'Cups' },
+      { table: 'abc', item: 'Plates' },
+    ]);
+    expect(saved).toBe(false);
+    expect(result.current.state.rows.map((r) => r.values['table'])).toEqual(['3', '3']);
+    expect(result.current.state.saveStatus.kind).toBe('error');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -2745,5 +2782,121 @@ describe('useBuildState slot writes behind a list choice being added', () => {
       );
       await added;
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useBuildState slotMoved (#599)
+// ---------------------------------------------------------------------------
+
+describe('useBuildState slotMoved', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const whenField = makeApiField({
+    id: 'f-when',
+    ref: 'when',
+    label: 'When',
+    fieldType: 'date',
+    config: { fieldType: 'date' },
+  });
+  const atField = makeApiField({
+    id: 'f-at',
+    ref: 'at',
+    label: 'At',
+    fieldType: 'time',
+    sortOrder: 1,
+    config: { fieldType: 'time' },
+  });
+  const setupField = makeApiField({
+    id: 'f-setup',
+    ref: 'setup',
+    label: 'Set-up day',
+    fieldType: 'date',
+    sortOrder: 2,
+    config: { fieldType: 'date' },
+  });
+  const slot: BuildSlot = {
+    id: 'r1',
+    capacity: 2,
+    sortOrder: 0,
+    values: { when: '2040-05-01', at: '09:00', setup: '2040-04-30' },
+  };
+
+  function render(settings: Partial<SignupSettings> = {}) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => jsonResponse({ data: {} })),
+    );
+    return renderHook(() =>
+      useBuildState('sig_test', [whenField, atField, setupField], [slot], {
+        ...defaultSettings,
+        reminderFromFieldRef: 'when',
+        ...settings,
+      }),
+    );
+  }
+
+  async function edit(
+    result: { current: ReturnType<typeof useBuildState> },
+    ref: string,
+    value: string,
+  ) {
+    act(() => result.current.editCell('r1', ref, value));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+  }
+
+  it('is true once a new reminder date has saved, not while it waits to', async () => {
+    vi.useFakeTimers();
+    const { result } = render();
+    expect(result.current.slotMoved('r1')).toBe(false);
+
+    act(() => result.current.editCell('r1', 'when', '2040-05-02'));
+    expect(result.current.slotMoved('r1')).toBe(false);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+    expect(result.current.slotMoved('r1')).toBe(true);
+  });
+
+  it('is true for a new time in the paired time field', async () => {
+    vi.useFakeTimers();
+    const { result } = render();
+    await edit(result, 'at', '10:30');
+    expect(result.current.slotMoved('r1')).toBe(true);
+  });
+
+  it('is false again once the date is put back', async () => {
+    vi.useFakeTimers();
+    const { result } = render();
+    await edit(result, 'when', '2040-05-02');
+    await edit(result, 'when', '2040-05-01');
+    expect(result.current.slotMoved('r1')).toBe(false);
+  });
+
+  it('is false for a change to a date field reminders are not sent from', async () => {
+    vi.useFakeTimers();
+    const { result } = render();
+    await edit(result, 'setup', '2040-04-29');
+    expect(result.current.slotMoved('r1')).toBe(false);
+  });
+
+  it('is false with reminders off', async () => {
+    vi.useFakeTimers();
+    const { result } = render({ sendReminders: false });
+    await edit(result, 'when', '2040-05-02');
+    expect(result.current.slotMoved('r1')).toBe(false);
+  });
+
+  it('is false for a slot moved into the past, which nobody is emailed about', async () => {
+    vi.useFakeTimers();
+    const { result } = render();
+    await edit(result, 'when', '2001-05-01');
+    expect(result.current.slotMoved('r1')).toBe(false);
   });
 });

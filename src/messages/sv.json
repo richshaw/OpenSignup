@@ -89,7 +89,8 @@
       "linkCopied": "Länk kopierad",
       "copied": "Länken är kopierad.",
       "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv.",
-      "done": "Klart"
+      "done": "Klart",
+      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
     },
     "errors": {
       "capacity": {
@@ -236,6 +237,11 @@
       "dayRange": "{first} – {last}",
       "twoDays": "{first} och {second}",
       "threeDays": "{first}, {second} och {third}"
+    },
+    "print": {
+      "print": "Skriv ut",
+      "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
+      "asOf": "Platser kvar den <day>{date}</day>. Skapat med {instance}."
     }
   },
   "email": {
@@ -263,7 +269,6 @@
       "heading": "Snart dags",
       "intro": "Hej {name}, det här är en påminnelse om att du har anmält dig till <b>{title}</b>.",
       "changed": {
-        "heading": "Tiden har ändrats",
         "intro": "Hej {name}, arrangören av <b>{title}</b> har flyttat din anmälan till en ny tid sedan vi mejlade dig senast. Här är de nya uppgifterna."
       },
       "keep": "Behöver du ändra eller avboka? Använd knappen ovan. Den öppnar din anmälan direkt, utan lösenord. Dela inte mejlet med någon: alla som har länken kan ändra din anmälan.",
@@ -302,12 +307,28 @@
         "required": "Obligatoriskt",
         "optional": "Valfritt",
         "requiredHelp": "Alla får ett mejl med sin länk för att ändra eller avboka.",
+        "requiredHelpReminders": "Alla får ett mejl med sin länk för att ändra eller avboka, och en påminnelse {hours, plural, =24 {dagen före} one {# timme före} other {# timmar före}} sitt pass.",
         "optionalHelp": "Deltagarna kan lämna e-postfältet tomt. Då får de inga mejl, inte ens påminnelser, så de behöver spara sin länk. Om de tappar bort den kan de anmäla sig igen, och du kan ta bort den gamla anmälan på fliken Anmälningar."
       },
       "language": {
         "title": "Språk",
         "legend": "Anmälningslistans språk",
         "help": "Det här språket används för knappar, meddelanden och datum på anmälningslistans sida och i mejlen till deltagarna. Skriv titeln och passen på samma språk. De som redan är anmälda ser också anmälningslistan på det nya språket."
+      },
+      "reminders": {
+        "title": "Påminnelser",
+        "on": "Deltagare som anger en e-postadress får en påminnelse {hours, plural, =24 {dagen före} one {# timme före} other {# timmar före}} sitt pass, enligt fältet {label}. Om du vill stänga av påminnelserna öppnar du Fält på fliken Bygg och väljer {label}.",
+        "off": "Påminnelserna är avstängda. Om du vill slå på dem öppnar du Fält på fliken Bygg och väljer {label}.",
+        "none": "Inga påminnelser: passen har inget datumfält."
+      },
+      "copy": {
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
+        "submit": "Skapa kopia",
+        "submitting": "Kopierar…"
       },
       "save": "Spara",
       "saving": "Sparar…",
@@ -336,7 +357,8 @@
         "titleLabel": "Anmälningslistans titel",
         "descriptionPlaceholder": "Lägg till en kort beskrivning för deltagarna",
         "descriptionLabel": "Anmälningslistans beskrivning",
-        "addDate": "Lägg till datum"
+        "addDate": "Lägg till datum",
+        "slotCount": "{count, number} pass"
       },
       "group": {
         "header": "Grupprubrik – {heading}",
@@ -363,13 +385,14 @@
         "title": "Ändra pass",
         "moveUp": "Flytta upp",
         "moveDown": "Flytta ner",
-        "moved": "Flyttat till position {position, number} av {count, number}",
+        "movedTo": "Flyttat till position {position, number} av {count, number}",
         "atTop": "Redan överst",
         "atBottom": "Redan underst",
         "duplicate": "Duplicera",
         "delete": "Radera",
         "done": "Klart",
         "signedUp": "{taken, plural, one {{taken, number} person är anmäld till det här passet.} other {{taken, number} personer är anmälda till det här passet.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om du ändrar datum eller tid.}}",
+        "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}.",
         "value": "Värde för {field}",
         "spots": "Platser",
         "noLimit": "Obegränsat",
@@ -393,11 +416,13 @@
         "empty": "Inga alternativ ännu.",
         "newItem": "Skriv ett nytt alternativ",
         "newItemLabel": "Namn på det nya alternativet",
-        "count": "{length, number}/{max, number}{atMax, select, yes { · max} other {}}",
         "add": "Lägg till",
-        "maxLength": "Högst {max, number} tecken",
         "full": "En lista rymmer högst {max, number} alternativ.",
         "addToList": "Lägg till i listan"
+      },
+      "length": {
+        "count": "{length, number}/{max, number}{atMax, select, yes { · max} other {}}",
+        "maxLength": "Högst {max, number} tecken"
       },
       "fields": {
         "label": "Fält",
@@ -455,6 +480,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",
@@ -489,7 +515,8 @@
         "status": "Status",
         "spots": "Antal platser",
         "notes": "Kommentar",
-        "signedUp": "Anmäld"
+        "signedUp": "Anmäld",
+        "fileName": "{slug}-anmälningar.csv"
       }
     },
     "newSignup": {
@@ -756,6 +783,7 @@
     },
     "signup": {
       "draftLine": "Bara du kan se det här utkastet tills du publicerar det.",
+      "draftHowPeopleSignUp": "Sedan öppnar deltagarna länken, väljer ett pass och skriver sitt namn.",
       "preview": "Förhandsgranska",
       "moreActions": "Fler åtgärder",
       "closeSheet": "Stäng",
@@ -796,6 +824,7 @@
       "closed": {
         "title": "Anmälan är stängd",
         "body": "Det går inte att anmäla sig nu. Alla som redan är anmälda behåller sin plats.",
+        "help": "Så fungerar det att stänga och öppna anmälan igen",
         "dismiss": "Dölj"
       },
       "reopen": {
@@ -861,6 +890,10 @@
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
       },
+      "print": {
+        "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
+        "open": "Skriv ut anslag"
+      },
       "chip": {
         "label": "Offentlig länk",
         "copy": "Kopiera den offentliga länken",
@@ -910,7 +943,14 @@
       "linkInvalid": "Inloggningslänken gäller inte längre. Den kan redan ha använts eller ha gått ut. Begär en ny nedan.",
       "failed": "Något gick fel. Försök igen.",
       "continueWith": "Fortsätt med {provider}",
-      "or": "eller"
+      "or": "eller",
+      "connect": "En app vill ansluta till ditt konto på {instance}. Är du ny här? Då skapas ditt konto när du loggar in.",
+      "start": {
+        "tabTitle": "Skapa din anmälningslista",
+        "heading": "Skapa din anmälningslista",
+        "intro": "Ange din e-postadress så mejlar vi dig en länk för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt.",
+        "introWithProviders": "Fortsätt med en av tjänsterna nedan, eller få en länk via mejl för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt."
+      }
     },
     "form": {
       "email": "E-post",

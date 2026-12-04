@@ -38,6 +38,7 @@ function renderEditor(
     fields?: BuildField[];
     taken?: number;
     remindersOn?: boolean;
+    moved?: boolean;
     onCellChange?: Mock<(fieldRef: string, value: string) => void>;
     onCapacity?: Mock<(capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
@@ -68,6 +69,7 @@ function renderEditor(
       {...(overrides.onFocused ? { onFocused: overrides.onFocused } : {})}
       taken={overrides.taken ?? 0}
       remindersOn={overrides.remindersOn ?? true}
+      moved={overrides.moved ?? false}
       onCellChange={onCellChange}
       onCapacity={onCapacity}
       onAddEnumOption={onAddEnumOption}
@@ -91,6 +93,18 @@ function renderEditor(
   };
 }
 
+/**
+ * What the editor's status lines say now. It has two: one for a reorder, one
+ * for a save that moved the slot's date or time. Each speaks only when its
+ * own text changes.
+ */
+function announced(): string {
+  return screen
+    .queryAllByRole('status')
+    .map((s) => s.textContent)
+    .join('');
+}
+
 describe('SlotEditor', () => {
   it('says nothing about sign-ups on a slot nobody holds', () => {
     renderEditor({ taken: 0 });
@@ -100,15 +114,66 @@ describe('SlotEditor', () => {
   it('warns that the people holding the slot will be emailed about a move', () => {
     renderEditor({ taken: 2, remindersOn: true });
     expect(screen.getByRole('note').textContent).toBe(
-      '2 people are signed up for this slot. If you change its date or time, we\u2019ll email them to let them know.',
+      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
     );
   });
 
   it('warns that nobody is told when reminders are off', () => {
     renderEditor({ taken: 1, remindersOn: false });
     expect(screen.getByRole('note').textContent).toBe(
-      '1 person is signed up for this slot. Reminders are off, so we won\u2019t email them if you change it.',
+      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
     );
+  });
+
+  it('says who will be emailed, and when, once a save has moved the slot', () => {
+    renderEditor({ taken: 2, remindersOn: true, moved: true });
+    const moved =
+      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details.";
+    expect(screen.getByRole('note').textContent).toBe(moved);
+    // Announced through a status, since a note's new text isn't.
+    expect(announced()).toBe(moved);
+  });
+
+  it('says "the person" when one person holds the moved slot', () => {
+    renderEditor({ taken: 1, remindersOn: true, moved: true });
+    expect(screen.getByRole('note').textContent).toBe(
+      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details.",
+    );
+  });
+
+  it('goes back to the first note, and announces nothing, when the slot is back where it was', () => {
+    const { rerender } = renderEditor({ taken: 2, remindersOn: true, moved: true });
+    rerender(
+      <SlotEditor
+        row={makeRow()}
+        label="Editing slot"
+        fields={[makeField()]}
+        taken={2}
+        remindersOn
+        moved={false}
+        onCellChange={vi.fn()}
+        onCapacity={vi.fn()}
+        onAddEnumOption={vi.fn()}
+        position={1}
+        groupSize={1}
+        onMove={vi.fn()}
+        onDuplicate={vi.fn()}
+        onDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('note').textContent).toBe(
+      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
+    );
+    expect(announced()).toBe('');
+  });
+
+  it('keeps the reminders-off note after a move, since nobody is emailed', () => {
+    renderEditor({ taken: 1, remindersOn: false, moved: true });
+    expect(screen.getByRole('note').textContent).toBe(
+      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
+    );
+    expect(announced()).toBe('');
   });
 
   it("stops a text value at its field's maxLength", () => {
@@ -374,7 +439,7 @@ describe('SlotEditor — Move up and Move down', () => {
         onClose={vi.fn()}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Moved to 2 of 4');
+    expect(announced()).toBe('Moved to 2 of 4');
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move up' }));
   });
 
@@ -386,7 +451,7 @@ describe('SlotEditor — Move up and Move down', () => {
     up.focus();
     fireEvent.click(up);
     expect(onMove).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toBe('Already at the top');
+    expect(announced()).toBe('Already at the top');
     expect(document.activeElement).toBe(up);
     expect(screen.getByRole('button', { name: 'Move down' }).getAttribute('aria-disabled')).toBe(
       'false',
@@ -397,11 +462,11 @@ describe('SlotEditor — Move up and Move down', () => {
     const { onMove } = renderEditor({ position: 3, groupSize: 3 });
     fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
     expect(onMove).not.toHaveBeenCalled();
-    expect(screen.getByRole('status').textContent).toBe('Already at the bottom');
+    expect(announced()).toBe('Already at the bottom');
   });
 
   it('says nothing on the status line before a move', () => {
     renderEditor({ position: 2, groupSize: 3 });
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(announced()).toBe('');
   });
 });

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { activity } from '@/db/schema/activity';
+import { activity, type ActivityEvent } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -15,11 +15,14 @@ import { log } from '@/lib/log';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { commitToSlot } from '@/services/commitments';
-import { createSignup, publishSignup } from '@/services/signups';
+import { createSignup, publishSignup, updateSignup } from '@/services/signups';
+import { deleteField, listFieldsForSignup, updateField } from '@/services/slot-fields';
 import { addSlot, updateSlot } from '@/services/slots';
+import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { removeParticipantEmail } from '@/services/testing/participants';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { selectDueReminders, sendReminderJob } from './reminders';
+import { sendSlotChangeJob } from './slot-changes';
 
 interface Fixture {
   db: Db;
@@ -76,6 +79,8 @@ interface ScenarioOptions {
   settings?: Record<string, unknown>;
   /** Give the signup a date field, `day`, so `updateSlot` can move the slot. */
   dated?: boolean;
+  /** The signup's fields, in place of `dated`'s one. */
+  fields?: Omit<SlotFieldDefinition, 'id'>[];
 }
 
 /**
@@ -99,23 +104,25 @@ async function makeScenario(
       visibility: 'unlisted' as const,
       settings: opts.settings ?? {},
     },
-    opts.dated
-      ? {
-          template: {
-            id: 'reminder-test',
-            fields: [
-              {
-                ref: 'day',
-                label: 'Day',
-                fieldType: 'date',
-                sortOrder: 0,
-                config: { fieldType: 'date' },
-              },
-            ],
-            slots: [],
-          },
-        }
-      : {},
+    opts.fields
+      ? { template: { id: 'reminder-test', fields: opts.fields, slots: [] } }
+      : opts.dated
+        ? {
+            template: {
+              id: 'reminder-test',
+              fields: [
+                {
+                  ref: 'day',
+                  label: 'Day',
+                  fieldType: 'date',
+                  sortOrder: 0,
+                  config: { fieldType: 'date' },
+                },
+              ],
+              slots: [],
+            },
+          }
+        : {},
   );
   if (!created.ok) throw new Error(`createSignup failed: ${created.error.message}`);
 
@@ -165,12 +172,88 @@ async function moveSlotTo(fx: Fixture, slotId: string, day: string, hoursAhead: 
     .where(eq(slots.id, slotId));
 }
 
+/** Pushes everything the signup's activity log records `minutes` into the past, as if time passed. */
+async function ageActivity(db: Db, signupId: string, minutes: number) {
+  await db
+    .update(activity)
+    .set({ occurredAt: sql`${activity.occurredAt} - make_interval(mins => ${minutes})` })
+    .where(eq(activity.signupId, signupId));
+}
+
 /** Pushes the signup's recorded slot moves `minutes` into the past, as if time passed. */
 async function ageMoves(db: Db, signupId: string, minutes: number) {
   await db
     .update(activity)
     .set({ occurredAt: sql`${activity.occurredAt} - make_interval(mins => ${minutes})` })
     .where(and(eq(activity.signupId, signupId), eq(activity.eventType, 'slot.rescheduled')));
+}
+
+/**
+ * A slot a field change re-timed, put back inside the lead time as if time
+ * passed: the slot 20 hours from now, and its reminder's recorded time moved
+ * the same way, so the two still differ by what the field change did. `from`
+ * is the instant the slot's values gave before the change.
+ */
+async function letTimePass(db: Db, slotId: string, commitmentId: string, from: Date) {
+  const [slot] = await db.select({ slotAt: slots.slotAt }).from(slots).where(eq(slots.id, slotId));
+  const to = slot!.slotAt!;
+  expect(to.getTime()).not.toBe(from.getTime());
+  const slotAt = new Date(Date.now() + 20 * 3600_000);
+  const remindedFor = new Date(slotAt.getTime() - (to.getTime() - from.getTime()));
+  await db.update(slots).set({ slotAt }).where(eq(slots.id, slotId));
+  await db
+    .update(activity)
+    .set({
+      payload: sql`jsonb_set(${activity.payload}, '{slotAt}', to_jsonb(${remindedFor.toISOString()}::text))`,
+    })
+    .where(
+      and(
+        eq(activity.eventType, 'reminder.sent'),
+        sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
+      ),
+    );
+}
+
+/**
+ * Moves the slot's time, and every slot time the signup's activity records,
+ * `ms` earlier, as if that much time passed.
+ */
+async function letTimePassBy(db: Db, signupId: string, slotId: string, ms: number) {
+  const secs = ms / 1000;
+  await db
+    .update(slots)
+    .set({ slotAt: sql`${slots.slotAt} - make_interval(secs => ${secs})` })
+    .where(eq(slots.id, slotId));
+  for (const key of ['slotAt', 'from', 'to']) {
+    await db
+      .update(activity)
+      .set({
+        payload: sql`jsonb_set(${activity.payload}, ${`{${key}}`}::text[], to_jsonb(
+          (${activity.payload}->>${key})::timestamptz - make_interval(secs => ${secs})
+        ))`,
+      })
+      .where(
+        and(
+          eq(activity.signupId, signupId),
+          // A slot move's `from` and `to`, and the time an email was for.
+          key === 'slotAt' ? undefined : eq(activity.eventType, 'slot.rescheduled'),
+          sql`jsonb_typeof(${activity.payload}->${key}) = 'string'`,
+        ),
+      );
+  }
+}
+
+async function activityPayloads(db: Db, eventType: ActivityEvent, commitmentId: string) {
+  const rows = await db
+    .select({ payload: activity.payload })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.eventType, eventType),
+        sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
+      ),
+    );
+  return rows.map((r) => r.payload);
 }
 
 async function reminderSentRows(db: Db, commitmentId: string): Promise<number> {
@@ -242,14 +325,53 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).not.toContain(commitmentId);
   });
 
-  it('still reminds someone who committed inside the lead window', async () => {
-    // Regression: a `created_at < slot_at - lead` guard reads naturally but
-    // silently denies a reminder to everyone who commits within the lead
-    // window — at 24h, everyone who signs up the day before.
-    const { commitmentId } = await makeScenario(fx, 'Committed inside the window', {
+  it('does not remind someone who signed up less than a day before the slot', async () => {
+    // Their confirmation already has the slot's details and their link; a
+    // reminder an hour later would only repeat it. One signed up 20 hours
+    // before its slot just now; another 20 hours before its slot 18 hours ago,
+    // whose slot is now two hours away. Neither is selected.
+    const { commitmentId } = await makeScenario(fx, 'Signed up the day itself', {
       slotInHours: 20,
-      committedHoursAgo: 2,
+      committedHoursAgo: 0,
     });
+    expect(await dueIds()).not.toContain(commitmentId);
+    const later = await makeScenario(fx, 'Signed up the day itself, later', {
+      slotInHours: 2,
+      committedHoursAgo: 18,
+    });
+    expect(await dueIds()).not.toContain(later.commitmentId);
+  });
+
+  it('reminds someone who signed up a little more than a day before the slot', async () => {
+    const { commitmentId } = await makeScenario(fx, 'Signed up 26 hours ahead', {
+      slotInHours: 20,
+      committedHoursAgo: 6,
+    });
+    expect(await dueIds()).toContain(commitmentId);
+  });
+
+  it('reminds a late sign-up the day before, once the organizer moves the slot days later', async () => {
+    // The cutoff counts from the slot's current time, so a move gives the
+    // participant the reminder for the new one.
+    const { commitmentId, signupId, slotId } = await makeScenario(fx, 'Late, then moved', {
+      slotInHours: 6,
+      committedHoursAgo: 0,
+      dated: true,
+    });
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    const threeDaysOn = new Date(Date.now() + 3 * 24 * 3600_000).toISOString().slice(0, 10);
+    await moveSlotTo(fx, slotId, threeDaysOn, 6 + 72);
+    await ageMoves(fx.db, signupId, SLOT_CHANGE_SETTLE_MINUTES + 1);
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    // Three days pass, until the new time is 6 hours away.
+    await letTimePassBy(fx.db, signupId, slotId, 72 * 3600_000);
+    await ageActivity(fx.db, signupId, 72 * 60);
+    await fx.db
+      .update(commitments)
+      .set({ createdAt: sql`${commitments.createdAt} - make_interval(hours => 72)` })
+      .where(eq(commitments.id, commitmentId));
     expect(await dueIds()).toContain(commitmentId);
   });
 
@@ -469,6 +591,71 @@ describe('selectDueReminders (db)', () => {
     expect(await reminderSentRows(fx.db, commitmentId)).toBe(1);
   });
 
+  describe('when the mail server refuses the address', () => {
+    /** A nodemailer-style refusal at RCPT TO, with the server's whole reply. */
+    const refusal = (response: string) =>
+      Object.assign(new Error(`Can't send mail - all recipients were rejected: ${response}`), {
+        code: 'EENVELOPE',
+        response,
+        responseCode: Number(response.slice(0, 3)),
+        command: 'RCPT TO',
+      });
+    const unknownUser = refusal('550 5.1.1 <pat@example.com>: Recipient address rejected');
+
+    it('records a permanent refusal and stops trying for that time', async () => {
+      const { commitmentId, slotId } = await makeScenario(fx, 'Refused for good', {
+        slotInHours: 20,
+      });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
+      const warn = vi.spyOn(log, 'warn');
+      try {
+        await expect(sendReminderJob({ commitmentId })).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ commitmentId, eventType: 'reminder.refused' }),
+          'email refused for good; not sending it again for this slot time',
+        );
+        expect(await dueIds()).not.toContain(commitmentId);
+        // A job a scan queued before the refusal finds the row and sends nothing.
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+      } finally {
+        send.mockRestore();
+        warn.mockRestore();
+      }
+      const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([
+        expect.objectContaining({
+          commitmentId,
+          channel: 'email',
+          slotAt: slot!.slotAt!.toISOString(),
+        }),
+      ]);
+      expect(await reminderSentRows(fx.db, commitmentId)).toBe(0);
+    });
+
+    it.each([
+      ['a temporary refusal', refusal('421 4.7.0 Try again later')],
+      [
+        'a relay refusing every recipient',
+        refusal('554 5.7.1 <pat@example.com>: Relay access denied'),
+      ],
+      [
+        'a network error',
+        Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:587'), { code: 'ECONNECTION' }),
+      ],
+    ])('rethrows %s, so the job retries and the reminder stays due', async (_, failure) => {
+      const { commitmentId } = await makeScenario(fx, 'Refused for now', { slotInHours: 20 });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(failure);
+      try {
+        await expect(sendReminderJob({ commitmentId })).rejects.toThrow();
+      } finally {
+        send.mockRestore();
+      }
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([]);
+      expect(await dueIds()).toContain(commitmentId);
+    });
+  });
+
   it('reminds again when the organizer moves the slot after its reminder went out', async () => {
     const { commitmentId, slotId, signupId } = await makeScenario(fx, 'Moved after its reminder', {
       slotInHours: 20,
@@ -491,27 +678,10 @@ describe('selectDueReminders (db)', () => {
 
       // The week passes: every stored instant moves the same distance closer to
       // now, until the new time is 20 hours away and inside the lead time.
-      const movedAt = moved.value.slotAt!.getTime();
-      const elapsed = movedAt - (Date.now() + 20 * 3600_000);
-      await fx.db
-        .update(slots)
-        .set({ slotAt: new Date(movedAt - elapsed) })
-        .where(eq(slots.id, slotId));
-      await fx.db
-        .update(activity)
-        .set({
-          payload: sql`jsonb_set(${activity.payload}, '{slotAt}', to_jsonb(
-          ((${activity.payload}->>'slotAt')::timestamptz - make_interval(secs => ${elapsed / 1000}))
-        ))`,
-        })
-        .where(
-          and(
-            eq(activity.eventType, 'reminder.sent'),
-            sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
-          ),
-        );
-
-      await ageMoves(fx.db, signupId, 7 * 24 * 60);
+      const elapsed = moved.value.slotAt!.getTime() - (Date.now() + 20 * 3600_000);
+      await letTimePassBy(fx.db, signupId, slotId, elapsed);
+      // The reminder went out before the move, and still did after the week.
+      await ageActivity(fx.db, signupId, 7 * 24 * 60);
 
       expect(await dueIds()).toContain(commitmentId);
       await sendReminderJob({ commitmentId });
@@ -526,6 +696,191 @@ describe('selectDueReminders (db)', () => {
     } finally {
       send.mockRestore();
     }
+  });
+
+  it('says how many spots the participant took when it is more than one', async () => {
+    const several = await makeScenario(fx, 'Spots taken', { slotInHours: 20 });
+    const one = await makeScenario(fx, 'One spot taken', { slotInHours: 20 });
+    await fx.db
+      .update(commitments)
+      .set({ quantity: 3 })
+      .where(eq(commitments.id, several.commitmentId));
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await sendReminderJob({ commitmentId: several.commitmentId });
+      await sendReminderJob({ commitmentId: one.commitmentId });
+      const [forSeveral, forOne] = send.mock.calls.map(([mail]) => mail);
+      expect(forSeveral?.text).toContain('Spots: 3');
+      expect(forOne?.text).not.toContain('Spots:');
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  describe('a field change after the reminder went out', () => {
+    const day = new Date(Date.now() + 10 * 24 * 3600_000).toISOString().slice(0, 10);
+    const dayAfter = new Date(Date.now() + 11 * 24 * 3600_000).toISOString().slice(0, 10);
+    const dayField = {
+      ref: 'day',
+      label: 'Day',
+      fieldType: 'date',
+      sortOrder: 0,
+      config: { fieldType: 'date' },
+    } as const;
+
+    /**
+     * Sends the reminder for a slot with these fields and values, makes the
+     * field change, lets time pass, and checks the reminder isn't sent again.
+     * `from` is the instant the values give before the change.
+     */
+    async function expectOneReminder(
+      title: string,
+      fields: Omit<SlotFieldDefinition, 'id'>[],
+      values: Record<string, string>,
+      from: string,
+      change: (signupId: string, fields: SlotFieldDefinition[]) => Promise<{ ok: boolean }>,
+    ) {
+      const { signupId, slotId, commitmentId } = await makeScenario(fx, title, {
+        slotInHours: 20,
+        fields,
+      });
+      await fx.db.update(slots).set({ values }).where(eq(slots.id, slotId));
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      try {
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+
+        const changed = await change(signupId, await listFieldsForSignup(fx.db, signupId));
+        expect(changed.ok, JSON.stringify(changed)).toBe(true);
+        await letTimePass(fx.db, slotId, commitmentId, new Date(from));
+        const moves = await fx.db
+          .select({ id: activity.id })
+          .from(activity)
+          .where(and(eq(activity.signupId, signupId), eq(activity.eventType, 'slot.rescheduled')));
+        expect(moves).toEqual([]);
+
+        expect(await dueIds()).not.toContain(commitmentId);
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(await reminderSentRows(fx.db, commitmentId)).toBe(1);
+      } finally {
+        send.mockRestore();
+      }
+    }
+
+    const whenField = {
+      ref: 'when',
+      label: 'When',
+      fieldType: 'text',
+      sortOrder: 1,
+      config: { fieldType: 'text', maxLength: 200 },
+    } as const;
+
+    it('reads as a plain reminder when a field change, not a move, gave the slot its time', async () => {
+      const { signupId, slotId, commitmentId } = await makeScenario(fx, 'Told, then retyped', {
+        slotInHours: 20,
+        fields: [dayField, whenField],
+      });
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      try {
+        // The organizer moves the slot, and the participant is told its new time.
+        const moved = await updateSlot(fx.db, fx.actor, slotId, { values: { day, when: '13:00' } });
+        if (!moved.ok) throw new Error(`updateSlot failed: ${moved.error.message}`);
+        await ageMoves(fx.db, signupId, 11);
+        await sendSlotChangeJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+
+        // Retyping the text field to Time gives the slot a new instant, though
+        // its date and time didn't change.
+        const fields = await listFieldsForSignup(fx.db, signupId);
+        const retyped = await updateField(
+          fx.db,
+          fx.actor,
+          fields.find((f) => f.ref === 'when')!.id,
+          {
+            fieldType: 'time',
+            config: { fieldType: 'time' },
+          },
+        );
+        expect(retyped.ok, JSON.stringify(retyped)).toBe(true);
+        const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+        expect(slot!.slotAt!.toISOString()).toBe(`${day}T13:00:00.000Z`);
+        await letTimePassBy(
+          fx.db,
+          signupId,
+          slotId,
+          slot!.slotAt!.getTime() - (Date.now() + 20 * 3600_000),
+        );
+
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(send.mock.calls[1]![0].subject).toMatch(/^Reminder: /);
+      } finally {
+        send.mockRestore();
+      }
+    });
+
+    it('does not remind again when a text field is retyped to Time', async () => {
+      await expectOneReminder(
+        'Retyped to Time',
+        [
+          dayField,
+          {
+            ref: 'when',
+            label: 'When',
+            fieldType: 'text',
+            sortOrder: 1,
+            config: { fieldType: 'text', maxLength: 200 },
+          },
+        ],
+        { day, when: '13:00' },
+        `${day}T12:00:00.000Z`,
+        (_, fields) =>
+          updateField(fx.db, fx.actor, fields.find((f) => f.ref === 'when')!.id, {
+            fieldType: 'time',
+            config: { fieldType: 'time' },
+          }),
+      );
+    });
+
+    it('does not remind again when a Time field is deleted', async () => {
+      await expectOneReminder(
+        'Time deleted',
+        [
+          dayField,
+          {
+            ref: 'at',
+            label: 'At',
+            fieldType: 'time',
+            sortOrder: 1,
+            config: { fieldType: 'time' },
+          },
+        ],
+        { day, at: '18:30' },
+        `${day}T18:30:00.000Z`,
+        (_, fields) => deleteField(fx.db, fx.actor, fields.find((f) => f.ref === 'at')!.id),
+      );
+    });
+
+    it('does not remind again when reminders follow another date field', async () => {
+      await expectOneReminder(
+        'Other date followed',
+        [
+          dayField,
+          {
+            ref: 'other',
+            label: 'Other',
+            fieldType: 'date',
+            sortOrder: 1,
+            config: { fieldType: 'date' },
+          },
+        ],
+        { day, other: dayAfter },
+        `${day}T12:00:00.000Z`,
+        (signupId) =>
+          updateSignup(fx.db, fx.actor, signupId, { settings: { reminderFromFieldRef: 'other' } }),
+      );
+    });
   });
 
   it('writes the reminder in the signup’s language', async () => {

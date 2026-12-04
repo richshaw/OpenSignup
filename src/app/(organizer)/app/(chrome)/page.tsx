@@ -5,7 +5,8 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { publicSignupPath } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';
@@ -13,7 +14,7 @@ import type { SignupStatus } from '@/schemas/signups';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { DashboardPager } from './dashboard-pager';
 import { newerSignupsHref, olderSignupsHref, parseCursor, signupRange } from './dashboard-paging';
-import { signupTabPath } from '@/lib/organizer-paths';
+import { NEW_SIGNUP_PATH, signupTabPath } from '@/lib/organizer-paths';
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = localeOfOrganizer(await getOrganizerSession());
@@ -69,8 +70,8 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
         <Link
-          href="/app/signups/new"
-          className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover"
+          href={NEW_SIGNUP_PATH}
+          className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover"
         >
           {t('newSignup')}
         </Link>
@@ -79,7 +80,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
         <div className="rounded-xl border border-dashed border-surface-sunk bg-white p-12 text-center">
           <p className="text-ink-muted">{t('emptyPitch')}</p>
           <Link
-            href="/app/signups/new"
+            href={NEW_SIGNUP_PATH}
             className="mt-4 inline-flex items-center rounded-lg bg-brand px-5 py-3 font-medium text-white transition hover:bg-brand-hover"
           >
             {t('createFirst')}
@@ -113,9 +114,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                         </p>
                       )}
                     </div>
+                    {/* Closed once its closing time has passed, as its page says. */}
                     <StatusPill
-                      status={r.status}
-                      label={signupStatusLabel(r.status as SignupStatus, tStatus)}
+                      status={shownSignupStatus(r)}
+                      label={signupStatusLabel(shownSignupStatus(r) as SignupStatus, tStatus)}
                     />
                   </div>
                 </Link>

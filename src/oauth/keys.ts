@@ -67,7 +67,7 @@ export async function markSigningKeyInUse(db: Db, kid: string): Promise<void> {
     .where(and(eq(oauthSigningKeys.kid, kid), isNull(oauthSigningKeys.signingSince)));
 }
 
-export type RetireOutcome = 'retired' | 'unknown' | 'in_use';
+type RetireOutcome = 'retired' | 'unknown' | 'in_use';
 
 /**
  * How long, in seconds, a newer key must have been signing before an older
@@ -138,7 +138,7 @@ export async function listSigningKeys(db: Db) {
 }
 
 /**
- * Something safe to log or print about a failed key query. A
+ * Something safe to print about a failed key query. Only for callers that do not go through the logger (keys-cli.ts prints with console.error); loggers should log the error itself (`err`).
  * `DrizzleQueryError`'s message carries the query's parameters, which for a
  * key insert include the private JWK, so it is described by the database's
  * own error instead.

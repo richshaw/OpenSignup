@@ -1,4 +1,6 @@
+import type { CommitmentStatus } from '@/db/schema/commitments';
 import type { Translator } from '@/i18n/translator';
+import type { CommitmentEnding } from '@/services/commitments';
 
 /**
  * Each status an organizer can read for a sign-up (`shownCommitmentStatus`),
@@ -13,20 +15,15 @@ const STATUS_KEY = {
   no_show: 'status.noShow',
   removed: 'status.removed',
   moved: 'status.moved',
-} as const;
-
-function isKnownStatus(status: string): status is keyof typeof STATUS_KEY {
-  return Object.hasOwn(STATUS_KEY, status);
-}
+} as const satisfies Record<CommitmentStatus | CommitmentEnding, string>;
 
 /**
  * A sign-up's status as the Responses tab's pill and its CSV say it, in the
- * translator's language. A status with no message, which nothing writes,
- * stays the stored word.
+ * translator's language.
  */
 export function commitmentStatusLabel(
-  status: string,
+  status: CommitmentStatus | CommitmentEnding,
   t: Translator<'organizer.responses'>,
 ): string {
-  return isKnownStatus(status) ? t(STATUS_KEY[status]) : status;
+  return t(STATUS_KEY[status]);
 }

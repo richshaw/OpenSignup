@@ -75,7 +75,8 @@ export default defineConfig({
       // two projects running it at once would revoke each other's tokens.
       // The response-header checks send requests, not taps, so a second
       // device adds nothing but calls against the shared per-IP token limit.
-      testIgnore: /(oauth-consent|response-headers)\.spec\.ts/,
+      // Printing a page to PDF (`page.pdf`) is Chromium's alone.
+      testIgnore: /(oauth-consent|response-headers|print-sheet-pages)\.spec\.ts/,
     },
     ...(process.env.TRANSLATION_SCREENSHOTS === '1'
       ? [

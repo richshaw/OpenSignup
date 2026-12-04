@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { CATALOG_LOCALES } from '@/i18n/config';
+import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import type { ServiceError } from '@/lib/errors';
 import { INSTANCE_NAME } from '@/lib/site-config';
@@ -62,13 +62,14 @@ vi.mock('./login-form', async (importOriginal) => {
 
 const { default: LoginPage, generateMetadata } = await import('./page');
 
-/** Every language with a catalog besides English, each tried in turn. */
-const OTHER_LANGUAGES = CATALOG_LOCALES.filter((locale) => locale !== 'en');
-
 async function renderPage(params: { error?: string; callbackUrl?: string } = {}) {
   const view = render(await LoginPage({ searchParams: Promise.resolve(params) }));
   return { frame: view.container.querySelector('[lang]') };
 }
+
+/** The page's metadata, for a visit with these query parameters. */
+const metadataFor = (params: { callbackUrl?: string | string[] } = {}) =>
+  generateMetadata({ searchParams: Promise.resolve(params) });
 
 beforeEach(() => {
   request.defaultLocale = undefined;
@@ -97,7 +98,7 @@ describe('the sign-in page', () => {
     expect(screen.queryByText('or')).not.toBeInTheDocument();
     const footer = within(screen.getByRole('navigation', { name: 'Footer' }));
     expect(footer.getByRole('link', { name: 'Privacy' })).toHaveAttribute('href', '/privacy');
-    expect(await generateMetadata()).toEqual({
+    expect(await metadataFor()).toEqual({
       title: { absolute: `Sign in · ${INSTANCE_NAME}` },
       robots: { index: false },
     });
@@ -115,6 +116,101 @@ describe('the sign-in page', () => {
     expect(screen.getByText('or')).toBeInTheDocument();
   });
 
+  describe('for someone on their way to make a signup', () => {
+    const callbackUrl = '/app/signups/new?manual=1';
+
+    it('says this is how they start, and that the first time sets up their account', async () => {
+      await renderPage({ callbackUrl });
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Make your signup');
+      expect(
+        screen.getByText(
+          "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/magic link to sign in/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/An app wants to connect/)).not.toBeInTheDocument();
+      // The form is the same, and comes back to the same page.
+      expect(screen.getByRole('button', { name: 'Send magic link' })).toBeInTheDocument();
+      expect(formProps.current?.callbackUrl).toBe(callbackUrl);
+      expect(await metadataFor({ callbackUrl })).toEqual({
+        title: { absolute: `Make your signup · ${INSTANCE_NAME}` },
+        robots: { index: false },
+      });
+    });
+
+    it('offers the sign-in providers the same way', async () => {
+      request.providers = [{ id: 'google', label: 'Google' }];
+      await renderPage({ callbackUrl });
+      expect(
+        screen.getByText(
+          "Continue with a provider below, or get a link by email to get started. There's no password, and the first time, this sets up your account.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeInTheDocument();
+    });
+
+    it('still says why the last link didn’t sign in', async () => {
+      await renderPage({ callbackUrl, error: 'Verification' });
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Make your signup');
+      expect(screen.getByText(/That sign-in link is no longer valid/)).toBeInTheDocument();
+    });
+  });
+
+  it('tells someone connecting an app that it wants to, and that it sets up a new account', async () => {
+    const callbackUrl = '/oauth/consent/abc_DEF-123';
+    await renderPage({ callbackUrl });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      `Sign in to ${INSTANCE_NAME}`,
+    );
+    expect(
+      screen.getByText(
+        `An app wants to connect to your ${INSTANCE_NAME} account. New here? Signing in also sets up your account.`,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Enter your email and we'll send you a magic link to sign in. No passwords.",
+      ),
+    ).toBeInTheDocument();
+    expect(formProps.current?.callbackUrl).toBe(callbackUrl);
+    expect(await metadataFor({ callbackUrl })).toEqual({
+      title: { absolute: `Sign in · ${INSTANCE_NAME}` },
+      robots: { index: false },
+    });
+  });
+
+  // Only the path the page would go back to chooses the words: never a
+  // callback it won't follow, and never the rest of the query.
+  it.each([
+    '/app',
+    '/app/signups/newx',
+    '/app/signups/%6Eew',
+    '//evil.example/app/signups/new',
+    'https://evil.example/oauth/consent/abc',
+    '/app?next=/app/signups/new',
+    '/app/settings#/oauth/consent/abc',
+  ])('reads as it always has for %s', async (callbackUrl) => {
+    await renderPage({ callbackUrl });
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      `Sign in to ${INSTANCE_NAME}`,
+    );
+    expect(
+      screen.getByText(
+        "Enter your email and we'll send you a magic link to sign in. No passwords.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/An app wants to connect/)).not.toBeInTheDocument();
+    expect(await metadataFor({ callbackUrl })).toMatchObject({
+      title: { absolute: `Sign in · ${INSTANCE_NAME}` },
+    });
+  });
+
+  it('reads as it always has for a repeated callbackUrl', async () => {
+    expect(
+      await metadataFor({ callbackUrl: ['/app/signups/new', '/app/signups/new'] }),
+    ).toMatchObject({ title: { absolute: `Sign in · ${INSTANCE_NAME}` } });
+  });
+
   it('says why the last link didn’t sign in, in English', async () => {
     await renderPage({ error: 'Verification' });
     expect(
@@ -127,7 +223,7 @@ describe('the sign-in page', () => {
     expect(screen.getByText('Something went wrong. Try again.')).toBeInTheDocument();
   });
 
-  describe.each(OTHER_LANGUAGES)('with DEFAULT_LOCALE=%s', (other) => {
+  describe.each(TEST_LOCALES)('with DEFAULT_LOCALE=%s', (other) => {
     beforeEach(shipOnlyEnglish);
 
     it('stays English while that language hasn’t shipped to organizers', async () => {
@@ -137,7 +233,7 @@ describe('the sign-in page', () => {
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
         `Sign in to ${INSTANCE_NAME}`,
       );
-      expect(await generateMetadata()).toMatchObject({
+      expect(await metadataFor()).toMatchObject({
         title: { absolute: `Sign in · ${INSTANCE_NAME}` },
       });
     });
@@ -170,10 +266,36 @@ describe('the sign-in page', () => {
         screen.getByRole('navigation', { name: `common.footer.label in ${other}` }),
       );
       expect(footer.getByRole('link', { name: `common.footer.privacy in ${other}` })).toBeVisible();
-      expect(await generateMetadata()).toEqual({
+      expect(await metadataFor()).toEqual({
         title: { absolute: `auth.tabTitle in ${other} · ${INSTANCE_NAME}` },
         robots: { index: false },
       });
+    });
+
+    it('words a start and a connection in that language too', async () => {
+      ship('organizer', ['en', other]);
+      request.defaultLocale = other;
+      await renderPage({ callbackUrl: '/app/signups/new' });
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        `auth.login.start.heading in ${other}`,
+      );
+      expect(screen.getByText(`auth.login.start.intro in ${other}`)).toBeInTheDocument();
+      expect(await metadataFor({ callbackUrl: '/app/signups/new' })).toMatchObject({
+        title: { absolute: `auth.login.start.tabTitle in ${other} · ${INSTANCE_NAME}` },
+      });
+      cleanup();
+      request.providers = [{ id: 'google', label: 'Google' }];
+      await renderPage({ callbackUrl: '/app/signups/new' });
+      expect(
+        screen.getByText(`auth.login.start.introWithProviders in ${other}`),
+      ).toBeInTheDocument();
+      cleanup();
+      await renderPage({ callbackUrl: '/oauth/consent/abc' });
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+        `auth.heading in ${other}`,
+      );
+      expect(screen.getByText(`auth.login.connect in ${other}`)).toBeInTheDocument();
+      expect(screen.getByText(`auth.login.introWithProviders in ${other}`)).toBeInTheDocument();
     });
 
     // Nobody is signed in yet, so there's no account language to read, and

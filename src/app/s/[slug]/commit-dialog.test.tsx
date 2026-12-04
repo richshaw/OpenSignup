@@ -37,6 +37,7 @@ describe('<CommitDialog /> trigger', () => {
         slug="example"
         requireEmail
         sendsReminder={false}
+        invite
       />,
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
     );
@@ -73,6 +74,7 @@ describe('<CommitDialog /> sheet', () => {
     requireEmail = true,
     slotAt = null,
     sendsReminder = false,
+    invite = true,
     wrapper = englishMessages(COMMIT_DIALOG_NAMESPACES),
     trigger = /^Sign up for /,
   }: {
@@ -83,6 +85,8 @@ describe('<CommitDialog /> sheet', () => {
     requireEmail?: boolean;
     slotAt?: string | null;
     sendsReminder?: boolean;
+    /** Whether "You're in." ends with the line under Done, as the page decides. */
+    invite?: boolean;
     /** What gives the sheet its messages: the page's, in English, unless a test says. */
     wrapper?: (props: { children: ReactNode }) => ReactNode;
     /** The Sign up button's name in those messages. */
@@ -103,6 +107,7 @@ describe('<CommitDialog /> sheet', () => {
         slug="example"
         requireEmail={requireEmail}
         sendsReminder={sendsReminder}
+        invite={invite}
       />,
       { wrapper },
     );
@@ -422,7 +427,7 @@ describe('<CommitDialog /> sheet', () => {
 
       const alert = await screen.findByRole('alert', {}, settle);
       expect(alert).toHaveTextContent('No one new can sign up for this slot now.');
-      expect(alert).toHaveTextContent('Reload the page to see what’s still open.');
+      expect(alert).toHaveTextContent("Reload the page to see what's still open.");
       expect(alert).not.toHaveTextContent('signup has closed');
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
@@ -642,6 +647,42 @@ describe('<CommitDialog /> sheet', () => {
     fireEvent.change(email, { target: { value: 'pat@gmial.com' } });
     fireEvent.click(await screen.findByRole('button', { name: 'pat@gmail.com' }, settle));
     expect(email).toHaveValue('pat@gmail.com');
+  });
+
+  it('checks an email against the domains of the signup language', async () => {
+    const strict = {
+      onError: (error: Error) => {
+        throw error;
+      },
+    };
+    const fields = getTranslator('sv', 'participant.fields', strict);
+    openSheet({
+      wrapper: function SwedishMessages({ children }: { children: ReactNode }) {
+        return (
+          <ClientMessages locale="sv" messages={messagesFor('sv', COMMIT_DIALOG_NAMESPACES)}>
+            {children}
+          </ClientMessages>
+        );
+      },
+      trigger: getTranslator(
+        'sv',
+        'participant.dialog',
+        strict,
+      )('signUpFor', {
+        slot: 'Sat, May 16, Cookies, Vinland Elementary',
+      }),
+    });
+    const email = await screen.findByLabelText(fields('email'), {}, settle);
+    fireEvent.change(email, { target: { value: 'pat@hotmial.se' } });
+    expect(await screen.findByRole('button', { name: 'pat@hotmail.se' }, settle)).toBeVisible();
+  });
+
+  it('knows no Swedish domains on an English signup', async () => {
+    openSheet();
+    const email = await screen.findByLabelText('Email', {}, settle);
+    // The hint is worked out as the address changes, so it would show at once.
+    fireEvent.change(email, { target: { value: 'pat@hotmial.se' } });
+    expect(screen.queryByRole('button', { name: 'pat@hotmail.se' })).toBeNull();
   });
 
   describe('where the email is optional', () => {
@@ -1125,6 +1166,64 @@ describe('<CommitDialog /> sheet', () => {
   // stand in for another language's: each reads as where it was asked for
   // ("participant.dialog.done in sv"). Every word the sheet shows,
   // or gives a screen reader, has to be one of them, or the test's own data.
+  // One quiet line under Done, for someone who might run a signup of their
+  // own. Whether it shows is the page's call, by the signup's language: see
+  // signup-view.test.tsx.
+  describe('the line under Done', () => {
+    const editUrl = 'https://example.test/s/example/c/com_1';
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** Signs up and returns the "You're in." screen. */
+    async function signUp(invite: boolean) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+          ok: true,
+          json: async () => ({ data: { commitment: { id: 'com_1' }, editUrl } }),
+        })),
+      );
+      openSheet({ invite });
+      fireEvent.change(await screen.findByLabelText('Your name', {}, settle), {
+        target: { value: 'Jordan Fields' },
+      });
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: 'jordan@example.test' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      return screen.findByRole('dialog', { name: "You're in." }, settle);
+    }
+
+    it('says they could make one, as a plain link to the home page in a new tab', async () => {
+      const dialog = await signUp(true);
+      const link = within(dialog).getByRole('link', { name: 'Make a free signup' });
+      expect(link.closest('p')).toHaveTextContent(
+        'Organizing something yourself? Make a free signup',
+      );
+      // The ref says which link it was; a new tab keeps this screen, and the
+      // private link on it, where it was.
+      expect(link).toHaveAttribute('href', '/?ref=dialog_done');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener');
+      // After Done, so it never comes before the participant's own next step.
+      const done = within(dialog).getByRole('button', { name: 'Done' });
+      expect(done.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('is left out when the page says so', async () => {
+      const dialog = await signUp(false);
+      expect(within(dialog).queryByText(/Organizing something yourself/)).not.toBeInTheDocument();
+      // The private link is the only link on the screen.
+      expect(
+        within(dialog)
+          .getAllByRole('link')
+          .map((a) => a.getAttribute('href')),
+      ).toEqual([editUrl]);
+    });
+  });
+
   describe('in the signup’s language', () => {
     const say = (key: string) => `participant.${key} in ${OTHER_LOCALE}`;
     const inOther = standInMessages(OTHER_LOCALE, COMMIT_DIALOG_NAMESPACES);
@@ -1299,6 +1398,7 @@ describe('<CommitDialog /> sheet', () => {
       expect(screen.getByRole('button', { name: say('dialog.addToCalendar') })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: say('dialog.saveYourLink') })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: say('dialog.done') })).toBeInTheDocument();
+      expect(screen.getByText(say('dialog.invite'))).toBeInTheDocument();
       expect(untranslated(dialog)).toBe('');
     });
 

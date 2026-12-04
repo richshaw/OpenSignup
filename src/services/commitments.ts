@@ -1,7 +1,11 @@
 import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { activity } from '@/db/schema/activity';
-import { commitments, type Commitment as CommitmentRow } from '@/db/schema/commitments';
+import {
+  commitments,
+  type Commitment as CommitmentRow,
+  type CommitmentStatus,
+} from '@/db/schema/commitments';
 import {
   participantEmailColumns,
   participantEmailKey,
@@ -15,6 +19,7 @@ import { serviceError, ServiceException, type ServiceError } from '@/lib/errors'
 import { makeId } from '@/lib/ids';
 import { log } from '@/lib/log';
 import { summarizeSlotValues } from '@/lib/slot-summary';
+import { spotsLeft } from '@/lib/spot-counts';
 import { lockoutCutoff, signupShutReason, slotInLockout } from '@/lib/signup-closing';
 import { parseInputSafe } from '@/lib/parse';
 import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
@@ -29,7 +34,7 @@ import {
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
 import { requiresEmail } from '@/schemas/signups';
-import { inWorkspace, readLiveSignup } from './locks';
+import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
@@ -46,7 +51,7 @@ type OwnCommitment = PublicCommitment & {
  * The edit page says a `cancelled` one was cancelled, moved or removed, and
  * gives `no_show` its not-found page.
  */
-export const ACTIVE_COMMITMENT_STATUSES: readonly CommitmentRow['status'][] = [
+export const ACTIVE_COMMITMENT_STATUSES: readonly CommitmentStatus[] = [
   'confirmed',
   'tentative',
   'waitlist',
@@ -59,10 +64,7 @@ export const isActiveCommitment = inArray(commitments.status, [...ACTIVE_COMMITM
  * a cancelled one holds nothing. Every capacity check, and every count of
  * places taken that a page shows, goes by this.
  */
-export const PLACE_HOLDING_STATUSES: readonly CommitmentRow['status'][] = [
-  'confirmed',
-  'tentative',
-];
+export const PLACE_HOLDING_STATUSES: readonly CommitmentStatus[] = ['confirmed', 'tentative'];
 export const holdsPlace = inArray(commitments.status, [...PLACE_HOLDING_STATUSES]);
 
 /**
@@ -292,6 +294,10 @@ async function commitParticipantToSlot(
 ): Promise<Result<CommitResult, ServiceError>> {
   const keyHash = data.idempotencyKeyHash ?? null;
   return db.transaction(async (tx) => {
+    // Locked by hand rather than with `lockSlot`: an anonymous participant
+    // brings only the slot id, so this row is where the workspace is first
+    // learned, and `lockSlot` would need one more read on the sign-up request,
+    // whose statement count budgets.json caps.
     const slotRows = await tx
       .select()
       .from(slots)
@@ -418,7 +424,7 @@ async function commitParticipantToSlot(
     const usedQty = await placesTaken(tx, slotId);
 
     if (slot.capacity !== null && usedQty + data.quantity > slot.capacity) {
-      const remaining = Math.max(0, slot.capacity - usedQty);
+      const remaining = spotsLeft(slot.capacity, usedQty);
       // Only slots that could take this sign-up, by the rules
       // `whyNotTakingPlaces` refuses one by: open, outside the lockout, and
       // with a place left. The signup is open, or we would not be here.
@@ -437,6 +443,7 @@ async function commitParticipantToSlot(
             eq(slots.status, 'open'),
             ne(slots.id, slotId),
             ...(cutoff ? [or(isNull(slots.slotAt), gte(slots.slotAt, cutoff))] : []),
+            // Has room: `spotsLeft` is not 0, written in SQL.
             or(isNull(slots.capacity), sql`${slots.capacity} > (${othersTaken})`),
           ),
         )
@@ -747,15 +754,10 @@ export async function updateOwnCommitment(
     // commitment first and then queueing for the slot is a deadlock with a
     // slot delete. A commitment never changes slot, so the pre-flight slotId is
     // safe to lock by.
-    const slotRows =
+    const slotRow =
       data.quantity !== undefined
-        ? await tx
-            .select({ capacity: slots.capacity, status: slots.status, slotAt: slots.slotAt })
-            .from(slots)
-            .where(eq(slots.id, current.slotId))
-            .for('update')
-            .limit(1)
-        : [];
+        ? await lockSlot(tx, current.slotId, current.workspaceId)
+        : undefined;
 
     // Then the commitment, re-read whole under a row lock, before any
     // edit-specific work. `getOwnCommitment` read outside this transaction, so
@@ -763,12 +765,7 @@ export async function updateOwnCommitment(
     // since, and a quantity lowered in another tab would let an increase pass
     // for a decrease and skip the capacity guard. Everything below reads
     // `locked`, and the lock holds it still for the rest of the transaction.
-    const [locked] = await tx
-      .select()
-      .from(commitments)
-      .where(eq(commitments.id, commitmentId))
-      .for('update')
-      .limit(1);
+    const locked = await lockCommitment(tx, commitmentId, current.workspaceId);
     if (!locked) return err(serviceError('not_found', 'commitment not found'));
     // `getOwnCommitment` found the signup live, but this may have queued on
     // the locks above while it was deleted, or closed. Read after them, as
@@ -789,7 +786,6 @@ export async function updateOwnCommitment(
     if (data.quantity !== undefined && data.quantity > locked.quantity) {
       // The slot row goes with its commitments (the delete cascades), so with
       // the commitment found above this is only for the type.
-      const slotRow = slotRows[0];
       if (!slotRow) return err(serviceError('not_found', 'commitment not found'));
 
       // Taking more places needs the slot to be taking them, by the same rule
@@ -828,7 +824,7 @@ export async function updateOwnCommitment(
       if (cap !== null) {
         const otherQty = await placesTaken(tx, current.slotId, commitmentId);
         if (otherQty + data.quantity > cap) {
-          const remaining = Math.max(0, cap - otherQty);
+          const remaining = spotsLeft(cap, otherQty);
           await refused(tx, {
             slotId: current.slotId,
             reason: 'capacity_full',
@@ -908,16 +904,7 @@ async function cancelCommitmentLocked(
   );
   return db.transaction(async (tx) => {
     // Undefined when the slot was deleted, taking the commitment with it.
-    const [locked] = await tx
-      .select({
-        participantId: commitments.participantId,
-        slotId: commitments.slotId,
-        status: commitments.status,
-      })
-      .from(commitments)
-      .where(thisCommitment)
-      .for('update')
-      .limit(1);
+    const locked = await lockCommitment(tx, commitmentId, workspaceId);
     if (!locked) return err(serviceError('not_found', 'commitment not found'));
     if (!(await readLiveSignup(tx, signupId))) {
       return err(serviceError('not_found', 'commitment not found'));
@@ -1003,7 +990,6 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
     .select({
       id: commitments.id,
       slotId: commitments.slotId,
-      participantId: commitments.participantId,
       status: commitments.status,
       quantity: commitments.quantity,
       notes: commitments.notes,
@@ -1018,6 +1004,12 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
 }
 
 /**
+ * How a cancelled commitment ended when it was not the participant's own
+ * cancel: `removed` by an organizer, or `moved` to another slot.
+ */
+export type CommitmentEnding = 'removed' | 'moved';
+
+/**
  * How each of a signup's cancelled commitments came to be cancelled, when it
  * was not the participant's own cancel: `removed` by an organizer
  * (`removeCommitment`'s `commitment.removed` row), or `moved`, the old one of a
@@ -1029,7 +1021,7 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
 export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
-): Promise<Map<string, 'removed' | 'moved'>> {
+): Promise<Map<string, CommitmentEnding>> {
   const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.removed'
     then ${activity.payload}->>'commitmentId' else ${activity.payload}->>'from' end`;
   const rows = await db
@@ -1042,7 +1034,7 @@ export async function howCommitmentsEnded(
         inArray(activity.eventType, ['commitment.removed', 'commitment.swapped']),
       ),
     );
-  const out = new Map<string, 'removed' | 'moved'>();
+  const out = new Map<string, CommitmentEnding>();
   for (const r of rows) {
     if (!r.commitmentId) continue;
     out.set(r.commitmentId, r.eventType === 'commitment.removed' ? 'removed' : 'moved');
@@ -1057,9 +1049,9 @@ export async function howCommitmentsEnded(
  * plain `cancelled` is the participant's own cancel.
  */
 export function shownCommitmentStatus(
-  c: { id: string; status: string },
-  ended: ReadonlyMap<string, 'removed' | 'moved'>,
-): string {
+  c: { id: string; status: CommitmentStatus },
+  ended: ReadonlyMap<string, CommitmentEnding>,
+): CommitmentStatus | CommitmentEnding {
   return c.status === 'cancelled' ? (ended.get(c.id) ?? c.status) : c.status;
 }
 
@@ -1169,7 +1161,7 @@ export async function editLimitsForCommitment(
   if (row.capacity === null) return { maxQuantity: null, closed: false, slotName };
   const others = await placesTaken(db, commitment.slotId, commitment.id);
   return {
-    maxQuantity: Math.max(0, row.capacity - others),
+    maxQuantity: spotsLeft(row.capacity, others),
     closed: false,
     slotName,
   };
@@ -1271,12 +1263,11 @@ async function slotStateAfterCancel(
   // Its signup was deleted since the edit link was checked.
   if (!row) return 'signupClosed';
   if (whyNotTakingPlaces(row.signup, row)) {
-    // A slot closed in a signup that is closed too reads as the signup
-    // closed, which says more: the same rules, with the slot's own left out.
-    const signupShut = whyNotTakingPlaces(row.signup, { status: 'open', slotAt: null });
-    return signupShut ? 'signupClosed' : 'slotClosed';
+    // A slot closed in a signup that is shut too reads as the signup closed,
+    // which says more.
+    return signupShutReason(row.signup) ? 'signupClosed' : 'slotClosed';
   }
   if (row.capacity === null) return 'open';
   // What `commitToSlot` checks a sign-up against.
-  return (await placesTaken(db, slotId)) >= row.capacity ? 'full' : 'open';
+  return spotsLeft(row.capacity, await placesTaken(db, slotId)) === 0 ? 'full' : 'open';
 }

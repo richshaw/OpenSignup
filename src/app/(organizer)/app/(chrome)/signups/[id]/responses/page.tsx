@@ -1,12 +1,9 @@
 import { Download } from 'lucide-react';
-import { getDb } from '@/db/client';
 import { requireOrganizerSession, toActor } from '@/auth/session';
-import { loadSignupForOrganizer } from '@/services/signups.cached';
+import { loadResponsesForOrganizer } from '@/services/signups.cached';
 import {
   ACTIVE_COMMITMENT_STATUSES,
   PLACE_HOLDING_STATUSES,
-  howCommitmentsEnded,
-  listCommitmentsForSignup,
   shownCommitmentStatus,
 } from '@/services/commitments';
 import { trackOrganizerView } from '@/lib/view-tracker';
@@ -17,6 +14,7 @@ import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { commitmentStatusLabel } from '@/lib/commitment-status-label';
 import type { SignupStatus } from '@/schemas/signups';
 import { summarizeSlotValues } from '@/lib/slot-summary';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { RemoveCommitmentForm, type RemoveText } from './remove-commitment-form';
 import { noResponsesLine, summarizeResponses } from './responses-summary';
 
@@ -25,9 +23,9 @@ type PageParams = { params: Promise<{ id: string }> };
 export default async function ResponsesTab({ params }: PageParams) {
   const { id } = await params;
   const session = await requireOrganizerSession();
-  const result = await loadSignupForOrganizer(toActor(session), id);
+  const result = await loadResponsesForOrganizer(toActor(session), id);
   if (!result.ok) return null;
-  const sig = result.value;
+  const { signup: sig, commitments, ended } = result.value;
   await trackOrganizerView({
     actor: toActor(session),
     signupId: sig.id,
@@ -35,10 +33,6 @@ export default async function ResponsesTab({ params }: PageParams) {
     eventType: 'signup.editor_opened',
     payload: { section: 'responses' },
   });
-  const [commitments, ended] = await Promise.all([
-    listCommitmentsForSignup(getDb(), id),
-    howCommitmentsEnded(getDb(), sig),
-  ]);
   // Most signups are one spot per person, and a column of 1s is noise. Show
   // Spots only when someone holds more than one, as the confirmation email
   // does. Cancelled rows keep their quantity but no longer hold anything, so
@@ -46,6 +40,10 @@ export default async function ResponsesTab({ params }: PageParams) {
   const showSpots = commitments.some(
     (c) => c.quantity > 1 && PLACE_HOLDING_STATUSES.includes(c.status),
   );
+  // Notes likewise: a column only once someone has written one. A cancelled
+  // row's note still shows, since its row does.
+  const noteOf = (c: (typeof commitments)[number]) => c.notes.trim();
+  const showNotes = commitments.some((c) => noteOf(c) !== '');
   const canRemove = (c: (typeof commitments)[number]) =>
     ACTIVE_COMMITMENT_STATUSES.includes(c.status);
   // The tab's own words are in the organizer's language. Its slots' values
@@ -90,17 +88,18 @@ export default async function ResponsesTab({ params }: PageParams) {
       ) : null}
       {commitments.length === 0 ? (
         <p className="rounded-lg border border-dashed border-surface-sunk p-6 text-center text-sm text-ink-muted">
-          {noResponsesLine(sig.status as SignupStatus, t)}
+          {noResponsesLine(shownSignupStatus(sig) as SignupStatus, t)}
         </p>
       ) : (
         // A table from md up. Narrower, it would be wider than the screen (an
         // email address can't wrap), so each row is laid out as a card: name
-        // and status, then the slot, then the email and Remove. The headings
-        // stay for screen readers. The roles are the elements' own, written
-        // out because VoiceOver on Safari drops a row's cells once the row is a
-        // grid. `relative` keeps the hidden headings inside this box; without
-        // it they sat past its right edge and made the whole page pan
-        // sideways. It still scrolls sideways if a long email needs it.
+        // and status, then the slot, then the email and Remove, then any
+        // spots and note. The headings stay for screen readers. The roles are
+        // the elements' own, written out because VoiceOver on Safari drops a
+        // row's cells once the row is a grid. `relative` keeps the hidden
+        // headings inside this box; without it they sat past its right edge
+        // and made the whole page pan sideways. It still scrolls sideways if a
+        // long email needs it.
         <div className="relative overflow-x-auto rounded-xl border border-surface-sunk bg-white">
           <table role="table" className="w-full text-sm max-md:block">
             <thead role="rowgroup" className="bg-surface-raised text-ink-muted max-md:sr-only">
@@ -117,6 +116,11 @@ export default async function ResponsesTab({ params }: PageParams) {
                 {showSpots ? (
                   <th role="columnheader" className="px-4 py-3 text-right">
                     {t('table.spots')}
+                  </th>
+                ) : null}
+                {showNotes ? (
+                  <th role="columnheader" className="px-4 py-3 text-left">
+                    {t('table.notes')}
                   </th>
                 ) : null}
                 <th role="columnheader" className="px-4 py-3 text-left">
@@ -182,6 +186,33 @@ export default async function ResponsesTab({ params }: PageParams) {
                           {' '}
                           {t('table.spotsAfterCount', { count: c.quantity })}
                         </span>
+                      </td>
+                    ) : null}
+                    {showNotes ? (
+                      // Last in a phone's card, under its own small heading
+                      // (hidden from screen readers, which hear the column's).
+                      // Empty for a row without a note: hidden on a phone, a
+                      // blank cell in the table. As written, unmarked, like
+                      // the rest of what participants gave. The inner box
+                      // caps the column's width, so a long note wraps rather
+                      // than squeezing the other columns.
+                      <td
+                        role="cell"
+                        className="max-md:col-span-2 max-md:mt-1 max-md:empty:hidden md:px-4 md:py-3"
+                      >
+                        {noteOf(c) ? (
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="block text-xs font-medium text-ink-muted md:hidden"
+                            >
+                              {t('table.notes')}
+                            </span>
+                            <span className="block whitespace-pre-line [overflow-wrap:anywhere] md:min-w-[10rem] md:max-w-xs">
+                              {noteOf(c)}
+                            </span>
+                          </>
+                        ) : null}
                       </td>
                     ) : null}
                     <td

@@ -89,7 +89,8 @@
       "linkCopied": "Link kopiert",
       "copied": "Link kopiert.",
       "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link oben und kopiere ihn selbst.",
-      "done": "Fertig"
+      "done": "Fertig",
+      "invite": "Organisierst du selbst etwas? <link>Kostenlose Liste erstellen</link>"
     },
     "errors": {
       "capacity": {
@@ -236,6 +237,11 @@
       "dayRange": "{first} bis {last}",
       "twoDays": "{first} und {second}",
       "threeDays": "{first}, {second} und {third}"
+    },
+    "print": {
+      "print": "Drucken",
+      "scan": "Scannen, um dich einzutragen oder zu sehen, was noch frei ist",
+      "asOf": "Freie Plätze, Stand: <day>{date}</day>. Erstellt mit {instance}."
     }
   },
   "email": {
@@ -263,7 +269,6 @@
       "heading": "Bald ist es so weit",
       "intro": "Hallo {name}, wir möchten dich daran erinnern, dass du dich für <b>{title}</b> eingetragen hast.",
       "changed": {
-        "heading": "Die Zeit hat sich geändert",
         "intro": "Hallo {name}, seit unserer letzten E-Mail wurde die Zeit für <b>{title}</b> geändert. Hier sind die neuen Angaben."
       },
       "keep": "Musst du etwas ändern oder dich austragen? Verwende die Schaltfläche oben. Damit öffnest du direkt deinen Eintrag, ganz ohne Passwort. Gib diese E-Mail nicht weiter: Wer den Link hat, kann deinen Eintrag ändern.",
@@ -363,12 +368,28 @@
         "required": "Erforderlich",
         "optional": "Optional",
         "requiredHelp": "Alle bekommen per E-Mail ihren Link zum Ändern oder Austragen.",
+        "requiredHelpReminders": "Alle bekommen per E-Mail ihren Link zum Ändern oder Austragen und {hours, plural, =24 {am Tag vor} one {# Stunde vor} other {# Stunden vor}} ihrer Aufgabe eine Erinnerung.",
         "optionalHelp": "Teilnehmende können das E-Mail-Feld leer lassen. Dann bekommen sie keine E-Mails, auch keine Erinnerungen, und müssen sich ihren Link selbst speichern. Geht er verloren, können sie sich neu eintragen, und du kannst den alten Eintrag im Tab „Einträge“ entfernen."
       },
       "language": {
         "title": "Sprache",
         "legend": "Sprache der Liste",
         "help": "Die Seite und die E-Mails dieser Liste zeigen Schaltflächen, Meldungen und Datumsangaben in dieser Sprache. Schreib Titel und Aufgaben in derselben Sprache. Wer schon eingetragen ist, sieht die Liste ebenfalls in der neuen Sprache."
+      },
+      "reminders": {
+        "title": "Erinnerungen",
+        "on": "Teilnehmende, die eine E-Mail-Adresse angeben, bekommen {hours, plural, =24 {am Tag vor} one {# Stunde vor} other {# Stunden vor}} ihrer Aufgabe eine Erinnerung (laut Feld „{label}“). Um Erinnerungen auszuschalten, öffne im Tab „Inhalt“ die „Felder“ und wähle „{label}“.",
+        "off": "Erinnerungen sind ausgeschaltet. Um sie einzuschalten, öffne im Tab „Inhalt“ die „Felder“ und wähle „{label}“.",
+        "none": "Keine Erinnerungen: Deine Aufgaben haben kein Datumsfeld."
+      },
+      "copy": {
+        "title": "Noch einmal durchführen",
+        "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
+        "titleLabel": "Neuer Titel",
+        "firstDate": "Neues Startdatum",
+        "firstDateHelp": "{passed, select, yes {Alle deine Datumsangaben liegen in der Vergangenheit. Das Startdatum war {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben.} other {Das Startdatum ist {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben. Lass das Feld leer, um die Datumsangaben beizubehalten.}}",
+        "submit": "Kopie erstellen",
+        "submitting": "Wird kopiert…"
       },
       "save": "Speichern",
       "saving": "Wird gespeichert…",
@@ -397,7 +418,8 @@
         "titleLabel": "Titel der Liste",
         "descriptionPlaceholder": "Kurze Beschreibung für alle, die sich eintragen",
         "descriptionLabel": "Beschreibung der Liste",
-        "addDate": "Datum hinzufügen"
+        "addDate": "Datum hinzufügen",
+        "slotCount": "{count, plural, one {{count, number} Aufgabe} other {{count, number} Aufgaben}}"
       },
       "group": {
         "header": "Gruppenüberschrift – {heading}",
@@ -424,13 +446,14 @@
         "title": "Aufgabe",
         "moveUp": "Nach oben",
         "moveDown": "Nach unten",
-        "moved": "Auf Position {position, number} von {count, number} verschoben",
+        "movedTo": "Auf Position {position, number} von {count, number} verschoben",
         "atTop": "Schon ganz oben",
         "atBottom": "Schon ganz unten",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
         "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail, wenn du Datum oder Uhrzeit änderst.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben.",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -454,11 +477,13 @@
         "empty": "Noch keine Optionen.",
         "newItem": "Neue Option",
         "newItemLabel": "Name der neuen Option",
-        "count": "{length, number}/{max, number}{atMax, select, yes { · Maximum} other {}}",
         "add": "Hinzufügen",
-        "maxLength": "Höchstens {max, number} Zeichen",
         "full": "Eine Auswahl kann höchstens {max, number} Optionen haben.",
         "addToList": "Option hinzufügen"
+      },
+      "length": {
+        "count": "{length, number}/{max, number}{atMax, select, yes { · max.} other {}}",
+        "maxLength": "Höchstens {max, number} Zeichen"
       },
       "fields": {
         "label": "Felder",
@@ -516,6 +541,7 @@
         "email": "E-Mail",
         "slot": "Aufgabe",
         "spots": "Plätze",
+        "notes": "Anmerkung",
         "status": "Status",
         "actions": "Aktionen",
         "noEmail": "Keine E-Mail",
@@ -550,7 +576,8 @@
         "status": "Status",
         "spots": "Plätze",
         "notes": "Anmerkung",
-        "signedUp": "Eingetragen"
+        "signedUp": "Eingetragen",
+        "fileName": "{slug}-einträge.csv"
       }
     },
     "newSignup": {
@@ -756,6 +783,7 @@
     },
     "signup": {
       "draftLine": "Nur du kannst diesen Entwurf sehen, bis du ihn veröffentlichst.",
+      "draftHowPeopleSignUp": "Danach öffnen die Teilnehmenden den Link, wählen eine Aufgabe und geben ihren Namen ein.",
       "preview": "Vorschau",
       "moreActions": "Weitere Aktionen",
       "closeSheet": "Schließen",
@@ -796,6 +824,7 @@
       "closed": {
         "title": "Liste geschlossen",
         "body": "Zurzeit kann sich niemand eintragen. Alle, die schon eingetragen sind, behalten ihren Platz.",
+        "help": "So funktioniert das Schließen und Wiederöffnen",
         "dismiss": "Ausblenden"
       },
       "reopen": {
@@ -861,6 +890,10 @@
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
       },
+      "print": {
+        "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
+        "open": "Aushang drucken"
+      },
       "chip": {
         "label": "Öffentlicher Link",
         "copy": "Öffentlichen Link kopieren",
@@ -910,7 +943,14 @@
       "linkInvalid": "Dieser Anmeldelink gilt nicht mehr. Vielleicht wurde er schon verwendet, oder er ist abgelaufen. Fordere unten einen neuen an.",
       "failed": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "continueWith": "Weiter mit {provider}",
-      "or": "oder"
+      "or": "oder",
+      "connect": "Eine App möchte sich mit deinem Konto bei {instance} verbinden. Neu hier? Beim Anmelden wird auch dein Konto eingerichtet.",
+      "start": {
+        "tabTitle": "Erstell deine Liste",
+        "heading": "Erstell deine Liste",
+        "intro": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link, mit dem du loslegen kannst. Du brauchst kein Passwort, und beim ersten Mal wird damit dein Konto eingerichtet.",
+        "introWithProviders": "Wähl unten einen Anbieter, oder lass dir einen Link per E-Mail schicken, um loszulegen. Du brauchst kein Passwort, und beim ersten Mal wird dabei dein Konto eingerichtet."
+      }
     },
     "form": {
       "email": "E-Mail",

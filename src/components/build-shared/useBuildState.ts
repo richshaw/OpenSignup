@@ -5,6 +5,7 @@ import type { SignupSettings } from '@/schemas/signups';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import type { ServiceError } from '@/lib/errors';
 import { resolveAnchorRef } from '@/lib/reminder-fields';
+import { slotInstantOf } from '@/lib/slot-instant';
 import { usePageLeave } from '@/hooks/usePageLeave';
 
 // ---------------------------------------------------------------------------
@@ -42,11 +43,11 @@ export type BuildSlot = {
 /**
  * A refused save, as the server's `{ error }` envelope (see
  * `lib/api-response.ts`) gives it: the closed `ErrorCode`, and the `details`
- * whose `reason` names the case, with `field` and `received` for the words
- * some reasons print. The rail words it from these (`saveErrorMessage`), so
- * the envelope's English `message` and `suggestion` are left behind.
+ * whose `reason` names the case. The rail words it from these
+ * (`saveErrorMessage`), so the envelope's English `message` and `suggestion`
+ * are left behind, and so are `field` and `received`, which nothing reads.
  */
-export type SaveError = Pick<ServiceError, 'code' | 'field' | 'received' | 'details'>;
+export type SaveError = Pick<ServiceError, 'code' | 'details'>;
 
 export type SaveStatus =
   | { kind: 'idle' }
@@ -59,11 +60,9 @@ const SAVED: SaveStatus = { kind: 'saved' };
 const IDLE: SaveStatus = { kind: 'idle' };
 
 /** What the rail needs of a refusal, and nothing else: `internal` when it names no code. */
-function toSaveError({ code, field, received, details }: Partial<SaveError>): SaveError {
+function toSaveError({ code, details }: Partial<SaveError>): SaveError {
   return {
     code: code ?? 'internal',
-    ...(field !== undefined ? { field } : {}),
-    ...(received !== undefined ? { received } : {}),
     ...(details !== undefined ? { details } : {}),
   };
 }
@@ -98,7 +97,7 @@ export type BuildState = {
 // Actions
 // ---------------------------------------------------------------------------
 
-export type BuildAction =
+type BuildAction =
   | { type: 'SET_FIELDS'; fields: BuildField[] }
   | { type: 'SET_ROWS'; rows: BuildRow[] }
   | { type: 'SET_GROUP_BY'; ref: string | null }
@@ -210,7 +209,6 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
 /** A title the tab refuses before sending it, as the server would. */
 const TITLE_TOO_SHORT: SaveError = {
   code: 'invalid_input',
-  field: 'title',
   details: { reason: 'title_too_short' },
 };
 
@@ -239,9 +237,10 @@ function toBuildRow(slot: BuildSlot): BuildRow {
 
 /**
  * `values` as the API takes them: a Number field's value as a number, left
- * out when it's empty or not a number; every other value as it is. The grid
- * holds every value as a string, and the server refuses `"12"` for a Number
- * field.
+ * out when it's empty; every other value as it is. The grid holds every value
+ * as a string, and the server refuses `"12"` for a Number field. A Number
+ * value that isn't a number goes as the string it is, so the server refuses
+ * the save: leaving it out would blank the field and still say "Saved".
  */
 function toTypedValues(
   fields: BuildField[],
@@ -252,7 +251,7 @@ function toTypedValues(
     if (fields.find((f) => f.ref === ref)?.config.fieldType === 'number') {
       const str = value === null || value === undefined ? '' : String(value);
       const n = Number(str);
-      if (str !== '' && Number.isFinite(n)) typed[ref] = n;
+      if (str !== '') typed[ref] = Number.isFinite(n) ? n : str;
     } else {
       typed[ref] = value;
     }
@@ -393,6 +392,11 @@ export function useBuildState(
   // edit is put back to (#514). Rows the server sends (the first load, a new
   // slot, a refetch) and every values save that succeeds keep it current.
   const [savedValues] = useState(
+    () => new Map(initialSlots.map((s) => [s.id, toStringValues(s.values)])),
+  );
+  // Each slot's values as the page loaded them, which `slotMoved` compares
+  // the saved ones with.
+  const [loadedValues] = useState(
     () => new Map(initialSlots.map((s) => [s.id, toStringValues(s.values)])),
   );
 
@@ -1034,8 +1038,37 @@ export function useBuildState(
       ref ? { sendReminders: true, reminderFromFieldRef: ref } : { sendReminders: false },
     );
 
+  /**
+   * Whether a save has moved the slot since the page loaded, so the people
+   * holding it are to be emailed: reminders are on, and the instant the
+   * server builds `slot_at` from (`slotInstantOf`) differs between the
+   * values the page loaded and the ones the server last accepted, and is
+   * still ahead. The worker emails nobody for a slot moved back to where it
+   * was, or into the past (src/jobs/notify-rules.ts). Read from what has
+   * saved, not from what is typed, so it never runs ahead of the server;
+   * every save that changes it dispatches its "Saved", which renders it.
+   */
+  const slotMoved = (rowId: string): boolean => {
+    const dateRef = state.reminderFieldRef;
+    const loaded = loadedValues.get(rowId);
+    const saved = savedValues.get(rowId);
+    if (!dateRef || !loaded || !saved) return false;
+    const fields = state.fields.map((f) => ({
+      ref: f.ref,
+      fieldType: f.config.fieldType,
+      sortOrder: f.sortOrder,
+    }));
+    const now = slotInstantOf(dateRef, fields, saved);
+    return (
+      now !== null &&
+      now !== slotInstantOf(dateRef, fields, loaded) &&
+      Date.parse(`${now}Z`) > Date.now()
+    );
+  };
+
   return {
     state,
+    slotMoved,
     addField,
     updateField,
     deleteField,

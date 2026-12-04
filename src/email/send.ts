@@ -1,5 +1,6 @@
 import { createElement } from 'react';
 import { getEmailTransport } from './index';
+import { sendScrubbed } from './send-error';
 import { subjectOf } from './subjects';
 import {
   CommitmentConfirmationEmail,
@@ -8,6 +9,12 @@ import {
 import { ReminderEmail, type ReminderEmailProps } from './templates/reminder';
 import { SlotChangedEmail, type SlotChangedEmailProps } from './templates/slot-changed';
 import { renderEmail } from './render';
+import type { EmailMessage, EmailResult } from './transport';
+
+/** Sends through the configured transport, scrubbed (see sendScrubbed). */
+function send(message: EmailMessage): Promise<EmailResult> {
+  return sendScrubbed(getEmailTransport(), message);
+}
 
 /** RFC 8058 one-click unsubscribe headers, POSTing to `unsubscribePostUrl`. */
 function unsubscribeHeaders(unsubscribePostUrl: string) {
@@ -22,7 +29,7 @@ export async function sendCommitmentConfirmation(
   props: CommitmentConfirmationEmailProps,
 ) {
   const { html, text } = await renderEmail(createElement(CommitmentConfirmationEmail, props));
-  return getEmailTransport().send({
+  return send({
     to,
     subject: subjectOf.confirmation(props),
     html,
@@ -42,7 +49,7 @@ export async function sendReminder(
   opts: { unsubscribePostUrl: string },
 ) {
   const { html, text } = await renderEmail(createElement(ReminderEmail, props));
-  return getEmailTransport().send({
+  return send({
     to,
     subject: subjectOf.reminder(props),
     html,
@@ -58,7 +65,7 @@ export async function sendSlotChanged(
   opts: { unsubscribePostUrl: string },
 ) {
   const { html, text } = await renderEmail(createElement(SlotChangedEmail, props));
-  return getEmailTransport().send({
+  return send({
     to,
     subject: subjectOf.slotChanged(props),
     html,

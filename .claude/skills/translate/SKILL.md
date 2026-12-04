@@ -84,6 +84,9 @@ namespace at a time, from `en.json`:
   finding waiting to happen.
 - Watch the length of buttons and labels. Some sit in fixed boxes 80 pixels
   wide (the row's Sign up button, the sheet's Spots box).
+- Keep the English's form. Where English uses a short form ("max", "e.g.",
+  "etc."), use the language's usual short form, not the full word, so every
+  language says the same kind of thing in the same place.
 - A refusal is worded from its code and `details.reason` (`ErrorReason` in
   `src/lib/errors.ts`), each a message of its own (`organizer.errors.code.*`,
   a screen's `refusal.*`, `participant.errors.*`). The API's own `message`

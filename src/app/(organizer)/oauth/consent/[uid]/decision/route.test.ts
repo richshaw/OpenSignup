@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATALOG_LOCALES } from '@/i18n/config';
+import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { waitInMinutes } from '@/lib/format-duration';
 
@@ -21,12 +21,21 @@ vi.mock('@/auth/session', () => ({
     workspaceRoles: {},
   }),
 }));
-vi.mock('@/oauth/provider', () => ({
-  renderErrorPage: (
-    { error, error_description }: { error: string; error_description: string },
-    locale: string,
-  ) => `<p lang="${locale}">${error} — ${error_description}</p>`,
-}));
+// A short page in place of the real one, under the real response's status
+// and headers.
+vi.mock('@/oauth/provider', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/oauth/provider')>();
+  return {
+    errorPageResponse: (...args: Parameters<typeof actual.errorPageResponse>) => {
+      const [{ error, error_description }, locale] = args;
+      const real = actual.errorPageResponse(...args);
+      return new Response(`<p lang="${locale}">${error} — ${error_description}</p>`, {
+        status: real.status,
+        headers: real.headers,
+      });
+    },
+  };
+});
 // English from the catalog; any other language answers with the key it was
 // asked for and the language (`getTestServerTranslator`), or with its real
 // text where a test asks for it.
@@ -50,9 +59,6 @@ afterEach(() => {
   request.locale = null;
   request.realText = false;
 });
-
-/** Every language with a catalog besides English, each tried in turn. */
-const OTHER_LANGUAGES = CATALOG_LOCALES.filter((locale) => locale !== 'en');
 
 const decide = vi.fn(async (..._args: unknown[]) => new Response(null, { status: 303 }));
 vi.mock('@/oauth/consent', () => ({
@@ -108,12 +114,13 @@ describe('POST /oauth/consent/[uid]/decision', () => {
     decide.mockRejectedValueOnce(new Error('database down'));
     const r = await POST(submit(), params);
     expect(r.status).toBe(500);
+    expect(r.headers.get('cache-control')).toBe('no-store');
     expect(await r.text()).toBe(
       '<p lang="en">server_error — Something went wrong recording your decision. Nothing was connected.</p>',
     );
   });
 
-  describe.each(OTHER_LANGUAGES)('for an organizer whose language is %s', (other) => {
+  describe.each(TEST_LOCALES)('for an organizer whose language is %s', (other) => {
     beforeEach(shipOnlyEnglish);
 
     it('stays English while that language hasn’t shipped to organizers', async () => {

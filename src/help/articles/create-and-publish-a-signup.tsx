@@ -1,6 +1,6 @@
 import { languageName, SHIPPED } from '@/i18n/config';
 import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
-import { REMINDER_SETTLE_HOURS } from '@/lib/reminder-eligibility';
+import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
 import { Note, Screenshot, Step, Steps, Ui } from '../components';
@@ -8,8 +8,8 @@ import { UI } from './create-and-publish-a-signup.ui';
 
 export { UI };
 
-// A sign-up newer than this isn't picked up yet (src/jobs/reminders.ts).
-const SETTLE = REMINDER_SETTLE_HOURS === 1 ? 'an hour' : `${REMINDER_SETTLE_HOURS} hours`;
+// A sign-up made closer to its slot than this gets no reminder (src/jobs/reminders.ts).
+const CUTOFF = `${REMINDER_CUTOFF_HOURS} hours`;
 
 // A language besides English that signups can be in, to show how the choice
 // names each one: in its own words, as Svenska for Swedish.
@@ -30,7 +30,10 @@ export function CreateAndPublishASignup() {
         <Steps>
           <Step>
             <p>
-              Sign in to {INSTANCE_NAME}. The first time you sign in, this creates your account.
+              <a href="/login" className="text-brand underline">
+                Sign in
+              </a>{' '}
+              to {INSTANCE_NAME}. The first time you sign in, this creates your account.
             </p>
           </Step>
           <Step>
@@ -70,7 +73,8 @@ export function CreateAndPublishASignup() {
           <Step>
             <p>
               Choose <Ui>{UI.createSignup}</Ui>. Your signup is saved as a draft. Under its title,
-              it says <Ui>{UI.draftOnly}</Ui> There&apos;s no link to send yet.
+              it says <Ui>{UI.draftOnly}</Ui> It also says <Ui>{UI.draftHowPeopleSignUp}</Ui>{' '}
+              There&apos;s no link to send yet.
             </p>
           </Step>
         </Steps>
@@ -108,7 +112,7 @@ export function CreateAndPublishASignup() {
               src="/help/create-and-publish-a-signup/slot.png"
               alt="A slot being edited, with What set to Fruit and water, a date set, and Spots set to 2."
               width={520}
-              height={181}
+              height={182}
             />
           </Step>
           <Step>
@@ -169,9 +173,9 @@ export function CreateAndPublishASignup() {
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it and a QR code."
+              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code and Print sheet."
               width={420}
-              height={456}
+              height={527}
             />
           </Step>
           <Step>
@@ -197,6 +201,13 @@ export function CreateAndPublishASignup() {
                 <Ui>{UI.qrOnPhone}</Ui> to show the code, then <Ui>{UI.saveImage}</Ui>. Most phones
                 then open their share menu, where you can save the picture or send it. Choose{' '}
                 <Ui>{UI.hideQrCode}</Ui> to put the code away.
+              </li>
+              <li>
+                To put up a notice, choose <Ui>{UI.printSheet}</Ui>. It opens a page to print, in a
+                new tab. The page has your signup&apos;s title and its slots. It shows how many
+                spots are left in each slot with a limit. It has a QR code of the link too, but
+                never shows who signed up. Choose <Ui>{UI.print}</Ui> to print it. It says which day
+                its counts are from, since paper doesn&apos;t change when people sign up.
               </li>
             </ul>
           </Step>
@@ -248,9 +259,9 @@ export function CreateAndPublishASignup() {
         <h2 className="text-xl font-semibold tracking-tight">Reminders</h2>
         <p>
           If a slot has a date, people who take it and gave an email address get a reminder email{' '}
-          {REMINDER_LEAD_WORDS}. Someone who signs up later than that gets one about {SETTLE} after
-          signing up, unless the slot is less than {SETTLE} away. Each reminder has a link to stop
-          them.
+          {REMINDER_LEAD_WORDS}. Someone who signs up less than {CUTOFF} before their slot
+          doesn&apos;t get one, because their confirmation email already has the details. Each
+          reminder has a link to stop them.
         </p>
         <p>
           If you change the date or time of a slot people have taken, they get an email. It comes
@@ -275,6 +286,10 @@ export function CreateAndPublishASignup() {
             </p>
           </Step>
         </Steps>
+        <p>
+          To check whether reminders are on, look under <Ui>{UI.reminders}</Ui> on your
+          signup&apos;s <Ui>{UI.settings}</Ui> tab.
+        </p>
       </section>
 
       <section className="space-y-4">
