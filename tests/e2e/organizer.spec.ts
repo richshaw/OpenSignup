@@ -485,6 +485,50 @@ for (const [device, viewport] of [
       await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
     });
 
+    test('an open signup past its closing time shows as closed, and Reopen signup opens it', async ({
+      page,
+    }) => {
+      const title = `Past its closing time ${Date.now()}`;
+      const signup = await createPublishedSignup(page.request, {
+        title,
+        slot: { values: { what: 'Juice', date: '2030-04-06' }, capacity: 5 },
+      });
+      // A closing time that has passed, as an AI assistant could set it.
+      const set = await page.request.patch(`/api/signups/${signup.id}`, {
+        data: { closesAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() },
+      });
+      expect(set.ok()).toBe(true);
+      const stored = async () =>
+        (await (await page.request.get(`/api/signups/${signup.id}`)).json()).data as {
+          status: string;
+          closesAt: string | null;
+        };
+      const pill = (status: string) =>
+        page.getByText(status, { exact: true }).locator('visible=true');
+
+      await page.goto('/app');
+      await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText('closed');
+
+      await page.goto(`/app/signups/${signup.id}/build`);
+      await expect(pill('closed')).toBeVisible();
+      await expect(page.getByText(/^Closed · /).locator('visible=true')).toBeVisible();
+      await expect(page.getByText('Signup closed', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
+      const reopen = await reopenSignup(page, device);
+      await expect(reopen).toBeVisible();
+      await reopen.click();
+
+      await expect(reopen).toHaveCount(0);
+      await expect(pill('open')).toBeVisible();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Reopened. People can sign up again.' }),
+      ).toHaveCount(1);
+      expect(await stored()).toMatchObject({ status: 'open', closesAt: null });
+
+      await page.goto(`/s/${signup.slug}`);
+      await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
+    });
+
     test('a refused Reopen signup keeps the keyboard on the button', async ({ page }) => {
       const signup = await createClosedSignup(page.request, {
         title: `Reopen refused ${Date.now()}`,
