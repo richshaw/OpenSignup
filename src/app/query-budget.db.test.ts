@@ -22,6 +22,7 @@ import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { POST as commitPost } from './api/slots/[id]/commitments/route';
 import PublicSignupPage from './s/[slug]/page';
+import PrintSheetPage from './s/[slug]/print/page';
 
 // Work handed to after() runs once the response has gone, so the participant
 // never waits on it. It is left out of the count.
@@ -213,6 +214,19 @@ describe('query budgets for the participant hot path (db)', () => {
       .props.children[0];
     expect(strip?.props.signupId).toBe(signupId);
     expectWithinBudget('GET /s/[slug], signed in as its organizer', count);
+  });
+
+  // The sheet an organizer prints, counted as the page is: its layout and
+  // metadata read the signup through the same cached loader. Anyone with the
+  // link can open it, and it reads no cookie, so a visitor and the organizer
+  // cost the same.
+  it('GET /s/[slug]/print', async () => {
+    let page: unknown;
+    const count = await countStatements(async () => {
+      page = await PrintSheetPage({ params: Promise.resolve({ slug }) });
+    });
+    expect((page as { props: { url: string } }).props.url).toMatch(new RegExp(`/s/${slug}$`));
+    expectWithinBudget('GET /s/[slug]/print', count);
   });
 
   it('POST /api/slots/[id]/commitments, for a new participant', async () => {

@@ -1,13 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
-import { notFound, permanentRedirect } from 'next/navigation';
+import { permanentRedirect } from 'next/navigation';
 import { getOrganizerSession, toActor } from '@/auth/session';
 import { getDb } from '@/db/client';
-import { type CatalogLocale, openGraphLocale } from '@/i18n/config';
+import { openGraphLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { ServiceException } from '@/lib/errors';
+import { homePath } from '@/lib/landing-cta';
 import { commitmentEditUrl } from '@/lib/links';
 import { publicSignupPath } from '@/lib/participant-paths';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
@@ -17,14 +17,13 @@ import { withSiteName } from '@/lib/tab-title';
 import { trimSlugTail } from '@/lib/slug';
 import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
 import { getOwnCommitmentsForSignup } from '@/services/commitments';
-import { findDraftForOrganizer } from '@/services/signups';
 import { loadPublicSignup } from '@/services/signups.cached';
+import { signupNotShownPage } from './not-shown';
 import { organizerBarSignupId } from './organizer-bar';
 import { OrganizerStrip } from './organizer-strip';
 import { signupLocaleForSlug } from './signup-locale';
-import SignupView, { toSignupViewProps } from './signup-view';
-import { SignupStateMessage } from './state-message';
-import { signupTabPath } from '@/lib/organizer-paths';
+import { toSignupViewProps } from './public-signup';
+import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
 
@@ -91,67 +90,11 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   };
 }
 
-/**
- * The draft's id when the signed-in organizer is a member of its workspace,
- * with the organizer app's language for them (`localeOfOrganizer`), so
- * its own organizer gets a note in their language and a way back to it; null
- * for everyone else, who sees the visitor message. Only the draft branch
- * asks, so an open signup's page never pays for this read.
- */
-async function ownDraft(slug: string): Promise<{ id: string; locale: CatalogLocale } | null> {
-  const session = await getOrganizerSession();
-  const actor = toActor(session);
-  if (!session || actor.kind !== 'organizer') return null;
-  try {
-    const found = await findDraftForOrganizer(getDb(), actor, slug);
-    return found.ok ? { id: found.value.id, locale: localeOfOrganizer(session) } : null;
-  } catch (e) {
-    // Another workspace's draft: the guard refuses, and they're a visitor here.
-    if (e instanceof ServiceException) return null;
-    throw e;
-  }
-}
-
 export default async function PublicSignupPage({ params }: PageParams) {
   const { slug } = await params;
   redirectPunctuatedSlug(slug);
   const result = await loadPublicSignup(slug);
-  if (!result.ok) {
-    const received = result.error.received;
-    if (received === 'draft' || received === 'archived') {
-      // From the row the read above cached, so it costs no statement.
-      const locale = await signupLocaleForSlug(slug);
-      const t = getServerTranslator(locale, 'participant.signupPage');
-      if (received === 'archived') {
-        return (
-          <SignupStateMessage
-            locale={locale}
-            title={t('archived.title')}
-            body={t('archived.body')}
-          />
-        );
-      }
-      const draft = await ownDraft(slug);
-      if (draft) {
-        // Its own organizer's note: organizer text, so in the organizer
-        // app's language for them, and marked so. It quotes the title
-        // visitors see, in the signup's language.
-        const own = getServerTranslator(draft.locale, 'organizer.publicPage.ownDraft');
-        return (
-          <SignupStateMessage
-            locale={draft.locale}
-            title={own('title')}
-            body={own('body', { title: t('draft.title') })}
-            action={{ label: own('open'), href: signupTabPath(draft.id, 'build') }}
-          />
-        );
-      }
-      return <SignupStateMessage locale={locale} title={t('draft.title')} body={t('draft.body')} />;
-    }
-    // Deleted and never-existed both land here, and ./not-found.tsx words
-    // them the same, so the page never says which.
-    notFound();
-  }
+  if (!result.ok) return signupNotShownPage(slug, result.error.received);
   const sig = result.value;
   // Worked out here, not left to a layout: a soft navigation renders the page
   // without its layout.
@@ -210,10 +153,14 @@ export default async function PublicSignupPage({ params }: PageParams) {
           renders it on prefetch today — that needs a `loading.tsx` in the tree
           or PPR, and the repo has neither — but this link is a one-off brand
           mark nobody races to follow, so there is no reason to leave the
-          coupling in place. */}
+          coupling in place.
+
+          The ref tells the home page which of this site's links led there
+          (`INVITE_REFS`): this one is the baseline the sign-up sheet's line
+          under Done is measured against. */}
         <div className="container-tight mb-7 text-[13px]">
           <Link
-            href="/"
+            href={homePath('signup_brand')}
             prefetch={false}
             className="font-semibold tracking-tight text-ink hover:underline"
           >

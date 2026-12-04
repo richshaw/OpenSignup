@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatGrantDate } from '@/app/(organizer)/app/(chrome)/settings/connected-apps/grant-date';
+import { copyDates } from '@/app/(organizer)/app/(chrome)/signups/[id]/settings/copy-dates';
 import { AI_DRAFT_WARNINGS_KEY_PREFIX } from '@/components/magic-compose/ai-draft-warnings';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
@@ -553,18 +554,58 @@ for (const stored of STORED) {
       await confirm.getByRole('button', { name: settings('delete.cancel') }).click();
       await expect(danger.getByRole('button', { name: settings('delete.start') })).toBeVisible();
 
-      // Use it again: a title for the copy, filled in, and a first date, since
-      // a new signup has a Date field. No copy is made here, as it would be one
-      // more signup on this organizer's list for the other tests.
+      // Run it again: a new title for the copy, filled in. No copy is made
+      // here, as it would be one more signup on this organizer's list for the
+      // other tests. The open signup's one slot has no date, so there's no
+      // New first date to pick.
       const copy = page.getByRole('region', { name: settings('copy.title') });
       await expect(copy.getByText(settings('copy.body'))).toBeVisible();
       expect(await languageOf(copy)).toBe(locale);
       await expect(
         copy.getByRole('textbox', { name: settings('copy.titleLabel') }),
       ).not.toHaveValue('');
-      await expect(copy.getByLabel(settings('copy.firstDate'))).toHaveValue('');
-      await expect(copy.getByText(settings('copy.firstDateHelp'))).toBeVisible();
+      await expect(copy.getByLabel(settings('copy.firstDate'))).toHaveCount(0);
       await expect(copy.getByRole('button', { name: settings('copy.submit') })).toBeVisible();
+
+      // With a date on the slot, New first date says where the dates start
+      // and which weekday keeps them, in the organizer's language, and says
+      // so first when every date has passed. The slot's date is taken off
+      // again after, for the tests that follow.
+      const dateSlot = async (values: Record<string, string>) => {
+        const res = await page.request.patch(`/api/slots/${organizer.open.slotId}`, {
+          data: { values },
+        });
+        expect(res.ok()).toBe(true);
+      };
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        for (const [date, name] of [
+          ['2020-09-12', 'signup-settings-copy-passed'],
+          ['2030-09-14', 'signup-settings-copy-dated'],
+        ] as const) {
+          await dateSlot({ what: 'Cookies', date });
+          await page.goto(tab);
+          const dates = copyDates(
+            [{ values: { date } }],
+            [{ ref: 'date', fieldType: 'date' }],
+            locale,
+            today,
+          );
+          if (!dates) throw new Error('the slot should have a date to move');
+          const firstDate = copy.getByLabel(settings('copy.firstDate'));
+          await expect(firstDate).toHaveValue('');
+          await expect(firstDate).toHaveAccessibleDescription(
+            settings('copy.firstDateHelp', {
+              first: dates.first,
+              weekday: dates.weekday,
+              passed: dates.passed ? 'yes' : 'no',
+            }),
+          );
+          await shot(page, name);
+        }
+      } finally {
+        await dateSlot({ what: 'Cookies' });
+      }
       // A refused copy comes back to the card, worded from its code.
       await page.goto(`${tab}?copyError=rate_limited&copyWait=25#use-again`);
       await expect(copy.getByRole('alert')).toHaveText(errors('tooManySignups', { minutes: 25 }));
@@ -590,6 +631,8 @@ for (const stored of STORED) {
         await makeCopy.click();
         await page.waitForURL(/copyError=invalid_input&copyReason=title_too_short/);
         await expect(line).toHaveText(errors('titleTooShort', { min: TITLE_MIN_LENGTH }));
+        // The title box shows what was typed, not the signup's title again.
+        await expect(title).toHaveValue(' a');
         await expect(line.locator('..')).toBeFocused();
         await expect(line).toBeInViewport({ ratio: 1 });
         await expect(copy.getByRole('heading', { name: settings('copy.title') })).toBeInViewport();

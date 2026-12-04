@@ -33,7 +33,7 @@ the browser:
   with no default language, your browser's language when you created the
   account, if OpenSignup offers it and it isn't English), else your site's
   default, else English.
-- **Copy** a signup to run it again, as **Use it again** on its Settings tab
+- **Copy** a signup to run it again, as **Make a copy** on its Settings tab
   does: a new draft in the same workspace with the same description, tags,
   fields, slots and settings, under the title the assistant gives, else the
   original's. Given a first date, every date in the slots moves by the same

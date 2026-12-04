@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useId, useRef, useState, type Ref } from 'react';
-import { Check, Copy, Mail, Share } from 'lucide-react';
+import { Check, Copy, Mail, Printer, Share } from 'lucide-react';
 import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import type { CatalogLocale } from '@/i18n/config';
 import { emailBody, withLink } from '@/lib/share-message';
 import { emitSignupLinkEvent } from '@/lib/signup-link-events';
 import { ShareQrCode } from './ShareQrCode';
-import type { SharePanelText } from './share-text';
+import type { SharePanelText, SharePrintText } from './share-text';
 
 export interface SharePanelProps {
   /** A popover by the header's button on a computer, a sheet on a phone. */
@@ -42,11 +42,12 @@ type Copied = 'link' | 'message';
 
 /**
  * Ways to send a published signup's link: copy it, copy or email a message
- * with it, a QR code, and on a phone the phone's own share menu. The sending
- * happens in the browser or the organizer's own apps. Each copy or share
- * that worked is recorded (`emitSignupLinkEvent`): which button, and nothing
- * about the message or who it went to. Loaded after the page, once it's
- * idle, or when it opens if it isn't in by then (`load-share-panel.ts`).
+ * with it, a QR code, a sheet to print with the code on it, and on a phone
+ * the phone's own share menu. The sending happens in the browser or the
+ * organizer's own apps. Each copy or share that worked is recorded
+ * (`emitSignupLinkEvent`): which button, and nothing about the message or who
+ * it went to. Loaded after the page, once it's idle, or when it opens if it
+ * isn't in by then (`load-share-panel.ts`).
  *
  * The heading, "Published" and the ✕ are the container's (`ShareButton`),
  * so the popover or sheet is named and can be closed while this loads.
@@ -227,6 +228,16 @@ export function SharePanel({
     </p>
   );
 
+  // Last on both, under the QR code on a computer: the sheet carries the code.
+  const printRow = (
+    <PrintSheetRow
+      href={printSheetUrl(url)}
+      phone={phone}
+      text={text.print}
+      onOpen={() => emitSignupLinkEvent(signupId, 'shared', 'print')}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-3.5">
       <p className={`leading-snug text-ink-muted ${phone ? 'text-sm' : 'text-[13px]'}`}>{lead}</p>
@@ -273,6 +284,7 @@ export function SharePanel({
             </div>
           </div>
           {messageBox}
+          {printRow}
         </>
       ) : (
         <>
@@ -291,8 +303,59 @@ export function SharePanel({
             variant="desktop"
             text={text.qr}
           />
+          {printRow}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The signup's sheet to print, at its public link with `/print` after it
+ * (`src/app/s/[slug]/print`): the same page, on the same site, as the link.
+ */
+function printSheetUrl(url: string): string {
+  return `${url.replace(/\/+$/, '')}/print`;
+}
+
+/**
+ * Print sheet: the signup's sheet to print and put up, with its slots, the
+ * spots left and the QR code, in a new tab, where its Print opens the
+ * browser's print dialog. Counted on the click, as Email it is: whether it
+ * was printed isn't ours to see.
+ */
+function PrintSheetRow({
+  href,
+  phone,
+  text,
+  onOpen,
+}: {
+  href: string;
+  phone: boolean;
+  text: SharePrintText;
+  onOpen: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 border-t border-surface-sunk pt-3">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-surface-sunk bg-white text-ink-muted">
+        <Printer size={20} aria-hidden="true" />
+      </span>
+      <span
+        className={`min-w-0 flex-1 leading-snug text-ink-muted ${phone ? 'text-sm' : 'text-[13px]'}`}
+      >
+        {text.lead}
+      </span>
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener"
+        onClick={onOpen}
+        className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-[10px] font-semibold text-brand hover:underline ${
+          phone ? '-mr-3 h-11 px-3 text-[15px]' : '-mr-2.5 h-[34px] px-2.5 text-[13px]'
+        }`}
+      >
+        {text.open}
+      </a>
     </div>
   );
 }
