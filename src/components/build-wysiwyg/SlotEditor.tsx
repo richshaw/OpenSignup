@@ -11,6 +11,7 @@ import {
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { TimeSelect } from '../build-shared/TimeSelect';
+import { DeleteSlotConfirm, useDeleteSlot, type DeleteSlot } from './DeleteSlotConfirm';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
@@ -46,7 +47,8 @@ type SlotEditorProps = {
   /** Append `value` to the field's enum choices config. Only called for enum cells. */
   onAddEnumOption: (fieldId: string, value: string) => void;
   onDuplicate: () => void;
-  onDelete: () => void;
+  /** Asks first, beside Delete, when the server says people have signed up. */
+  onDelete: DeleteSlot;
   /** Done, or Escape in any of the editor's boxes. */
   onClose: () => void;
 };
@@ -83,6 +85,7 @@ export function SlotEditor({
   }, [focusOnOpen, onFocused]);
 
   const spotsHelpId = useId();
+  const deletion = useDeleteSlot(onDelete);
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
   return (
@@ -116,14 +119,20 @@ export function SlotEditor({
             <Copy size={11} />
             {t('editor.duplicate')}
           </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className="inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10"
-          >
-            <Trash2 size={11} />
-            {t('editor.delete')}
-          </button>
+          <div className="relative">
+            <button
+              ref={deletion.triggerRef}
+              type="button"
+              onClick={deletion.ask}
+              aria-haspopup="dialog"
+              aria-expanded={deletion.signedUp !== null}
+              className="inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10"
+            >
+              <Trash2 size={11} />
+              {t('editor.delete')}
+            </button>
+            <DeleteSlotConfirm {...deletion} />
+          </div>
           {/* The darker blue: the brand's own is 4.4:1 on the open editor's
               grey, under AA's 4.5:1 for text this small. */}
           <button

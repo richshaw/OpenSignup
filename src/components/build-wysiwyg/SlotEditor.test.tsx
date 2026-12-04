@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { render as renderUi, screen, fireEvent, within } from '@testing-library/react';
+import { render as renderUi, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { SlotEditor } from './SlotEditor';
-import type { BuildField, BuildRow } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
@@ -43,7 +43,7 @@ function renderEditor(
     onCapacity?: Mock<(capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
     onDuplicate?: Mock<() => void>;
-    onDelete?: Mock<() => void>;
+    onDelete?: Mock<(force: boolean) => Promise<DeleteOutcome>>;
     onClose?: Mock<() => void>;
     focusOnOpen?: boolean;
     onFocused?: Mock<() => void>;
@@ -54,7 +54,9 @@ function renderEditor(
   const onAddEnumOption =
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
-  const onDelete = overrides.onDelete ?? vi.fn<() => void>();
+  const onDelete =
+    overrides.onDelete ??
+    vi.fn<(force: boolean) => Promise<DeleteOutcome>>().mockResolvedValue('deleted');
   const onClose = overrides.onClose ?? vi.fn<() => void>();
   const utils = render(
     <SlotEditor
@@ -127,7 +129,7 @@ describe('SlotEditor', () => {
         onCapacity={vi.fn()}
         onAddEnumOption={vi.fn()}
         onDuplicate={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={vi.fn<(force: boolean) => Promise<DeleteOutcome>>()}
         onClose={vi.fn()}
       />,
     );
@@ -285,10 +287,44 @@ describe('SlotEditor', () => {
     });
   });
 
-  it('Delete button calls onDelete', () => {
+  it('Delete deletes a slot nobody has signed up for at once', async () => {
     const { onDelete } = renderEditor();
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
-    expect(onDelete).toHaveBeenCalled();
+    expect(onDelete).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('Delete on a slot people have signed up for', () => {
+    const refusedThenDeleted = () =>
+      vi
+        .fn<(force: boolean) => Promise<DeleteOutcome>>()
+        .mockImplementation(async (force) => (force ? 'deleted' : { signedUp: 1 }));
+
+    it('asks first, beside Delete, and Delete slot sends it again, forced', async () => {
+      const onDelete = refusedThenDeleted();
+      renderEditor({ onDelete });
+      fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
+      await screen.findByRole('dialog', {
+        name: '1 spot is taken on this slot. Deleting the slot removes everyone who signed up for it.',
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete slot' }));
+      await waitFor(() => expect(onDelete).toHaveBeenLastCalledWith(true));
+    });
+
+    it('Escape keeps the slot and leaves the editor open', async () => {
+      const onDelete = refusedThenDeleted();
+      const { onClose } = renderEditor({ onDelete });
+      const trigger = screen.getByRole('button', { name: /Delete/ });
+      fireEvent.click(trigger);
+      fireEvent.keyDown(await screen.findByRole('button', { name: 'Keep it' }), {
+        key: 'Escape',
+      });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(onClose).not.toHaveBeenCalled();
+      expect(onDelete).toHaveBeenCalledTimes(1);
+      expect(trigger).toHaveFocus();
+    });
   });
 
   it('Duplicate button calls onDuplicate', () => {

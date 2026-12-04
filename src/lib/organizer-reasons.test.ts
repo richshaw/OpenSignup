@@ -3,7 +3,7 @@ import { connectedAppsLines } from '@/app/(organizer)/app/(chrome)/settings/conn
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { statusRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/status-refusal';
 import { inputMessage } from '@/app/s/[slug]/input-message';
-import { saveErrorMessage } from '@/components/build-shared/save-error-message';
+import { saveErrorMessage, signedUpOn } from '@/components/build-shared/save-error-message';
 import { explainDraftFailure } from '@/components/magic-compose/draft-errors';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import type { Namespace } from '@/i18n/translator';
@@ -43,21 +43,11 @@ const PARTICIPANT_REASONS = [
   'quantity_not_whole',
 ] as const satisfies readonly ErrorReason[];
 /**
- * Reasons only API callers get, which no screen words: `slot_has_signups`
- * refuses deleting a slot people hold unless the caller forces it, and the
- * Build tab's Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` meets it.
- */
-const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorReason[];
-/**
  * Reasons the sign-in pages word (`auth.login.code`), before anyone is signed
  * in, in the site's language: the login-code box's refusals (#948).
  */
 type SignInReason = Extract<ErrorReason, 'code_malformed' | 'code_invalid' | 'code_expired'>;
-type OrganizerReason = Exclude<
-  ErrorReason,
-  (typeof PARTICIPANT_REASONS)[number] | (typeof API_ONLY_REASONS)[number] | SignInReason
->;
+type OrganizerReason = Exclude<ErrorReason, (typeof PARTICIPANT_REASONS)[number] | SignInReason>;
 
 const t = getTestTranslator('organizer.errors');
 /** The header's refusals, in English. */
@@ -125,6 +115,18 @@ const CASES = {
     screens: { 'Build tab': buildTab },
     english: '2 spots are already taken. Set this slot to 2 or more.',
   },
+  slot_has_signups: {
+    error: sent('conflict', 'slot_has_signups', { field: 'slotId', details: { filled: 2 } }),
+    // Not on the rail: a slot's Delete asks with the count the refusal carries.
+    screens: {
+      'Build tab Delete': (error) =>
+        getTestTranslator('organizer.build')('deleteSlot.question', {
+          count: signedUpOn(error) ?? 0,
+        }),
+    },
+    english:
+      '2 spots are taken on this slot. Deleting the slot removes everyone who signed up for it.',
+  },
   invalidates_slot_values: {
     error: sent('conflict', 'invalidates_slot_values', { details: { count: 1 } }),
     screens: { 'Build tab': buildTab },
@@ -175,13 +177,6 @@ describe('every reason an organizer screen can receive', () => {
     });
   });
 
-  it('leaves slot_has_signups to API callers: the Build tab would give it its code’s line', () => {
-    for (const reason of API_ONLY_REASONS) {
-      const error = sent('conflict', reason, { field: 'slotId', details: { filled: 2 } });
-      expect(buildTab(error)).toBe(t('code.conflict'));
-    }
-  });
-
   it('includes the reopen line for a signup with no slots', () => {
     expect(statusRefusal(CASES.no_slots.error, 'reopen', header)).toBe(
       'Add a slot before reopening.',
@@ -229,7 +224,7 @@ describe('every organizer refusal comes from the catalog', () => {
     'Magic Compose': (error) => drafted(error),
     'Magic Compose questions': (error) => drafted(error, answered),
   };
-  const REASONS = [undefined, ...(Object.keys(CASES) as OrganizerReason[]), ...API_ONLY_REASONS];
+  const REASONS = [undefined, ...(Object.keys(CASES) as OrganizerReason[])];
 
   it.each(Object.entries(SCREENS))('on %s, for every code and reason', (screen, words) => {
     for (const code of ERROR_CODES) {

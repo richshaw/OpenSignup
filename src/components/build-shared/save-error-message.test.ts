@@ -6,7 +6,7 @@ import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { everyIdOnceError } from '@/services/reorder-ids';
 import { validateSlotValues } from '@/services/slot-fields';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
-import { saveErrorMessage } from './save-error-message';
+import { saveErrorMessage, signedUpOn } from './save-error-message';
 import type { SaveError } from './useBuildState';
 
 const errors = getTestTranslator('organizer.errors');
@@ -99,8 +99,8 @@ describe('saveErrorMessage', () => {
 
   it('gives every other refusal the line for its code, whatever its message said', () => {
     for (const code of ERROR_CODES) expect(said({ code })).toBe(errors(`code.${code}`));
-    // A deleted slot people hold, which only the AI connector is refused: the
-    // tab's Delete always forces.
+    // A deleted slot people hold, which a slot's Delete asks about instead
+    // (`signedUpOn`), so the rail never meets it.
     expect(
       said({
         code: 'conflict',
@@ -150,5 +150,21 @@ describe('saveErrorMessage', () => {
       [{ code: 'forbidden' }, 'organizer.errors.code.forbidden in sv'],
     ];
     for (const [error, words] of cases) expect(saveErrorMessage(error, swedish)).toBe(words);
+  });
+});
+
+describe('signedUpOn', () => {
+  it('reads the spots a slot_has_signups refusal counts', () => {
+    expect(
+      signedUpOn({ code: 'conflict', details: { reason: 'slot_has_signups', filled: 3 } }),
+    ).toBe(3);
+  });
+
+  it('is null for any other refusal, or one without a count', () => {
+    expect(signedUpOn({ code: 'conflict', details: { reason: 'slot_has_signups' } })).toBeNull();
+    expect(
+      signedUpOn({ code: 'conflict', details: { reason: 'capacity_below_taken', taken: 2 } }),
+    ).toBeNull();
+    expect(signedUpOn({ code: 'forbidden' })).toBeNull();
   });
 });

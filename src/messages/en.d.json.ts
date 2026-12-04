@@ -444,6 +444,11 @@ declare const messages: {
         "spotsHelp": "How many spots this slot has. Leave blank for no limit.",
         "noTime": "No time"
       },
+      "deleteSlot": {
+        "question": "{count, plural, one {{count, number, ::group-off} spot is} other {{count, number, ::group-off} spots are}} taken on this slot. Deleting the slot removes everyone who signed up for it.",
+        "keep": "Keep it",
+        "delete": "Delete slot"
+      },
       "placeholder": {
         "text": "e.g. Bring napkins",
         "date": "YYYY-MM-DD",
