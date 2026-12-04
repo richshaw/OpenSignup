@@ -6,6 +6,7 @@ import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { publicSignupPath } from '@/lib/participant-paths';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';
@@ -113,9 +114,10 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                         </p>
                       )}
                     </div>
+                    {/* Closed once its closing time has passed, as its page says. */}
                     <StatusPill
-                      status={r.status}
-                      label={signupStatusLabel(r.status as SignupStatus, tStatus)}
+                      status={shownSignupStatus(r)}
+                      label={signupStatusLabel(shownSignupStatus(r) as SignupStatus, tStatus)}
                     />
                   </div>
                 </Link>
