@@ -515,6 +515,12 @@ today. A signup that stores no language, or one that hasn't shipped
 the instance sets `DEFAULT_LOCALE=sv`; there, count only the signups that
 store `en` (`s.settings->>'locale' = 'en'`).
 
+Until the brand mark was made a plain link, each click on it wrote two
+`landing.viewed` rows: it had the home page rendered for the client router,
+then loaded the whole page and rendered it again. So in a window that starts
+before an instance's upgrade, `brand_clicks` counts the earlier clicks twice:
+halve the part from before the upgrade, or start the window after it.
+
 The two rates aren't like for like. The line shows only to someone who has
 just signed up, once per sign-up. The brand mark is on every signup's page, in every state and
 language, and organizers checking their own page click it too, so its clicks
@@ -572,7 +578,17 @@ GROUP BY 1;
 
 Pageview-shaped events (`landing.viewed`, `signup.editor_opened`,
 `signup.previewed`, `signup.viewed`, `signup.draft_started`,
-`commitment.edit_link_followed`) fire on every RSC render. Refreshes count. The activity table grows mostly
+`commitment.edit_link_followed`) fire on every RSC render. Refreshes count.
+Until they were made plain links, four links into another root layout also
+wrote their page's view twice for one page load, a few hundred milliseconds
+apart: the brand mark on a signup's page (`landing.viewed`), Start a signup
+on the home page when signed in with a `ref` (`signup.draft_started`), the
+sign-in page moving on once the emailed link signed the browser in from
+another tab (the view of the page it went to), and the organizer strip's See
+responses and Edit signup when clicked before their prefetch came back
+(`signup.editor_opened`, and the organizer's `signup.viewed`). Signing out
+still writes the home page's `landing.viewed` twice. Counts of organizers
+(`count(DISTINCT actor_id)`) are unaffected. The activity table grows mostly
 with these events. All dashboard queries should filter on `event_type` so
 read performance scales with the queried subset, not the table size.
 
