@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { SiteFooter } from '@/components/site-footer';
+import { inviteRef, newSignupPath } from '@/lib/landing-cta';
 import { buildLandingJsonLd, pageMetadata, serializeJsonLd } from '@/lib/seo';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { recordLandingView, trackAfterResponse } from '@/lib/view-tracker';
@@ -20,12 +21,21 @@ export const metadata = pageMetadata({
   absoluteTitle: true,
 });
 
-export default async function LandingPage() {
+type PageProps = { searchParams: Promise<{ ref?: string | string[] }> };
+
+export default async function LandingPage({ searchParams }: PageProps) {
   const demoUrl = process.env.NEXT_PUBLIC_DEMO_URL;
   const demoVideoUrl = process.env.NEXT_PUBLIC_DEMO_VIDEO_URL;
   const demoVideoPoster = process.env.NEXT_PUBLIC_DEMO_VIDEO_POSTER;
 
-  await trackAfterResponse(recordLandingView, {});
+  // Which of this site's own links led here (`INVITE_REFS`), or none: any
+  // other value is dropped. Recorded on the view, and carried on Start a
+  // signup to New signup, through sign-in, which records it again on the
+  // draft. The page was already dynamic (the view reads the request's
+  // headers), so reading the query costs nothing more, and its canonical URL
+  // has no query, so a ref makes no second page for search engines.
+  const ref = inviteRef((await searchParams).ref);
+  await trackAfterResponse(recordLandingView, { ref });
 
   // JSON-LD payload is composed entirely of trusted, build-time values
   // (INSTANCE_NAME from NEXT_PUBLIC_*, APP_ORIGIN derived via `new URL().origin`,
@@ -63,7 +73,7 @@ export default async function LandingPage() {
 
           <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
             <StartSignupCta
-              href="/app/signups/new"
+              href={newSignupPath(ref)}
               className="inline-flex items-center justify-center gap-2 rounded-[14px] bg-brand px-5 py-3 text-base font-semibold text-white transition hover:bg-brand-hover lg:text-[15px]"
             >
               Start a signup

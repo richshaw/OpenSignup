@@ -4,7 +4,7 @@ import type { ActivityEvent } from '@/db/schema/activity';
 import { getDb } from '@/db/client';
 import { activityActor, recordActivityBestEffort, type ActivityActor } from '@/lib/activity';
 import type { Actor } from '@/lib/policy';
-import type { LandingCta } from '@/lib/landing-cta';
+import type { InviteRef, LandingCta } from '@/lib/landing-cta';
 
 const BOT_RE =
   /bot|crawler|spider|slurp|facebookexternalhit|whatsapp|telegrambot|discordbot|slackbot|twitterbot|linkedinbot|googlebot|bingbot|preview|headlesschrome|phantomjs|httpie|curl|wget/i;
@@ -119,13 +119,21 @@ export async function recordPublicView(args: {
   }));
 }
 
-export async function recordLandingView(args: { signals: RequestSignals }): Promise<void> {
+/**
+ * A view of the home page. `ref` is which of this site's own links led there,
+ * from the closed `INVITE_REFS` list (`inviteRef` drops anything else), and
+ * the row carries it only when there is one.
+ */
+export async function recordLandingView(args: {
+  ref?: InviteRef | undefined;
+  signals: RequestSignals;
+}): Promise<void> {
   await trackVisitor(args.signals, (uaClass, refererHost) => ({
     signupId: null,
     workspaceId: null,
     actor: SYSTEM_ACTOR,
     eventType: 'landing.viewed',
-    payload: { uaClass, refererHost },
+    payload: { uaClass, refererHost, ...(args.ref ? { ref: args.ref } : {}) },
   }));
 }
 

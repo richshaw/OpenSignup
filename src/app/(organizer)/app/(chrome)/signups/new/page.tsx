@@ -4,6 +4,7 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
+import { inviteRef } from '@/lib/landing-cta';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
@@ -17,7 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 type PageProps = {
-  searchParams: Promise<{ manual?: string; title?: string; description?: string }>;
+  searchParams: Promise<{
+    manual?: string;
+    title?: string;
+    description?: string;
+    /** Which of this site's own links led to the home page's Start a signup. */
+    ref?: string | string[];
+  }>;
 };
 
 /** A box's starting text, from Magic Compose's "fill in by hand" links (see `handFillHref`). */
@@ -29,17 +36,20 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
   const session = await requireOrganizerSession();
 
   const locale = localeOfOrganizer(session);
-  const { manual, title, description } = await searchParams;
+  const { manual, title, description, ref: rawRef } = await searchParams;
   const useMagic = magicComposeEnabled() && manual !== '1';
 
   if (session.defaultWorkspaceId) {
     const workspaceId = session.defaultWorkspaceId;
+    // The home page's ref, carried here on Start a signup and through
+    // sign-in in `callbackUrl`: only a value on the closed list, else none.
+    const ref = inviteRef(rawRef);
     await trackOrganizerView({
       actor: toActor(session),
       signupId: null,
       workspaceId,
       eventType: 'signup.draft_started',
-      payload: { mode: useMagic ? 'magic' : 'manual' },
+      payload: { mode: useMagic ? 'magic' : 'manual', ...(ref ? { ref } : {}) },
     });
   }
 
