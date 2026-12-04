@@ -579,15 +579,18 @@ GROUP BY 1;
 Pageview-shaped events (`landing.viewed`, `signup.editor_opened`,
 `signup.previewed`, `signup.viewed`, `signup.draft_started`,
 `commitment.edit_link_followed`) fire on every RSC render. Refreshes count.
-Until they were made plain links, four links into another root layout also
-wrote their page's view twice for one page load, a few hundred milliseconds
-apart: the brand mark on a signup's page (`landing.viewed`), Start a signup
-on the home page when signed in with a `ref` (`signup.draft_started`), the
-sign-in page moving on once the emailed link signed the browser in from
-another tab (the view of the page it went to), and the organizer strip's See
-responses and Edit signup when clicked before their prefetch came back
-(`signup.editor_opened`, and the organizer's `signup.viewed`). Signing out
-still writes the home page's `landing.viewed` twice. Counts of organizers
+Until an instance's upgrade, four places that go into another root layout
+also wrote their page's view twice for one page load, a few hundred
+milliseconds apart: the brand mark on a signup's page (`landing.viewed`),
+Start a signup on the home page when signed in with a `ref`
+(`signup.draft_started`), the sign-in page moving on once the emailed link
+signed the browser in from another tab (the view of the page it went to), and
+the organizer strip's See responses and Edit signup when clicked before their
+prefetch came back (`signup.editor_opened`, and the organizer's
+`signup.viewed`). Signing out still writes the home page's `landing.viewed`
+twice, and the 404 page's link home and the site name at the top of an AI
+assistant's consent screen can when clicked before their prefetch comes back.
+Counts of organizers
 (`count(DISTINCT actor_id)`) are unaffected. The activity table grows mostly
 with these events. All dashboard queries should filter on `event_type` so
 read performance scales with the queried subset, not the table size.
