@@ -5,14 +5,20 @@ import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
+import { Banner } from '@/components/banner';
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
+import { signupTabPath } from '@/lib/organizer-paths';
 import { SignupSettingsSchema } from '@/schemas/signups';
 
-type PageParams = { params: Promise<{ id: string }> };
+type PageParams = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ exampleDraft?: string | string[] }>;
+};
 
-export default async function BuildTab({ params }: PageParams) {
+export default async function BuildTab({ params, searchParams }: PageParams) {
   const { id } = await params;
+  const { exampleDraft } = await searchParams;
   const session = await requireOrganizerSession();
   const actor = toActor(session);
   const result = await loadSignupForOrganizer(actor, id);
@@ -34,29 +40,52 @@ export default async function BuildTab({ params }: PageParams) {
     workspaceId: sig.workspaceId,
     eventType: 'signup.viewed',
   });
+  // A draft just made from a site's example (`?exampleDraft=1`, from New
+  // signup's Make my copy) says its dates and details are the example's, as
+  // Magic Compose's draft says it's the AI's. Rendered here, with no script of
+  // its own, since the tab's JavaScript is at its budget: its Dismiss is a
+  // link to the tab without the flag, and it isn't a live region, since it's
+  // there when the page loads and nothing changes it after. Its margin is
+  // twice the gap it leaves, since the tab's sheet pulls itself up by one
+  // gap to meet the tabs.
+  const notice = exampleDraft === '1' && sig.status === 'draft';
+  const n = getServerTranslator(organizerLocale, 'organizer.starter.notice');
   return (
-    <ClientMessages
-      locale={organizerLocale}
-      messages={messagesFor(organizerLocale, BUILD_TAB_NAMESPACES)}
-    >
-      <BuildWysiwyg
-        signupId={id}
-        signupMeta={{
-          title: sig.title,
-          description: sig.description,
-        }}
-        initialFields={sig.fields}
-        initialSlots={sig.slots.map((s) => ({
-          id: s.id,
-          capacity: s.capacity,
-          sortOrder: s.sortOrder,
-          values: s.values,
-        }))}
-        initialSettings={SignupSettingsSchema.parse(sig.settings)}
-        committedBySlot={filled.value}
-        locale={locale}
-        fieldDefaults={{ name: t('untitledField'), firstChoice: t('firstChoice') }}
-      />
-    </ClientMessages>
+    <>
+      {notice ? (
+        <div className="mb-12">
+          <Banner
+            kind="aiDraft"
+            title={n('title')}
+            body={n('body')}
+            link={{ href: signupTabPath(id, 'build'), label: n('dismiss') }}
+            live={false}
+          />
+        </div>
+      ) : null}
+      <ClientMessages
+        locale={organizerLocale}
+        messages={messagesFor(organizerLocale, BUILD_TAB_NAMESPACES)}
+      >
+        <BuildWysiwyg
+          signupId={id}
+          signupMeta={{
+            title: sig.title,
+            description: sig.description,
+          }}
+          initialFields={sig.fields}
+          initialSlots={sig.slots.map((s) => ({
+            id: s.id,
+            capacity: s.capacity,
+            sortOrder: s.sortOrder,
+            values: s.values,
+          }))}
+          initialSettings={SignupSettingsSchema.parse(sig.settings)}
+          committedBySlot={filled.value}
+          locale={locale}
+          fieldDefaults={{ name: t('untitledField'), firstChoice: t('firstChoice') }}
+        />
+      </ClientMessages>
+    </>
   );
 }

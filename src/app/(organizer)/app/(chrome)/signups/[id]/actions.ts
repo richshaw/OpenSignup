@@ -29,7 +29,7 @@ import {
   updateSignup,
 } from '@/services/signups';
 import { removeRefusal } from './responses/remove-refusal';
-import { copyRefusalPath } from './settings/copy-refusal';
+import { copyRefusalPath } from '@/lib/copy-refusal';
 import { statusRefusal } from './status-refusal';
 
 function revalidateSignup(id: string) {
@@ -215,7 +215,9 @@ export async function copySignupAction(signupId: string, formData: FormData) {
     copySignup(getDb(), toActor(session), signupId, typed),
   );
   if (!result.ok) {
-    redirect(copyRefusalPath(signupTabPath(signupId, 'settings'), result.error, typed));
+    redirect(
+      copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error, typed),
+    );
   }
   redirect(signupTabPath(result.value.id, 'build'));
 }

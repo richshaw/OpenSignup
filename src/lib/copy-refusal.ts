@@ -12,24 +12,26 @@ export interface CopyTyped {
 }
 
 /**
- * Where a refused Make a copy sends the organizer: back to the Settings tab,
- * at the Run it again card (`#use-again`), with the refusal in the query, so
- * the card can word it. Its code (`copyError`), the reason its title was
- * refused (`copyReason`), and for the create quota the minutes to wait
- * (`copyWait`), never the service's English message. What was typed in the
- * boxes comes back too (`copyTitle`, `copyFirstDate`), so the card shows it
- * again rather than the original's title and no date, which a quick retry
- * would copy. The `#use-again` reaches the browser only on a full page load
- * (before any script has loaded, or with none); after the redirect in the
- * browser Next drops it, and the refusal line brings the card into view
- * itself (`RefusalInView`).
+ * Where a refused copy sends the organizer: back to `back`, the page whose
+ * form they pressed, its own query and `#` part kept, with the refusal added
+ * to the query, so the page can word it: its code (`copyError`), the reason
+ * its title was refused (`copyReason`), and for the create quota the minutes
+ * to wait (`copyWait`), never the service's English message. What was typed
+ * in the boxes comes back too (`copyTitle`, `copyFirstDate`), so the card
+ * shows it again rather than the original's title and no date, which a quick
+ * retry would copy. An earlier refusal's are replaced. The Settings tab's
+ * Make a copy comes back to its Run it again card (`#use-again`), and New
+ * signup's Make my copy, for a site's example, to the example's card, the
+ * first thing on that page. The `#use-again` reaches the browser only on a
+ * full page load (before any script has loaded, or with none); after the
+ * redirect in the browser Next drops it, and the card's refusal line brings
+ * the card into view itself (`RefusalInView`).
  */
-export function copyRefusalPath(
-  settingsPath: string,
-  error: ServiceError,
-  typed: CopyTyped = {},
-): string {
-  const query = new URLSearchParams({ copyError: error.code });
+export function copyRefusalPath(back: string, error: ServiceError, typed: CopyTyped = {}): string {
+  const url = new URL(back, 'https://refusal.invalid');
+  const query = url.searchParams;
+  for (const key of REFUSAL_KEYS) query.delete(key);
+  query.set('copyError', error.code);
   if (error.details?.reason === 'title_too_short') query.set('copyReason', error.details.reason);
   const seconds = error.details?.retryAfterSeconds;
   if (error.code === 'rate_limited' && typeof seconds === 'number') {
@@ -37,7 +39,7 @@ export function copyRefusalPath(
   }
   if (typed.title !== undefined) query.set('copyTitle', typed.title);
   if (typed.firstDate !== undefined) query.set('copyFirstDate', typed.firstDate);
-  return `${settingsPath}?${query.toString()}#use-again`;
+  return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
 /** The query `copyRefusalPath` writes, as the page reads it. */
@@ -48,6 +50,14 @@ export interface CopyRefusalQuery {
   copyTitle?: string;
   copyFirstDate?: string;
 }
+
+const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = [
+  'copyError',
+  'copyReason',
+  'copyWait',
+  'copyTitle',
+  'copyFirstDate',
+];
 
 /**
  * What to put back in the card's boxes after a refused copy: the title and
@@ -72,8 +82,9 @@ export function copyTyped({ copyError, copyTitle, copyFirstDate }: CopyRefusalQu
 const MAX_WAIT_MINUTES = 60;
 
 /**
- * What the Run it again card says for a refused copy, in the translator's
- * language, or null when the query holds none. Worded like every organizer
+ * What the Settings tab's Run it again card, or New signup's card for a
+ * site's example, says for a refused copy, in the translator's language, or
+ * null when the query holds none. Worded like every organizer
  * refusal (`refusalText`): a title that's too short as the New signup form
  * and the Build tab say it, and the create quota as the New signup form says
  * it, with the minutes to wait. Anything that isn't a code, or a wait that

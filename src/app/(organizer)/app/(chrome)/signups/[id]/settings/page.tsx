@@ -18,7 +18,7 @@ import { FormError } from '@/components/ui/form-error';
 import { RefusalInView } from '@/components/ui/refusal-in-view';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
 import { copyDates, type CopyDates } from './copy-dates';
-import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from './copy-refusal';
+import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from '@/lib/copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {

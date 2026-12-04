@@ -770,6 +770,21 @@
         "descriptionCut": "The AI's description was longer than {max, number} characters, so the end was cut off. Check it below."
       }
     },
+    "starter": {
+      "heading": "Start from this example",
+      "intro": "Make a draft of your own from it, with nobody signed up. Nothing is visible until you publish.",
+      "dates": "Its dates start at least a week from today, on the same days of the week as the example's.",
+      "summary": "{slots, plural, one {{slots, number, ::group-off} slot} other {{slots, number, ::group-off} slots}}, {fields, plural, one {{fields, number, ::group-off} field} other {{fields, number, ::group-off} fields}}",
+      "fields": "Fields",
+      "make": "Make my copy",
+      "making": "Making your copy…",
+      "scratch": "Start from scratch instead",
+      "notice": {
+        "title": "This draft started from an example",
+        "body": "Its dates and details are the example's. Change them to your own before you publish.",
+        "dismiss": "Dismiss"
+      }
+    },
     "status": {
       "draft": "draft",
       "open": "open",
