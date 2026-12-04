@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
-import type { CatalogLocale } from '@/i18n/config';
+import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
@@ -120,6 +120,12 @@ export function SignupViewBody(props: SignupViewProps) {
       )
     : '';
   const Title = mode === 'showcase' ? 'h2' : 'h1';
+  // The sign-up sheet's line under Done leads to the home page, which is in
+  // the site's languages only, so only a signup in one of them shows it: a
+  // Swedish participant isn't sent to an English page. Decided here rather
+  // than in the sheet, so the list of languages stays out of the browser's
+  // JavaScript.
+  const invite = isShipped('site', locale);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -298,6 +304,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               sendReminders: signup.sendReminders,
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
+                            invite={invite}
                           />
                         )}
                       </div>

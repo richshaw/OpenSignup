@@ -208,9 +208,10 @@ test.describe('public commit flow', () => {
     await page.goto(`/s/${seed.publicSlug}`);
 
     // The brand mark is the page's only trust signal for who is serving it, so
-    // assert it is present, non-empty and points home. Its text is whatever
-    // NEXT_PUBLIC_INSTANCE_NAME is set to, so match on the link, not the copy.
-    const brand = page.locator('main a[href="/"]').first();
+    // assert it is present, non-empty and points home, saying which link it
+    // was (`INVITE_REFS`). Its text is whatever NEXT_PUBLIC_INSTANCE_NAME is
+    // set to, so match on the link, not the copy.
+    const brand = page.locator('main a[href="/?ref=signup_brand"]').first();
     await expect(brand).toBeVisible();
     await expect(brand).toHaveText(/\S/);
 

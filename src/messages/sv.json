@@ -89,7 +89,8 @@
       "linkCopied": "Länk kopierad",
       "copied": "Länken är kopierad.",
       "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv.",
-      "done": "Klart"
+      "done": "Klart",
+      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
     },
     "errors": {
       "capacity": {
@@ -465,6 +466,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",

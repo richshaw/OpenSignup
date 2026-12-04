@@ -92,7 +92,8 @@ declare const messages: {
       "linkCopied": "Link copied",
       "copied": "Link copied.",
       "copyFailed": "Couldn't copy it. Select the link above and copy it yourself.",
-      "done": "Done"
+      "done": "Done",
+      "invite": "Organizing something yourself? <link>Make a free signup</link>"
     },
     "errors": {
       "capacity": {
@@ -529,6 +530,7 @@ declare const messages: {
         "email": "Email",
         "slot": "Slot",
         "spots": "Spots",
+        "notes": "Notes",
         "status": "Status",
         "actions": "Actions",
         "noEmail": "No email",
