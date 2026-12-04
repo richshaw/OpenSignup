@@ -26,6 +26,7 @@ describe('buildSitemap', () => {
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
       'https://example.test/help/connect-an-ai-assistant',
+      'https://example.test/help/put-a-signup-on-your-website',
     ]);
     expect(urls.length).toBe(INDEXABLE_ROUTES.length);
   });
