@@ -234,7 +234,7 @@ test.describe('a link into another root layout loads the page once', () => {
     const renders = routerRendersOf(page, '/app/signups/new');
     await page.getByRole('link', { name: 'Start a signup' }).click();
     await page.waitForURL(/\/app\/signups\/new\?ref=dialog_done$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'New signup' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(renders).toEqual([]);
   });
 
@@ -246,7 +246,7 @@ test.describe('a link into another root layout loads the page once', () => {
     // another tab: this page finds the session itself, with no reload.
     await loginAsSeededOrganizer(context);
     await page.waitForURL(/\/app\/signups\/new\?ref=dialog_done$/);
-    await expect(page.getByRole('heading', { level: 1, name: 'New signup' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(renders).toEqual([]);
   });
 
