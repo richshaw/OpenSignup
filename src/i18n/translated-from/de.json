@@ -661,6 +661,8 @@
   "auth.form.sentTo": "Link sent to {email}. Check your inbox.",
   "auth.form.sendAgain": "Send again",
   "auth.form.tryAgain": "Try again",
+  "auth.form.didYouMean": "Did you mean {email}?",
+  "auth.form.sendAsTyped": "No, send it to {email}",
   "auth.form.errors.invalidEmail": "That doesn't look like a valid email address.",
   "auth.form.errors.sendFailed": "Couldn't send. Please try again.",
   "auth.form.errors.rateLimited": "Too many sign-in requests. Wait up to an hour. If we already emailed you a link, you can use that.",

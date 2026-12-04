@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestEmail } from './email-suggest';
+import { signInEmailSuggestion, suggestEmail } from './email-suggest';
 
 describe('suggestEmail', () => {
   it('suggests gmail.com for gmial.com', () => {
@@ -69,5 +69,127 @@ describe('suggestEmail with a signup language', () => {
   it('does not correct another country hotmail on an English signup', () => {
     expect(suggestEmail('a@hotmail.de', 'en')).toBeNull();
     expect(suggestEmail('a@hotmail.fr', 'en')).toBeNull();
+  });
+});
+
+describe('signInEmailSuggestion', () => {
+  it('suggests a common domain one letter away', () => {
+    expect(signInEmailSuggestion('pat@gmail.con')).toBe('pat@gmail.com');
+    expect(signInEmailSuggestion('pat@gmail.co')).toBe('pat@gmail.com');
+    expect(signInEmailSuggestion('pat@gmai.com')).toBe('pat@gmail.com');
+    expect(signInEmailSuggestion('pat@yahooo.com')).toBe('pat@yahoo.com');
+    expect(signInEmailSuggestion('pat@hotmail.con')).toBe('pat@hotmail.com');
+    expect(signInEmailSuggestion('pat@me.con')).toBe('pat@me.com');
+    expect(signInEmailSuggestion('pat@live.con')).toBe('pat@live.com');
+    expect(signInEmailSuggestion('pat@aol.con')).toBe('pat@aol.com');
+  });
+
+  it('suggests a common domain with two neighbouring letters swapped', () => {
+    expect(signInEmailSuggestion('pat@gmial.com')).toBe('pat@gmail.com');
+    expect(signInEmailSuggestion('pat@hotmial.com')).toBe('pat@hotmail.com');
+    expect(signInEmailSuggestion('pat@yhaoo.com')).toBe('pat@yahoo.com');
+  });
+
+  // /login is in the site's language, not the person's, so every language's
+  // domains are checked there.
+  it('checks every language’s domains', () => {
+    expect(signInEmailSuggestion('pat@hotmial.se')).toBe('pat@hotmail.se');
+    expect(signInEmailSuggestion('pat@telia.con')).toBe('pat@telia.com');
+  });
+
+  it('keeps the part before the @ exactly as typed', () => {
+    expect(signInEmailSuggestion('Pat.Smith+club@gmial.com')).toBe('Pat.Smith+club@gmail.com');
+    expect(signInEmailSuggestion('pat@GMIAL.COM')).toBe('pat@gmail.com');
+  });
+
+  it('leaves a known domain alone', () => {
+    for (const domain of ['gmail.com', 'icloud.com', 'me.com', 'hotmail.se', 'telia.com']) {
+      expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+    }
+  });
+
+  it('leaves a work domain alone', () => {
+    expect(signInEmailSuggestion('pat@example.org')).toBeNull();
+    expect(signInEmailSuggestion('pat@my-domain.com')).toBeNull();
+  });
+
+  // Each one or two letters from a common domain, and each someone's real address.
+  it.each([
+    'mail.com',
+    'email.com',
+    'ymail.com',
+    'love.com',
+    'mac.com',
+    'msn.com',
+    'gmx.com',
+    'gmx.de',
+    'gmx.net',
+    'hey.com',
+    'qq.com',
+    'my.com',
+    'aim.com',
+    'web.de',
+    'cloud.com',
+    'melia.com',
+    'foxmail.com',
+    'live.co.uk',
+    'protonmail.ch',
+  ])('leaves the real mail domain %s alone', (domain) => {
+    expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+  });
+
+  it('does not suggest two letters away under another top-level domain', () => {
+    expect(signInEmailSuggestion('pat@gmail.de')).toBeNull();
+    expect(signInEmailSuggestion('pat@telia.se')).toBeNull();
+  });
+
+  // Two letters changed, rather than swapped, make another name, not a typo.
+  it('does not suggest two letters changed in the name', () => {
+    for (const domain of ['tesla.com', 'nike.com', 'meta.com', 'att.com', 'ey.com', 'liu.se']) {
+      expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+    }
+  });
+
+  // One letter of two, three or four makes another word more often than a typo.
+  it('changes only the ending of a short name', () => {
+    for (const domain of [
+      'se.com',
+      'ge.com',
+      'ae.com',
+      'met.com',
+      'men.com',
+      'aon.com',
+      'bol.com',
+      'sol.com',
+      'hive.com',
+      'line.com',
+      'life.com',
+      'olive.com',
+      'life.se',
+    ]) {
+      expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+    }
+  });
+
+  it('does not move a domain from one country ending to another', () => {
+    for (const domain of ['spray.de', 'comhem.de', 'bahnhof.de', 'proton.ma']) {
+      expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+    }
+    // A country ending typed for .com still is.
+    expect(signInEmailSuggestion('pat@me.co')).toBe('pat@me.com');
+  });
+
+  // Hotmail, Live, Outlook, Yahoo and AOL each have a domain per country.
+  it('does not move a per-country provider to another country', () => {
+    for (const domain of ['hotmail.de', 'hotmail.fr', 'yahoo.de', 'live.de', 'outlook.de']) {
+      expect(signInEmailSuggestion(`pat@${domain}`)).toBeNull();
+    }
+    // The price: a mistyped .com with two letters left gets no suggestion either.
+    expect(signInEmailSuggestion('pat@hotmail.cm')).toBeNull();
+  });
+
+  it('returns null for malformed input', () => {
+    expect(signInEmailSuggestion('nope')).toBeNull();
+    expect(signInEmailSuggestion('pat@')).toBeNull();
   });
 });

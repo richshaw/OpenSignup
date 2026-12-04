@@ -246,7 +246,7 @@ view and the draft can't be split by link.
 
 | event                  | actor     | payload                                                                                                                                                                                                                       | fired from                                   |
 | ---------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `auth.magic_link_sent` | system    | `{ emailDomain, expiresInMinutes, next }`                                                                                                                                                                                     | `auth/config.ts` (`sendVerificationRequest`) |
+| `auth.magic_link_sent` | system    | `{ emailDomain, expiresInMinutes, next, looksMistyped? }`                                                                                                                                                                     | `auth/config.ts` (`sendVerificationRequest`) |
 | `auth.signed_in`       | organizer | `{ isNewUser }`                                                                                                                                                                                                               | `auth/config.ts` (`events.signIn`)           |
 | `workspace.created`    | organizer | `{ kind: 'personal' }`, plus `locale` when the new account stored a language: the top language the browser that signed up asked for, on a site with no `DEFAULT_LOCALE`, if it had shipped to participants and wasn't English | `auth/adapter.ts` (first-login tx)           |
 
@@ -267,6 +267,16 @@ agree). `new_signup` says where someone is headed, not that they are new: an
 organizer whose session ended who chooses Start a signup is counted there too,
 so `new_accounts` below is the count of people who are new. Rows written before
 `next` was added have none.
+
+`looksMistyped` on `auth.magic_link_sent` is `true` when the link went to an
+address the sign-in page would have questioned, such as `pat@gmial.com`
+("Did you mean pat@gmail.com?", `signInEmailSuggestion` in
+`src/lib/email-suggest.ts`), and is left out otherwise. It's worked out from
+the domain the row already records, so nothing more is kept. `/login` asks
+before it sends anything, so since it began asking, these are mostly people
+who were asked and chose to send the link as typed: some had it right, and
+some sent a link that won't reach them. Rows written before the page asked
+have none, so the weeks before it count none.
 
 ### Connected apps (OAuth)
 
@@ -390,6 +400,32 @@ These are counts of rows, not of people: a link sent again is another
 a provider such as Google included, which sends no link. Nothing joins a link
 to the sign-in it led to, so compare the counts over the same window rather
 than following one person.
+
+### Links to addresses that look mistyped, and sign-ins per link (by week)
+
+```sql
+SELECT
+  date_trunc('week', occurred_at) AS week,
+  count(*) FILTER (WHERE event_type = 'auth.magic_link_sent')     AS links_sent,
+  count(*) FILTER (WHERE event_type = 'auth.magic_link_sent'
+                     AND payload->>'looksMistyped' = 'true')      AS links_looking_mistyped,
+  round(count(*) FILTER (WHERE event_type = 'auth.signed_in')::numeric
+          / nullif(count(*) FILTER (WHERE event_type = 'auth.magic_link_sent'), 0),
+        2)                                                        AS sign_ins_per_link
+FROM activity
+WHERE event_type IN ('auth.magic_link_sent', 'auth.signed_in')
+  AND occurred_at >= now() - interval '8 weeks'
+GROUP BY 1
+ORDER BY 1;
+```
+
+A link sent to a mistyped address doesn't reach the person, so it can't end
+in a sign-in.
+Once the sign-in page asks about one before sending, fewer links should go
+nowhere and `sign_ins_per_link` should rise from the weeks before; the
+caveats above apply, since `auth.signed_in` counts provider sign-ins too.
+`links_looking_mistyped` is how many people still sent a link to an address
+the page questioned.
 
 ### Commit-attempt failures broken down by reason
 

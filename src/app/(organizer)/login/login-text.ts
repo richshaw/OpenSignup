@@ -65,6 +65,19 @@ export interface LoginFormText {
   sentTo: { before: string; after: string };
   sendAgain: string;
   tryAgain: string;
+  /**
+   * The question under the button when the address's domain looks mistyped,
+   * "Did you mean {email}?", cut around the address the server suggests,
+   * which goes in as a button that sends the link there. The text after the
+   * address is in that button too, so a long address can't leave it alone
+   * on a line.
+   */
+  didYouMean: { before: string; after: string };
+  /**
+   * The button under that question that sends the link to the address as
+   * typed after all, "No, send it to {email}", cut around that address.
+   */
+  sendAsTyped: { before: string; after: string };
   /** Why the link didn't go, by the reason the server gave. */
   errors: Record<LoginErrorReason, string>;
   code: CodeFormText;
@@ -106,6 +119,8 @@ export function loginFormText(t: Translator<'auth'>): LoginFormText {
     sentTo: aroundAddress(t('form.sentTo', { email: ADDRESS })),
     sendAgain: t('form.sendAgain'),
     tryAgain: t('form.tryAgain'),
+    didYouMean: aroundAddress(t('form.didYouMean', { email: ADDRESS })),
+    sendAsTyped: aroundAddress(t('form.sendAsTyped', { email: ADDRESS })),
     errors: {
       invalid_email: t('form.errors.invalidEmail'),
       send_failed: t('form.errors.sendFailed'),

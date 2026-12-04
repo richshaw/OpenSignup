@@ -940,6 +940,8 @@ declare const messages: {
       "sentTo": "Link sent to {email}. Check your inbox.",
       "sendAgain": "Send again",
       "tryAgain": "Try again",
+      "didYouMean": "Did you mean {email}?",
+      "sendAsTyped": "No, send it to {email}",
       "errors": {
         "invalidEmail": "That doesn't look like a valid email address.",
         "sendFailed": "Couldn't send. Please try again.",

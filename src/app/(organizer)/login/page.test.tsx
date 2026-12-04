@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
+import { signIn } from '@/auth/config';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import type { ServiceError } from '@/lib/errors';
@@ -307,6 +308,70 @@ describe('the sign-in page', () => {
       expect(frame).toHaveAttribute('lang', 'en');
       vi.unstubAllEnvs();
     });
+  });
+});
+
+describe('sending the link', () => {
+  const VERIFY_REQUEST_URL =
+    'http://localhost:3000/api/auth/verify-request?provider=nodemailer&type=email';
+  // The real signIn charges the rate limits, records the send and sends.
+  const sendLink = vi.mocked(signIn) as unknown as ReturnType<typeof vi.fn>;
+
+  /** The page's send action, as the form calls it, with `fields` as the form's. */
+  async function send(fields: Record<string, string>) {
+    await renderPage();
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) form.set(name, value);
+    const action = formProps.current?.action;
+    if (!action) throw new Error('the page gave the form no send action');
+    return action(form);
+  }
+
+  beforeEach(() => {
+    sendLink.mockReset();
+    sendLink.mockResolvedValue(VERIFY_REQUEST_URL);
+  });
+
+  it('asks about a domain that looks mistyped, sending and charging nothing', async () => {
+    expect(await send({ email: 'pat@gmial.com' })).toEqual({
+      ok: false,
+      reason: 'did_you_mean',
+      suggestion: 'pat@gmail.com',
+    });
+    expect(sendLink).not.toHaveBeenCalled();
+    expect(charged).toEqual([]);
+  });
+
+  it('sends to the address as typed once they say it’s right', async () => {
+    expect(await send({ email: 'pat@gmial.com', asTyped: '1' })).toEqual({
+      ok: true,
+      email: 'pat@gmial.com',
+    });
+    expect(sendLink).toHaveBeenCalledExactlyOnceWith('nodemailer', {
+      email: 'pat@gmial.com',
+      redirect: false,
+      redirectTo: '/app',
+    });
+  });
+
+  it('sends to an address with nothing to ask about', async () => {
+    expect(await send({ email: ' Pat@Example.com ' })).toEqual({
+      ok: true,
+      email: 'pat@example.com',
+    });
+    expect(sendLink).toHaveBeenCalledOnce();
+  });
+
+  it('still refuses what isn’t an address, even sent as typed', async () => {
+    const cases: Record<string, string>[] = [
+      { email: 'pat@gmial' },
+      { email: 'pat@gmial', asTyped: '1' },
+    ];
+    for (const fields of cases) {
+      expect(await send(fields)).toEqual({ ok: false, reason: 'invalid_email' });
+      cleanup();
+    }
+    expect(sendLink).not.toHaveBeenCalled();
   });
 });
 

@@ -6,9 +6,14 @@ import type { CodeFormText, LoginFormText } from './login-text';
 import { SessionWatcher } from './session-watcher';
 
 export type LoginErrorReason = 'invalid_email' | 'send_failed' | 'rate_limited';
+/**
+ * A link sent, a refusal, or, before anything is sent, a question: the
+ * address's domain looks mistyped, and `suggestion` is the one it looks like.
+ */
 export type LoginActionResult =
   | { ok: true; email: string }
-  | { ok: false; reason: LoginErrorReason };
+  | { ok: false; reason: LoginErrorReason }
+  | { ok: false; reason: 'did_you_mean'; suggestion: string };
 
 /**
  * Why a code didn't sign in: no address to check it against (the form lost
@@ -26,14 +31,18 @@ type Props = {
   text: LoginFormText;
 };
 
-/** What the last request came to: nothing yet, a link sent, or why not. */
+/**
+ * What the last request came to: nothing yet, a link sent, why not, or the
+ * question whether `typed` (the box's text as sent) meant `suggestion`.
+ */
 type View =
   | { kind: 'idle' }
   | { kind: 'success'; email: string }
-  | { kind: 'error'; reason: LoginErrorReason };
+  | { kind: 'error'; reason: LoginErrorReason }
+  | { kind: 'suggest'; typed: string; suggestion: string };
 
 /** The view, plus `loading` while a request is out. */
-type FormState = 'idle' | 'loading' | 'success' | 'error';
+type FormState = 'idle' | 'loading' | 'success' | 'error' | 'suggest';
 
 const MIN_LOADING_MS = 500;
 
@@ -44,6 +53,11 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
   // runs, which made someone retype their whole address to fix one typo.
   const [email, setEmail] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const sendRef = useRef<HTMLButtonElement>(null);
+  // The box's text when it was last asked "Did you mean …?", until the box is
+  // edited. Sent again with the main button, even after a send that failed,
+  // it goes as typed, so the same question is never asked twice.
+  const askedRef = useRef<string | null>(null);
 
   const state: FormState = pending ? 'loading' : view.kind;
   const inert = state === 'loading' || state === 'success';
@@ -53,12 +67,21 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
   const locked = !pending && view.kind === 'error' && view.reason === 'rate_limited';
 
   const handleSubmit = (formData: FormData) => {
-    // The box is disabled while inert, so formData has no address in it.
+    // A request is out, or the link is sent and the box is disabled.
     if (inert) return;
+    // The answers to "Did you mean …?" are submit buttons, which add their
+    // name to the form: the suggested address, put in the box and sent, or
+    // asTyped, to send the box's address as it is. They go once the request
+    // is out, so the focus moves to the main button, which says how it went.
+    const suggested = formData.get('suggested');
+    if (typeof suggested === 'string') formData.set('email', suggested);
+    const typed = String(formData.get('email') ?? '');
+    if (suggested !== null || formData.has('asTyped')) sendRef.current?.focus();
+    else if (typed === askedRef.current) formData.set('asTyped', '1');
     // Text React never saw (typed before the page hydrated, or put back by the
     // browser) is in the box but not in `email`, and the re-render after this
     // submit would write '' over it.
-    setEmail(String(formData.get('email') ?? ''));
+    setEmail(typed);
     if (locked) return;
     startTransition(async () => {
       const start = Date.now();
@@ -76,6 +99,9 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
         // Empty, ready for "Send again" with a different address.
         setEmail('');
         setView({ kind: 'success', email: result.email });
+      } else if (result.reason === 'did_you_mean') {
+        askedRef.current = typed;
+        setView({ kind: 'suggest', typed, suggestion: result.suggestion });
       } else {
         setView({ kind: 'error', reason: result.reason });
       }
@@ -89,7 +115,7 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
 
   const buttonBg =
     state === 'success' ? 'bg-success' : state === 'error' ? 'bg-danger' : 'bg-brand';
-  const buttonHover = state === 'idle' ? 'hover:bg-brand-hover' : '';
+  const buttonHover = state === 'idle' || state === 'suggest' ? 'hover:bg-brand-hover' : '';
   const buttonLoading = state === 'loading' ? 'brightness-90' : '';
   const buttonLocked = locked ? 'cursor-not-allowed opacity-60' : '';
 
@@ -106,18 +132,23 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
             onChange={(e) => {
               setEmail(e.target.value);
               // A changed address is a new request: drop the error, and with it
-              // the rate-limit lock.
-              if (view.kind === 'error') setView({ kind: 'idle' });
+              // the rate-limit lock, or the question about the old address.
+              askedRef.current = null;
+              if (view.kind !== 'idle') setView({ kind: 'idle' });
             }}
             required
             autoComplete="email"
             inputMode="email"
-            disabled={inert}
+            // Read-only, not disabled, while the request is out: disabling it
+            // would drop the focus of someone who pressed Enter in it.
+            readOnly={state === 'loading'}
+            disabled={state === 'success'}
             className="w-full rounded-lg border border-surface-sunk bg-white px-4 py-3 text-base shadow-sm transition focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:bg-white disabled:opacity-100"
             placeholder={text.emailPlaceholder}
           />
         </label>
         <button
+          ref={sendRef}
           type="submit"
           aria-disabled={inert || locked}
           aria-busy={state === 'loading'}
@@ -126,7 +157,7 @@ export function LoginForm({ action, redeem, callbackUrl, text }: Props) {
         >
           <ButtonLabel state={state} text={text} />
         </button>
-        <HelperText state={state} view={view} onReset={reset} text={text} />
+        <HelperText state={state} view={view} onReset={reset} onSuggest={setEmail} text={text} />
       </form>
       {state === 'success' && view.kind === 'success' ? (
         <>
@@ -263,17 +294,20 @@ type HelperProps = {
   state: FormState;
   view: View;
   onReset: () => void;
+  /** Puts the suggested address in the box as it's pressed, before it's sent. */
+  onSuggest: (address: string) => void;
   text: LoginFormText;
 };
 
-function HelperText({ state, view, onReset, text }: HelperProps) {
+function HelperText({ state, view, onReset, onSuggest, text }: HelperProps) {
   return (
     <p
       role={state === 'error' ? 'alert' : undefined}
       aria-live={state === 'error' ? undefined : 'polite'}
       // One colour class at a time: given both, an error rendered in
-      // text-ink-soft's grey.
-      className={`min-h-[1.2em] text-xs ${state === 'error' ? 'text-danger' : 'text-ink-soft'}`}
+      // text-ink-soft's grey. An address has nowhere to break, so a long one
+      // breaks anywhere rather than run off a phone's screen.
+      className={`min-h-[1.2em] text-xs [overflow-wrap:anywhere] ${state === 'error' ? 'text-danger' : 'text-ink-soft'}`}
     >
       {state === 'success' && view.kind === 'success' && (
         <>
@@ -286,6 +320,37 @@ function HelperText({ state, view, onReset, text }: HelperProps) {
             className="text-brand underline-offset-2 hover:underline"
           >
             {text.sendAgain}
+          </button>
+        </>
+      )}
+      {/* Not an error: the address may well be right, so this asks, in the
+          form's own colours, and leaves the focus where it is. Each answer
+          is underlined, to read as one without a hover, and at least 24px
+          tall to tap, in this small text (WCAG 2.5.8). The end of the
+          question is in the suggestion's button, so a long address that
+          wraps can't leave it alone on a line. */}
+      {state === 'suggest' && view.kind === 'suggest' && (
+        <>
+          {text.didYouMean.before}
+          <button
+            type="submit"
+            name="suggested"
+            value={view.suggestion}
+            onClick={() => onSuggest(view.suggestion)}
+            className="min-h-6 max-w-full text-left font-medium text-brand"
+          >
+            <span className="underline underline-offset-2">{view.suggestion}</span>
+            {text.didYouMean.after}
+          </button>
+          <button
+            type="submit"
+            name="asTyped"
+            value="1"
+            className="block min-h-6 max-w-full text-left underline underline-offset-2"
+          >
+            {text.sendAsTyped.before}
+            {view.typed.trim()}
+            {text.sendAsTyped.after}
           </button>
         </>
       )}

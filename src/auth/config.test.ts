@@ -82,4 +82,32 @@ describe('sendVerificationRequest', () => {
       }),
     );
   });
+
+  it('records that a link went to an address that looks mistyped', async () => {
+    const send = await sendVerificationRequest();
+    await send({
+      identifier: 'pat@gmial.com',
+      url: link('/app'),
+      expires: new Date(Date.now() + 15 * 60_000),
+    });
+    expect(recordActivityBestEffort).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        eventType: 'auth.magic_link_sent',
+        payload: expect.objectContaining({ emailDomain: 'gmial.com', looksMistyped: true }),
+      }),
+    );
+  });
+
+  it('records nothing of the kind for an address that doesn’t', async () => {
+    const send = await sendVerificationRequest();
+    await send({
+      identifier: 'pat@example.com',
+      url: link('/app'),
+      expires: new Date(Date.now() + 15 * 60_000),
+    });
+    expect(recordActivityBestEffort).toHaveBeenCalledOnce();
+    const [, row] = vi.mocked(recordActivityBestEffort).mock.calls[0] ?? [];
+    expect(row?.payload).not.toHaveProperty('looksMistyped');
+  });
 });

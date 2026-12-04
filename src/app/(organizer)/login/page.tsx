@@ -12,6 +12,7 @@ import { FormError } from '@/components/ui/form-error';
 import { getDb } from '@/db/client';
 import { signInLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { signInEmailSuggestion } from '@/lib/email-suggest';
 import { RateLimits, chargeRateLimit, ipSubject } from '@/lib/rate-limit';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { withSiteName } from '@/lib/tab-title';
@@ -69,6 +70,10 @@ export default async function LoginPage({
     const raw = String(formData.get('email') ?? '').trim();
     const parsed = EmailSchema.safeParse(raw);
     if (!parsed.success) return { ok: false, reason: 'invalid_email' };
+    // A domain that looks mistyped is asked about before anything is sent,
+    // charged or recorded, unless they've answered that it's right.
+    const suggestion = formData.get('asTyped') === '1' ? null : signInEmailSuggestion(parsed.data);
+    if (suggestion) return { ok: false, reason: 'did_you_mean', suggestion };
     return requestMagicLink(signIn, { email: parsed.data, callbackUrl });
   }
 
