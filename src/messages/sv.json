@@ -89,7 +89,8 @@
       "linkCopied": "Länk kopierad",
       "copied": "Länken är kopierad.",
       "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv.",
-      "done": "Klart"
+      "done": "Klart",
+      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
     },
     "errors": {
       "capacity": {
@@ -236,6 +237,11 @@
       "dayRange": "{first} – {last}",
       "twoDays": "{first} och {second}",
       "threeDays": "{first}, {second} och {third}"
+    },
+    "print": {
+      "print": "Skriv ut",
+      "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
+      "asOf": "Platser kvar den <day>{date}</day>. Skapat med {instance}."
     }
   },
   "email": {
@@ -315,6 +321,15 @@
         "off": "Påminnelserna är avstängda. Om du vill slå på dem öppnar du Fält på fliken Bygg och väljer {label}.",
         "none": "Inga påminnelser: passen har inget datumfält."
       },
+      "copy": {
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
+        "submit": "Skapa kopia",
+        "submitting": "Kopierar…"
+      },
       "save": "Spara",
       "saving": "Sparar…",
       "delete": {
@@ -368,6 +383,11 @@
       },
       "editor": {
         "title": "Ändra pass",
+        "moveUp": "Flytta upp",
+        "moveDown": "Flytta ner",
+        "movedTo": "Flyttat till position {position, number} av {count, number}",
+        "atTop": "Redan överst",
+        "atBottom": "Redan underst",
         "duplicate": "Duplicera",
         "delete": "Radera",
         "done": "Klart",
@@ -460,6 +480,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",
@@ -869,6 +890,10 @@
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
       },
+      "print": {
+        "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
+        "open": "Skriv ut anslag"
+      },
       "chip": {
         "label": "Offentlig länk",
         "copy": "Kopiera den offentliga länken",
@@ -918,7 +943,14 @@
       "linkInvalid": "Inloggningslänken gäller inte längre. Den kan redan ha använts eller ha gått ut. Begär en ny nedan.",
       "failed": "Något gick fel. Försök igen.",
       "continueWith": "Fortsätt med {provider}",
-      "or": "eller"
+      "or": "eller",
+      "connect": "En app vill ansluta till ditt konto på {instance}. Är du ny här? Då skapas ditt konto när du loggar in.",
+      "start": {
+        "tabTitle": "Skapa din anmälningslista",
+        "heading": "Skapa din anmälningslista",
+        "intro": "Ange din e-postadress så mejlar vi dig en länk för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt.",
+        "introWithProviders": "Fortsätt med en av tjänsterna nedan, eller få en länk via mejl för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt."
+      }
     },
     "form": {
       "email": "E-post",

@@ -309,6 +309,17 @@ for (const locale of TEST_LOCALES) {
           await expectOneLine(button, `at ${SMALL_COMPUTER.width}px`);
         }
       }
+
+      // An open slot's buttons on a phone, on one line: Move up and Move
+      // down are arrows there to make room. Not at 320px, where a language
+      // with longer words takes two.
+      await page.setViewportSize(PHONE);
+      await page.goto(`/app/signups/${build.id}/build`);
+      await page.locator('[data-slot-row]').first().click();
+      const done = page
+        .locator('[data-slot-editor]')
+        .getByRole('button', { name: say('organizer.build')('editor.done') });
+      await expectOneLine(done.locator('..'), `the slot's buttons at ${PHONE.width}px`);
     });
   });
 }

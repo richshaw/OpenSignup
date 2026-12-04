@@ -92,7 +92,8 @@ declare const messages: {
       "linkCopied": "Link copied",
       "copied": "Link copied.",
       "copyFailed": "Couldn't copy it. Select the link above and copy it yourself.",
-      "done": "Done"
+      "done": "Done",
+      "invite": "Organizing something yourself? <link>Make a free signup</link>"
     },
     "errors": {
       "capacity": {
@@ -239,6 +240,11 @@ declare const messages: {
       "dayRange": "{first} to {last}",
       "twoDays": "{first} and {second}",
       "threeDays": "{first}, {second} and {third}"
+    },
+    "print": {
+      "print": "Print",
+      "scan": "Scan to sign up, or to see what's still open",
+      "asOf": "Spots left on <day>{date}</day>. Made with {instance}."
     }
   },
   "email": {
@@ -379,6 +385,15 @@ declare const messages: {
         "off": "Reminders are off. To turn them on, open Fields on the Build tab and choose {label}.",
         "none": "No reminders: your slots have no date field."
       },
+      "copy": {
+        "title": "Run it again",
+        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+        "titleLabel": "New title",
+        "firstDate": "New first date",
+        "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
+        "submit": "Make a copy",
+        "submitting": "Copying…"
+      },
       "save": "Save",
       "saving": "Saving…",
       "delete": {
@@ -432,6 +447,11 @@ declare const messages: {
       },
       "editor": {
         "title": "Editing slot",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "movedTo": "Moved to {position, number, ::group-off} of {count, number, ::group-off}",
+        "atTop": "Already at the top",
+        "atBottom": "Already at the bottom",
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
@@ -524,6 +544,7 @@ declare const messages: {
         "email": "Email",
         "slot": "Slot",
         "spots": "Spots",
+        "notes": "Notes",
         "status": "Status",
         "actions": "Actions",
         "noEmail": "No email",
@@ -872,6 +893,10 @@ declare const messages: {
         "saved": "Saved",
         "savedNotice": "QR code saved"
       },
+      "print": {
+        "lead": "A sheet to print and put up, with the QR code and the spots left.",
+        "open": "Print sheet"
+      },
       "chip": {
         "label": "Public link",
         "copy": "Copy public link",
@@ -921,7 +946,14 @@ declare const messages: {
       "linkInvalid": "That sign-in link is no longer valid. It may have been used already or it may have expired. Request a new one below.",
       "failed": "Something went wrong. Try again.",
       "continueWith": "Continue with {provider}",
-      "or": "or"
+      "or": "or",
+      "connect": "An app wants to connect to your {instance} account. New here? Signing in also sets up your account.",
+      "start": {
+        "tabTitle": "Make your signup",
+        "heading": "Make your signup",
+        "intro": "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+        "introWithProviders": "Continue with a provider below, or get a link by email to get started. There's no password, and the first time, this sets up your account."
+      }
     },
     "form": {
       "email": "Email",

@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent, waitFor } from '@testing-library/react';
-import { CHOICE_COUNT_FROM, CHOICE_MAX_LENGTH, MAX_CHOICES } from '@/schemas/slot-field-basics';
+import { CHOICE_MAX_LENGTH, MAX_CHOICES, countFrom } from '@/schemas/slot-field-basics';
+
+const CHOICE_COUNT_FROM = countFrom(CHOICE_MAX_LENGTH);
 import { EnumPicker } from './EnumPicker';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';

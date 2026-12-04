@@ -70,4 +70,36 @@ test.describe('the sign-in pages, in English', () => {
     await expect(page.getByRole('link', { name: 'Sign in →' })).toHaveAttribute('href', next);
     await expect(page.getByRole('link', { name: 'Use a different email' })).toBeVisible();
   });
+
+  test('Start a signup, signed out, asks them to make their signup', async ({ page }) => {
+    await page.goto(`${BASE_URL}/`);
+    await page.getByRole('link', { name: 'Start a signup' }).first().click();
+    await expect(page).toHaveURL(
+      `${BASE_URL}/login?callbackUrl=${encodeURIComponent('/app/signups/new')}`,
+    );
+    await expect(page).toHaveTitle(/^Make your signup · /);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Make your signup');
+    await expect(
+      page.getByText(
+        "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send magic link' })).toBeVisible();
+  });
+
+  test('the sign-in page tells someone connecting an app, naming the site', async ({ page }) => {
+    const consent = encodeURIComponent('/oauth/consent/not-a-real-uid');
+    await page.goto(`${BASE_URL}/login?callbackUrl=${consent}`);
+    await expect(page).toHaveTitle(/^Sign in · /);
+    const instance = await instanceName(page);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Sign in to ${instance}`);
+    await expect(
+      page.getByText(
+        `An app wants to connect to your ${instance} account. New here? Signing in also sets up your account.`,
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Enter your email and we'll send you a magic link to sign in. No passwords."),
+    ).toBeVisible();
+  });
 });

@@ -1,16 +1,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL, loadSeed } from './helpers/fixtures';
+import { signInAsOwnOrganizer } from './helpers/own-organizer';
 import { createClosedSignup, createDraft, createPublishedSignup } from './helpers/signups';
 
 const seed = loadSeed();
 
-test.describe('organizer flow', () => {
-  test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
-  });
+// A test that makes signups of its own does it as an organizer of its own
+// (signInAsOwnOrganizer): each new signup counts against its organizer's
+// hourly limit, and the seeded organizer's is shared by the whole suite. A
+// test that reads the seed's signups signs in as the seeded organizer.
 
-  test('dashboard lists workspace signups', async ({ page }) => {
+test.describe('Your signups', () => {
+  test('dashboard lists workspace signups', async ({ page, context }) => {
+    await loginAsSeededOrganizer(context);
     await page.goto('/app');
     await expect(page.getByRole('heading', { name: 'Your signups' })).toBeVisible();
     await expect(page.getByText(seed.publicTitle)).toBeVisible();
@@ -25,6 +28,12 @@ test.describe('organizer flow', () => {
     const draft = page.locator(`a[href="/app/signups/${seed.draftSignupId}/build"]`);
     await expect(draft.getByText('Only you can see this draft', { exact: true })).toBeVisible();
     await expect(draft.getByText(/\/s\//)).toHaveCount(0);
+  });
+});
+
+test.describe('organizer flow', () => {
+  test.beforeEach(async ({ context }) => {
+    await signInAsOwnOrganizer(context);
   });
 
   test('organizer publishes a draft signup', async ({ page }) => {
@@ -422,7 +431,7 @@ for (const [device, viewport] of [
   test.describe(`Reopen signup on ${device}`, () => {
     test.use({ viewport });
     test.beforeEach(async ({ context }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context);
     });
 
     test('Reopen signup opens a closed signup again', async ({ page }) => {
@@ -476,6 +485,50 @@ for (const [device, viewport] of [
       await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
     });
 
+    test('an open signup past its closing time shows as closed, and Reopen signup opens it', async ({
+      page,
+    }) => {
+      const title = `Past its closing time ${Date.now()}`;
+      const signup = await createPublishedSignup(page.request, {
+        title,
+        slot: { values: { what: 'Juice', date: '2030-04-06' }, capacity: 5 },
+      });
+      // A closing time that has passed, as an AI assistant could set it.
+      const set = await page.request.patch(`/api/signups/${signup.id}`, {
+        data: { closesAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() },
+      });
+      expect(set.ok()).toBe(true);
+      const stored = async () =>
+        (await (await page.request.get(`/api/signups/${signup.id}`)).json()).data as {
+          status: string;
+          closesAt: string | null;
+        };
+      const pill = (status: string) =>
+        page.getByText(status, { exact: true }).locator('visible=true');
+
+      await page.goto('/app');
+      await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText('closed');
+
+      await page.goto(`/app/signups/${signup.id}/build`);
+      await expect(pill('closed')).toBeVisible();
+      await expect(page.getByText(/^Closed · /).locator('visible=true')).toBeVisible();
+      await expect(page.getByText('Signup closed', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
+      const reopen = await reopenSignup(page, device);
+      await expect(reopen).toBeVisible();
+      await reopen.click();
+
+      await expect(reopen).toHaveCount(0);
+      await expect(pill('open')).toBeVisible();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Reopened. People can sign up again.' }),
+      ).toHaveCount(1);
+      expect(await stored()).toMatchObject({ status: 'open', closesAt: null });
+
+      await page.goto(`/s/${signup.slug}`);
+      await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
+    });
+
     test('a refused Reopen signup keeps the keyboard on the button', async ({ page }) => {
       const signup = await createClosedSignup(page.request, {
         title: `Reopen refused ${Date.now()}`,
@@ -509,7 +562,7 @@ for (const [device, viewport] of [
   test.describe(`Publish’s check on ${device}`, () => {
     test.use({ viewport });
     test.beforeEach(async ({ context }) => {
-      await loginAsSeededOrganizer(context);
+      await signInAsOwnOrganizer(context);
     });
 
     // At the top on a computer, in the bar on a phone: the one on screen.
@@ -627,7 +680,7 @@ for (const [device, viewport] of [
 test.describe('Publish’s check, around the Build tab', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
   });
 
   const publishButton = (page: Page) =>
@@ -727,7 +780,7 @@ test.describe('Publish’s check, around the Build tab', () => {
 // A reload doesn't unmount the builder, so its edits go out on pagehide (#598).
 test.describe('a Build edit and a reload', () => {
   test.beforeEach(async ({ context }) => {
-    await loginAsSeededOrganizer(context);
+    await signInAsOwnOrganizer(context);
   });
 
   const storedValues = async (page: Page, id: string) =>

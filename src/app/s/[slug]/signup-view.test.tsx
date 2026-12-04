@@ -4,7 +4,9 @@ import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { getTestTranslator } from '@/i18n/testing/translator';
-import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
+import type { CatalogLocale } from '@/i18n/config';
+import { OTHER_LANGUAGE, OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
+import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { getTranslator, messagesFor, type Namespace } from '@/i18n/translator';
 import { formatSlotDate } from '@/lib/slot-label';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
@@ -1313,5 +1315,81 @@ describe('"You\'re in." and the address the link went to', () => {
         "Save this link now: we won't email it, and only this browser remembers it.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+// The sign-up sheet's line under Done leads to the home page, which is in the
+// site's languages only, so the page gives it only to a signup in one of them.
+describe('the sign-up sheet’s line under Done', () => {
+  const settle = { timeout: 5000 };
+  const strict = {
+    onError: (error: Error) => {
+      throw error;
+    },
+  };
+
+  /** Signs up on a live signup in `locale`, and returns the line's link, or null. */
+  async function signUpIn(locale: CatalogLocale) {
+    const dialog = getTranslator(locale, 'participant.dialog', strict);
+    const fields = getTranslator(locale, 'participant.fields', strict);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          data: { commitment: { id: 'com_1' }, editUrl: 'https://example.test/s/example/c/com_1' },
+        }),
+      })),
+    );
+    try {
+      render(
+        <SignupViewBody
+          locale={locale}
+          signup={SIGNUP}
+          fields={FIELDS}
+          groupByRef={null}
+          slots={[SLOTS[0]!]}
+          slug="example"
+          mode="live"
+        />,
+      );
+      const [before, after] = dialog('signUpFor', { slot: '\u0000' }).split('\u0000');
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: (name) => name.startsWith(before!) && name.endsWith(after!),
+        }),
+      );
+      fireEvent.change(await screen.findByLabelText(fields('name'), {}, settle), {
+        target: { value: 'Pat Example' },
+      });
+      fireEvent.change(screen.getByLabelText(fields('email')), {
+        target: { value: 'pat@example.com' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: dialog('confirm') }));
+      const done = await screen.findByRole('dialog', { name: dialog('youreIn') }, settle);
+      return done.querySelector('a[href="/?ref=dialog_done"]');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+
+  it('is on an English signup', async () => {
+    shipOnlyEnglish();
+    expect(await signUpIn('en')).toHaveTextContent('Make a free signup');
+  });
+
+  it(`is left off a ${OTHER_LANGUAGE} signup while the site’s pages aren’t in ${OTHER_LANGUAGE}`, async () => {
+    shipOnlyEnglish();
+    expect(await signUpIn(OTHER_LOCALE)).toBeNull();
+  });
+
+  it(`is on a ${OTHER_LANGUAGE} signup once the site’s pages are in ${OTHER_LANGUAGE}`, async () => {
+    shipOnlyEnglish();
+    ship('site', ['en', OTHER_LOCALE]);
+    const link = await signUpIn(OTHER_LOCALE);
+    const dialog = getTranslator(OTHER_LOCALE, 'participant.dialog', strict);
+    expect(link?.closest('p')).toHaveTextContent(
+      dialog.markup('invite', { link: (chunks) => chunks }),
+    );
   });
 });

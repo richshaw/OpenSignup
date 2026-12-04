@@ -8,8 +8,14 @@ import { ship, shipOnlyEnglish } from './testing/ship';
 const env = vi.hoisted(() => ({ DEFAULT_LOCALE: undefined as string | undefined }));
 vi.mock('@/lib/env', () => ({ getEnv: () => env }));
 
-const { localeOfOrganizer, localeOfSignup, newSignupLocale, offersLanguageChoice, signInLocale } =
-  await import('./locale');
+const {
+  copiedSignupLocale,
+  localeOfOrganizer,
+  localeOfSignup,
+  newSignupLocale,
+  offersLanguageChoice,
+  signInLocale,
+} = await import('./locale');
 
 // Each test starts from before any launch, English only, and ships what it
 // needs on top, so the rules for a language that hasn't shipped stay tested
@@ -222,5 +228,38 @@ describe('E2E_UNSHIPPED_LOCALES', () => {
       return code.includes('E2E_UNSHIPPED_LOCALES');
     });
     expect(readers.sort()).toEqual(['src/i18n/locale.ts', 'src/i18n/unshipped-warning.ts']);
+  });
+});
+
+describe.each(TEST_LOCALES)('copiedSignupLocale, with %s', (other) => {
+  it('chooses nothing while only English has shipped to participants, whatever is stored', () => {
+    env.DEFAULT_LOCALE = other;
+    expect(copiedSignupLocale(other)).toBeNull();
+    expect(copiedSignupLocale(undefined)).toBeNull();
+    ship('organizer', ['en', other]);
+    expect(copiedSignupLocale(other)).toBeNull();
+  });
+
+  it('once there is a choice, is the language the original reads in', () => {
+    ship('participant', ['en', other]);
+    expect(copiedSignupLocale(other)).toBe(other);
+    expect(copiedSignupLocale('en')).toBe('en');
+    expect(copiedSignupLocale(undefined)).toBe('en');
+    expect(copiedSignupLocale('xx')).toBe('en');
+    env.DEFAULT_LOCALE = other;
+    expect(copiedSignupLocale(undefined)).toBe(other);
+    expect(copiedSignupLocale('xx')).toBe(other);
+    expect(copiedSignupLocale('en')).toBe('en');
+  });
+
+  // An original the e2e run shows in a language that hasn't shipped is
+  // copied in the one a real instance would show it in.
+  it('never stores a language the e2e run lists', () => {
+    ship('participant', ['en', 'xx']);
+    vi.stubEnv('E2E_UNSHIPPED_LOCALES', other);
+    expect(localeOfSignup(other)).toBe(other);
+    expect(copiedSignupLocale(other)).toBe('en');
+    env.DEFAULT_LOCALE = 'xx';
+    expect(copiedSignupLocale(other)).toBe('xx');
   });
 });
