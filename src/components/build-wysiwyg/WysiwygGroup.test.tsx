@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent } from '@testing-library/react';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
-import type { BuildField, BuildRow } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
 import { FIELD_VALUE_INPUT_CLASS } from '../build-shared/fieldTypes';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
@@ -45,7 +45,7 @@ function renderGroup(
     onSetCapacity?: Mock<(rowId: string, capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
     onDuplicateRow?: Mock<(rowId: string) => void>;
-    onDeleteRow?: Mock<(rowId: string) => void>;
+    onDeleteRow?: Mock<(rowId: string, force: boolean) => Promise<DeleteOutcome>>;
     onAddSlot?: Mock<(groupKey: string) => void>;
     onRenameGroup?: Mock<(oldKey: string, newKey: string) => void>;
   } = {},
@@ -61,7 +61,9 @@ function renderGroup(
   const onAddEnumOption =
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
   const onDuplicateRow = overrides.onDuplicateRow ?? vi.fn<(rowId: string) => void>();
-  const onDeleteRow = overrides.onDeleteRow ?? vi.fn<(rowId: string) => void>();
+  const onDeleteRow =
+    overrides.onDeleteRow ??
+    vi.fn<(rowId: string, force: boolean) => Promise<DeleteOutcome>>().mockResolvedValue('deleted');
   const group: SlotGroup = {
     key: '2026-05-21',
     rawValue: '2026-05-21',
@@ -323,7 +325,7 @@ describe('WysiwygGroup', () => {
         onSetCapacity={vi.fn()}
         onAddEnumOption={vi.fn()}
         onDuplicateRow={vi.fn()}
-        onDeleteRow={vi.fn()}
+        onDeleteRow={vi.fn<(rowId: string, force: boolean) => Promise<DeleteOutcome>>()}
         onAddSlot={vi.fn()}
         onRenameGroup={vi.fn()}
         renameFailed

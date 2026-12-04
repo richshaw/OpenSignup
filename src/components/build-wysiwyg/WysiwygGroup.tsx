@@ -10,7 +10,7 @@ import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeSelect } from '../build-shared/TimeSelect';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
-import type { BuildField, BuildRow } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
 
 export type SlotGroup = {
   /** Stable key — group field value, or `'__empty__'` for the no-value bucket. */
@@ -47,7 +47,8 @@ type WysiwygGroupProps = {
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
   onDuplicateRow: (rowId: string) => void;
-  onDeleteRow: (rowId: string) => void;
+  /** Deletes a slot, forced or not (`deleteRow` in useBuildState). */
+  onDeleteRow: (rowId: string, force: boolean) => Promise<DeleteOutcome>;
   onAddSlot: (groupKey: string) => void;
   onRenameGroup: (oldKey: string, newKey: string) => void;
   /** The last change to this header didn't save, and it is back to its saved value. */
@@ -131,7 +132,7 @@ export function WysiwygGroup({
             onSetCapacity={(c) => onSetCapacity(row.id, c)}
             onAddEnumOption={onAddEnumOption}
             onDuplicate={() => onDuplicateRow(row.id)}
-            onDelete={() => onDeleteRow(row.id)}
+            onDelete={(force) => onDeleteRow(row.id, force)}
             {...(reorder ? { reorder } : {})}
           />
         ))}

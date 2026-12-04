@@ -441,6 +441,11 @@
         "spotsHelp": "Wie viele Plätze die Aufgabe hat. Lass das Feld leer, wenn es keine Grenze geben soll.",
         "noTime": "Keine Uhrzeit"
       },
+      "deleteSlot": {
+        "question": "{count, plural, one {In dieser Aufgabe ist {count, number} Platz belegt.} other {In dieser Aufgabe sind {count, number} Plätze belegt.}} Wenn du die Aufgabe löschst, werden alle entfernt, die sich dafür eingetragen haben.",
+        "keep": "Behalten",
+        "delete": "Aufgabe löschen"
+      },
       "placeholder": {
         "text": "z. B. Servietten mitbringen",
         "date": "JJJJ-MM-TT",

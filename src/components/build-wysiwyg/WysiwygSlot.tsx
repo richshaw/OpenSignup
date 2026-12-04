@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Copy, GripVertical, Pencil, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { DeleteSlotConfirm, useDeleteSlot, type DeleteSlot } from './DeleteSlotConfirm';
 import { SlotEditor } from './SlotEditor';
 import { emptyHeaderCopy } from './prettyHeader';
 import { slotActionLabels, slotRowLabel, takenText } from './slotRow';
@@ -46,7 +47,8 @@ type WysiwygSlotProps = {
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
   onDuplicate: () => void;
-  onDelete: () => void;
+  /** Asks first, beside the Delete pressed, when the server says people have signed up. */
+  onDelete: DeleteSlot;
   /** Optional drag-reorder bindings. When omitted, the grip is hidden. */
   reorder?: UseReorderableResult;
 };
@@ -84,6 +86,8 @@ export function WysiwygSlot({
   // the visual reveal via group-hover / group-focus-within; this state mirrors
   // those triggers for the JS-only attributes that CSS cannot set.
   const [interactive, setInteractive] = useState(false);
+  // The toolbar's Delete. The open editor has its own.
+  const deletion = useDeleteSlot(onDelete);
   // Anchor = first field in the organizer's chosen order. No type-based
   // promotion: a time field later in the list must not win over field 0.
   // Values render as the public page renders them, in the signup's language,
@@ -229,7 +233,8 @@ export function WysiwygSlot({
       </button>
       <div
         className="pointer-events-none absolute right-2 top-1.5 flex gap-px rounded-md border border-surface-sunk bg-white p-0.5 opacity-0 shadow-sm transition-opacity duration-180 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100"
-        inert={!interactive}
+        // Held open while its Delete asks, so focus can go back to it.
+        inert={!interactive && deletion.signedUp === null}
       >
         <ToolbarButton label={actions.edit} onClick={(e) => onExpand(e.detail === 0)}>
           <Pencil size={11} />
@@ -237,10 +242,19 @@ export function WysiwygSlot({
         <ToolbarButton label={actions.duplicate} onClick={onDuplicate}>
           <Copy size={11} />
         </ToolbarButton>
-        <ToolbarButton label={actions.delete} danger onClick={onDelete}>
+        <ToolbarButton
+          label={actions.delete}
+          danger
+          onClick={deletion.ask}
+          buttonRef={deletion.triggerRef}
+          expanded={deletion.signedUp !== null}
+        >
           <Trash2 size={11} />
         </ToolbarButton>
       </div>
+      {/* Under the row, right-aligned below the toolbar: the row is the
+          `relative` box it anchors to. */}
+      <DeleteSlotConfirm {...deletion} />
     </div>
   );
 }
@@ -249,17 +263,27 @@ function ToolbarButton({
   label,
   danger,
   onClick,
+  buttonRef,
+  expanded,
   children,
 }: {
   label: string;
   danger?: boolean;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /** For a button that opens a dialog, which needs it back for focus. */
+  buttonRef?: React.Ref<HTMLButtonElement>;
+  /** For a button that opens a dialog: whether it's open. */
+  expanded?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <button
+      ref={buttonRef}
       type="button"
       aria-label={label}
+      {...(expanded !== undefined
+        ? { 'aria-haspopup': 'dialog' as const, 'aria-expanded': expanded }
+        : {})}
       onClick={(e) => {
         // Don't bubble into the parent expand-on-click button.
         e.stopPropagation();

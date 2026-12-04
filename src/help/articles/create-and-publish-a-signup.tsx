@@ -138,6 +138,10 @@ export function CreateAndPublishASignup() {
           <Ui>{UI.delete}</Ui>. Don&apos;t leave a slot empty: people see it as{' '}
           <Ui>{UI.untitledSlot}</Ui>.
         </p>
+        <p>
+          If people have signed up for a slot, you&apos;re asked before it&apos;s deleted. Deleting
+          it takes away their spots, and they aren&apos;t emailed about it.
+        </p>
       </section>
 
       <section className="space-y-4">

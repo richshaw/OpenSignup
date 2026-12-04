@@ -939,7 +939,8 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     fireEvent.click(
       within(screen.getByTestId('slot-editor-slot_a')).getByRole('button', { name: 'Delete' }),
     );
-    expect(screen.queryByTestId(/^slot-editor-/)).toBeNull();
+    // The editor goes with the slot, once the server has deleted it.
+    await waitFor(() => expect(screen.queryByTestId(/^slot-editor-/)).toBeNull());
     expect(handBack).not.toHaveBeenCalled();
   });
 

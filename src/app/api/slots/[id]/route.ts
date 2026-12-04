@@ -6,7 +6,12 @@ export const PATCH = organizerRoute<{ id: string }>(async ({ req, db, actor, par
   updateSlot(db, actor, params.id, await readJson(req)),
 );
 
-// The organizer is at the keyboard; the browser already asked them.
-export const DELETE = organizerRoute<{ id: string }>(({ db, actor, params }) =>
-  deleteSlot(db, actor, params.id, { force: true }),
+// A slot people have signed up for is refused (`slot_has_signups`, with the
+// spots they hold) unless the request says `?force=true`, as the AI
+// connector's `delete_slot` is: the Build tab asks the organizer on that
+// refusal, from the count as it is now, then sends again with it.
+export const DELETE = organizerRoute<{ id: string }>(({ req, db, actor, params }) =>
+  deleteSlot(db, actor, params.id, {
+    force: req.nextUrl.searchParams.get('force') === 'true',
+  }),
 );

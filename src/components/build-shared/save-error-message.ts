@@ -26,9 +26,8 @@ export type RefusalTranslators = {
  * A reason whose words name a value the error doesn't carry gets its code's
  * line, rather than words with a gap in them, and a code the catalog doesn't
  * know gets the line for `internal`. `slot_has_signups` never reaches the
- * tab: its Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` is refused with it, and it gets its code's line
- * like any reason the tab doesn't word.
+ * rail: a slot's Delete asks the organizer about it instead (`signedUpOn`),
+ * and its confirm words it.
  */
 export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTranslators): string {
   const details = error.details ?? {};
@@ -50,4 +49,17 @@ export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTra
       return build('refusal.invalidatesSlotValues');
   }
   return errors.has(`code.${error.code}`) ? errors(`code.${error.code}`) : errors('code.internal');
+}
+
+/**
+ * The spots people hold on a slot whose delete was refused for them
+ * (`slot_has_signups`), counted when the server refused it, else null: the
+ * count a slot's Delete asks the organizer about (`DeleteSlotConfirm`).
+ */
+export function signedUpOn({ code, details }: SaveError): number | null {
+  return code === 'conflict' &&
+    details?.reason === 'slot_has_signups' &&
+    typeof details.filled === 'number'
+    ? details.filled
+    : null;
 }

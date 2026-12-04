@@ -380,6 +380,11 @@
         "spotsHelp": "Hur många platser passet har. Lämna tomt för obegränsat antal.",
         "noTime": "Ingen tid"
       },
+      "deleteSlot": {
+        "question": "{count, plural, one {{count, number} plats är upptagen i det här passet.} other {{count, number} platser är upptagna i det här passet.}} Om du raderar passet tas alla som är anmälda till det bort.",
+        "keep": "Behåll",
+        "delete": "Radera passet"
+      },
       "placeholder": {
         "text": "t.ex. Ta med servetter",
         "date": "ÅÅÅÅ-MM-DD",
