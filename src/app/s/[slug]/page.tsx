@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { permanentRedirect } from 'next/navigation';
 import { getOrganizerSession, toActor } from '@/auth/session';
@@ -148,24 +147,22 @@ export default async function PublicSignupPage({ params }: PageParams) {
           "publicly listed", which these pages are not — `generateMetadata`
           above sets `robots: noindex` precisely because they are unlisted.
 
-          `prefetch={false}`: `/` writes a `landing.viewed` activity row on
-          render (src/app/(site)/page.tsx) with no rate limit of its own. Nothing
-          renders it on prefetch today — that needs a `loading.tsx` in the tree
-          or PPR, and the repo has neither — but this link is a one-off brand
-          mark nobody races to follow, so there is no reason to leave the
-          coupling in place.
+          A plain <a>, not next/link: `/` is under another root layout
+          ((site)), and a next/link click there has Next render `/` for the
+          client router (recording `landing.viewed`, src/app/(site)/page.tsx),
+          then load the whole page and render it again: two rows per click.
+          A plain link loads it once, and nothing prefetches it.
 
           The ref tells the home page which of this site's links led there
           (`INVITE_REFS`): this one is the baseline the sign-up sheet's line
           under Done is measured against. */}
         <div className="container-tight mb-7 text-[13px]">
-          <Link
+          <a
             href={homePath('signup_brand')}
-            prefetch={false}
             className="font-semibold tracking-tight text-ink hover:underline"
           >
             {INSTANCE_NAME}
-          </Link>
+          </a>
         </div>
         <SignupView
           {...toSignupViewProps(sig, sig.committedBySlot)}
