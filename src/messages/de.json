@@ -89,7 +89,8 @@
       "linkCopied": "Link kopiert",
       "copied": "Link kopiert.",
       "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link oben und kopiere ihn selbst.",
-      "done": "Fertig"
+      "done": "Fertig",
+      "invite": "Organisierst du selbst etwas? <link>Kostenlose Liste erstellen</link>"
     },
     "errors": {
       "capacity": {

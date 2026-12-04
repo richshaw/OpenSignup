@@ -815,6 +815,7 @@ undo it by accident.
 | Keep this email to yourself; keep it private                 | dela inte … med någon         | "Dela inte mejlet med någon", "så dela inte länken med någon", also where the confirmation email says "so don't forward it". Not _håll … privat_ |
 | Too many tries just now                                      | För många försök på kort tid  | _Just nu_ means "right now", not "a moment ago"                                                                                                  |
 | Cookies (the footer link)                                    | Cookies                       | Kept: _kakor_ is the recommended word, but most Swedish sites say "Cookies"                                                                      |
+| free (costs nothing)                                         | gratis                        | "Skapa en gratis anmälningslista". Not _ledig_, a spot still free                                                                                |
 
 ### Organizer terms
 
@@ -1164,6 +1165,7 @@ end, says what was chosen and why.
 | Keep this email to yourself; keep it private                 | gib … nicht weiter                                          | "Gib diese E-Mail nicht weiter", "Gib den Link nicht weiter", also for the confirmation email's "so don't forward it"                                         |
 | Too many tries just now                                      | Zu viele Versuche in kurzer Zeit                            |                                                                                                                                                               |
 | Hi {name} (the emails' greeting)                             | Hallo {name}                                                |                                                                                                                                                               |
+| free (costs nothing)                                         | kostenlos                                                   | "Kostenlose Liste erstellen". Not _frei_, a spot still free                                                                                                   |
 
 ### Organizer terms
 

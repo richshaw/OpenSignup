@@ -50,7 +50,7 @@ by `clientDomain` instead.
 | `signup.reopened`        | organizer | `{ from, to }`, plus `clearedClosesAt` (the closing time it removed, as an ISO string) when the signup's closing time had already passed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `services/signups.ts`                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `signup.archived`        | organizer | `{ from, to }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `services/signups.ts`                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `signup.deleted`         | organizer | `{ status }` (the status it had when deleted)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `services/signups.ts`                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `signup.draft_started`   | organizer | `{ mode: 'magic' \| 'manual', device }` (`mode` is the form the page showed: Magic Compose, or the manual title-and-description form)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | RSC at `/app/signups/new`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `signup.draft_started`   | organizer | `{ mode: 'magic' \| 'manual', device, ref? }` (`mode` is the form the page showed: Magic Compose, or the manual title-and-description form; `ref`, when the page was opened from the home page's Start a signup after one of the site's own links, says which: see "Invitations" below)                                                                                                                                                                                                                                                                                                                                                                                 | RSC at `/app/signups/new`                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `signup.editor_opened`   | organizer | `{ section: 'settings' \| 'responses', device }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | RSC at `/app/signups/[id]/settings` and `/app/signups/[id]/responses`                                                                                                                                                                                                                                                                                                                                                           |
 | `signup.previewed`       | organizer | `{ device }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | RSC at `/app/signups/[id]/preview`                                                                                                                                                                                                                                                                                                                                                                                              |
 | `signup.viewed`          | system    | `{ uaClass, refererHost, isReturning, signupStatus }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | RSC at `/s/[slug]`                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -202,10 +202,10 @@ unsubscribe adds nothing.
 
 ### Marketing / acquisition
 
-| event                 | actor  | payload                         | fired from                                                                                                                                                             |
-| --------------------- | ------ | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `landing.viewed`      | system | `{ uaClass, refererHost }`      | RSC at `/` (marketing home)                                                                                                                                            |
-| `landing.cta_clicked` | system | `{ cta, uaClass, refererHost }` | client beacon from a landing-page CTA on `/`, via `POST /api/telemetry/landing-cta-clicked?cta=…`. `cta` discriminates which CTA fired: `start_signup` \| `demo_video` |
+| event                 | actor  | payload                          | fired from                                                                                                                                                             |
+| --------------------- | ------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `landing.viewed`      | system | `{ uaClass, refererHost, ref? }` | RSC at `/` (marketing home). `ref` is there when the visitor followed one of the site's own links to it (see "Invitations" below)                                      |
+| `landing.cta_clicked` | system | `{ cta, uaClass, refererHost }`  | client beacon from a landing-page CTA on `/`, via `POST /api/telemetry/landing-cta-clicked?cta=…`. `cta` discriminates which CTA fired: `start_signup` \| `demo_video` |
 
 Both rows have `signup_id` and `workspace_id` set to `NULL` — the page is
 tenant-independent. Together they form the top of the organizer funnel
@@ -216,6 +216,31 @@ only client-emitted events in the catalogue; all others fire server-side. The la
 UA/referer/DNT from request headers server-side, and the link beacon is
 accepted only from a signed-in member of the signup's workspace, who names just the event and the surface — no other
 client-supplied data is trusted.
+
+#### Invitations
+
+A few of the site's own links to the home page say which link they are, in
+`?ref=`: the site's name at the top of a signup's page (`signup_brand`), and
+the line under Done on the sign-up sheet's "You're in." screen
+(`dialog_done`), which shows only on a signup in a language the home page is
+in. The values are a closed list, `INVITE_REFS` in `src/lib/landing-cta.ts`:
+the home page keeps a value only if it's on the list and drops anything else
+without a word, so nothing typed into an address is ever stored. It records
+the value on `landing.viewed` as `ref`, and carries it on Start a signup to
+`/app/signups/new?ref=…`. A visitor who isn't signed in goes through sign-in,
+which comes back to that address, query and all (`callbackUrl`), and New
+signup records the value on `signup.draft_started` as `ref`. Nothing else
+carries it: no cookie, no column, nothing on the participant's side.
+
+`landing.viewed` skips Do Not Track, Global Privacy Control and bots, like
+every view row, while `commitment.created` and `signup.draft_started` don't,
+so the first step of each funnel below undercounts. A visitor who leaves the
+home page and comes back to it without the query starts a draft with no
+`ref`, and so does one who signs in with the home page's "Organizer sign in"
+rather than Start a signup: that link goes to `/login` with no
+`callbackUrl`, so to Your signups, and the ref goes no further. Nor does
+`landing.cta_clicked` carry it, so the click on Start a signup between the
+view and the draft can't be split by link.
 
 ### Auth & workspace
 
@@ -261,6 +286,8 @@ The `landing.viewed`, `landing.cta_clicked`, public-page `signup.viewed`, and
   User-Agent string.
 - `refererHost` is the host only (e.g. `news.ycombinator.com`), never the
   path or query string.
+- `ref`, on `landing.viewed`, is a value from the closed `INVITE_REFS` list
+  or absent: a value not on the list is dropped, never stored.
 - `DNT: 1` and `Sec-GPC: 1` short-circuit the insert before any DB write.
 - Bots are skipped via a User-Agent regex.
 
@@ -392,6 +419,81 @@ FROM activity
 WHERE workspace_id = $1
   AND event_type = 'signup.editor_opened'
   AND occurred_at >= now() - interval '30 days'
+GROUP BY 1
+ORDER BY 2 DESC;
+```
+
+### Invitations: clicks per sign-up (last 30 days)
+
+How often someone who has just signed up for a slot follows the line under
+Done, against the signup page's brand mark per public page view, the
+baseline. Operator-wide counts, like the magic-link query: the rows come from
+every workspace, and none is read beyond its type, two payload keys and, for
+a sign-up, its signup's language.
+
+```sql
+SELECT
+  count(*) FILTER (WHERE a.event_type = 'landing.viewed'
+                     AND a.payload->>'ref' = 'dialog_done')  AS dialog_clicks,
+  -- Sign-ups on signups the line shows on: see below.
+  count(*) FILTER (WHERE a.event_type = 'commitment.created'
+                     AND s.settings->>'locale' IS DISTINCT FROM 'sv') AS sign_ups,
+  count(*) FILTER (WHERE a.event_type = 'landing.viewed'
+                     AND a.payload->>'ref' = 'signup_brand') AS brand_clicks,
+  count(*) FILTER (WHERE a.event_type = 'signup.viewed'
+                     AND a.actor_type = 'system')             AS page_views
+FROM activity a
+LEFT JOIN signups s ON s.id = a.signup_id
+WHERE a.event_type IN ('landing.viewed', 'commitment.created', 'signup.viewed')
+  AND a.occurred_at >= now() - interval '30 days';
+```
+
+`dialog_clicks / sign_ups` is the line's click rate, and
+`brand_clicks / page_views` the brand mark's. The line shows only on a
+signup whose page is in a language the home page is in (`SHIPPED.site` in
+`src/i18n/config.ts`, English today), so `sign_ups` leaves out the signups
+in a language shipped to participants that the home page isn't in: Swedish
+today. A signup that stores no language, or one that hasn't shipped
+(German), is in `DEFAULT_LOCALE`, else English, so it shows the line unless
+the instance sets `DEFAULT_LOCALE=sv`; there, count only the signups that
+store `en` (`s.settings->>'locale' = 'en'`).
+
+The two rates aren't like for like. The line shows only to someone who has
+just signed up, once per sign-up. The brand mark is on every signup's page, in every state and
+language, and organizers checking their own page click it too, so its clicks
+come from people who already have an account as well as from participants.
+In the next query, `new_organizers` is the column to compare.
+
+### Invitations: drafts and publishes by ref (last 90 days)
+
+The organizers who started a draft from each link, how many of them had
+made their account in the day before, and how many went on to publish a
+signup they made after starting the draft (not one they had already).
+
+```sql
+SELECT
+  d.payload->>'ref'          AS ref,
+  count(DISTINCT d.actor_id) AS organizers,
+  count(DISTINCT d.actor_id) FILTER (WHERE EXISTS (
+    SELECT 1 FROM activity n
+    WHERE n.actor_id = d.actor_id
+      AND n.event_type = 'auth.signed_in'
+      AND n.payload->>'isNewUser' = 'true'
+      AND n.occurred_at BETWEEN d.occurred_at - interval '1 day' AND d.occurred_at
+  ))                         AS new_organizers,
+  count(DISTINCT d.actor_id) FILTER (WHERE EXISTS (
+    SELECT 1 FROM activity p
+    JOIN activity c ON c.signup_id = p.signup_id
+                   AND c.event_type = 'signup.created'
+    WHERE p.actor_id = d.actor_id
+      AND p.event_type = 'signup.published'
+      AND c.actor_id = d.actor_id
+      AND c.occurred_at >= d.occurred_at
+  ))                         AS published
+FROM activity d
+WHERE d.event_type = 'signup.draft_started'
+  AND d.payload ? 'ref'
+  AND d.occurred_at >= now() - interval '90 days'
 GROUP BY 1
 ORDER BY 2 DESC;
 ```
