@@ -341,6 +341,9 @@ export default function CommitDialog({
     setError(null);
     setReported(null);
     if (wasSuccess) lastAttempt.current = null;
+    // The sheet stays mounted, so a copy just before Done would otherwise
+    // still say Link copied on the next sign-up's panel.
+    linkCopy.reset();
     setCopyFailed(false);
     if (wasSuccess) router.refresh();
   }
@@ -518,10 +521,7 @@ export default function CommitDialog({
                 // change. Not display:none while empty, which would stop that.
                 // A copy shows on the button itself, so only the failure, which
                 // says what to do next, shows here on screen.
-                <p
-                  role="status"
-                  className={copyFailed ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}
-                >
+                <p role="status" className={copyFailed ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}>
                   {copyFailed ? t('copyFailed') : linkCopied ? t('copied') : null}
                 </p>
               )}
