@@ -63,3 +63,26 @@ export const SlotUpdateInputSchema = z
   })
   .strict();
 export type SlotUpdateInput = z.infer<typeof SlotUpdateInputSchema>;
+
+/**
+ * Several slots of one signup changed in one call (`updateSlotsBulk`): each
+ * row is a slot's id and what changes, as in an update, without `sortOrder`
+ * (reordering takes the whole order, `SlotReorderInputSchema`). Up to
+ * `MAX_SLOT_UPDATE_ROWS`, and each slot once; the service checks the ids are
+ * this signup's.
+ */
+export const SlotUpdateRowSchema = SlotUpdateInputSchema.omit({ sortOrder: true }).extend({
+  slotId: z.string(),
+});
+
+/**
+ * The most slots one bulk update changes. Lower than the bulk add's cap: a row
+ * that passes values repeats every field of its slot, so a model writes far
+ * fewer of them in one call. It matches the largest signup Magic Compose
+ * drafts (`MAX_SLOTS`).
+ */
+export const MAX_SLOT_UPDATE_ROWS = 200;
+
+export const SlotUpdateBulkInputSchema = z.object({
+  slots: boundedArray(SlotUpdateRowSchema, { min: 1, max: MAX_SLOT_UPDATE_ROWS }),
+});
