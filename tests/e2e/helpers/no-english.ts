@@ -92,7 +92,7 @@ function englishLeftIn(locale: TestLocale): RegExp {
 function englishInCatalog(
   locale: TestLocale,
   english: RegExp,
-  audience: 'participant' | 'organizer',
+  audience: 'participant' | 'organizer' | 'site',
 ): string | undefined {
   const catalog = JSON.parse(
     readFileSync(path.join(process.cwd(), 'src', 'messages', `${locale}.json`), 'utf8'),
@@ -127,7 +127,7 @@ function englishInCatalog(
  */
 export function noEnglishCheck(
   locale: TestLocale,
-  audience: 'participant' | 'organizer',
+  audience: 'participant' | 'organizer' | 'site',
 ): (target: Locator) => Promise<void> {
   const english = englishLeftIn(locale);
   const leftInCatalog = englishInCatalog(locale, english, audience);

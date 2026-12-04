@@ -1012,5 +1012,40 @@
       "nothingConnected": "Inget har anslutits till ditt konto. Stäng det här fönstret och försök igen från appen, eller <home>gå till startsidan</home>.",
       "tooManyRequests": "För många försök. Vänta {wait} och försök igen."
     }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – gratis anmälningslistor utan reklam",
+      "description": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Utan reklam, med öppen källkod och utan konton för deltagare – dela bara en länk.",
+      "languages": "Språk",
+      "signIn": "Logga in som arrangör",
+      "badge": "Utan reklam · Inga konton för deltagare",
+      "headline": {
+        "first": "Anmälningslistor,",
+        "second": "i ny tappning."
+      },
+      "lead": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Gjort för skolföräldrar, tränare och eldsjälar i föreningslivet.",
+      "start": "Skapa en anmälningslista",
+      "watchDemo": "Se demo",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Stäng videon",
+      "smallPrint": "Gratis · publicera på några minuter · inget kreditkort.",
+      "example": {
+        "badge": "Exempel",
+        "runBy": "Utan reklam · Drivs av {instance}",
+        "title": "Frukt och dricka – U9 fotboll",
+        "description": "Två familjer per match tar med frukt och dricka. Se till att allt är nötfritt.",
+        "date": "Datum",
+        "team": "Lag",
+        "teams": {
+          "hawks": "Hökarna",
+          "foxes": "Rävarna",
+          "bears": "Björnarna",
+          "otters": "Uttrarna",
+          "wolves": "Vargarna",
+          "lions": "Lejonen"
+        }
+      }
+    }
   }
 }
