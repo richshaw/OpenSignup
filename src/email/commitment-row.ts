@@ -13,19 +13,27 @@ import { slots } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfSignup } from '@/i18n/locale';
 import { joinCommitmentTables } from '@/jobs/notify-rules';
+import { commitmentName } from '@/lib/commitment-name';
 import { commitmentEditUrl } from '@/lib/links';
 import { slotDetails, type SlotDetail } from '@/lib/slot-label';
 import { summarizeSlotValues } from '@/lib/slot-summary';
 import { listFieldsForSignup } from '@/services/slot-fields';
 
 /**
- * The commitment with its slot, signup and participant, or undefined when there
- * is no such commitment or it fails `where`, a condition over those four tables.
+ * The commitment with its slot, signup and participant, and the name it was
+ * made under (`commitmentName`), or undefined when there is no such commitment
+ * or it fails `where`, a condition over those four tables.
  */
 export async function loadCommitmentRow(db: Db, commitmentId: string, where?: SQL) {
   const [row] = await joinCommitmentTables(
     db
-      .select({ commitment: commitments, slot: slots, signup: signups, participant: participants })
+      .select({
+        commitment: commitments,
+        slot: slots,
+        signup: signups,
+        participant: participants,
+        name: commitmentName,
+      })
       .from(commitments)
       .$dynamic(),
   )
@@ -34,7 +42,10 @@ export async function loadCommitmentRow(db: Db, commitmentId: string, where?: SQ
   return row;
 }
 
-/** A commitment as `loadCommitmentRow` reads it, with its slot, signup and participant. */
+/**
+ * A commitment as `loadCommitmentRow` reads it, with its slot, signup and
+ * participant, and the name it was made under.
+ */
 export type CommitmentRow = NonNullable<Awaited<ReturnType<typeof loadCommitmentRow>>>;
 
 /**
@@ -47,7 +58,7 @@ export async function commitmentEmailProps(db: Db, row: CommitmentRow, editToken
   const locale = localeOfSignup(row.signup.settings.locale);
   return {
     locale,
-    participantName: row.participant.name,
+    participantName: row.name,
     signupTitle: row.signup.title,
     manageUrl: commitmentEditUrl(row.signup.slug, row.commitment.id, editToken),
     ...(await slotText(db, row.signup.id, row.slot.values, locale)),
