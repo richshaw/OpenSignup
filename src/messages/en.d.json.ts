@@ -240,6 +240,11 @@ declare const messages: {
       "dayRange": "{first} to {last}",
       "twoDays": "{first} and {second}",
       "threeDays": "{first}, {second} and {third}"
+    },
+    "print": {
+      "print": "Print",
+      "scan": "Scan to sign up, or to see what's still open",
+      "asOf": "Spots left on <day>{date}</day>. Made with {instance}."
     }
   },
   "email": {
@@ -379,6 +384,15 @@ declare const messages: {
         "on": "People who give an email get a reminder {hours, plural, =24 {the day before} one {# hour before} other {# hours before}} their slot's {label}. To turn reminders off, open Fields on the Build tab and choose {label}.",
         "off": "Reminders are off. To turn them on, open Fields on the Build tab and choose {label}.",
         "none": "No reminders: your slots have no date field."
+      },
+      "copy": {
+        "title": "Run it again",
+        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+        "titleLabel": "New title",
+        "firstDate": "New first date",
+        "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
+        "submit": "Make a copy",
+        "submitting": "Copying…"
       },
       "save": "Save",
       "saving": "Saving…",
@@ -525,6 +539,7 @@ declare const messages: {
         "email": "Email",
         "slot": "Slot",
         "spots": "Spots",
+        "notes": "Notes",
         "status": "Status",
         "actions": "Actions",
         "noEmail": "No email",
@@ -872,6 +887,10 @@ declare const messages: {
         "save": "Save image",
         "saved": "Saved",
         "savedNotice": "QR code saved"
+      },
+      "print": {
+        "lead": "A sheet to print and put up, with the QR code and the spots left.",
+        "open": "Print sheet"
       },
       "chip": {
         "label": "Public link",

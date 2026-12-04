@@ -237,6 +237,11 @@
       "dayRange": "{first} – {last}",
       "twoDays": "{first} och {second}",
       "threeDays": "{first}, {second} och {third}"
+    },
+    "print": {
+      "print": "Skriv ut",
+      "scan": "Skanna för att anmäla dig eller se vad som fortfarande är ledigt",
+      "asOf": "Platser kvar den <day>{date}</day>. Skapat med {instance}."
     }
   },
   "email": {
@@ -315,6 +320,15 @@
         "on": "Deltagare som anger en e-postadress får en påminnelse {hours, plural, =24 {dagen före} one {# timme före} other {# timmar före}} sitt pass, enligt fältet {label}. Om du vill stänga av påminnelserna öppnar du Fält på fliken Bygg och väljer {label}.",
         "off": "Påminnelserna är avstängda. Om du vill slå på dem öppnar du Fält på fliken Bygg och väljer {label}.",
         "none": "Inga påminnelser: passen har inget datumfält."
+      },
+      "copy": {
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
+        "submit": "Skapa kopia",
+        "submitting": "Kopierar…"
       },
       "save": "Spara",
       "saving": "Sparar…",
@@ -461,6 +475,7 @@
         "email": "E-post",
         "slot": "Pass",
         "spots": "Antal platser",
+        "notes": "Kommentar",
         "status": "Status",
         "actions": "Åtgärder",
         "noEmail": "Ingen e-postadress",
@@ -869,6 +884,10 @@
         "save": "Spara bilden",
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
+      },
+      "print": {
+        "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
+        "open": "Skriv ut anslag"
       },
       "chip": {
         "label": "Offentlig länk",

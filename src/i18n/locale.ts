@@ -95,6 +95,23 @@ export function newSignupLocale(session: Pick<OrganizerSession, 'locale'>) {
 }
 
 /**
+ * The language a copy of a signup stores (`copySignup`), given the one
+ * stored on the original: the language the original's participants get
+ * (`localeOfSignup`), so the copy reads as the original does, whoever makes
+ * it and whatever their account's language. An original that stores none,
+ * or one that has since left the list, reads in the instance's, else
+ * English, and its copy stores that. Null while only one language has
+ * shipped to participants, as for `newSignupLocale`.
+ *
+ * Unlike `localeOfSignup`, it never keeps the e2e run's unshipped languages:
+ * those may be shown, never stored, and `createSignup` would refuse one.
+ */
+export function copiedSignupLocale(stored: unknown): CatalogLocale | null {
+  if (!offersLanguageChoice()) return null;
+  return resolveLocale('participant', stored, instanceDefaultLocale()).locale;
+}
+
+/**
  * Whether an organizer gets a choice of language for their signups: only
  * once more than one language has shipped to participants. Account Settings
  * (through `newSignupLocale`) and a signup's Settings tab both ask here, so
