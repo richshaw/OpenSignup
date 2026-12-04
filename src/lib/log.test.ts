@@ -113,3 +113,37 @@ describe('log: query errors', () => {
     expect(line.err).toMatchObject({ message: 'boom', code: 'E_X', type: 'Error' });
   });
 });
+
+describe('log: redacted fields', () => {
+  it('redacts secret-shaped fields at the top level and one level down', () => {
+    const { logger, output } = capture();
+    const secrets: [string, string][] = [
+      ['password', 'SECRET_PASSWORD'],
+      ['token', 'SECRET_TOKEN'],
+      ['editToken', 'SECRET_EDIT_TOKEN'],
+      ['idempotencyKey', 'SECRET_IDEMPOTENCY_KEY'],
+      ['apiKey', 'SECRET_API_KEY'],
+      ['RESEND_API_KEY', 'SECRET_RESEND_API_KEY'],
+      ['SMTP_PASSWORD', 'SECRET_SMTP_PASSWORD'],
+      ['LLM_API_KEY', 'SECRET_LLM_API_KEY'],
+      ['AUTH_SECRET', 'SECRET_AUTH_SECRET'],
+      ['GOOGLE_CLIENT_SECRET', 'SECRET_GOOGLE_CLIENT_SECRET'],
+      ['OAUTH_STATIC_CLIENTS', 'SECRET_OAUTH_STATIC_CLIENTS'],
+      ['refreshToken', 'SECRET_REFRESH_TOKEN'],
+      ['accessToken', 'SECRET_ACCESS_TOKEN'],
+      ['callbackUrl', 'SECRET_CALLBACK_URL'],
+    ];
+    for (const [field, value] of secrets) {
+      logger.info(
+        { signupId: 'signup-123', [field]: value, nested: { [field]: value } },
+        'secret check',
+      );
+    }
+    const out = output();
+    for (const [, value] of secrets) {
+      expect(out).not.toContain(value);
+    }
+    // A plain field still comes through.
+    expect(out).toContain('signup-123');
+  });
+});
