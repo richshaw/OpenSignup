@@ -123,18 +123,25 @@ export interface SignupWithSlots extends SignupRow {
  * Create a draft signup, with the template's fields and slots, in one
  * transaction. Its language is the `settings.locale` in `rawInput` if the
  * caller sent one, refused unless it has shipped to participants, with source
- * `api` on `signup.created`. Without one, `opts.organizer`'s language for new
- * signups (`newSignupLocale`, which records the step that chose it), and
- * without an organizer, none. Without `opts.template` it starts from
- * `defaultTemplate`, its columns named in the language its participants will
- * get (`localeOfSignup`).
+ * `api` on `signup.created` (`copy` for a copy, `opts.copy`). Without one,
+ * `opts.organizer`'s language for new signups (`newSignupLocale`, which
+ * records the step that chose it), and without an organizer, none. Without
+ * `opts.template` it starts from `defaultTemplate`, its columns named in the
+ * language its participants will get (`localeOfSignup`).
+ *
+ * `opts.copy` is for `copySignup`: the signup the template was copied from,
+ * and the days its dates moved, which `signup.created` records.
  */
 export async function createSignup(
   db: Db,
   actor: Actor,
   workspaceId: string,
   rawInput: unknown,
-  opts: { template?: SignupTemplate; organizer?: { locale: string | null } } = {},
+  opts: {
+    template?: SignupTemplate;
+    organizer?: { locale: string | null };
+    copy?: { from: string; shiftedDays: number };
+  } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   requireOrganizer(actor);
   requireWorkspaceWrite(actor, workspaceId);
@@ -284,9 +291,13 @@ export async function createSignup(
         templateId: template.id,
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
+        ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
         ...(settings.locale === undefined
           ? {}
-          : { locale: settings.locale, localeSource: chosen?.source ?? 'api' }),
+          : {
+              locale: settings.locale,
+              localeSource: chosen?.source ?? (opts.copy ? 'copy' : 'api'),
+            }),
       },
     });
     return inserted;
