@@ -207,7 +207,7 @@ export const closeSignupTool = statusTool(
 export const reopenSignupTool = statusTool(
   'reopen_signup',
   'Reopen signup',
-  'Start taking signups again on a closed signup, at the same public link. Existing commitments stay. Only a closed signup can be reopened, not a draft or an archived one. A closing time that has already passed is removed, so people can sign up straight away, and the result then shows closesAt as null; a later closing time stays.',
+  'Start taking signups again on a closed signup, at the same public link. Existing commitments stay. Only a closed signup can be reopened, not a draft or an archived one; an open signup whose closing time has passed takes no signups and counts as closed here. A closing time that has already passed is removed, so people can sign up straight away, and the result then shows closesAt as null; a later closing time stays.',
   // Not in the ask-first line: a reopen only ever follows the organizer asking
   // for one, and close_signup undoes it. The line also sits in the part of the
   // instructions some clients cut off at 2048 bytes, which has little room left.
