@@ -383,11 +383,11 @@
         "none": "Keine Erinnerungen: Deine Aufgaben haben kein Datumsfeld."
       },
       "copy": {
-        "title": "Noch einmal verwenden",
-        "body": "Erstelle einen neuen Entwurf mit der Beschreibung, den Feldern, Aufgaben und Einstellungen dieser Liste, um sie noch einmal zu verwenden. Im neuen Entwurf ist noch niemand eingetragen, und diese Liste bleibt, wie sie ist.",
-        "titleLabel": "Titel",
-        "firstDate": "Erstes Datum",
-        "firstDateHelp": "Lass das Feld leer, um die Datumsangaben beizubehalten. Wähl einen Tag, dann wird das früheste Datum deiner Aufgaben auf diesen Tag verschoben. Alle anderen Datumsangaben verschieben sich um genauso viele Tage.",
+        "title": "Noch einmal durchführen",
+        "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
+        "titleLabel": "Neuer Titel",
+        "firstDate": "Neues Startdatum",
+        "firstDateHelp": "{passed, select, yes {Alle deine Datumsangaben liegen in der Vergangenheit. Das Startdatum war {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben.} other {Das Startdatum ist {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben. Lass das Feld leer, um die Datumsangaben beizubehalten.}}",
         "submit": "Kopie erstellen",
         "submitting": "Wird kopiert…"
       },

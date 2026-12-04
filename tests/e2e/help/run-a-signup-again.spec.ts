@@ -93,9 +93,9 @@ async function stored(request: APIRequestContext, id: string) {
 
 /**
  * "On the Your signups page, choose the signup you want to run again. Choose
- * the Settings tab." Returns the Use it again card.
+ * the Settings tab." Returns the Run it again card.
  */
-async function openUseItAgain(page: Page, id: string) {
+async function openRunItAgain(page: Page, id: string) {
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: UI.yourSignups })).toBeVisible();
   // Found by where it goes rather than by its title, which a copy keeps.
@@ -103,7 +103,7 @@ async function openUseItAgain(page: Page, id: string) {
   await page.waitForURL(new RegExp(`/app/signups/${id}/build$`));
   await page.getByRole('tab', { name: UI.settings, exact: true }).click();
   await page.waitForURL(new RegExp(`/app/signups/${id}/settings$`));
-  const card = page.getByRole('region', { name: UI.useItAgain });
+  const card = page.getByRole('region', { name: UI.runItAgain });
   await expect(card).toBeVisible();
   // "Near the bottom, above Delete this signup"
   const danger = page.getByRole('region', { name: UI.deleteThisSignup });
@@ -155,15 +155,21 @@ test.describe('help: run a signup again', () => {
       await participant.close();
     }
 
-    const card = await openUseItAgain(page, signup.id);
-    // "In Title, give the copy its own title. It starts with your signup's title."
+    const card = await openRunItAgain(page, signup.id);
+    // "In New title, give the copy its own title. It starts with your
+    // signup's title."
     const title = card.getByRole('textbox', { name: UI.title });
     await expect(title).toHaveValue(TITLE);
     await title.fill(NEXT_TITLE);
-    // "In First date, choose the day the copy starts." A Saturday, as the
-    // earliest slot is, so each slot stays on its day of the week.
+    // "In New first date, choose the day the copy starts. Under the box you
+    // can see the day your dates start now." "To keep each slot on the same
+    // day of the week, choose the same day of the week as your first date.
+    // The line under the box names it." A Saturday, as the first slot is.
     const firstDate = card.getByLabel(UI.firstDate);
     await expect(firstDate).toHaveValue('');
+    await expect(firstDate).toHaveAccessibleDescription(
+      /first date (is|was) Sat, Apr 6, 2030\. .* pick a Saturday /,
+    );
     await firstDate.fill('2030-09-07');
     if (process.env.HELP_SCREENSHOTS === '1') {
       // No focus ring on the date box in the picture, and at a phone's width:
@@ -214,7 +220,7 @@ test.describe('help: run a signup again', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 } });
 
-    test('Use it again is on the Settings tab, and a blank first date keeps the dates', async ({
+    test('Run it again is on the Settings tab, and a blank first date keeps the dates', async ({
       page,
       context,
     }) => {
@@ -222,7 +228,7 @@ test.describe('help: run a signup again', () => {
       const signup = await snackDuty(page.request);
       const before = await slotLines(page.request, signup.id);
 
-      const card = await openUseItAgain(page, signup.id);
+      const card = await openRunItAgain(page, signup.id);
       await expect(card.getByRole('textbox', { name: UI.title })).toHaveValue(TITLE);
       // "To keep the dates as they are, leave it blank."
       await expect(card.getByLabel(UI.firstDate)).toHaveValue('');

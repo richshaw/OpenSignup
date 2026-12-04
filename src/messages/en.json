@@ -383,11 +383,11 @@
         "none": "No reminders: your slots have no date field."
       },
       "copy": {
-        "title": "Use it again",
-        "body": "Make a new draft with this signup's description, fields, slots and settings, so you can run it again. It starts with nobody signed up, and this signup stays as it is.",
-        "titleLabel": "Title",
-        "firstDate": "First date",
-        "firstDateHelp": "Leave it blank to keep the dates. Pick a day, and the earliest date in your slots moves to it. Every other date moves by the same number of days.",
+        "title": "Run it again",
+        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+        "titleLabel": "New title",
+        "firstDate": "New first date",
+        "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
         "submit": "Make a copy",
         "submitting": "Copying…"
       },

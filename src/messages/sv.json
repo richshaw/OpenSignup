@@ -322,11 +322,11 @@
         "none": "Inga påminnelser: passen har inget datumfält."
       },
       "copy": {
-        "title": "Använd den igen",
-        "body": "Skapa ett nytt utkast med den här anmälningslistans beskrivning, fält, pass och inställningar, så att du kan använda den igen. Ingen är anmäld till utkastet från början, och den här anmälningslistan ändras inte.",
-        "titleLabel": "Titel",
-        "firstDate": "Första datumet",
-        "firstDateHelp": "Lämna tomt för att behålla datumen. Välj en dag, så flyttas det tidigaste datumet i dina pass till den. Alla andra datum flyttas lika många dagar.",
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
         "submit": "Skapa kopia",
         "submitting": "Kopierar…"
       },

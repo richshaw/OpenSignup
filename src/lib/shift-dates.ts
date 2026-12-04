@@ -35,24 +35,35 @@ function dateValue(value: unknown): value is string {
 }
 
 /**
- * The earliest real date any slot has in any of the fields `dateRefs` names,
- * or null when none has one. Blank values, and values that aren't a real date
- * (text left from before the field was a date, a year before 1900), don't
- * count.
+ * The earliest and latest real dates any slot has in any of the fields
+ * `dateRefs` names, or null when none has one. Blank values, and values that
+ * aren't a real date (text left from before the field was a date, a year
+ * before 1900), don't count.
  */
+export function dateRange(
+  slots: readonly Record<string, unknown>[],
+  dateRefs: readonly string[],
+): { first: string; last: string } | null {
+  let range: { first: string; last: string } | null = null;
+  for (const values of slots) {
+    for (const ref of dateRefs) {
+      const value = values[ref];
+      if (!dateValue(value)) continue;
+      // YYYY-MM-DD strings sort in date order.
+      if (range === null) range = { first: value, last: value };
+      else if (value < range.first) range.first = value;
+      else if (value > range.last) range.last = value;
+    }
+  }
+  return range;
+}
+
+/** The earliest date of `dateRange`, or null when no slot has one. */
 export function earliestDate(
   slots: readonly Record<string, unknown>[],
   dateRefs: readonly string[],
 ): string | null {
-  let earliest: string | null = null;
-  for (const values of slots) {
-    for (const ref of dateRefs) {
-      const value = values[ref];
-      // YYYY-MM-DD strings sort in date order.
-      if (dateValue(value) && (earliest === null || value < earliest)) earliest = value;
-    }
-  }
-  return earliest;
+  return dateRange(slots, dateRefs)?.first ?? null;
 }
 
 /**
