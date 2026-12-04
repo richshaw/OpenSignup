@@ -792,6 +792,39 @@ describe('<CommitDialog /> sheet', () => {
       expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
     });
 
+    // The hook still says copied for 2 seconds after the first press, so it's
+    // the failure that has to win while it lasts, and the next copy that
+    // clears the failure.
+    it('lets a failed copy replace Link copied, and a later copy replace the failure', async () => {
+      const writeText = vi
+        .fn<(text: string) => Promise<void>>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('not allowed'))
+        .mockResolvedValueOnce(undefined);
+      stubClipboard(writeText);
+      await signUpWithEmail('');
+      const status = screen.getByRole('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Link copied' }));
+      await waitFor(
+        () =>
+          expect(status).toHaveTextContent(
+            "Couldn't copy it. Select the link above and copy it yourself.",
+          ),
+        settle,
+      );
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(status).not.toHaveClass('sr-only');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      expect(status).toHaveClass('sr-only');
+    });
+
     // The sheet stays mounted after Done, so Link copied used to be waiting on
     // the next sign-up's panel when that came within 2 seconds.
     it('starts the next sign-up on Copy link, not Link copied', async () => {
