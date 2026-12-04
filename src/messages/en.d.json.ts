@@ -240,6 +240,11 @@ declare const messages: {
       "dayRange": "{first} to {last}",
       "twoDays": "{first} and {second}",
       "threeDays": "{first}, {second} and {third}"
+    },
+    "print": {
+      "print": "Print",
+      "scan": "Scan to sign up, or to see what's still open",
+      "asOf": "Spots left on <day>{date}</day>. Made with {instance}."
     }
   },
   "email": {
@@ -882,6 +887,10 @@ declare const messages: {
         "save": "Save image",
         "saved": "Saved",
         "savedNotice": "QR code saved"
+      },
+      "print": {
+        "lead": "A sheet to print and put up, with the QR code and the spots left.",
+        "open": "Print sheet"
       },
       "chip": {
         "label": "Public link",

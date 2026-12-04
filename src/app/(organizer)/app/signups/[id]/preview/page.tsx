@@ -4,7 +4,8 @@ import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/SignupLoadError';
-import SignupView, { toSignupViewProps } from '@/app/s/[slug]/signup-view';
+import { toSignupViewProps } from '@/app/s/[slug]/public-signup';
+import SignupView from '@/app/s/[slug]/signup-view';
 
 type PageParams = { params: Promise<{ id: string }> };
 
