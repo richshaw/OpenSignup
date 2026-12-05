@@ -954,7 +954,7 @@
     "unseenEmail": {
       "subject": "Noch hat sich niemand für {title} eingetragen",
       "heading": "Noch hat sich niemand eingetragen",
-      "intro": "Noch hat sich niemand für <b>{title}</b> eingetragen. Eine Liste findet man über ihren Link. Falls du ihn noch nicht verschickt hast, hier ist er.",
+      "intro": "Noch hat sich niemand für <b>{title}</b> eingetragen. Eine Liste findet man nur über ihren Link. Falls du ihn noch nicht verschickt hast, hier ist er.",
       "messageLead": "Ein Text zum Mitschicken:",
       "printLead": "Fürs Schwarze Brett gibt es einen Aushang zum Ausdrucken, mit dem Link als QR-Code:",
       "open": "Deine Liste öffnen",
@@ -986,7 +986,7 @@
       "turnOnFailed": "Wir konnten diese E-Mails nicht wieder einschalten. Bitte versuch es noch einmal.",
       "turnedOn": {
         "title": "E-Mails zu deinen Listen wieder eingeschaltet",
-        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später einmal eine E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste. Wenn sich {days, plural, one {einen Tag} other {# Tage}} nach dem Veröffentlichen einer Liste noch niemand eingetragen hat, schicken wir dir auch einmal eine E-Mail mit ihrem Link. Wenn eine Liste, für die sich jemand eingetragen hat, vorbei ist, schicken wir dir außerdem eine einzige E-Mail mit einem Link, über den du sie noch einmal durchführen kannst."
+        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später eine einzige E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste. Wenn sich {days, plural, one {einen Tag} other {# Tage}} nach dem Veröffentlichen einer Liste noch niemand eingetragen hat, schicken wir dir außerdem ihren Link, ein einziges Mal. Wenn eine Liste, für die sich jemand eingetragen hat, vorbei ist, schicken wir dir auch dann eine einzige E-Mail, mit einem Link, über den du sie noch einmal durchführen kannst."
       },
       "back": "Zu deinen Listen"
     }

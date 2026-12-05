@@ -954,9 +954,9 @@
     "unseenEmail": {
       "subject": "Ingen har anmält sig till {title} ännu",
       "heading": "Ingen har anmält sig ännu",
-      "intro": "Ingen har anmält sig till <b>{title}</b> ännu. Det är genom länken som folk hittar en anmälningslista, så har du inte skickat den till dem än hittar du den här.",
+      "intro": "Ingen har anmält sig till <b>{title}</b> ännu. Folk hittar en anmälningslista genom länken, så om du inte har skickat länken till dem än kommer den här.",
       "messageLead": "Ett meddelande att skicka med länken:",
-      "printLead": "För en anslagstavla finns det ett anslag att skriva ut, med en QR-kod för länken:",
+      "printLead": "Till anslagstavlan finns det ett anslag att skriva ut, med en QR-kod för länken:",
       "open": "Öppna din anmälningslista",
       "share": "Under <b>{share}</b> på din anmälningslista finns QR-koden och fler sätt att skicka länken.",
       "why": "Vi skickar det här mejlet en gång för varje anmälningslista som ingen har anmält sig till {days, plural, one {en dag} other {# dagar}} efter att du har publicerat den. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
@@ -986,7 +986,7 @@
       "turnOnFailed": "Vi kunde inte slå på mejlen igen. Försök en gång till.",
       "turnedOn": {
         "title": "Mejlen om dina anmälningslistor är påslagna igen",
-        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den. Om ingen har anmält sig {days, plural, one {en dag} other {# dagar}} efter att du har publicerat en anmälningslista skickar vi också ett enda mejl till dig, med länken till den. När en anmälningslista där någon har anmält sig är över skickar vi också ett enda mejl till dig, med en länk för att köra den igen."
+        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den. Om ingen har anmält sig {days, plural, one {en dag} other {# dagar}} efter att du har publicerat en anmälningslista mejlar vi dig också länken till den, en enda gång. När en anmälningslista där någon har anmält sig är över skickar vi också ett enda mejl till dig, med en länk för att köra den igen."
       },
       "back": "Gå till dina anmälningslistor"
     }

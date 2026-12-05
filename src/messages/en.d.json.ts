@@ -962,7 +962,7 @@ declare const messages: {
       "printLead": "For a notice board, there's a sheet to print, with a QR code of the link:",
       "open": "Open your signup",
       "share": "On your signup, <b>{share}</b> has the QR code and more ways to send the link.",
-      "why": "We send this once for each signup nobody has signed up for {days, plural, one {a day} other {# days}} after you publish it. If you're signed out, you'll sign in first, then land on your signup.",
+      "why": "We send this once for each signup, when nobody has signed up {days, plural, one {a day} other {# days}} after you publish it. If you're signed out, you'll sign in first, then land on your signup.",
       "stop": "Stop emails about your signups"
     },
     "draftEmailOptOut": {
