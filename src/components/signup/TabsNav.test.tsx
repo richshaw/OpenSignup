@@ -22,7 +22,11 @@ function navElement(labels = LABELS) {
 }
 
 const nav = vi.hoisted(() => ({ pathname: '/app/signups/sig_1/build' }));
-vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }));
+// The BuildBridge around the nav asks for a router.
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => nav.pathname,
+}));
 
 // jsdom lays nothing out, so each test gives the strip and its tabs the sizes
 // a phone would: a 300px strip whose tabs are 120px wide, side by side.
@@ -70,9 +74,7 @@ describe('TabsNav', () => {
 
   it('scrolls again when the tab changes', () => {
     layOut();
-    const { rerender } = render(
-      navElement(),
-    );
+    const { rerender } = render(navElement());
     nav.pathname = '/app/signups/sig_1/settings';
     rerender(navElement());
     expect(screen.getByRole('tablist').scrollLeft).toBe(256 - 16 - (300 - 120) / 2);
