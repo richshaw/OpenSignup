@@ -3,7 +3,7 @@
 // it takes these as nodes rather than rendering them, which keeps them out of
 // every signup tab's JavaScript.
 import Link from 'next/link';
-import { Eye } from 'lucide-react';
+import { Eye, Repeat } from 'lucide-react';
 import { PublicLinkChip } from '@/components/PublicLinkChip';
 import type { PublicLinkChipText } from '@/components/share/share-text';
 import type { SignupStatus } from '@/schemas/signups';
@@ -74,6 +74,19 @@ export function PhonePreviewItem({ href, label }: { href: string; label: string 
   return (
     <Link href={href} target="_blank" rel="noreferrer" className={SHEET_ITEM}>
       <Eye size={16} aria-hidden="true" />
+      <span>{label}</span>
+    </Link>
+  );
+}
+
+/**
+ * Run it again in a phone's More actions sheet, on a finished signup: the
+ * Settings tab's Run it again card, in this tab (`runAgainPath`, `menu`).
+ */
+export function PhoneRunAgainItem({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className={SHEET_ITEM}>
+      <Repeat size={16} aria-hidden="true" />
       <span>{label}</span>
     </Link>
   );

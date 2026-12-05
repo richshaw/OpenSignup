@@ -15,7 +15,6 @@ const request = vi.hoisted(() => ({
   maxAgeMinutes: 60,
   realText: false,
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock('@/auth/magic-link-expiry', () => ({
   getMagicLinkMaxAgeMinutes: () => request.maxAgeMinutes,
 }));

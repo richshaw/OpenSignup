@@ -21,7 +21,7 @@ const request = vi.hoisted(() => ({
 const charged = vi.hoisted(() => [] as { bucket: string; key: string }[]);
 const redeemLoginCode = vi.hoisted(() => vi.fn());
 
-vi.mock('next/navigation', () => ({ redirect: vi.fn(), useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('@/auth/config', () => ({ signIn: vi.fn() }));
 vi.mock('@/auth/session', () => ({ getOrganizerSession: async () => null }));
 vi.mock('@/auth/oauth-providers', () => ({ getEnabledOAuthProviders: () => request.providers }));
