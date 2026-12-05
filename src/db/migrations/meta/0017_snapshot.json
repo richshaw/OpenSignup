@@ -1,5 +1,5 @@
 {
-  "id": "304f6aae-896a-4add-9045-65d5983807bf",
+  "id": "19c75498-8447-42f3-80db-47f5b83706fb",
   "prevId": "bf97e6f0-998a-4cff-9ccb-203aeda22106",
   "version": "7",
   "dialect": "postgresql",
@@ -132,8 +132,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "draft_emails_opted_out_at": {
-          "name": "draft_emails_opted_out_at",
+        "organizer_emails_opted_out_at": {
+          "name": "organizer_emails_opted_out_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

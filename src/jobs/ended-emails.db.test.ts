@@ -237,9 +237,9 @@ describe('email after a signup is over (db)', () => {
       expect(message?.html).toContain(`/app/signups/${signupId}/settings?via=email#use-again`);
       expect(message?.html).toMatch(/<html[^>]* lang="en"/);
       expect(message?.text).toContain('Stop emails about your signups');
-      expect(message?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
+      expect(message?.text).toContain(`/login/organizer-emails?o=${fx.organizerId}&token=`);
       expect(message?.headers?.['List-Unsubscribe']).toContain(
-        `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,
+        `/api/public/organizer-email-optout?o=${fx.organizerId}&token=`,
       );
       expect(message?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
       // Nobody's name, address or note: the organizer has them on Responses.
@@ -492,7 +492,7 @@ describe('email after a signup is over, for an organizer who turned these emails
     expect(await dueIds(fx.db)).toContain(signupId);
     await fx.db
       .update(organizers)
-      .set({ draftEmailsOptedOutAt: new Date() })
+      .set({ organizerEmailsOptedOutAt: new Date() })
       .where(eq(organizers.id, fx.organizerId));
     expect(await dueIds(fx.db)).not.toContain(signupId);
 

@@ -202,12 +202,12 @@ unsubscribe adds nothing.
 
 ### Draft email
 
-| event                   | actor     | payload                | fired from                                                                                                 |
-| ----------------------- | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `draft.nudge_sent`      | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                     |
-| `draft.nudge_refused`   | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                     |
-| `draft_email.opted_out` | organizer | `{}`                   | `services/draft-email-optout.ts`, from the draft email's link or the mail provider's one-click unsubscribe |
-| `draft_email.opted_in`  | organizer | `{}`                   | `services/draft-email-optout.ts`, from the page that link opens, turning the emails back on                |
+| event                       | actor     | payload                | fired from                                                                                                                                                                    |
+| --------------------------- | --------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft.nudge_sent`          | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                        |
+| `draft.nudge_refused`       | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                        |
+| `organizer_email.opted_out` | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the link in an organizer email (the draft email, or the email after a signup is over) or the mail provider's one-click unsubscribe |
+| `organizer_email.opted_in`  | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the page that link opens, turning the emails back on                                                                               |
 
 `draft.nudge_sent` is the one email an organizer gets about a draft they
 haven't published, a few hours after they created it (see
@@ -216,9 +216,10 @@ records that the mail server refused the address for good, as
 `reminder.refused` does. Either row stops any other email about that draft.
 Both carry the draft's `signup_id` and `workspace_id`.
 
-The opt-out rows have neither: the setting is the organizer's, for all their
-drafts, and `actor_id` names them. Like the reminder opt-out rows, they are
-written only when the setting changes.
+The opt-out rows have neither: the setting is the organizer's, for every
+email the worker sends them about their signups (this one, and the email
+after a signup is over, below), and `actor_id` names them. Like the reminder
+opt-out rows, they are written only when the setting changes.
 
 ### Email after a signup is over
 
@@ -238,9 +239,9 @@ records that the mail server refused the address for good, as
 `reminder.refused` does. Either row stops any other such email about that
 signup, ever. Both carry the signup's `signup_id` and `workspace_id`. Its
 button opens the Settings tab with `via=email`, so the visits and copies it
-brings show as `email` in "Run it again: ways in" below. The draft email's
-opt-out rows (`draft_email.opted_out`, `draft_email.opted_in`) turn this
-email off and on too: one switch serves both.
+brings show as `email` in "Run it again: ways in" below. The opt-out rows
+under "Draft email" (`organizer_email.opted_out`, `organizer_email.opted_in`)
+turn this email off and on too: one switch serves both.
 
 ### Marketing / acquisition
 

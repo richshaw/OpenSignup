@@ -110,7 +110,7 @@ function draftNudge(locale: CatalogLocale, signupTitle: string): EmailSample {
       locale,
       signupTitle,
       buildUrl,
-      unsubscribeUrl: 'https://example.test/login/draft-emails?o=org_1&token=abc',
+      unsubscribeUrl: 'https://example.test/login/organizer-emails?o=org_1&token=abc',
     }),
     subject: draftNudgeSubject(t, signupTitle),
     expect: [
@@ -143,7 +143,7 @@ function signupEnded(locale: CatalogLocale, signupTitle: string): EmailSample {
       signupLocale: locale,
       taken,
       runAgainUrl,
-      unsubscribeUrl: 'https://example.test/login/draft-emails?o=org_1&token=abc',
+      unsubscribeUrl: 'https://example.test/login/organizer-emails?o=org_1&token=abc',
     }),
     subject: endedEmailSubject(t, signupTitle, taken),
     expect: [

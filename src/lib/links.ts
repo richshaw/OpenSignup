@@ -112,41 +112,43 @@ export function reminderUnsubscribePostUrl(participantId: string, token: string)
 }
 
 /**
- * The page that turns the email about an unpublished draft off or back on
- * (src/app/(organizer)/login/draft-emails/page.tsx). Under `/login`, the
+ * The page that turns an organizer's emails about their signups off or back
+ * on (src/app/(organizer)/login/organizer-emails/page.tsx). Under `/login`, the
  * root layout for pages nobody need be signed in on: the organizer opens it
  * from their inbox, signed out as often as not.
  */
-const DRAFT_EMAIL_OPT_OUT_PAGE = '/login/draft-emails';
+const ORGANIZER_EMAIL_OPT_OUT_PAGE = '/login/organizer-emails';
 
-/** The credentials every draft email opt-out link carries, encoded so neither can add a parameter. */
-function draftEmailOptOutQuery(organizerId: string, token: string): string {
+/** The credentials every organizer email opt-out link carries, encoded so neither can add a parameter. */
+function organizerEmailOptOutQuery(organizerId: string, token: string): string {
   return `o=${encodeURIComponent(organizerId)}&token=${encodeURIComponent(token)}`;
 }
 
 /**
- * The draft email opt-out page's path, which the email links to and the
+ * The organizer email opt-out page's path, which the email links to and the
  * opt-out route sends people back to, with the outcome of a submit when there
  * is one (the same outcomes as the reminder opt-out's).
  */
-export function draftEmailUnsubscribePath(
+export function organizerEmailUnsubscribePath(
   organizerId: string,
   token: string,
   status?: UnsubscribeStatus,
 ): string {
-  const query = draftEmailOptOutQuery(organizerId, token);
-  return `${DRAFT_EMAIL_OPT_OUT_PAGE}?${status ? `${query}&${status}` : query}`;
+  const query = organizerEmailOptOutQuery(organizerId, token);
+  return `${ORGANIZER_EMAIL_OPT_OUT_PAGE}?${status ? `${query}&${status}` : query}`;
 }
 
-/** Human-visible link in the draft email: lands on a confirm page, opts out only on submit. */
-export function draftEmailUnsubscribeUrl(organizerId: string, token: string): string {
-  return absoluteUrl(draftEmailUnsubscribePath(organizerId, token));
+/** Human-visible link in an organizer email: lands on a confirm page, opts out only on submit. */
+export function organizerEmailUnsubscribeUrl(organizerId: string, token: string): string {
+  return absoluteUrl(organizerEmailUnsubscribePath(organizerId, token));
 }
 
 /**
- * The draft email's `List-Unsubscribe` / RFC 8058 one-click target: the API
+ * An organizer email's `List-Unsubscribe` / RFC 8058 one-click target: the API
  * route, never the page, for the reason `reminderUnsubscribePostUrl` gives.
  */
-export function draftEmailUnsubscribePostUrl(organizerId: string, token: string): string {
-  return absoluteUrl(`/api/public/draft-email-optout?${draftEmailOptOutQuery(organizerId, token)}`);
+export function organizerEmailUnsubscribePostUrl(organizerId: string, token: string): string {
+  return absoluteUrl(
+    `/api/public/organizer-email-optout?${organizerEmailOptOutQuery(organizerId, token)}`,
+  );
 }

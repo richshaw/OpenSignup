@@ -20,6 +20,7 @@ import { sendDraftNudge } from '@/email/send';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
 import { DRAFT_NUDGE_DELAY_HOURS, DRAFT_NUDGE_MAX_AGE_HOURS } from '@/lib/draft-nudge';
+import { organizerEmailOn } from '@/lib/env';
 import { buildPageUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { allOf, failedRuleNames } from './notify-rules';
@@ -114,8 +115,12 @@ export async function selectDueDraftNudges(db: Db): Promise<{ signupId: string }
     .where(draftNudgeDueCondition);
 }
 
-/** Queues one draft-nudges.send job per due draft. */
+/**
+ * Queues one draft-nudges.send job per due draft, unless the instance has
+ * turned this email off (`ORGANIZER_EMAILS`), when it scans nothing.
+ */
 export async function dispatchDraftNudges(): Promise<{ enqueued: number }> {
+  if (!organizerEmailOn('draft')) return { enqueued: 0 };
   const rows = await selectDueDraftNudges(getDb());
   if (rows.length === 0) return { enqueued: 0 };
   const boss = await getBoss();
@@ -133,6 +138,13 @@ export async function dispatchDraftNudges(): Promise<{ enqueued: number }> {
 }
 
 export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise<void> {
+  // A job queued before the worker restarted with this email turned off. It
+  // records nothing, so the draft is still due if the email is turned on
+  // again while the draft is under DRAFT_NUDGE_MAX_AGE_HOURS old.
+  if (!organizerEmailOn('draft')) {
+    log.info({ signupId: payload.signupId }, 'draft emails are off (ORGANIZER_EMAILS); skipping');
+    return;
+  }
   const db = getDb();
   const [row] = await db
     .select({

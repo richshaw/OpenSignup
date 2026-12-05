@@ -951,7 +951,7 @@
       "why": "Diese E-Mail schicken wir einmal für jede Liste, für die sich jemand eingetragen hat, wenn ihre letzte Aufgabe vorbei ist. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
       "stop": "E-Mails zu deinen Listen abbestellen"
     },
-    "draftEmailOptOut": {
+    "emailOptOut": {
       "title": "E-Mails zu deinen Listen",
       "incomplete": {
         "title": "Dieser Link ist unvollständig",

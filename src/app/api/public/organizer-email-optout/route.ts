@@ -2,10 +2,10 @@ import { getDb } from '@/db/client';
 import { extractClientIp } from '@/auth/request-context';
 import { fail, handle } from '@/lib/api-response';
 import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
-import { draftEmailUnsubscribePath, type UnsubscribeStatus } from '@/lib/links';
+import { organizerEmailUnsubscribePath, type UnsubscribeStatus } from '@/lib/links';
 import { log } from '@/lib/log';
 import { readFormData } from '@/lib/request-body';
-import { optInToDraftEmails, optOutOfDraftEmails } from '@/services/draft-email-optout';
+import { optInToOrganizerEmails, optOutOfOrganizerEmails } from '@/services/organizer-email-optout';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,16 +23,20 @@ export function GET(request: Request) {
   const url = new URL(request.url);
   const organizerId = url.searchParams.get('o') ?? '';
   const token = url.searchParams.get('token') ?? '';
-  return Response.redirect(new URL(draftEmailUnsubscribePath(organizerId, token), url.origin), 302);
+  return Response.redirect(
+    new URL(organizerEmailUnsubscribePath(organizerId, token), url.origin),
+    302,
+  );
 }
 
 /**
- * Turns the organizer's draft email off, or back on when the confirm page
- * asks to, as the reminder opt-out route does for a participant's reminders
- * (see its comments for the why of each choice). POST, so a link scanner
- * can't unsubscribe anyone, and the target of `List-Unsubscribe` / RFC 8058
- * one-click, which a mail provider calls unattended: the token authenticates
- * it and repeating it changes nothing.
+ * Turns the organizer's emails about their signups off (the email about an
+ * unpublished draft, and the one after a signup is over), or back on when the
+ * confirm page asks to, as the reminder opt-out route does for a participant's
+ * reminders (see its comments for the why of each choice). POST, so a link
+ * scanner can't unsubscribe anyone, and the target of `List-Unsubscribe` /
+ * RFC 8058 one-click, which a mail provider calls unattended: the token
+ * authenticates it and repeating it changes nothing.
  *
  * Unauthenticated, so it charges the per-IP limit before anything else, the
  * token check included.
@@ -53,7 +57,7 @@ export async function POST(request: Request) {
     const token = String(form?.get('token') ?? url.searchParams.get('token') ?? '');
     const toPage = (status: UnsubscribeStatus) =>
       Response.redirect(
-        new URL(draftEmailUnsubscribePath(organizerId, token, status), url.origin),
+        new URL(organizerEmailUnsubscribePath(organizerId, token, status), url.origin),
         303,
       );
 
@@ -61,13 +65,13 @@ export async function POST(request: Request) {
       const db = getDb();
       await consumeRateLimit(
         db,
-        RateLimits.draftEmailOptOutPerIp,
+        RateLimits.organizerEmailOptOutPerIp,
         ipSubject(extractClientIp(request.headers)),
       );
 
       const result = turningOn
-        ? await optInToDraftEmails(db, organizerId, token)
-        : await optOutOfDraftEmails(db, organizerId, token);
+        ? await optInToOrganizerEmails(db, organizerId, token)
+        : await optOutOfOrganizerEmails(db, organizerId, token);
       if (!result.ok) {
         if (fromConfirmPage) return toPage(turningOn ? 'error=on' : 'error=off');
         // One-click for an account that no longer exists: nothing is left to
@@ -82,7 +86,7 @@ export async function POST(request: Request) {
       // The rate limit throws, and so would an unreachable database; without
       // this a person would see the failure with nothing in the log. The
       // token stays out of the line.
-      log.error({ err, organizerId, turningOn }, 'draft email opt-out failed');
+      log.error({ err, organizerId, turningOn }, 'organizer email opt-out failed');
       if (fromConfirmPage) return toPage(turningOn ? 'error=on' : 'error=off');
       throw err;
     }

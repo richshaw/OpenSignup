@@ -6,7 +6,7 @@ import { getDb } from '@/db/client';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, signInLocale } from '@/i18n/locale';
 import { DRAFT_NUDGE_DELAY_HOURS } from '@/lib/draft-nudge';
-import { previewDraftEmailOptOut } from '@/services/draft-email-optout';
+import { previewOrganizerEmailOptOut } from '@/services/organizer-email-optout';
 
 /**
  * The tab's title, in the language of the root layout around it
@@ -14,7 +14,7 @@ import { previewDraftEmailOptOut } from '@/services/draft-email-optout';
  * their row.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = getServerTranslator(signInLocale(), 'organizer.draftEmailOptOut');
+  const t = getServerTranslator(signInLocale(), 'organizer.emailOptOut');
   return { title: t('title'), robots: { index: false, follow: false } };
 }
 
@@ -23,28 +23,28 @@ type PageProps = {
 };
 
 /** Where the opt-out form posts, as one-click unsubscribe does. */
-const OPT_OUT_ROUTE = '/api/public/draft-email-optout';
+const OPT_OUT_ROUTE = '/api/public/organizer-email-optout';
 
 /**
- * Where the link in the email about an unpublished draft lands, and the one in
- * the email after a signup is over, which the same switch turns off: it asks
- * first, and the form POSTs to the opt-out route, so a link scanner opening
- * the URL turns nothing off. No sign-in: the token in the link stands in for
- * it, as on a participant's reminder unsubscribe page, whose shape this
- * follows, and the outcome shown is read from the organizer's row, never
- * from `done` alone.
+ * Where the link in an email to an organizer about their signups lands (the
+ * email about an unpublished draft, and the one after a signup is over), which
+ * turns all of those emails off or back on: it asks first, and the form POSTs
+ * to the opt-out route, so a link scanner opening the URL turns nothing off.
+ * No sign-in: the token in the link stands in for it, as on a participant's
+ * reminder unsubscribe page, whose shape this follows, and the outcome shown
+ * is read from the organizer's row, never from `done` alone.
  *
  * Under `/login`'s root layout, the one for pages nobody need be signed in
  * on: it reads no session, and its `<html lang>` is the site's default. The
  * card is in the organizer's own language, read from the row the token
  * opened, as the email was, and marked with it.
  */
-export default async function DraftEmailUnsubscribePage({ searchParams }: PageProps) {
+export default async function OrganizerEmailUnsubscribePage({ searchParams }: PageProps) {
   const { o: organizerId, token, done, error } = await searchParams;
 
   if (!organizerId || !token) {
     const locale = signInLocale();
-    const t = getServerTranslator(locale, 'organizer.draftEmailOptOut');
+    const t = getServerTranslator(locale, 'organizer.emailOptOut');
     return (
       <SignupStateMessage
         locale={locale}
@@ -54,17 +54,17 @@ export default async function DraftEmailUnsubscribePage({ searchParams }: PagePr
     );
   }
 
-  const result = await previewDraftEmailOptOut(getDb(), organizerId, token);
+  const result = await previewOrganizerEmailOptOut(getDb(), organizerId, token);
   if (!result.ok) {
     const locale = signInLocale();
-    const t = getServerTranslator(locale, 'organizer.draftEmailOptOut');
+    const t = getServerTranslator(locale, 'organizer.emailOptOut');
     return (
       <SignupStateMessage locale={locale} title={t('invalid.title')} body={t('invalid.body')} />
     );
   }
   const target = result.value;
   const locale = localeOfOrganizer({ locale: target.locale });
-  const t = getServerTranslator(locale, 'organizer.draftEmailOptOut');
+  const t = getServerTranslator(locale, 'organizer.emailOptOut');
   const email = { email: target.email, b: strong };
 
   const credentials = (

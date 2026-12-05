@@ -1,20 +1,20 @@
 /**
- * The organizer's switch for the one email about a draft they haven't
- * published (src/jobs/draft-nudges.ts), from the link in that email.
+ * The organizer's switch for the emails the worker sends them about their own
+ * signups (`ORGANIZER_EMAIL_KINDS` in src/lib/organizer-emails.ts): the email
+ * about a draft they haven't published (src/jobs/draft-nudges.ts) and the one
+ * after a signup of theirs is over (src/jobs/ended-emails.ts). It is set from
+ * the link in those emails.
  *
  * Shaped like the participant's reminder opt-out (`./reminder-optout.ts`): the
- * link carries `HMAC(AUTH_SECRET, organizerId + 'draft-email-optout')`, so
+ * link carries `HMAC(AUTH_SECRET, organizerId + 'organizer-email-optout')`, so
  * nothing extra is stored and the token can't be replayed as any other kind.
  * No sign-in: the link has to work on a phone that has never signed in, and
  * for a mail provider's unattended one-click POST, and the token is what
  * proves the request came from that organizer's inbox. So, as there, no
  * policy guard: the token stands in for one, and is checked before any read.
  *
- * One switch per organizer, on `organizers.draft_emails_opted_out_at`, for
- * every draft they start in any workspace, and for the email after a signup
- * of theirs is over (src/jobs/ended-emails.ts), which has no switch of its
- * own: the names say drafts because the draft email came first, and the
- * column and the links already in inboxes kept them.
+ * One switch per organizer, on `organizers.organizer_emails_opted_out_at`, for
+ * every one of those emails, about any signup in any workspace.
  */
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '@/db/client';
@@ -24,13 +24,13 @@ import { serviceError, type ServiceError } from '@/lib/errors';
 import { err, ok, type Result } from '@/lib/result';
 import { editTokenFor, hashToken, verifyHash } from '@/lib/token';
 
-const OPTOUT_SCOPE = 'draft-email-optout';
+const OPTOUT_SCOPE = 'organizer-email-optout';
 
-export function draftEmailOptOutTokenFor(organizerId: string): string {
+export function organizerEmailOptOutTokenFor(organizerId: string): string {
   return editTokenFor(organizerId, OPTOUT_SCOPE);
 }
 
-export interface DraftEmailOptOutTarget {
+export interface OrganizerEmailOptOutTarget {
   organizerId: string;
   email: string;
   /**
@@ -46,11 +46,11 @@ async function loadVerified(
   db: Db,
   organizerId: string,
   token: string,
-): Promise<Result<DraftEmailOptOutTarget, ServiceError>> {
+): Promise<Result<OrganizerEmailOptOutTarget, ServiceError>> {
   // Constant-time, and before any read, so a wrong token costs no lookup and
   // says nothing about whether the organizer exists. (The route has charged a
   // rate limit before calling in, which is one write.)
-  if (!verifyHash(token, hashToken(draftEmailOptOutTokenFor(organizerId)))) {
+  if (!verifyHash(token, hashToken(organizerEmailOptOutTokenFor(organizerId)))) {
     return err(serviceError('forbidden', 'that unsubscribe link is not valid'));
   }
   const [row] = await db
@@ -58,7 +58,7 @@ async function loadVerified(
       id: organizers.id,
       email: organizers.email,
       locale: organizers.locale,
-      optedOutAt: organizers.draftEmailsOptedOutAt,
+      optedOutAt: organizers.organizerEmailsOptedOutAt,
     })
     .from(organizers)
     .where(eq(organizers.id, organizerId))
@@ -73,11 +73,11 @@ async function loadVerified(
 }
 
 /** Reads the target of an unsubscribe link, for the confirm page. */
-export async function previewDraftEmailOptOut(
+export async function previewOrganizerEmailOptOut(
   db: Db,
   organizerId: string,
   token: string,
-): Promise<Result<DraftEmailOptOutTarget, ServiceError>> {
+): Promise<Result<OrganizerEmailOptOutTarget, ServiceError>> {
   return loadVerified(db, organizerId, token);
 }
 
@@ -89,19 +89,19 @@ export async function previewDraftEmailOptOut(
  */
 async function setOptOut(
   db: Db,
-  target: DraftEmailOptOutTarget,
+  target: OrganizerEmailOptOutTarget,
   optedOut: boolean,
-): Promise<Result<DraftEmailOptOutTarget, ServiceError>> {
+): Promise<Result<OrganizerEmailOptOutTarget, ServiceError>> {
   await db.transaction(async (tx) => {
     const changed = await tx
       .update(organizers)
-      .set({ draftEmailsOptedOutAt: optedOut ? new Date() : null })
+      .set({ organizerEmailsOptedOutAt: optedOut ? new Date() : null })
       .where(
         and(
           eq(organizers.id, target.organizerId),
           optedOut
-            ? isNull(organizers.draftEmailsOptedOutAt)
-            : isNotNull(organizers.draftEmailsOptedOutAt),
+            ? isNull(organizers.organizerEmailsOptedOutAt)
+            : isNotNull(organizers.organizerEmailsOptedOutAt),
         ),
       )
       .returning({ id: organizers.id });
@@ -111,19 +111,19 @@ async function setOptOut(
     // every workspace they belong to.
     await recordActivity(tx, {
       actor: { actorId: target.organizerId, actorType: 'organizer' },
-      eventType: optedOut ? 'draft_email.opted_out' : 'draft_email.opted_in',
+      eventType: optedOut ? 'organizer_email.opted_out' : 'organizer_email.opted_in',
       payload: {},
     });
   });
   return ok({ ...target, optedOut });
 }
 
-/** Turns the draft email off. Idempotent: a second opt-out is a no-op success. */
-export async function optOutOfDraftEmails(
+/** Turns these emails off. Idempotent: a second opt-out is a no-op success. */
+export async function optOutOfOrganizerEmails(
   db: Db,
   organizerId: string,
   token: string,
-): Promise<Result<DraftEmailOptOutTarget, ServiceError>> {
+): Promise<Result<OrganizerEmailOptOutTarget, ServiceError>> {
   const found = await loadVerified(db, organizerId, token);
   if (!found.ok) return found;
   return setOptOut(db, found.value, true);
@@ -133,11 +133,11 @@ export async function optOutOfDraftEmails(
  * Turns it back on, from the confirm page, so a mistaken click isn't
  * permanent: there is no setting for it anywhere else.
  */
-export async function optInToDraftEmails(
+export async function optInToOrganizerEmails(
   db: Db,
   organizerId: string,
   token: string,
-): Promise<Result<DraftEmailOptOutTarget, ServiceError>> {
+): Promise<Result<OrganizerEmailOptOutTarget, ServiceError>> {
   const found = await loadVerified(db, organizerId, token);
   if (!found.ok) return found;
   return setOptOut(db, found.value, false);
