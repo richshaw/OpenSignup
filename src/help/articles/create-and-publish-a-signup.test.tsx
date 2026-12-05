@@ -2,6 +2,7 @@
 
 import { render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiDraftBanner } from '@/components/magic-compose/AiDraftBanner';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
 import { Compose } from '@/components/magic-compose/Compose';
 import { Questions } from '@/components/magic-compose/Questions';
@@ -13,6 +14,11 @@ import { CreateAndPublishASignup } from './create-and-publish-a-signup';
 import { UI } from './create-and-publish-a-signup.ui';
 
 vi.mock('@/components/share/ShareQrCode', () => ({ ShareQrCode: () => null }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => '/app/signups/sig_1/build',
+  useSearchParams: () => new URLSearchParams('aiDraft=1'),
+}));
 
 // The walkthrough can't reach the drafting screens (CI runs without an LLM), so
 // the names the article's note uses for them are checked here instead.
@@ -43,6 +49,28 @@ describe('create-and-publish-a-signup: drafting screen names', () => {
     );
     expect(screen.getByRole('heading', { name: UI.questionsHeading })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: UI.draftCompose })).toBeInTheDocument();
+  });
+
+  it('matches the link on the banner over a filled-in draft', () => {
+    const aiDraft = getTestTranslator('organizer.aiDraft');
+    render(
+      <AiDraftBanner
+        signupId="sig_1"
+        signupStatus="draft"
+        text={{
+          title: aiDraft('title', { fields: 2, slots: 3 }),
+          body: aiDraft('body'),
+          dismiss: aiDraft('dismiss'),
+        }}
+        redraft={{ href: '/app/signups/new?redraft=sig_1', label: aiDraft('redraft') }}
+        locale="en"
+        warningMessages={null}
+      />,
+    );
+    expect(screen.getByRole('link', { name: UI.redraft })).toHaveAttribute(
+      'href',
+      '/app/signups/new?redraft=sig_1',
+    );
   });
 });
 
