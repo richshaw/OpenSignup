@@ -94,6 +94,12 @@ export function RunASignupAgain() {
           last slot, even if you never close your signup.
         </p>
         <p>
+          If every slot has a date and someone signed up, you also get one email{' '}
+          {RUN_AGAIN_AFTER_LAST_SLOT} after the last slot. It links straight to{' '}
+          <Ui>{UI.runItAgain}</Ui>. It also has a link to stop these emails, which stops the email
+          about a draft you haven&apos;t published too.
+        </p>
+        <p>
           You&apos;ll see it too once an AI assistant has archived your signup, or once a closing
           time it gave your signup has passed.
         </p>
