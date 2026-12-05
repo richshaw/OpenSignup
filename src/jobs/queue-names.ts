@@ -15,6 +15,12 @@ export const QUEUES = {
    */
   draftNudgeDispatch: 'draft-nudges.dispatch',
   draftNudgeSend: 'draft-nudges.send',
+  /**
+   * Finds signups that are over and whose one email to their organizer has
+   * come due (src/jobs/ended-emails.ts), and queues a send for each.
+   */
+  endedEmailDispatch: 'ended-emails.dispatch',
+  endedEmailSend: 'ended-emails.send',
   /** Hourly deletion of expired OAuth records and closed rate-limit windows. */
   housekeeping: 'housekeeping.sweep',
 } as const;

@@ -1,6 +1,7 @@
 import { getEnv } from './env';
 import { signupTabPath } from './organizer-paths';
 import { commitmentApiPath, publicSignupPath } from './participant-paths';
+import { runAgainPath, type RunAgainEntryPoint } from './run-again';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -25,6 +26,14 @@ export function publicSignupUrl(slug: string): string {
 /** The organizer's build page for a signup, absolute so an assistant can hand it to a person. */
 export function buildPageUrl(signupId: string): string {
   return absoluteUrl(signupTabPath(signupId, 'build'));
+}
+
+/**
+ * The Run it again card on a signup's Settings tab, saying where it was
+ * chosen (`runAgainPath`), absolute for the button in an email.
+ */
+export function runAgainUrl(signupId: string, via: RunAgainEntryPoint): string {
+  return absoluteUrl(runAgainPath(signupId, via));
 }
 
 /** The organizer's preview of the public page, which works while the signup is still a draft. */

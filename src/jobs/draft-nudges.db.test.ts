@@ -191,7 +191,7 @@ describe('draft email (db)', () => {
       expect(message?.text).toContain('Finish and publish');
       expect(message?.text).toContain(`/app/signups/${signupId}/build`);
       expect(message?.html).toMatch(/<html[^>]* lang="en"/);
-      expect(message?.text).toContain('Stop emails about unpublished drafts');
+      expect(message?.text).toContain('Stop emails about drafts and past signups');
       expect(message?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
       expect(message?.headers?.['List-Unsubscribe']).toContain(
         `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,

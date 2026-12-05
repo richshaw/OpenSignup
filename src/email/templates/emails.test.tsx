@@ -85,6 +85,7 @@ describe('each email, from the catalogs as the web process gets them', () => {
       ...Object.keys(en.email).map((section) => `email.${section}` as Namespace),
       'auth.email' as const,
       'organizer.draftEmail' as const,
+      'organizer.endedEmail' as const,
     ];
     for (const locale of CATALOG_LOCALES) {
       for (const namespace of namespaces) {
@@ -96,10 +97,11 @@ describe('each email, from the catalogs as the web process gets them', () => {
     }
   });
 
-  // Every English sample but the sign-in email and the email about an
-  // unpublished draft, which are the organizer's, is a participant's. Each
-  // test language has a sample of each, and of the organizer's two.
-  const organizerEmails = ['magic-link', 'draft-nudge'];
+  // Every English sample but the sign-in email, the email about an
+  // unpublished draft and the one after a signup is over, which are the
+  // organizer's, is a participant's. Each test language has a sample of each,
+  // and of the organizer's three.
+  const organizerEmails = ['magic-link', 'draft-nudge', 'signup-ended'];
   const participantEmails = emailSamples
     .filter(({ lang, name }) => lang === 'en' && !organizerEmails.includes(name))
     .map(({ name }) => name);

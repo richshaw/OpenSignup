@@ -11,6 +11,7 @@ const {
   draftEmailUnsubscribeUrl,
   publicSignupUrl,
   reminderUnsubscribePostUrl,
+  runAgainUrl,
   unsubscribePath,
 } = await import('./links');
 
@@ -27,6 +28,19 @@ describe('absolute links', () => {
     appUrl = 'https://signup.example.org/';
     expect(reminderUnsubscribePostUrl('par_1', 'tok')).toBe(
       'https://signup.example.org/api/public/reminder-optout?p=par_1&token=tok',
+    );
+  });
+});
+
+describe('runAgainUrl', () => {
+  beforeEach(() => {
+    appUrl = 'https://signup.example.org';
+  });
+
+  // The button in the email the day after a signup's last slot.
+  it('opens the Run it again card on the Settings tab, saying it came from the email', () => {
+    expect(runAgainUrl('sig_1', 'email')).toBe(
+      'https://signup.example.org/app/signups/sig_1/settings?via=email#use-again',
     );
   });
 });

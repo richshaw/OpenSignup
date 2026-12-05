@@ -2,8 +2,9 @@
  * Each sendable email template with made-up props: what
  * scripts/render-email-templates.ts checks renders, and what `pnpm email:dev`
  * shows. Add a case here whenever a new template gains a `send*` function.
- * The participant emails, the sign-in email and the email about an
- * unpublished draft are here in English and in every test language (`TEST_LOCALES`: each language with a catalog), so
+ * The participant emails, the sign-in email, the email about an unpublished
+ * draft and the one after a signup is over are here in English and in every
+ * test language (`TEST_LOCALES`: each language with a catalog), so
  * each renders under the worker's toolchain and can be looked at. A language
  * needs nothing written here: its samples and what they must say come from
  * its catalog.
@@ -12,7 +13,7 @@ import { createElement, type ReactElement } from 'react';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { TEST_LOCALES, type TestLocale } from '@/i18n/testing/locales';
-import { draftNudgeSubject, signInSubject, subjectOf } from '@/email/subjects';
+import { draftNudgeSubject, endedEmailSubject, signInSubject, subjectOf } from '@/email/subjects';
 import {
   CommitmentConfirmationEmail,
   type CommitmentConfirmationEmailProps,
@@ -20,6 +21,7 @@ import {
 import { DraftNudgeEmail } from '@/email/templates/draft-nudge';
 import { MagicLinkEmail } from '@/email/templates/magic-link';
 import { ReminderEmail, type ReminderEmailProps } from '@/email/templates/reminder';
+import { SignupEndedEmail } from '@/email/templates/signup-ended';
 import { SlotChangedEmail, type SlotChangedEmailProps } from '@/email/templates/slot-changed';
 import { formatDuration } from '@/lib/format-duration';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
@@ -115,6 +117,40 @@ function draftNudge(locale: CatalogLocale, signupTitle: string): EmailSample {
       buildUrl,
       ...printed((tags) => t.markup('intro', { title: signupTitle, ...tags })),
       t('finish'),
+      t('stop'),
+    ],
+    lang: locale,
+  };
+}
+
+/**
+ * The email after a signup is over in `locale`, as src/jobs/ended-emails.ts
+ * sends it to an organizer whose account is in that language: `signup-ended`
+ * in English, and named with the language after it in any other
+ * (`signup-ended-sv`). Its words come from the catalog, so a language needs
+ * nothing written here; the signup's title is the organizer's own, in the
+ * same language.
+ */
+function signupEnded(locale: CatalogLocale, signupTitle: string): EmailSample {
+  const t = getServerTranslator(locale, 'organizer.endedEmail');
+  const runAgainUrl = 'https://example.test/app/signups/sig_1/settings?via=email#use-again';
+  const taken = 12;
+  return {
+    name: locale === 'en' ? 'signup-ended' : `signup-ended-${locale}`,
+    element: createElement(SignupEndedEmail, {
+      locale,
+      signupTitle,
+      signupLocale: locale,
+      taken,
+      runAgainUrl,
+      unsubscribeUrl: 'https://example.test/login/draft-emails?o=org_1&token=abc',
+    }),
+    subject: endedEmailSubject(t, signupTitle, taken),
+    expect: [
+      runAgainUrl,
+      ...printed((tags) => t.markup('intro', { title: signupTitle, taken, ...tags })),
+      t('copy'),
+      t('runAgain'),
       t('stop'),
     ],
     lang: locale,
@@ -394,9 +430,11 @@ export const emailSamples: readonly EmailSample[] = [
     lang: 'en',
   },
   draftNudge('en', 'Saturday Snack Rotation'),
+  signupEnded('en', 'Saturday Snack Rotation'),
   ...TEST_LOCALES.flatMap((locale) => [
     ...participantSamples(locale),
     signIn(locale),
     draftNudge(locale, (SAMPLE_TEXT[locale] ?? ANY_LANGUAGE).signupTitle),
+    signupEnded(locale, (SAMPLE_TEXT[locale] ?? ANY_LANGUAGE).signupTitle),
   ]),
 ];

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
@@ -880,24 +880,33 @@ const signupSummaryColumns = {
 };
 
 /**
+ * The latest of a signup's slots' times, or null while any slot has none (or
+ * there are none), as `lastSlotAt` in src/lib/run-again.ts reads loaded
+ * slots: SQL over a query on the `signups` table, unaliased. A subquery per
+ * row on `slots_by_signup_sort`. Your signups reads it to tell a signup has
+ * run its course (`signupFinished`), and the email after a signup is over
+ * (src/jobs/ended-emails.ts) to tell when it's due.
+ *
+ * Spelled out with an alias: in a sql template Drizzle writes a column
+ * without its table, and an unqualified "id" here would be the slot's own.
+ */
+export const lastSlotAtSql: SQL<Date | null> = sql<Date | null>`(
+  select case when count(*) = count(s.slot_at) then max(s.slot_at) end
+  from slots s
+  where s.signup_id = signups.id and s.workspace_id = signups.workspace_id
+)`.mapWith(slotsTable.slotAt);
+
+/**
  * The summary columns and, of the settings, only `locale`, as stored, so Your
  * signups can mark each title with its signup's language (`localeOfSignup`)
- * in the same statement. And `lastSlotAt`, the latest of its slots' times, or
- * null while any slot has none (or there are none), as `lastSlotAt` in
- * src/lib/run-again.ts reads loaded slots, so the list can tell a signup has
- * run its course (`signupFinished`) without reading its slots. A subquery per
- * row on `slots_by_signup_sort`, for a page of up to WORKSPACE_LIST_LIMIT.
+ * in the same statement. And `lastSlotAt` (`lastSlotAtSql`), so the list can
+ * tell a signup has run its course without reading its slots, for a page of
+ * up to WORKSPACE_LIST_LIMIT.
  */
 const signupSummaryPageColumns = {
   ...signupSummaryColumns,
   locale: sql<string | null>`${signups.settings}->>'locale'`,
-  // Spelled out with an alias: in a sql template Drizzle writes a column
-  // without its table, and an unqualified "id" here would be the slot's own.
-  lastSlotAt: sql<Date | null>`(
-    select case when count(*) = count(s.slot_at) then max(s.slot_at) end
-    from slots s
-    where s.signup_id = signups.id and s.workspace_id = signups.workspace_id
-  )`.mapWith(slotsTable.slotAt),
+  lastSlotAt: lastSlotAtSql,
 };
 
 /** A signup as a list shows it: no description, settings or tags. */

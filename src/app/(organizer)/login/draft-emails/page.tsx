@@ -26,7 +26,8 @@ type PageProps = {
 const OPT_OUT_ROUTE = '/api/public/draft-email-optout';
 
 /**
- * Where the link in the email about an unpublished draft lands: it asks
+ * Where the link in the email about an unpublished draft lands, and the one in
+ * the email after a signup is over, which the same switch turns off: it asks
  * first, and the form POSTs to the opt-out route, so a link scanner opening
  * the URL turns nothing off. No sign-in: the token in the link stands in for
  * it, as on a participant's reminder unsubscribe page, whose shape this

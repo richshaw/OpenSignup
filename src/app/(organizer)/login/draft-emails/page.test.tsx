@@ -61,9 +61,9 @@ describe('the draft emails page, in English', () => {
       optedIn,
       {},
       {
-        heading: 'Stop emails about unpublished drafts?',
+        heading: 'Stop emails about drafts and past signups?',
         sentence:
-          "We'll stop emailing pat@example.com about signups you start and don't publish. This covers all your drafts, and the drafts themselves stay as they are.",
+          "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: null,
         controls: 'Stop these emails | Keep them',
       },
@@ -73,9 +73,9 @@ describe('the draft emails page, in English', () => {
       optedIn,
       { error: 'off' },
       {
-        heading: 'Stop emails about unpublished drafts?',
+        heading: 'Stop emails about drafts and past signups?',
         sentence:
-          "We'll stop emailing pat@example.com about signups you start and don't publish. This covers all your drafts, and the drafts themselves stay as they are.",
+          "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: "We couldn't turn off these emails. Please try again.",
         controls: 'Stop these emails | Keep them',
       },
@@ -85,9 +85,9 @@ describe('the draft emails page, in English', () => {
       optedIn,
       { done: 'on' },
       {
-        heading: 'Draft emails turned back on',
+        heading: 'Emails about drafts and past signups turned back on',
         sentence:
-          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it.",
+          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. And once a signup people signed up for is over, we'll email you once, with a link to run it again.",
         alert: null,
         controls: 'Go to your signups',
       },
@@ -97,9 +97,9 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { done: 'off' },
       {
-        heading: 'Draft emails turned off',
+        heading: 'Emails about drafts and past signups turned off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish. Your drafts are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
         controls: 'Turn them back on | Go to your signups',
       },
@@ -109,9 +109,9 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { done: 'on' },
       {
-        heading: 'Draft emails are off',
+        heading: 'Emails about drafts and past signups are off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish. Your drafts are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
         controls: 'Turn them back on | Go to your signups',
       },
@@ -121,9 +121,9 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { error: 'on' },
       {
-        heading: 'Draft emails are off',
+        heading: 'Emails about drafts and past signups are off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish. Your drafts are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: "We couldn't turn these emails back on. Please try again.",
         controls: 'Turn them back on | Go to your signups',
       },
@@ -159,7 +159,7 @@ describe('the draft emails page, in English', () => {
 
   it('is hidden from search engines', async () => {
     expect(await generateMetadata()).toEqual({
-      title: 'Draft emails',
+      title: 'Emails about drafts and past signups',
       robots: { index: false, follow: false },
     });
   });

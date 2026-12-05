@@ -11,7 +11,10 @@
  * policy guard: the token stands in for one, and is checked before any read.
  *
  * One switch per organizer, on `organizers.draft_emails_opted_out_at`, for
- * every draft they start in any workspace.
+ * every draft they start in any workspace, and for the email after a signup
+ * of theirs is over (src/jobs/ended-emails.ts), which has no switch of its
+ * own: the names say drafts because the draft email came first, and the
+ * column and the links already in inboxes kept them.
  */
 import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '@/db/client';

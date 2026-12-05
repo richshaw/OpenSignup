@@ -34,3 +34,7 @@ export interface SlotChangeSendPayload {
 export interface DraftNudgeSendPayload {
   signupId: string;
 }
+
+export interface EndedEmailSendPayload {
+  signupId: string;
+}

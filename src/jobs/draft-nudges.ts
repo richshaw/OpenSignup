@@ -12,20 +12,23 @@
 import { and, eq, sql, isNull, type SQL } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
-import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { sendDraftNudge } from '@/email/send';
-import { isPermanentSendFailure } from '@/email/send-error';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
 import { DRAFT_NUDGE_DELAY_HOURS, DRAFT_NUDGE_MAX_AGE_HOURS } from '@/lib/draft-nudge';
-import { buildPageUrl, draftEmailUnsubscribePostUrl, draftEmailUnsubscribeUrl } from '@/lib/links';
+import { buildPageUrl } from '@/lib/links';
 import { log } from '@/lib/log';
-import { draftEmailOptOutTokenFor } from '@/services/draft-email-optout';
 import { allOf, failedRuleNames } from './notify-rules';
+import {
+  organizerOptOutLinks,
+  ownerCanEdit,
+  ownerHasEmailsOn,
+  sendOrRefuse,
+} from './organizer-email';
 import { getBoss, type DraftNudgeSendPayload } from './queue';
 import { QUEUES } from './queue-names';
 
@@ -64,17 +67,9 @@ export const draftNudgeDueRules = {
       AND ${activity.eventType} = 'signup.created'
       AND ${activity.payload} ? 'viaClientId'
   )`,
-  // The email's button opens a page to publish from: someone since made a
-  // viewer of the workspace, or taken out of it, can't. Active members only,
-  // as the session counts them (src/auth/organizer-session.ts).
-  'organizer can no longer edit it': sql`EXISTS (
-    SELECT 1 FROM ${workspaceMembers}
-    WHERE ${workspaceMembers.workspaceId} = ${signups.workspaceId}
-      AND ${workspaceMembers.organizerId} = ${signups.organizerId}
-      AND ${workspaceMembers.status} = 'active'
-      AND ${workspaceMembers.role} <> 'viewer'
-  )`,
-  'organizer opted out': isNull(organizers.draftEmailsOptedOutAt),
+  // The email's button opens a page to publish from (`ownerCanEdit`).
+  'organizer can no longer edit it': ownerCanEdit,
+  'organizer opted out': ownerHasEmailsOn,
   // Sent already, or refused for good by the mail server (see
   // sendDraftNudgeJob): another try would only be refused again.
   'already sent': sql`NOT EXISTS (
@@ -158,20 +153,24 @@ export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise
   // worker process runs send jobs one at a time, which is why an instance
   // runs exactly one `pnpm worker`. It can't catch an email that went out
   // when recording it then failed; that job's retry sends it again.
-  const token = draftEmailOptOutTokenFor(row.organizerId);
-  const event = await sendOrRefuse(row.id, () =>
-    sendDraftNudge(
-      row.email,
-      {
-        // The organizer's own language, as their screens are: the one stored
-        // on their account (read in the query above), through the same rule.
-        locale: localeOfOrganizer({ locale: row.locale }),
-        signupTitle: row.title,
-        buildUrl: buildPageUrl(row.id),
-        unsubscribeUrl: draftEmailUnsubscribeUrl(row.organizerId, token),
-      },
-      { unsubscribePostUrl: draftEmailUnsubscribePostUrl(row.organizerId, token) },
-    ),
+  const links = organizerOptOutLinks(row.organizerId);
+  const event = await sendOrRefuse(
+    row.id,
+    () =>
+      sendDraftNudge(
+        row.email,
+        {
+          // The organizer's own language, as their screens are: the one stored
+          // on their account (read in the query above), through the same rule.
+          locale: localeOfOrganizer({ locale: row.locale }),
+          signupTitle: row.title,
+          buildUrl: buildPageUrl(row.id),
+          unsubscribeUrl: links.unsubscribeUrl,
+        },
+        { unsubscribePostUrl: links.unsubscribePostUrl },
+      ),
+    { sent: 'draft.nudge_sent', refused: 'draft.nudge_refused' },
+    'draft email',
   );
 
   await recordActivity(db, {
@@ -181,27 +180,4 @@ export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise
     eventType: event,
     payload: { channel: 'email' },
   });
-}
-
-/**
- * Sends with `send`, and says which row records it. A send the mail server
- * refused for good, for this address (`isPermanentSendFailure`), is recorded
- * as `draft.nudge_refused` instead of being retried, as `sendWorkerEmail`
- * does for a participant's: without it, the job would fail, and the next scan
- * queue it again, every 10 minutes for two days. Any other failure rejects,
- * and the job retries.
- */
-async function sendOrRefuse(
-  signupId: string,
-  send: () => Promise<unknown>,
-): Promise<'draft.nudge_sent' | 'draft.nudge_refused'> {
-  try {
-    await send();
-    return 'draft.nudge_sent';
-  } catch (err) {
-    if (!isPermanentSendFailure(err)) throw err;
-    // `err` is send()'s copy, cleaned of the address (see sendScrubbed).
-    log.warn({ signupId, err }, 'draft email refused for good; not sending it again');
-    return 'draft.nudge_refused';
-  }
 }

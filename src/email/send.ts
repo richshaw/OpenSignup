@@ -2,13 +2,14 @@ import { createElement } from 'react';
 import { getEmailTransport } from './index';
 import { sendScrubbed } from './send-error';
 import { getServerTranslator } from '@/i18n/server';
-import { draftNudgeSubject, subjectOf } from './subjects';
+import { draftNudgeSubject, endedEmailSubject, subjectOf } from './subjects';
 import {
   CommitmentConfirmationEmail,
   type CommitmentConfirmationEmailProps,
 } from './templates/commitment-confirmation';
 import { DraftNudgeEmail, type DraftNudgeEmailProps } from './templates/draft-nudge';
 import { ReminderEmail, type ReminderEmailProps } from './templates/reminder';
+import { SignupEndedEmail, type SignupEndedEmailProps } from './templates/signup-ended';
 import { SlotChangedEmail, type SlotChangedEmailProps } from './templates/slot-changed';
 import { renderEmail } from './render';
 import type { EmailMessage, EmailResult } from './transport';
@@ -91,6 +92,30 @@ export async function sendDraftNudge(
     subject: draftNudgeSubject(
       getServerTranslator(props.locale, 'organizer.draftEmail'),
       props.signupTitle,
+    ),
+    html,
+    text,
+    headers: unsubscribeHeaders(opts.unsubscribePostUrl),
+  });
+}
+
+/**
+ * The email to an organizer once their signup is over, with one-click
+ * unsubscribe to the same route as the draft email's: one switch turns both
+ * off.
+ */
+export async function sendSignupEnded(
+  to: string,
+  props: SignupEndedEmailProps,
+  opts: { unsubscribePostUrl: string },
+) {
+  const { html, text } = await renderEmail(createElement(SignupEndedEmail, props));
+  return send({
+    to,
+    subject: endedEmailSubject(
+      getServerTranslator(props.locale, 'organizer.endedEmail'),
+      props.signupTitle,
+      props.taken,
     ),
     html,
     text,
