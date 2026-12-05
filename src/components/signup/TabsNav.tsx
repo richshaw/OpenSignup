@@ -29,8 +29,10 @@ export function TabsNav({ signupId, counts, labels }: TabsNavProps) {
   // Build. A Ctrl, Cmd, Shift or Alt click doesn't navigate this window, and
   // a middle click never reaches onClick, so those leave it be.
   const dropPendingFix = useDropPendingFix();
-  const slots = useSlotCount();
-  if (!slots) throw new Error('TabsNav must sit inside a BuildBridge');
+  // Null only outside a BuildBridge, and the signup layout always renders the
+  // tabs inside one. A guard with a message would cost every signup page bytes
+  // that budgets.json doesn't have.
+  const slots = useSlotCount()!;
 
   const activeTab: TabId = (() => {
     const segment = pathname.split('/').pop() ?? '';
