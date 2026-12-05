@@ -956,6 +956,18 @@ assistant (`auth`) use the terms above, and these. From #953's second batch.
   Its intro is a whole sentence with its own full stop, so an English line
   after it reads as a technical detail, not as the end of a Swedish sentence.
 
+### The email about a draft
+
+The email about a draft that wasn't published, and the page its link opens
+(`organizer.draftEmail`, `organizer.draftEmailOptOut`), use the terms above,
+and these. From #560.
+
+| English                                       | Swedish                                     | Notes                                                                                                            |
+| --------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| start (a signup you haven't published)        | börja på                                    | "anmälningslistor som du börjar på men inte publicerar". _Skapa_ says the list is finished; _påbörja_ is stiffer |
+| draft emails; emails about unpublished drafts | mejl om utkast; mejl om opublicerade utkast | Turned off and on with _stäng av_ and _slå på … igen_, as the reminders are                                      |
+| sign-in emails                                | mejl för att logga in                       | The email, not only its link: it carries the code too                                                            |
+
 ### Style
 
 The catalog check enforces the rules a pattern can tell: _ni_, _din plats_ in
@@ -1254,6 +1266,19 @@ _Aufgabe_, _Platz_, _Eintrag_), and these for the words only organizers see.
 | It will be able to                              | Die App kann                                 | The permission lines below it end on their verb: "Deine Listen ansehen"                                                                                                                                  |
 | It acts as you                                  | Die App handelt in deinem Namen              |                                                                                                                                                                                                          |
 | Go to your dashboard                            | Zur Übersicht                                |                                                                                                                                                                                                          |
+
+### The email about a draft
+
+The email about a draft that wasn't published, and the page its link opens
+(`organizer.draftEmail`, `organizer.draftEmailOptOut`), use the terms above,
+and these. From #560.
+
+| English                                       | German                                                        | Notes                                                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| start (a signup you haven't published)        | anlegen                                                       | "Listen, die du anlegst und nicht veröffentlichst". _Erstellen_ stays the button's word ("Liste erstellen") and says the list is made; _anlegen_ leaves it unfinished. Not _anfangen_ or _beginnen_ |
+| draft emails; emails about unpublished drafts | E-Mails zu Entwürfen; E-Mails zu unveröffentlichten Entwürfen | Not _Entwurfs-E-Mails_, which reads as emails that are themselves drafts. Turned off with _abbestellen_ (the state is _abgestellt_) and back on with _wieder einschalten_, as the reminders are     |
+| sign-in emails                                | E-Mails zum Anmelden                                          | The email, not only its _Anmeldelink_: it carries the code too                                                                                                                                      |
+| signed out (in a sentence)                    | nicht angemeldet                                              | "Falls du nicht angemeldet bist". _Abgemeldet_ beside _abbestellen_ can read as unsubscribed; the button stays _Abmelden_                                                                           |
 
 ### Style
 

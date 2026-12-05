@@ -938,7 +938,7 @@
       "heading": "Din anmälningslista är klar att publicera",
       "intro": "Du har börjat på <b>{title}</b> men inte publicerat den. Den är fortfarande ett utkast, så ingen kan se den ännu.",
       "finish": "Gör klart och publicera",
-      "why": "Vi skickar det här mejlet en gång för varje utkast som du börjar på men inte publicerar. Är du utloggad loggar du in först och kommer sedan direkt till anmälningslistan.",
+      "why": "Vi skickar det här mejlet en gång för varje utkast som du börjar på men inte publicerar. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
       "stop": "Stäng av mejl om opublicerade utkast"
     },
     "draftEmailOptOut": {
@@ -960,12 +960,12 @@
       "turnOffFailed": "Vi kunde inte stänga av mejlen. Försök igen.",
       "turnedOff": "Du har stängt av mejlen om utkast",
       "areOff": "Mejlen om utkast är avstängda",
-      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar. Dina utkast påverkas inte, och du får fortfarande inloggningslänkar via mejl.",
+      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar. Dina utkast påverkas inte, och du får fortfarande mejl för att logga in.",
       "turnBackOn": "Slå på mejlen igen",
       "turnOnFailed": "Vi kunde inte slå på mejlen igen. Försök en gång till.",
       "turnedOn": {
         "title": "Mejlen om utkast är påslagna igen",
-        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk tillbaka till den."
+        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den."
       },
       "back": "Gå till dina anmälningslistor"
     }

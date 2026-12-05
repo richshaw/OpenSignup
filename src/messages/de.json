@@ -938,7 +938,7 @@
       "heading": "Deine Liste ist bereit zum Veröffentlichen",
       "intro": "Du hast <b>{title}</b> angelegt, aber noch nicht veröffentlicht. Die Liste ist noch ein Entwurf, deshalb kann sie noch niemand sehen.",
       "finish": "Fertigstellen und veröffentlichen",
-      "why": "Diese E-Mail schicken wir einmal für jeden Entwurf, den du anlegst und nicht veröffentlichst. Falls du abgemeldet bist, meldest du dich zuerst an und landest dann direkt bei deiner Liste.",
+      "why": "Diese E-Mail schicken wir einmal für jeden Entwurf, den du anlegst und nicht veröffentlichst. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
       "stop": "E-Mails zu unveröffentlichten Entwürfen abbestellen"
     },
     "draftEmailOptOut": {
@@ -960,12 +960,12 @@
       "turnOffFailed": "Wir konnten diese E-Mails nicht abstellen. Bitte versuch es noch einmal.",
       "turnedOff": "E-Mails zu Entwürfen abgestellt",
       "areOff": "E-Mails zu Entwürfen sind abgestellt",
-      "offBody": "Wir schicken keine E-Mails an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst. Deine Entwürfe bleiben unverändert, und Anmeldelinks bekommst du weiterhin per E-Mail.",
+      "offBody": "Wir schicken keine E-Mails an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst. Deine Entwürfe bleiben unverändert, und E-Mails zum Anmelden bekommst du weiterhin.",
       "turnBackOn": "Wieder einschalten",
       "turnOnFailed": "Wir konnten diese E-Mails nicht wieder einschalten. Bitte versuch es noch einmal.",
       "turnedOn": {
         "title": "E-Mails zu Entwürfen wieder eingeschaltet",
-        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später einmalig eine E-Mail mit einem Link zur Liste an <b>{email}</b>."
+        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später einmal eine E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste."
       },
       "back": "Zu deinen Listen"
     }
