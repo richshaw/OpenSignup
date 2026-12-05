@@ -1413,7 +1413,9 @@ describe('<SignupViewBody mode="embed" />, shown inside another website', () => 
     },
   ];
 
-  function renderEmbed(over: Partial<SignupViewSignup> = {}) {
+  const HINT = 'Pick a slot to sign up for it in a new tab.';
+
+  function renderEmbed(over: Partial<SignupViewSignup> = {}, slots = ROWS) {
     provided.length = 0;
     render(
       <SignupViewBody
@@ -1421,7 +1423,7 @@ describe('<SignupViewBody mode="embed" />, shown inside another website', () => 
         signup={{ ...SIGNUP, ...over }}
         fields={FIELDS}
         groupByRef={null}
-        slots={ROWS}
+        slots={slots}
         slug="snack-duty"
         mode="embed"
       />,
@@ -1436,7 +1438,29 @@ describe('<SignupViewBody mode="embed" />, shown inside another website', () => 
     expect(link).toHaveAttribute('rel', 'noopener');
     expect(link).toHaveAccessibleDescription('Opens in a new tab');
     expect(link).toHaveTextContent('Sign up');
-    for (const cls of ACTION_SIZING.split(' ')) expect(link).toHaveClass(cls);
+  });
+
+  it('makes the whole row the link, and a link to look at, not the sheet’s button', () => {
+    renderEmbed();
+    const link = screen.getByRole('link', { name: /^Sign up for .*Hawks/ });
+    // Stretched over its row, which it's positioned against.
+    expect(link).toHaveClass('after:absolute', 'after:inset-0', 'text-brand');
+    expect(link).not.toHaveClass('bg-brand');
+    expect(link.closest('li')).toHaveClass('relative');
+    // Its arrow is drawn, not read: the name and description say it all.
+    expect(link.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('says above the list, for everyone, that signing up opens a new tab', () => {
+    renderEmbed();
+    const hint = screen.getByText(HINT);
+    const list = screen.getAllByRole('list')[0]!;
+    expect(hint.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('says nothing of new tabs when there’s nothing to sign up for', () => {
+    renderEmbed({}, [ROWS[1]!, ROWS[2]!]);
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 
   it('has no form to fill in, so it sends the page no sign-up messages', () => {
@@ -1455,6 +1479,7 @@ describe('<SignupViewBody mode="embed" />, shown inside another website', () => 
   it('links nowhere on a closed signup, under its Closed banner', () => {
     renderEmbed({ status: 'closed' });
     expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.queryByText(HINT)).toBeNull();
     expect(screen.getByText('This signup is no longer collecting responses.')).toBeInTheDocument();
   });
 

@@ -38,7 +38,8 @@
       "editFor": "Ändra din anmälan till {slot}",
       "full": "Fullt",
       "closed": "Stängt",
-      "opensInNewTab": "Öppnas i en ny flik"
+      "opensInNewTab": "Öppnas i en ny flik",
+      "embedHint": "Välj ett pass så öppnas anmälan i en ny flik."
     },
     "slot": {
       "noValue": "(utan {label})",

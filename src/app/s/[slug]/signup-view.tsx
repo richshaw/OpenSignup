@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
@@ -143,6 +144,12 @@ export function SignupViewBody(props: SignupViewProps) {
   // than in the sheet, so the list of languages stays out of the browser's
   // JavaScript.
   const invite = isShipped('site', locale);
+  // Whether an embed's rows link out to sign up: the line above the list says
+  // where those links go, so it shows only when there's one to follow.
+  const embedLinksOut =
+    mode === 'embed' &&
+    effectiveStatus === 'open' &&
+    slots.some((s) => s.status === 'open' && spotsLeft(s.capacity, s.committed) !== 0);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -206,6 +213,17 @@ export function SignupViewBody(props: SignupViewProps) {
         ) : null}
       </header>
 
+      {embedLinksOut ? (
+        // Said once above the list, where everyone sees it before choosing, as
+        // GOV.UK advises for a list of links that open a new tab; each link
+        // also says it to screen readers (NEW_TAB).
+        <p className="flex items-start gap-1.5 text-sm text-ink-muted">
+          {/* On the first line's middle, should the sentence wrap. */}
+          <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {t('embedHint')}
+        </p>
+      ) : null}
+
       <div className="flex flex-col gap-7">
         {groups.map((group) => (
           <section key={group.key} className="flex flex-col gap-2.5">
@@ -230,12 +248,15 @@ export function SignupViewBody(props: SignupViewProps) {
                   : capacityLabel(slot.committed, slot.capacity, tSlot);
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
+                const linksOut = mode === 'embed' && !closed && !isOwn;
                 return (
                   <li
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''}`}
+                    } ${isOwn ? 'bg-success/5' : ''} ${
+                      linksOut ? 'group relative transition hover:bg-surface-raised' : ''
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
                       {/* Two lines, not `truncate`: the part a long name cut
@@ -306,14 +327,20 @@ export function SignupViewBody(props: SignupViewProps) {
                         ) : mode === 'embed' ? (
                           // A plain link, not next/link: prefetching the
                           // signup's page from every website it's shown on
-                          // would render it for nobody.
+                          // would render it for nobody. A link's look, not
+                          // the sheet's solid button, and the whole row is it
+                          // (`after:`): it goes to the signup's page rather
+                          // than signing anyone up here. ACTION_SIZING's
+                          // height, but a minimum width, so the arrow fits
+                          // beside a longer word.
                           <a
                             href={signUpForSlotPath(slug, slot.id)}
                             aria-label={tDialog('signUpFor', { slot: actionName })}
-                            className={`${ACTION_SIZING} bg-brand font-medium text-white transition hover:bg-brand-hover`}
+                            className="inline-flex min-h-11 min-w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg text-sm font-medium text-brand after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand group-hover:underline sm:min-h-9 sm:min-w-24"
                             {...NEW_TAB}
                           >
                             {tDialog('signUp')}
+                            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
                           </a>
                         ) : (
                           <CommitDialog

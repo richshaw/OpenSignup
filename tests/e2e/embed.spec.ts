@@ -32,6 +32,7 @@ test.afterAll(async () => {
   await new Promise((resolve) => host.close(resolve));
 });
 
+const HINT = 'Pick a slot to sign up for it in a new tab.';
 const DENY_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
 const EMBED_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors *";
 
@@ -88,11 +89,17 @@ test.describe('a signup’s embed, inside another website', () => {
     await expect(frame.getByRole('contentinfo')).toHaveCount(0);
     await expect(frame.getByRole('button')).toHaveCount(0);
 
+    // Said before anyone picks, not only by each link to screen readers.
+    await expect(frame.getByText(HINT)).toBeVisible();
     const row = frame.locator('li').filter({ hasText: 'Cookies' });
     await expect(row.getByText('5 left')).toBeVisible();
     const signUp = row.getByRole('link', { name: /^Sign up for .*Cookies/ });
     await expect(signUp).toHaveAttribute('target', '_blank');
-    const [tab] = await Promise.all([page.waitForEvent('popup'), signUp.click()]);
+    // The whole row is the link: a click on its words, away from Sign up.
+    const [tab] = await Promise.all([
+      page.waitForEvent('popup'),
+      row.click({ position: { x: 24, y: 16 } }),
+    ]);
 
     // The signup's own page, with that slot's form already open, and the
     // address back to the plain link once it is.
@@ -168,6 +175,7 @@ test.describe('a signup’s embed, inside another website', () => {
     await expect(page.getByRole('heading', { name: 'Bake Sale' })).toBeVisible();
     await expect(page.getByRole('status').first()).toContainText('Closed');
     await expect(page.getByRole('link', { name: /^Sign up for / })).toHaveCount(0);
+    await expect(page.getByText(HINT)).toHaveCount(0);
 
     const archive = await page.request.post(`/api/signups/${open.id}/archive`);
     expect(archive.ok(), await archive.text()).toBe(true);
