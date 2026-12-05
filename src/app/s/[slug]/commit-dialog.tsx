@@ -659,7 +659,7 @@ export default function CommitDialog({
             {error ? (
               <FormError ref={errorRef}>
                 <p className="font-medium">{error.message}</p>
-                {error.suggestion ? <p className="text-xs">{error.suggestion}</p> : null}
+                {error.suggestion ? <p className="mt-1 text-xs">{error.suggestion}</p> : null}
                 {error.seeAlternatives ? (
                   <div className="mt-1 text-xs">
                     <a
