@@ -23,6 +23,15 @@ export function publicSignupUrl(slug: string): string {
   return absoluteUrl(publicSignupPath(slug));
 }
 
+/**
+ * The signup's sheet to print (src/app/s/[slug]/print), at its public link
+ * with `/print` after it, absolute for an email. The share panel builds its
+ * own from the link it's given.
+ */
+export function printSheetUrl(slug: string): string {
+  return absoluteUrl(`${publicSignupPath(slug)}/print`);
+}
+
 /** The organizer's build page for a signup, absolute so an assistant can hand it to a person. */
 export function buildPageUrl(signupId: string): string {
   return absoluteUrl(signupTabPath(signupId, 'build'));

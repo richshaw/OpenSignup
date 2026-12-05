@@ -9,6 +9,7 @@ const {
   draftEmailUnsubscribePath,
   draftEmailUnsubscribePostUrl,
   draftEmailUnsubscribeUrl,
+  printSheetUrl,
   publicSignupUrl,
   reminderUnsubscribePostUrl,
   runAgainUrl,
@@ -29,6 +30,22 @@ describe('absolute links', () => {
     expect(reminderUnsubscribePostUrl('par_1', 'tok')).toBe(
       'https://signup.example.org/api/public/reminder-optout?p=par_1&token=tok',
     );
+  });
+});
+
+describe('printSheetUrl', () => {
+  beforeEach(() => {
+    appUrl = 'https://signup.example.org';
+  });
+
+  // The sheet to print, beside the public link it prints a QR code of.
+  it("opens the signup's sheet to print, at its public link with /print after it", () => {
+    expect(printSheetUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale/print');
+  });
+
+  it('does not double the slash when the origin ends in one', () => {
+    appUrl = 'https://signup.example.org/';
+    expect(printSheetUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale/print');
   });
 });
 
