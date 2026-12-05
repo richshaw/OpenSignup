@@ -97,24 +97,32 @@ export const slotSettled: SQL = sql`NOT EXISTS (
 )`;
 
 /**
+ * The names of the rules in `rules` that don't hold for the row in scope, as
+ * one SQL text array, in the order the rules are listed. Only for logging a
+ * skipped send: it reads the same rules the condition is built from, so the
+ * reasons cannot drift from what a scan and its job decide. The commitment
+ * jobs ask it through `skipReasons`; the draft email's job asks it of a
+ * signup (src/jobs/draft-nudges.ts).
+ */
+export function failedRuleNames(rules: Record<string, SQL>): SQL<string[]> {
+  const failed = Object.entries(rules).map(
+    ([reason, rule]) => sql`CASE WHEN coalesce(${rule}, false) THEN NULL ELSE ${reason}::text END`,
+  );
+  return sql<string[]>`array_remove(ARRAY[${sql.join(failed, sql`, `)}], NULL)`;
+}
+
+/**
  * The names of the rules in `rules` a commitment fails right now, or null when
- * there is no such commitment. Only for logging a skipped send: it reads the
- * same rules the condition is built from, so the reasons cannot drift from
- * what the scan and the job decide.
+ * there is no such commitment (see `failedRuleNames`).
  */
 export async function skipReasons(
   db: Db,
   commitmentId: string,
   rules: Record<string, SQL>,
 ): Promise<string[] | null> {
-  const failed = Object.entries(rules).map(
-    ([reason, rule]) => sql`CASE WHEN coalesce(${rule}, false) THEN NULL ELSE ${reason}::text END`,
-  );
   const [row] = await joinCommitmentTables(
     db
-      .select({
-        reasons: sql<string[]>`array_remove(ARRAY[${sql.join(failed, sql`, `)}], NULL)`,
-      })
+      .select({ reasons: failedRuleNames(rules) })
       .from(commitments)
       .$dynamic(),
   )

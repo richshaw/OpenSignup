@@ -1,11 +1,13 @@
 import { createElement } from 'react';
 import { getEmailTransport } from './index';
 import { sendScrubbed } from './send-error';
-import { subjectOf } from './subjects';
+import { getServerTranslator } from '@/i18n/server';
+import { draftNudgeSubject, subjectOf } from './subjects';
 import {
   CommitmentConfirmationEmail,
   type CommitmentConfirmationEmailProps,
 } from './templates/commitment-confirmation';
+import { DraftNudgeEmail, type DraftNudgeEmailProps } from './templates/draft-nudge';
 import { ReminderEmail, type ReminderEmailProps } from './templates/reminder';
 import { SlotChangedEmail, type SlotChangedEmailProps } from './templates/slot-changed';
 import { renderEmail } from './render';
@@ -68,6 +70,28 @@ export async function sendSlotChanged(
   return send({
     to,
     subject: subjectOf.slotChanged(props),
+    html,
+    text,
+    headers: unsubscribeHeaders(opts.unsubscribePostUrl),
+  });
+}
+
+/**
+ * The email to an organizer about a draft they haven't published, with
+ * one-click unsubscribe to the route that turns these emails off.
+ */
+export async function sendDraftNudge(
+  to: string,
+  props: DraftNudgeEmailProps,
+  opts: { unsubscribePostUrl: string },
+) {
+  const { html, text } = await renderEmail(createElement(DraftNudgeEmail, props));
+  return send({
+    to,
+    subject: draftNudgeSubject(
+      getServerTranslator(props.locale, 'organizer.draftEmail'),
+      props.signupTitle,
+    ),
     html,
     text,
     headers: unsubscribeHeaders(opts.unsubscribePostUrl),

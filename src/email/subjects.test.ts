@@ -6,6 +6,7 @@ import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translat
 import { getTranslator, type Translator } from '@/i18n/translator';
 import {
   confirmationSubject,
+  draftNudgeSubject,
   reminderSubject,
   signInSubject,
   slotChangedSubject,
@@ -81,6 +82,38 @@ describe('the sign-in email’s subject', () => {
     expect(signInSubject(getStandInTranslator(locale, 'auth.email'))).toBe(
       `auth.email.subject in ${locale}`,
     );
+  });
+});
+
+describe('the subject of the email about an unpublished draft', () => {
+  it('says the draft is ready to publish, and names it', () => {
+    expect(draftNudgeSubject(getTestTranslator('organizer.draftEmail'), 'Snack duty')).toBe(
+      'Ready to publish: Snack duty',
+    );
+  });
+
+  it('prints the title as it is, whatever characters it holds', () => {
+    expect(
+      draftNudgeSubject(getTestTranslator('organizer.draftEmail'), "Pat's {big} <b>day</b> #1"),
+    ).toBe("Ready to publish: Pat's {big} <b>day</b> #1");
+  });
+
+  it.each(TEST_LOCALES)('comes from the catalog in %s', (locale) => {
+    expect(draftNudgeSubject(getStandInTranslator(locale, 'organizer.draftEmail'), 'x')).toBe(
+      `organizer.draftEmail.subject in ${locale}`,
+    );
+  });
+
+  it.each(CATALOG_LOCALES)('is the same from the precompiled %s catalog', async (locale) => {
+    const raw = getTranslator(locale, 'organizer.draftEmail', {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const precompiled = await getPrecompiledTranslator(locale, 'organizer.draftEmail');
+    for (const title of ['Snack duty', "Pat's {big} <b>day</b> #1", '']) {
+      expect(draftNudgeSubject(precompiled, title)).toBe(draftNudgeSubject(raw, title));
+    }
   });
 });
 

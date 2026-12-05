@@ -94,6 +94,8 @@ These are off until you set them:
 - **Sign in with Google**, as well as by email link: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `.env.example` says how to get them.
 - **AI drafting**: an organizer describes their signup in their own words and gets a draft to edit. Set `LLM_BASE_URL` and `LLM_MODEL`, and `LLM_API_KEY` if your provider needs one. Any OpenAI-compatible service works, including Ollama.
 
+One is on until you turn it off: the worker emails an organizer once about a draft they started a few hours ago and haven't published. Each organizer can turn these emails off from a link in the email. To turn them off for your whole site, set `ORGANIZER_EMAILS`, which lists the emails the worker sends organizers about their own signups, separated by commas. Today there is one, `draft`. Left unset or blank, the worker sends all of them; `none` sends none. A name it doesn't know, an empty entry, or `none` listed with a name stops the worker at startup with an "Invalid environment" error, and every page that needs the database too if the web app has the setting (Docker Compose gives both the same `.env`). Only the worker uses it, so the web app doesn't need it. The worker reads it when it starts, so changing it needs a restart of the worker, not a rebuild. Put it where `DEFAULT_LOCALE` goes, below.
+
 ### If something goes wrong
 
 - To see what happened, read the logs: `docker compose -f docker-compose.prod.yml logs migrate web worker`.

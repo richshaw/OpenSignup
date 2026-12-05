@@ -18,6 +18,8 @@ describe('BUILT_IN_JOBS', () => {
     [QUEUES.slotChangeDispatch, '*/2 * * * *', 'slot-change dispatch failed'],
     [QUEUES.slotChangeSend, undefined, 'slot-change email failed'],
     [QUEUES.housekeeping, '17 * * * *', 'housekeeping failed'],
+    [QUEUES.draftNudgeDispatch, '*/10 * * * *', 'draft email dispatch failed'],
+    [QUEUES.draftNudgeSend, undefined, 'draft email failed'],
   ])('%s keeps its schedule and failure message', (name, schedule, failureMessage) => {
     const job = byName.get(name);
     expect(job?.schedule).toBe(schedule);
@@ -32,4 +34,10 @@ describe('BUILT_IN_JOBS', () => {
       });
     },
   );
+
+  it("names the draft in a failed draft email's log line", () => {
+    expect(byName.get(QUEUES.draftNudgeSend)?.logFields?.({ signupId: 'sig_1' })).toEqual({
+      signupId: 'sig_1',
+    });
+  });
 });

@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-04';
+const PAGE_UPDATED = '2026-12-05';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -145,12 +145,14 @@ export default function PrivacyPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Emails</h2>
         <p>
-          {sender} sends organizers sign-in emails. It sends people who sign up with an email
-          address a confirmation and, if the organizer has reminders on, a reminder before their
-          slot and an email if the slot moves to a new date or time. Each of these participant
-          emails has a private link to change or cancel, so don&apos;t forward them. Reminders and
-          moved-slot emails also have a link that stops both for that signup. We may also email
-          organizers about changes to our terms or this policy. {sender} sends no marketing email.
+          {sender} sends organizers sign-in emails. It may also email an organizer once about a
+          draft they haven&apos;t published, with a link to turn these emails off, and we keep that
+          choice. It sends people who sign up with an email address a confirmation and, if the
+          organizer has reminders on, a reminder before their slot and an email if the slot moves to
+          a new date or time. Each of these participant emails has a private link to change or
+          cancel, so don&apos;t forward them. Reminders and moved-slot emails also have a link that
+          stops both for that signup. We may also email organizers about changes to our terms or
+          this policy. {sender} sends no marketing email.
           {added ? (
             <>
               {' '}

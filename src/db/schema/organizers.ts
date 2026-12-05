@@ -24,6 +24,12 @@ export const organizers = pgTable(
     // language applies and passes over one that hasn't shipped, so a stored
     // value that stops shipping can't break sign-in.
     locale: text('locale'),
+    // When the organizer turned off the emails the worker sends them about
+    // their own signups (src/services/organizer-email-optout.ts), or null while
+    // they're on. One switch for all of them, about any signup in any
+    // workspace; today that is the email about a draft they haven't published,
+    // whose scan reads it (src/jobs/draft-nudges.ts).
+    organizerEmailsOptedOutAt: timestamp('organizer_emails_opted_out_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     lastActiveAt: timestamp('last_active_at', { withTimezone: true }).notNull().defaultNow(),
   },

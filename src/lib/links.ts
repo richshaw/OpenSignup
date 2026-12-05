@@ -101,3 +101,45 @@ export function reminderUnsubscribeUrl(slug: string, participantId: string, toke
 export function reminderUnsubscribePostUrl(participantId: string, token: string): string {
   return absoluteUrl(`/api/public/reminder-optout?${optOutQuery(participantId, token)}`);
 }
+
+/**
+ * The page that turns an organizer's emails about their signups off or back
+ * on (src/app/(organizer)/login/organizer-emails/page.tsx). Under `/login`, the
+ * root layout for pages nobody need be signed in on: the organizer opens it
+ * from their inbox, signed out as often as not.
+ */
+const ORGANIZER_EMAIL_OPT_OUT_PAGE = '/login/organizer-emails';
+
+/** The credentials every organizer email opt-out link carries, encoded so neither can add a parameter. */
+function organizerEmailOptOutQuery(organizerId: string, token: string): string {
+  return `o=${encodeURIComponent(organizerId)}&token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * The organizer email opt-out page's path, which the email links to and the
+ * opt-out route sends people back to, with the outcome of a submit when there
+ * is one (the same outcomes as the reminder opt-out's).
+ */
+export function organizerEmailUnsubscribePath(
+  organizerId: string,
+  token: string,
+  status?: UnsubscribeStatus,
+): string {
+  const query = organizerEmailOptOutQuery(organizerId, token);
+  return `${ORGANIZER_EMAIL_OPT_OUT_PAGE}?${status ? `${query}&${status}` : query}`;
+}
+
+/** Human-visible link in an organizer email: lands on a confirm page, opts out only on submit. */
+export function organizerEmailUnsubscribeUrl(organizerId: string, token: string): string {
+  return absoluteUrl(organizerEmailUnsubscribePath(organizerId, token));
+}
+
+/**
+ * An organizer email's `List-Unsubscribe` / RFC 8058 one-click target: the API
+ * route, never the page, for the reason `reminderUnsubscribePostUrl` gives.
+ */
+export function organizerEmailUnsubscribePostUrl(organizerId: string, token: string): string {
+  return absoluteUrl(
+    `/api/public/organizer-email-optout?${organizerEmailOptOutQuery(organizerId, token)}`,
+  );
+}

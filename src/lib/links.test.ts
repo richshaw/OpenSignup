@@ -6,6 +6,9 @@ vi.mock('./env', () => ({ getEnv: () => ({ NEXT_PUBLIC_APP_URL: appUrl }) }));
 const {
   commitmentEditPath,
   commitmentLinks,
+  organizerEmailUnsubscribePath,
+  organizerEmailUnsubscribePostUrl,
+  organizerEmailUnsubscribeUrl,
   publicSignupUrl,
   reminderUnsubscribePostUrl,
   unsubscribePath,
@@ -86,6 +89,30 @@ describe('reminder opt-out links', () => {
   it('encodes the one-click URL the same way', () => {
     expect(reminderUnsubscribePostUrl('par_1', 'a+b/c=')).toBe(
       'https://signup.example.org/api/public/reminder-optout?p=par_1&token=a%2Bb%2Fc%3D',
+    );
+  });
+});
+
+describe('organizer email opt-out links', () => {
+  beforeEach(() => {
+    appUrl = 'https://signup.example.org';
+  });
+
+  it('opens the confirm page, which reads no session', () => {
+    expect(organizerEmailUnsubscribeUrl('org_1', 'tok')).toBe(
+      'https://signup.example.org/login/organizer-emails?o=org_1&token=tok',
+    );
+  });
+
+  it('sends one-click unsubscribe to the API route, never the page', () => {
+    expect(organizerEmailUnsubscribePostUrl('org_1', 'tok')).toBe(
+      'https://signup.example.org/api/public/organizer-email-optout?o=org_1&token=tok',
+    );
+  });
+
+  it('adds the outcome of a submit, and encodes the id and token', () => {
+    expect(organizerEmailUnsubscribePath('org/1', 'a+b&c=', 'done=off')).toBe(
+      '/login/organizer-emails?o=org%2F1&token=a%2Bb%26c%3D&done=off',
     );
   });
 });

@@ -9,6 +9,12 @@ export const QUEUES = {
   /** Finds slots that moved and settled, and queues an email per participant. */
   slotChangeDispatch: 'slot-changes.dispatch',
   slotChangeSend: 'slot-changes.send',
+  /**
+   * Finds drafts whose one email to their organizer has come due
+   * (src/jobs/draft-nudges.ts), and queues a send for each.
+   */
+  draftNudgeDispatch: 'draft-nudges.dispatch',
+  draftNudgeSend: 'draft-nudges.send',
   /** Hourly deletion of expired OAuth records and closed rate-limit windows. */
   housekeeping: 'housekeeping.sweep',
 } as const;

@@ -932,6 +932,42 @@
       "disconnect": "Disconnect",
       "disconnecting": "Disconnecting…",
       "footnote": "Disconnecting stops an app from getting new access straight away. Access it already holds expires on its own within {lifetime} and cannot be cut short."
+    },
+    "draftEmail": {
+      "subject": "Ready to publish: {title}",
+      "heading": "Your signup is ready to publish",
+      "intro": "You started <b>{title}</b> but haven't published it. It's still a draft, so nobody can see it yet.",
+      "finish": "Finish and publish",
+      "why": "We send this once for each draft you start and don't publish. If you're signed out, you'll sign in first, then land on your signup.",
+      "stop": "Stop emails about your signups"
+    },
+    "emailOptOut": {
+      "title": "Emails about your signups",
+      "incomplete": {
+        "title": "This link is incomplete",
+        "body": "Unsubscribe links only work in full. Open the link straight from the email about your draft."
+      },
+      "invalid": {
+        "title": "This link isn't valid",
+        "body": "The link may be incomplete, or the account has been deleted. Open the link straight from the email about your draft."
+      },
+      "confirm": {
+        "title": "Stop emails about your signups?",
+        "body": "We'll stop emailing <b>{email}</b> about signups you start and don't publish. This covers all your drafts, and the drafts themselves stay as they are."
+      },
+      "stop": "Stop these emails",
+      "keep": "Keep them",
+      "turnOffFailed": "We couldn't turn off these emails. Please try again.",
+      "turnedOff": "Emails about your signups turned off",
+      "areOff": "Emails about your signups are off",
+      "offBody": "We won't email <b>{email}</b> about signups you start and don't publish. Your drafts are unchanged, and you'll still get sign-in emails.",
+      "turnBackOn": "Turn them back on",
+      "turnOnFailed": "We couldn't turn these emails back on. Please try again.",
+      "turnedOn": {
+        "title": "Emails about your signups turned back on",
+        "body": "When you start a signup and don't publish it, we'll email <b>{email}</b> once, {hours, plural, one {an hour} other {# hours}} later, with a link back to it."
+      },
+      "back": "Go to your signups"
     }
   },
   "auth": {
