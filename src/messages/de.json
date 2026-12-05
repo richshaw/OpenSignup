@@ -37,7 +37,9 @@
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
-      "closed": "Gesperrt"
+      "closed": "Gesperrt",
+      "opensInNewTab": "Öffnet sich in einem neuen Tab",
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
     },
     "slot": {
       "noValue": "(ohne {label})",

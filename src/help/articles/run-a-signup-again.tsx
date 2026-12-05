@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { RUN_AGAIN_AFTER_LAST_SLOT } from '@/lib/lifetimes';
-import { Screenshot, Step, Steps, Ui } from '../components';
+import { Bullets, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
 import { UI } from './run-a-signup-again.ui';
 
 export { UI };
@@ -18,8 +18,7 @@ export function RunASignupAgain() {
         every slot has, like its date.
       </p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Make a copy</h2>
+      <HelpSection title="Make a copy">
         <p>The signup you copy stays as it is, and nobody gets an email about the copy.</p>
         <Steps>
           <Step>
@@ -65,16 +64,15 @@ export function RunASignupAgain() {
           </Link>
           . The copy has a new link, so share that one.
         </p>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Once your signup is over</h2>
+      <HelpSection title="Once your signup is over">
         <p>
           When your signup is closed, you&apos;ll see <Ui>{UI.runItAgainLink}</Ui>. It takes you
           straight to <Ui>{UI.runItAgain}</Ui> on the <Ui>{UI.settings}</Ui> tab, so you can start
           at step 3. You&apos;ll see it only if you can change the signup.
         </p>
-        <ul className="list-disc space-y-2 pl-6">
+        <Bullets>
           <li>
             On the <Ui>{UI.yourSignups}</Ui> page, it&apos;s under your signup.
           </li>
@@ -82,7 +80,7 @@ export function RunASignupAgain() {
             On your signup&apos;s page, it&apos;s at the top, before <Ui>{UI.preview}</Ui>. On a
             phone, choose the three dots next to your signup&apos;s title first.
           </li>
-        </ul>
+        </Bullets>
         <Screenshot
           src="/help/run-a-signup-again/run-it-again.png"
           alt="A closed signup on the Your signups page, with Run it again under it."
@@ -97,11 +95,10 @@ export function RunASignupAgain() {
           You&apos;ll see it too once an AI assistant has archived your signup, or once a closing
           time it gave your signup has passed.
         </p>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">How the dates move</h2>
-        <ul className="list-disc space-y-2 pl-6">
+      <HelpSection title="How the dates move">
+        <Bullets>
           <li>
             The earliest date in your slots moves to the day you choose. Every other date moves by
             the same number of days, so the gaps between them stay the same.
@@ -122,12 +119,11 @@ export function RunASignupAgain() {
             You&apos;ll see <Ui>{UI.firstDate}</Ui> only when your slots have dates.
           </li>
           <li>If your signup sends reminder emails, they follow the new dates.</li>
-        </ul>
-      </section>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">What the copy has</h2>
-        <ul className="list-disc space-y-2 pl-6">
+      <HelpSection title="What the copy has">
+        <Bullets>
           <li>
             The same description, fields and slots, in the same order, with the same number of spots
             in each slot.
@@ -137,12 +133,12 @@ export function RunASignupAgain() {
           <li>
             If an AI assistant gave your signup a closing time, the copy doesn&apos;t have one.
           </li>
-        </ul>
+        </Bullets>
         <p>
           The signup you copied doesn&apos;t change. It keeps its link, its people and whether
           it&apos;s open or closed.
         </p>
-      </section>
+      </HelpSection>
     </>
   );
 }
