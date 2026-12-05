@@ -884,6 +884,8 @@ declare const messages: {
       "messageCopied": "Message copied",
       "linkRefused": "Couldn't copy. Select the link and copy it.",
       "messageRefused": "Couldn't copy. Select the message and copy it.",
+      "codeCopied": "Code copied",
+      "codeRefused": "Couldn't copy. Select the code and copy it.",
       "messageLabel": "A message to send with it",
       "copyMessage": "Copy message",
       "emailIt": "Email it",
@@ -901,6 +903,11 @@ declare const messages: {
         "save": "Save image",
         "saved": "Saved",
         "savedNotice": "QR code saved"
+      },
+      "website": {
+        "heading": "Put it on your website",
+        "lead": "Paste this code into a page on your website to show the slots there. People sign up on the signup's own page.",
+        "copy": "Copy code"
       },
       "print": {
         "lead": "A sheet to print and put up, with the QR code and the spots left.",

@@ -881,6 +881,8 @@
       "messageCopied": "Text kopiert",
       "linkRefused": "Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
       "messageRefused": "Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn selbst.",
+      "codeCopied": "Code kopiert",
+      "codeRefused": "Kopieren hat nicht geklappt. Markiere den Code und kopiere ihn selbst.",
       "messageLabel": "Ein Text zum Mitschicken",
       "copyMessage": "Text kopieren",
       "emailIt": "Per E-Mail schicken",
@@ -898,6 +900,11 @@
         "save": "Bild speichern",
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
+      },
+      "website": {
+        "heading": "Auf deiner Website zeigen",
+        "lead": "Füge diesen Code in eine Seite deiner Website ein, um die Aufgaben dort zu zeigen. Eingetragen wird auf der eigenen Seite der Liste.",
+        "copy": "Code kopieren"
       },
       "print": {
         "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
