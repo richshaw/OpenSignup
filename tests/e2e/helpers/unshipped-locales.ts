@@ -1,13 +1,17 @@
 import { CATALOG_LOCALES, type CatalogLocale, isShipped } from '../../../src/i18n/config';
 
 /**
- * Every language with a catalog that hasn't shipped, comma-separated, as
- * `E2E_UNSHIPPED_LOCALES` gives them to the e2e run's server
- * (playwright.config.ts): a signup or an account that stores one shows in it
- * there, and nothing else changes. Empty while every one has shipped.
+ * Every language with a catalog that hasn't shipped to every audience,
+ * comma-separated, as `E2E_UNSHIPPED_LOCALES` gives them to the e2e run's
+ * server (playwright.config.ts): a signup or an account that stores one shows
+ * in it there, and so does its home page (`/sv`), and nothing else changes.
+ * Empty while every one has shipped everywhere.
  */
 export const UNSHIPPED_LOCALES = CATALOG_LOCALES.filter(
-  (locale) => !isShipped('participant', locale) || !isShipped('organizer', locale),
+  (locale) =>
+    !isShipped('participant', locale) ||
+    !isShipped('organizer', locale) ||
+    !isShipped('site', locale),
 ).join(',');
 
 /**

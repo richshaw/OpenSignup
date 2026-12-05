@@ -202,10 +202,10 @@ unsubscribe adds nothing.
 
 ### Marketing / acquisition
 
-| event                 | actor  | payload                          | fired from                                                                                                                                                             |
-| --------------------- | ------ | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `landing.viewed`      | system | `{ uaClass, refererHost, ref? }` | RSC at `/` (marketing home). `ref` is there when the visitor followed one of the site's own links to it (see "Invitations" below)                                      |
-| `landing.cta_clicked` | system | `{ cta, uaClass, refererHost }`  | client beacon from a landing-page CTA on `/`, via `POST /api/telemetry/landing-cta-clicked?cta=…`. `cta` discriminates which CTA fired: `start_signup` \| `demo_video` |
+| event                 | actor  | payload                          | fired from                                                                                                                                                                                             |
+| --------------------- | ------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `landing.viewed`      | system | `{ uaClass, refererHost, ref? }` | RSC at `/` (marketing home), and at each other language's home page (`/sv`). `ref` is there when the visitor followed one of the site's own links to it (see "Invitations" below)                      |
+| `landing.cta_clicked` | system | `{ cta, uaClass, refererHost }`  | client beacon from a landing-page CTA on `/` or another language's home page, via `POST /api/telemetry/landing-cta-clicked?cta=…`. `cta` discriminates which CTA fired: `start_signup` \| `demo_video` |
 
 Both rows have `signup_id` and `workspace_id` set to `NULL` — the page is
 tenant-independent. Together they form the top of the organizer funnel
