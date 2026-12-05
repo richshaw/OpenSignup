@@ -10,6 +10,7 @@ import { err, ok } from '@/lib/result';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { openGraphLocale } from '@/i18n/config';
 import { formatSlotDate } from '@/lib/slot-label';
+import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
 import { findDraftForOrganizer } from '@/services/signups';
 
 // The signup at the slug as stored, or null for none, the instance's
@@ -76,9 +77,11 @@ vi.mock('@/auth/session', () => ({
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => [] }));
 vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
+// What the page asks to record once it has been sent: `trackAfterResponse`
+// is what it calls, with the recorder and the row's facts.
 vi.mock('@/lib/view-tracker', () => ({
   recordPublicView: vi.fn(),
-  trackAfterResponse: async () => {},
+  trackAfterResponse: vi.fn(async () => {}),
 }));
 
 const { default: PublicSignupPage, generateMetadata } = await import('./page');
@@ -128,6 +131,7 @@ afterEach(() => {
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
   vi.mocked(findDraftForOrganizer).mockReset();
+  vi.mocked(trackAfterResponse).mockClear();
 });
 
 describe('the public signup page, in its signup’s language', () => {
@@ -288,6 +292,69 @@ describe('the organizer’s own text on the public signup page', () => {
     expect(strip).toHaveAttribute('lang', 'en');
     expect(strip).toHaveTextContent('Your signup. Only organizers see this bar.');
     expect(screen.getByRole('main')).toHaveAttribute('lang', OTHER_LOCALE);
+  });
+});
+
+describe('the visit the public signup page records', () => {
+  /** The facts the page passed for its one visit row. */
+  function recorded() {
+    expect(trackAfterResponse).toHaveBeenCalledTimes(1);
+    const [recorder, args] = vi.mocked(trackAfterResponse).mock.calls[0]!;
+    expect(recorder).toBe(recordPublicView);
+    return args;
+  }
+
+  // The email about a signup nobody has signed up for counts only visits by
+  // anyone but its own organizers.
+  it('marks a visit by a signed-in member of its workspace as its organizer’s', async () => {
+    signInItsOrganizer();
+    storeSignup({});
+    await renderPage();
+    expect(recorded()).toEqual({
+      signupId: 'sig_1',
+      workspaceId: 'ws_1',
+      signupStatus: 'open',
+      isReturning: false,
+      isOrganizer: true,
+    });
+  });
+
+  it('marks a viewer of its workspace as one of its organizers too', async () => {
+    request.actor = {
+      kind: 'organizer',
+      id: 'org_2',
+      email: 'sam@example.com',
+      workspaceIds: ['ws_1'],
+      workspaceRoles: { ws_1: 'viewer' },
+    };
+    storeSignup({});
+    await renderPage();
+    expect(recorded()).toMatchObject({ isOrganizer: true });
+  });
+
+  it('marks a visitor who isn’t signed in as not its organizer', async () => {
+    storeSignup({ status: 'closed' });
+    await renderPage();
+    expect(recorded()).toEqual({
+      signupId: 'sig_1',
+      workspaceId: 'ws_1',
+      signupStatus: 'closed',
+      isReturning: false,
+      isOrganizer: false,
+    });
+  });
+
+  it('marks an organizer of another workspace as not its organizer', async () => {
+    request.actor = {
+      kind: 'organizer',
+      id: 'org_3',
+      email: 'lee@example.com',
+      workspaceIds: ['ws_2'],
+      workspaceRoles: { ws_2: 'owner' },
+    };
+    storeSignup({});
+    await renderPage();
+    expect(recorded()).toMatchObject({ isOrganizer: false });
   });
 });
 
