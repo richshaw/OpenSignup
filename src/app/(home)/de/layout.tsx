@@ -1,5 +1,5 @@
 import { rootMetadata, rootViewport } from '../../root-shell';
-import { HomeLayout } from '../localized-home';
+import { HomeLayout } from '../language-layout';
 
 export const metadata = rootMetadata;
 export const viewport = rootViewport;
