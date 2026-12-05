@@ -83,9 +83,9 @@ export function CreateAndPublishASignup() {
           </Step>
         </Steps>
         <p>
-          If you don&apos;t publish your draft, you get one email about it {NUDGE} after you created
-          it, with a link back to it. You don&apos;t get one for a draft an AI assistant made for
-          you. The email has a link to stop these emails.
+          If you fill in a slot but don&apos;t publish your draft, you get one email about it{' '}
+          {NUDGE} after you created it. It links back to the draft, and has a link to stop these
+          emails. You don&apos;t get one for a draft an AI assistant made for you.
         </p>
       </section>
 
