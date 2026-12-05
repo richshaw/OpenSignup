@@ -44,7 +44,7 @@ pnpm dev               # http://localhost:3000
 
 Open `http://localhost:3000` and sign in with any email address. Nothing is sent: with `EMAIL_TRANSPORT=console`, the sign-in email is printed in the `pnpm dev` terminal.
 
-Reminders and the emails about moved slots need the worker. Run it in a second terminal:
+Reminders, the emails about moved slots and the emails to organizers about their drafts and their signups once they're over need the worker. Run it in a second terminal:
 
 ```bash
 pnpm worker
@@ -105,7 +105,7 @@ You can run the image from the `Dockerfile` on any container host, or run the ap
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
 - The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code.
-- `pnpm worker`, which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
+- `pnpm worker`, which sends reminders, the emails about moved slots and the emails to organizers about their drafts and their signups once they're over, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 

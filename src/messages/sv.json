@@ -940,33 +940,42 @@
       "intro": "Du har börjat på <b>{title}</b> men inte publicerat den. Den är fortfarande ett utkast, så ingen kan se den ännu.",
       "finish": "Gör klart och publicera",
       "why": "Vi skickar det här mejlet en gång för varje utkast som du börjar på men inte publicerar. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
-      "stop": "Stäng av mejl om opublicerade utkast"
+      "stop": "Stäng av mejl om dina anmälningslistor"
+    },
+    "endedEmail": {
+      "subject": "{title} är över: {taken, plural, one {{taken, number} plats upptagen} other {{taken, number} platser upptagna}}",
+      "heading": "Din anmälningslista är över",
+      "intro": "<b>{title}</b> är över, med {taken, plural, one {{taken, number} upptagen plats} other {{taken, number} upptagna platser}}.",
+      "copy": "Vill du köra den igen skapar du en kopia. Kopian får samma pass och fält, och du kan ändra datumen inför nästa gång.",
+      "runAgain": "Kör den igen",
+      "why": "Vi skickar det här mejlet en gång för varje anmälningslista där någon har anmält sig, efter det sista passet. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
+      "stop": "Stäng av mejl om dina anmälningslistor"
     },
     "draftEmailOptOut": {
-      "title": "Mejl om utkast",
+      "title": "Mejl om dina anmälningslistor",
       "incomplete": {
         "title": "Länken är ofullständig",
-        "body": "Länken för att stänga av mejlen fungerar bara om den är komplett. Öppna den direkt från mejlet om ditt utkast."
+        "body": "Länken för att stänga av mejlen fungerar bara om den är komplett. Öppna den direkt från mejlet vi skickade till dig."
       },
       "invalid": {
         "title": "Länken är inte giltig",
-        "body": "Länken kan vara ofullständig, eller så har kontot tagits bort. Öppna länken direkt från mejlet om ditt utkast."
+        "body": "Länken kan vara ofullständig, eller så har kontot tagits bort. Öppna länken direkt från mejlet vi skickade till dig."
       },
       "confirm": {
-        "title": "Vill du stänga av mejlen om opublicerade utkast?",
-        "body": "Då slutar vi skicka mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar. Det gäller alla dina utkast, och själva utkasten påverkas inte."
+        "title": "Vill du stänga av mejlen om dina anmälningslistor?",
+        "body": "Då slutar vi skicka mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, och om anmälningslistor som är över. Det gäller alla dina anmälningslistor, och själva anmälningslistorna påverkas inte."
       },
       "stop": "Stäng av mejlen",
       "keep": "Behåll dem",
       "turnOffFailed": "Vi kunde inte stänga av mejlen. Försök igen.",
-      "turnedOff": "Du har stängt av mejlen om utkast",
-      "areOff": "Mejlen om utkast är avstängda",
-      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar. Dina utkast påverkas inte, och du får fortfarande mejl för att logga in.",
+      "turnedOff": "Du har stängt av mejlen om dina anmälningslistor",
+      "areOff": "Mejlen om dina anmälningslistor är avstängda",
+      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, eller om anmälningslistor som är över. Dina anmälningslistor påverkas inte, och du får fortfarande mejl för att logga in.",
       "turnBackOn": "Slå på mejlen igen",
       "turnOnFailed": "Vi kunde inte slå på mejlen igen. Försök en gång till.",
       "turnedOn": {
-        "title": "Mejlen om utkast är påslagna igen",
-        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den."
+        "title": "Mejlen om dina anmälningslistor är påslagna igen",
+        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den. När en anmälningslista där någon har anmält sig är över skickar vi också ett enda mejl till dig, med en länk för att köra den igen."
       },
       "back": "Gå till dina anmälningslistor"
     }
