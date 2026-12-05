@@ -15,12 +15,10 @@ export function useClipboardCopy(resetMs = 2000): {
   reset: () => void;
 } {
   const [copied, setCopied] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    };
+    return () => clearTimeout(timerRef.current);
   }, []);
 
   const copy = useCallback(
@@ -31,7 +29,7 @@ export function useClipboardCopy(resetMs = 2000): {
         return false;
       }
       setCopied(true);
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
+      clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setCopied(false), resetMs);
       return true;
     },
@@ -39,8 +37,7 @@ export function useClipboardCopy(resetMs = 2000): {
   );
 
   const reset = useCallback(() => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
-    timerRef.current = null;
+    clearTimeout(timerRef.current);
     setCopied(false);
   }, []);
 
