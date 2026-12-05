@@ -68,10 +68,11 @@ describe('buildSitemap', () => {
       'https://example.test/sv/help',
       'https://example.test/sv/help/take-someone-off-a-slot',
     ]);
-    expect(after('https://example.test/help')).toBe('https://example.test/sv/help');
-    expect(after('https://example.test/help/take-someone-off-a-slot')).toBe(
-      'https://example.test/sv/help/take-someone-off-a-slot',
-    );
+    // Built from ORIGIN, so new-article.mjs, which adds each new article's
+    // address after the last one written out, adds it to the list above.
+    expect(after(`${ORIGIN}/help`)).toBe(`${ORIGIN}/sv/help`);
+    const article = `${ORIGIN}/help/take-someone-off-a-slot`;
+    expect(after(article)).toBe(`${ORIGIN}/sv/help/take-someone-off-a-slot`);
   });
 
   it('lists no other home page while only English has shipped to site', () => {
