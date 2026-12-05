@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { SiteFooter } from '@/components/site-footer';
 import { openGraphLocale } from '@/i18n/config';
+import { isEmbedPath, SIGNUP_PATH_HEADER } from '@/lib/signup-path';
 import { RootShell, rootMetadata, rootViewport } from '../../root-shell';
 import { signupLocaleForSlug } from './signup-locale';
 
@@ -31,20 +33,30 @@ export async function generateMetadata({ params }: LayoutParams): Promise<Metada
  * deleted slug has no row and gets the instance's language for participants.
  * Each page still marks its own `<main>` with the language, because a
  * client-side navigation renders a page without its layout.
+ *
+ * A signup's embed (`/s/[slug]/embed`), shown inside another website's page,
+ * gets no footer. A root layout can't be swapped out by a nested one, so it
+ * asks the path the middleware copies into a header.
  */
 export default async function ParticipantLayout({
   children,
   params,
 }: LayoutParams & { children: React.ReactNode }) {
-  const locale = await signupLocaleForSlug((await params).slug);
+  const [locale, requestHeaders] = await Promise.all([
+    signupLocaleForSlug((await params).slug),
+    headers(),
+  ]);
+  const embed = isEmbedPath(requestHeaders.get(SIGNUP_PATH_HEADER));
   return (
     <RootShell lang={locale}>
       <div className="flex min-h-[100svh] flex-col bg-surface text-ink">
         <div className="flex-1">{children}</div>
         {/* Not on paper: a printed sheet (./print) carries its own line. */}
-        <div className="print:hidden">
-          <SiteFooter locale={locale} />
-        </div>
+        {embed ? null : (
+          <div className="print:hidden">
+            <SiteFooter locale={locale} />
+          </div>
+        )}
       </div>
     </RootShell>
   );

@@ -8,7 +8,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { homePath } from '@/lib/landing-cta';
 import { commitmentEditUrl } from '@/lib/links';
-import { publicSignupPath } from '@/lib/participant-paths';
+import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
 import { shortenToLimit } from '@/lib/shorten';
 import { INSTANCE_NAME } from '@/lib/site-config';
@@ -25,6 +25,9 @@ import { toSignupViewProps } from './public-signup';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
+type PageProps = PageParams & {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 // The tab title, with the site name after it. Next applies the root layout's
 // title template only to the segments below the layout's own, and this page
@@ -89,7 +92,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   };
 }
 
-export default async function PublicSignupPage({ params }: PageParams) {
+export default async function PublicSignupPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   redirectPunctuatedSlug(slug);
   const result = await loadPublicSignup(slug);
@@ -120,6 +123,10 @@ export default async function PublicSignupPage({ params }: PageParams) {
     session && organizerSignupId ? (
       <OrganizerStrip signupId={organizerSignupId} locale={localeOfOrganizer(session)} />
     ) : null;
+  // A slot to open the sign-up form for, as an embedded signup's Sign up
+  // asks. The sheet ignores an id that isn't one of this signup's open slots.
+  const opening = (await searchParams)[SIGN_UP_SLOT_PARAM];
+  const openSlotId = typeof opening === 'string' ? opening : null;
   const tokenById = new Map(candidates.map((c) => [c.commitmentId, c.token]));
   const ownCommitments = found.map((c) => ({
     slotId: c.slotId,
@@ -169,6 +176,7 @@ export default async function PublicSignupPage({ params }: PageParams) {
           locale={locale}
           mode="live"
           ownCommitments={ownCommitments}
+          openSlotId={openSlotId}
         />
       </main>
     </>
