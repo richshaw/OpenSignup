@@ -661,10 +661,10 @@ export default function CommitDialog({
                 <p className="font-medium">{error.message}</p>
                 {error.suggestion ? <p className="text-xs">{error.suggestion}</p> : null}
                 {error.seeAlternatives ? (
-                  <div className="mt-2 space-y-1 text-xs">
+                  <div className="mt-1 text-xs">
                     <a
                       href={publicSignupPath(slug)}
-                      className="inline-block rounded bg-white px-2 py-1 underline"
+                      className="inline-flex items-center font-medium underline max-sm:-my-2.5 max-sm:min-h-11"
                     >
                       {t('seeAlternatives')}
                     </a>
