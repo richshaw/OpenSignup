@@ -38,7 +38,7 @@ export function AiDraftBanner({
   signupStatus: string;
   /** The banner's title (with the draft's counts), body and ✕'s name. */
   text: { title: string; body: string; dismiss: string };
-  /** "Change the description", to New signup with `?redraft=`; none while Magic Compose is off. */
+  /** "Change your description", to New signup with `?redraft=`; none while Magic Compose is off. */
   redraft?: { href: string; label: string };
   locale: CatalogLocale;
   /** `organizer.aiDraft.warnings`, for `AiDraftWarnings`; none for a signup that isn't a draft. */

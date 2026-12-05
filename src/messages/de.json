@@ -596,7 +596,7 @@
       "heading": "Was organisierst du?",
       "intro": "<strong>Schreib, wofür sich die Teilnehmenden eintragen, wann es stattfindet und wie viele du jeweils brauchst.</strong> Wir machen daraus einen Titel, eine kurze Beschreibung und Aufgaben, die du bearbeiten kannst.",
       "describe": "Beschreib deine Liste",
-      "replaces": "Dein neuer Entwurf ersetzt den vorherigen, es sei denn, du hast ihn bearbeitet.",
+      "replaces": "Dein neuer Entwurf ersetzt den vorherigen, außer du hast ihn bearbeitet.",
       "placeholder": "Zum Beispiel: Snackdienst für unsere U9-Fußballmannschaft. 6 Samstagsspiele ab dem 25. April, zwei Familien pro Spiel, bitte keine Nüsse.",
       "count": "{count, number} / {max, number} Zeichen",
       "countOver": "{count, number} / {max, number} Zeichen. Kürze die Beschreibung um {over, number} Zeichen, um einen Entwurf zu erstellen.",
@@ -766,7 +766,7 @@
       "title": "Hier ist dein Entwurf mit {fields, plural, one {{fields, number} Feld} other {{fields, number} Feldern}} und {slots, plural, one {{slots, number} Aufgabe} other {{slots, number} Aufgaben}}",
       "body": "Bearbeite unten, was du möchtest, und veröffentliche die Liste, wenn du so weit bist.",
       "dismiss": "Ausblenden",
-      "redraft": "Nicht das, was du wolltest? Beschreibung ändern",
+      "redraft": "Nicht das, was du wolltest? Deine Beschreibung ändern",
       "warnings": {
         "heading": "Ein paar Dinge zum Nachprüfen",
         "valuesBlanked": "{count, plural, one {{count, number} Wert passte nicht zu seinem Feld und wurde deshalb leer gelassen. Füll ihn unten aus.} other {{count, number} Werte passten nicht zu ihren Feldern und wurden deshalb leer gelassen. Füll sie unten aus.}}",
@@ -775,7 +775,7 @@
         "strayValues": "{count, plural, one {{count, number} Wert gehörte zu keinem Feld und wurde ignoriert.} other {{count, number} Werte gehörten zu keinem Feld und wurden ignoriert.}}",
         "titleCut": "Der Titel der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf ihn unten.",
         "descriptionCut": "Die Beschreibung der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf sie unten.",
-        "earlierDraftKept": "Dein vorheriger Entwurf war bearbeitet worden, deshalb haben wir ihn behalten. Du findest ihn weiterhin unter „Deine Listen“."
+        "earlierDraftKept": "Dein vorheriger Entwurf wurde bearbeitet, deshalb haben wir ihn behalten. Du findest ihn weiterhin bei deinen Listen."
       }
     },
     "status": {

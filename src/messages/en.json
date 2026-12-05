@@ -766,7 +766,7 @@
       "title": "Here's your draft, {fields, plural, one {{fields, number, ::group-off} field} other {{fields, number, ::group-off} fields}} and {slots, plural, one {{slots, number, ::group-off} slot} other {{slots, number, ::group-off} slots}}",
       "body": "Edit anything below, then publish when you're ready.",
       "dismiss": "Dismiss",
-      "redraft": "Not what you wanted? Change the description",
+      "redraft": "Not what you wanted? Change your description",
       "warnings": {
         "heading": "A few things to double-check",
         "valuesBlanked": "{count, plural, one {{count, number, ::group-off} value was left blank because it didn't fit its field. Fill it in below.} other {{count, number, ::group-off} values were left blank because they didn't fit their fields. Fill them in below.}}",

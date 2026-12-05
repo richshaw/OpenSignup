@@ -25,7 +25,7 @@ type PageProps = {
     description?: string;
     /** Which of this site's own links led to the home page's Start a signup. */
     ref?: string | string[];
-    /** The draft whose banner's "Change the description" link opened this page. */
+    /** The draft whose banner's "Change your description" link opened this page. */
     redraft?: string | string[];
   }>;
 };

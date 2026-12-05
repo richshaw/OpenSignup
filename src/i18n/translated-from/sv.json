@@ -540,7 +540,7 @@
   "organizer.aiDraft.title": "Here's your draft, {fields, plural, one {{fields, number, ::group-off} field} other {{fields, number, ::group-off} fields}} and {slots, plural, one {{slots, number, ::group-off} slot} other {{slots, number, ::group-off} slots}}",
   "organizer.aiDraft.body": "Edit anything below, then publish when you're ready.",
   "organizer.aiDraft.dismiss": "Dismiss",
-  "organizer.aiDraft.redraft": "Not what you wanted? Change the description",
+  "organizer.aiDraft.redraft": "Not what you wanted? Change your description",
   "organizer.aiDraft.warnings.heading": "A few things to double-check",
   "organizer.aiDraft.warnings.valuesBlanked": "{count, plural, one {{count, number, ::group-off} value was left blank because it didn't fit its field. Fill it in below.} other {{count, number, ::group-off} values were left blank because they didn't fit their fields. Fill them in below.}}",
   "organizer.aiDraft.warnings.enumFieldsToText": "{count, plural, one {Field {fields} arrived without a fixed list of options, so it was switched to free text.} other {Fields {fields} arrived without a fixed list of options, so they were switched to free text.}}",

@@ -20,7 +20,7 @@ export const UI = {
   // The link on the banner over a draft the site filled in, to try again from
   // the description. The walkthrough can't reach it either, so the same test
   // renders the banner.
-  redraft: 'Not what you wanted? Change the description',
+  redraft: 'Not what you wanted? Change your description',
   title: 'Title',
   description: 'Description (optional)',
   createSignup: 'Create signup',

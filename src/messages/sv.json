@@ -535,7 +535,7 @@
       "heading": "Vad ska du ordna?",
       "intro": "<strong>Skriv vad deltagarna ska anmäla sig till, när och hur många du behöver till varje sak.</strong> Vi gör om det till en titel, en kort beskrivning och pass som du kan ändra.",
       "describe": "Beskriv din anmälningslista",
-      "replaces": "Ditt nya utkast ersätter det tidigare, om du inte har ändrat det.",
+      "replaces": "Ditt nya utkast ersätter det tidigare, om du inte har ändrat i det.",
       "placeholder": "T.ex. Mellanmål till barnens fotbollslag. 6 matcher på lördagar från 25 april, två familjer per match, inga nötter tack.",
       "count": "{count, number} / {max, number} tecken",
       "countOver": "{count, number} / {max, number} tecken. Korta beskrivningen med {over, number} tecken för att kunna skapa ett utkast.",
@@ -705,7 +705,7 @@
       "title": "Här är ditt utkast med {fields, number} fält och {slots, number} pass",
       "body": "Ändra det du vill nedan och publicera när du är klar.",
       "dismiss": "Dölj",
-      "redraft": "Inte vad du tänkt dig? Ändra beskrivningen",
+      "redraft": "Inte vad du tänkt dig? Ändra din beskrivning",
       "warnings": {
         "heading": "Några saker att dubbelkolla",
         "valuesBlanked": "{count, plural, one {{count, number} värde passade inte i sitt fält och lämnades tomt. Fyll i det nedan.} other {{count, number} värden passade inte i sina fält och lämnades tomma. Fyll i dem nedan.}}",
@@ -714,7 +714,7 @@
         "strayValues": "{count, plural, one {{count, number} värde hörde inte till något fält och ignorerades.} other {{count, number} värden hörde inte till något fält och ignorerades.}}",
         "titleCut": "Titeln som AI:n skrev var längre än {max, number} tecken, så slutet klipptes bort. Kontrollera den nedan.",
         "descriptionCut": "Beskrivningen som AI:n skrev var längre än {max, number} tecken, så slutet klipptes bort. Kontrollera den nedan.",
-        "earlierDraftKept": "Ditt tidigare utkast hade ändrats, så vi behöll det. Det finns kvar på sidan Dina anmälningslistor."
+        "earlierDraftKept": "Ditt tidigare utkast hade ändrats, så vi behöll det. Det finns kvar bland dina anmälningslistor."
       }
     },
     "publicPage": {

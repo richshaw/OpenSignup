@@ -155,10 +155,10 @@ describe('<AiDraftBanner />', () => {
 
   it('links to New signup to change the description, after the body', () => {
     renderBanner(2, 3);
-    const link = screen.getByRole('link', { name: 'Not what you wanted? Change the description' });
+    const link = screen.getByRole('link', { name: 'Not what you wanted? Change your description' });
     expect(link).toHaveAttribute('href', '/app/signups/new?redraft=sig_test');
     expect(link.closest('p')).toHaveTextContent(
-      "Edit anything below, then publish when you're ready. Not what you wanted? Change the description",
+      "Edit anything below, then publish when you're ready. Not what you wanted? Change your description",
     );
   });
 
