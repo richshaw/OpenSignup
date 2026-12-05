@@ -8,10 +8,12 @@ import { z } from 'zod';
  *
  * - `draft`: the email about a draft they haven't published
  *   (src/jobs/draft-nudges.ts).
+ * - `unseen`: the email when nobody has signed up two days after publishing
+ *   (src/jobs/unseen-emails.ts).
  * - `ended`: the email after a signup people signed up for is over
  *   (src/jobs/ended-emails.ts).
  */
-export const ORGANIZER_EMAIL_KINDS = ['draft', 'ended'] as const;
+export const ORGANIZER_EMAIL_KINDS = ['draft', 'unseen', 'ended'] as const;
 
 export type OrganizerEmailKind = (typeof ORGANIZER_EMAIL_KINDS)[number];
 

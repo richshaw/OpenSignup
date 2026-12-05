@@ -14,11 +14,18 @@ config({ path: '.env' });
 
 import { getDb } from '@/db/client';
 import { dispatchUnseenEmails, selectDueUnseenEmails } from '@/jobs/unseen-emails';
+import { organizerEmailOn } from '@/lib/env';
 import { UNSEEN_EMAIL_DELAY_HOURS, UNSEEN_EMAIL_MAX_AGE_HOURS } from '@/lib/unseen-email';
 
 async function main(): Promise<void> {
   const shouldDispatch = process.argv.includes('--dispatch');
   const due = await selectDueUnseenEmails(getDb());
+  if (!organizerEmailOn('unseen')) {
+    console.log(
+      'Unseen emails are off: ORGANIZER_EMAILS does not name unseen, so the worker\n' +
+        'queues and sends none of the signups below.\n',
+    );
+  }
 
   if (due.length === 0) {
     console.log('No unseen emails are due right now.');

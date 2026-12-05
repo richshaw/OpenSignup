@@ -263,6 +263,7 @@ export function CreateAndPublishASignup() {
             If nobody has signed up {UNSEEN_EMAIL_AFTER} after you publish, and nobody else seems to
             have opened your signup, you get one email about it. It has your signup&apos;s link, a
             message to send with it and a sheet to print. It also has a link to stop these emails.
+            Your site can also turn these emails off for everyone.
           </li>
           <li>
             Search engines are asked not to list signup pages. Anyone with the link can open yours,

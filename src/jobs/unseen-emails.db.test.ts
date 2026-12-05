@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
@@ -14,6 +14,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { getTranslator } from '@/i18n/translator';
 import { recordActivity } from '@/lib/activity';
+import { resetEnvCache } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import { buildPageUrl, printSheetUrl, publicSignupUrl } from '@/lib/links';
 import { log } from '@/lib/log';
@@ -31,7 +32,26 @@ import {
   reopenSignup,
 } from '@/services/signups';
 import { deleteSlot, listSlotsForSignup } from '@/services/slots';
-import { selectDueUnseenEmails, sendUnseenEmailJob } from './unseen-emails';
+import { QUEUES } from './queue-names';
+import { dispatchUnseenEmails, selectDueUnseenEmails, sendUnseenEmailJob } from './unseen-emails';
+
+// pg-boss, as the dispatch scan sees it: a stand-in that records each job it
+// is sent, so a test can see what a scan queues with no worker running.
+const queue = vi.hoisted(() => ({ send: vi.fn(async (..._job: unknown[]) => 'job-id') }));
+vi.mock('./queue', () => ({ getBoss: async () => ({ send: queue.send }) }));
+
+// Every test here but the switch's own expects the unseen email on, as it is
+// with ORGANIZER_EMAILS unset, whatever a developer's .env.local says.
+const developerOrganizerEmails = process.env.ORGANIZER_EMAILS;
+beforeAll(() => {
+  delete process.env.ORGANIZER_EMAILS;
+  resetEnvCache();
+});
+afterAll(() => {
+  if (developerOrganizerEmails === undefined) delete process.env.ORGANIZER_EMAILS;
+  else process.env.ORGANIZER_EMAILS = developerOrganizerEmails;
+  resetEnvCache();
+});
 
 interface Fixture {
   db: Db;
@@ -685,4 +705,82 @@ describe('email about a signup nobody has signed up for, once organizer emails a
       );
     expect(rows).toEqual([]);
   });
+});
+
+describe('unseen email while the instance turns it off (db)', () => {
+  let fx: Fixture;
+
+  /** ORGANIZER_EMAILS as the worker would read it at its next start. */
+  function organizerEmails(value: string | undefined): void {
+    if (value === undefined) delete process.env.ORGANIZER_EMAILS;
+    else process.env.ORGANIZER_EMAILS = value;
+    resetEnvCache();
+  }
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterEach(() => {
+    organizerEmails(undefined);
+    queue.send.mockClear();
+  });
+
+  afterAll(async () => {
+    await teardown(fx);
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['unseen', 'unseen'],
+    ['draft,unseen', 'draft,unseen'],
+  ])('queues a due signup while ORGANIZER_EMAILS is %s', async (_, value) => {
+    organizerEmails(value);
+    const signupId = await makeSignup(fx, 'Turned on');
+    const { enqueued } = await dispatchUnseenEmails();
+    expect(queue.send).toHaveBeenCalledWith(
+      QUEUES.unseenEmailSend,
+      { signupId },
+      { singletonKey: signupId },
+    );
+    expect(enqueued).toBe(queue.send.mock.calls.length);
+  });
+
+  it.each(['draft', 'ended', 'none'])(
+    'scans and queues nothing while ORGANIZER_EMAILS is %s',
+    async (value) => {
+      organizerEmails(value);
+      const signupId = await makeSignup(fx, 'Turned off');
+      // Due by its own rules: only the setting holds it back.
+      expect(await dueIds(fx.db)).toContain(signupId);
+      await expect(dispatchUnseenEmails()).resolves.toEqual({ enqueued: 0 });
+      expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['draft', 'ended', 'none'])(
+    'sends nothing for a job queued before the worker restarted with ORGANIZER_EMAILS %s',
+    async (value) => {
+      const signupId = await makeSignup(fx, 'Queued before the restart');
+      organizerEmails(value);
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      const info = vi.spyOn(log, 'info');
+      try {
+        await sendUnseenEmailJob({ signupId });
+        expect(send).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          { signupId },
+          'unseen emails are off (ORGANIZER_EMAILS); skipping',
+        );
+      } finally {
+        send.mockRestore();
+        info.mockRestore();
+      }
+      expect(await sentRows(fx.db, signupId)).toEqual([]);
+      expect(await refusedRows(fx.db, signupId)).toBe(0);
+      // Nothing was recorded, so turned on again it is still due.
+      organizerEmails(undefined);
+      expect(await dueIds(fx.db)).toContain(signupId);
+    },
+  );
 });

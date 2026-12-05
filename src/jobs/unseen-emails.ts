@@ -25,6 +25,7 @@ import { sendSignupUnseen } from '@/email/send';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
+import { organizerEmailOn } from '@/lib/env';
 import { buildPageUrl, printSheetUrl, publicSignupUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { shareMessage } from '@/lib/share-message';
@@ -135,8 +136,12 @@ export async function selectDueUnseenEmails(db: Db): Promise<{ signupId: string 
   );
 }
 
-/** Queues one unseen-emails.send job per due signup. */
+/**
+ * Queues one unseen-emails.send job per due signup, unless the instance has
+ * turned this email off (`ORGANIZER_EMAILS`), when it scans nothing.
+ */
 export async function dispatchUnseenEmails(): Promise<{ enqueued: number }> {
+  if (!organizerEmailOn('unseen')) return { enqueued: 0 };
   const rows = await selectDueUnseenEmails(getDb());
   if (rows.length === 0) return { enqueued: 0 };
   const boss = await getBoss();
@@ -154,6 +159,13 @@ export async function dispatchUnseenEmails(): Promise<{ enqueued: number }> {
 }
 
 export async function sendUnseenEmailJob(payload: UnseenEmailSendPayload): Promise<void> {
+  // A job queued before the worker restarted with this email turned off. It
+  // records nothing, so the signup is still due if the email is turned on
+  // again before it first opened UNSEEN_EMAIL_MAX_AGE_HOURS ago.
+  if (!organizerEmailOn('unseen')) {
+    log.info({ signupId: payload.signupId }, 'unseen emails are off (ORGANIZER_EMAILS); skipping');
+    return;
+  }
   const db = getDb();
   const [row] = await joinOwner(
     db

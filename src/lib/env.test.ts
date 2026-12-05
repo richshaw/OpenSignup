@@ -343,10 +343,14 @@ describe('parseEnv', () => {
       expect(parse('draft,draft')).toEqual(['draft']);
     });
 
-    // The two emails by name, so a new kind, or one dropped, fails here as
+    // The three emails by name, so a new kind, or one dropped, fails here as
     // well as in the tests above that read the list.
-    it('sends the draft email and the ended email when unset', () => {
-      expect(parse()).toEqual(['draft', 'ended']);
+    it('sends the draft, unseen and ended emails when unset', () => {
+      expect(parse()).toEqual(['draft', 'unseen', 'ended']);
+    });
+
+    it('takes unseen alone', () => {
+      expect(parse('unseen')).toEqual(['unseen']);
     });
 
     it('takes ended alone', () => {
@@ -359,6 +363,14 @@ describe('parseEnv', () => {
         expect(parse(value)).toEqual(['draft', 'ended']);
       },
     );
+
+    it.each([
+      ['unseen,draft', ['draft', 'unseen']],
+      ['ended , unseen', ['unseen', 'ended']],
+      ['ended,draft,unseen', ['draft', 'unseen', 'ended']],
+    ])('reads %j as the emails it names, in the order of ORGANIZER_EMAIL_KINDS', (value, kinds) => {
+      expect(parse(value)).toEqual(kinds);
+    });
 
     // A typo stops the app like any other bad setting, rather than quietly
     // sending, or not sending, an email nobody chose.
@@ -475,5 +487,18 @@ describe('organizerEmailOn', () => {
     expect(organizerEmailOn('ended')).toBe(false);
     withOrganizerEmails('none');
     expect(organizerEmailOn('ended')).toBe(false);
+  });
+
+  it('is on for the unseen email while unset or named, and off while left out', () => {
+    withOrganizerEmails(undefined);
+    expect(organizerEmailOn('unseen')).toBe(true);
+    withOrganizerEmails('unseen');
+    expect(organizerEmailOn('unseen')).toBe(true);
+    withOrganizerEmails('draft,unseen');
+    expect(organizerEmailOn('unseen')).toBe(true);
+    withOrganizerEmails('draft,ended');
+    expect(organizerEmailOn('unseen')).toBe(false);
+    withOrganizerEmails('none');
+    expect(organizerEmailOn('unseen')).toBe(false);
   });
 });
