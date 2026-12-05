@@ -89,7 +89,8 @@
       "linkCopied": "Link kopiert",
       "copied": "Link kopiert.",
       "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link oben und kopiere ihn selbst.",
-      "done": "Fertig"
+      "done": "Fertig",
+      "invite": "Organisierst du selbst etwas? <link>Kostenlose Liste erstellen</link>"
     },
     "errors": {
       "capacity": {
@@ -236,6 +237,11 @@
       "dayRange": "{first} bis {last}",
       "twoDays": "{first} und {second}",
       "threeDays": "{first}, {second} und {third}"
+    },
+    "print": {
+      "print": "Drucken",
+      "scan": "Scannen, um dich einzutragen oder zu sehen, was noch frei ist",
+      "asOf": "Freie Plätze, Stand: <day>{date}</day>. Erstellt mit {instance}."
     }
   },
   "email": {
@@ -376,6 +382,15 @@
         "off": "Erinnerungen sind ausgeschaltet. Um sie einzuschalten, öffne im Tab „Inhalt“ die „Felder“ und wähle „{label}“.",
         "none": "Keine Erinnerungen: Deine Aufgaben haben kein Datumsfeld."
       },
+      "copy": {
+        "title": "Noch einmal durchführen",
+        "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
+        "titleLabel": "Neuer Titel",
+        "firstDate": "Neues Startdatum",
+        "firstDateHelp": "{passed, select, yes {Alle deine Datumsangaben liegen in der Vergangenheit. Das Startdatum war {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben.} other {Das Startdatum ist {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben. Lass das Feld leer, um die Datumsangaben beizubehalten.}}",
+        "submit": "Kopie erstellen",
+        "submitting": "Wird kopiert…"
+      },
       "save": "Speichern",
       "saving": "Wird gespeichert…",
       "delete": {
@@ -429,6 +444,11 @@
       },
       "editor": {
         "title": "Aufgabe",
+        "moveUp": "Nach oben",
+        "moveDown": "Nach unten",
+        "movedTo": "Auf Position {position, number} von {count, number} verschoben",
+        "atTop": "Schon ganz oben",
+        "atBottom": "Schon ganz unten",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
@@ -521,6 +541,7 @@
         "email": "E-Mail",
         "slot": "Aufgabe",
         "spots": "Plätze",
+        "notes": "Anmerkung",
         "status": "Status",
         "actions": "Aktionen",
         "noEmail": "Keine E-Mail",
@@ -869,6 +890,10 @@
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
       },
+      "print": {
+        "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
+        "open": "Aushang drucken"
+      },
       "chip": {
         "label": "Öffentlicher Link",
         "copy": "Öffentlichen Link kopieren",
@@ -918,7 +943,14 @@
       "linkInvalid": "Dieser Anmeldelink gilt nicht mehr. Vielleicht wurde er schon verwendet, oder er ist abgelaufen. Fordere unten einen neuen an.",
       "failed": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "continueWith": "Weiter mit {provider}",
-      "or": "oder"
+      "or": "oder",
+      "connect": "Eine App möchte sich mit deinem Konto bei {instance} verbinden. Neu hier? Beim Anmelden wird auch dein Konto eingerichtet.",
+      "start": {
+        "tabTitle": "Erstell deine Liste",
+        "heading": "Erstell deine Liste",
+        "intro": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link, mit dem du loslegen kannst. Du brauchst kein Passwort, und beim ersten Mal wird damit dein Konto eingerichtet.",
+        "introWithProviders": "Wähl unten einen Anbieter, oder lass dir einen Link per E-Mail schicken, um loszulegen. Du brauchst kein Passwort, und beim ersten Mal wird dabei dein Konto eingerichtet."
+      }
     },
     "form": {
       "email": "E-Mail",

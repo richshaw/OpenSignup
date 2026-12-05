@@ -7,7 +7,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 
 import type { CommitmentStatus } from '@/db/schema/commitments';
 import { CATALOG_LOCALES } from '@/i18n/config';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import type { CommitmentEnding } from '@/services/commitments';
@@ -27,6 +27,8 @@ type Commitment = {
   participantEmail: string | null;
   status: CommitmentStatus;
   quantity: number;
+  /** What they wrote in Notes; none when left out. */
+  notes?: string;
 };
 
 // The signup and its sign-ups as the page loads them, and what the page needs
@@ -69,7 +71,7 @@ vi.mock('@/services/signups.cached', () => ({
           { id: 'slot_blank', ref: 'slot-2', values: {} },
         ],
       },
-      commitments: stored.commitments,
+      commitments: stored.commitments.map((c) => ({ notes: '', ...c })),
       ended: stored.ended,
     },
   }),
@@ -353,6 +355,71 @@ describe('Responses tab: the slots’ values', () => {
       expect(container.querySelector('[lang]')).toBeNull();
     },
   );
+});
+
+describe('Responses tab: notes', () => {
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const row = (name: string) => screen.getByRole('row', { name: new RegExp(name) });
+
+  /** The sign-ups above, Pat and Ann with a note, Sam's only spaces. */
+  function withNotes() {
+    stored.commitments = SIGN_UPS.map((c) =>
+      c.id === 'com_pat'
+        ? { ...c, notes: '  Chicken noodle soup ' }
+        : c.id === 'com_ann'
+          ? { ...c, notes: 'Vegan, contains celery' }
+          : c.id === 'com_sam'
+            ? { ...c, notes: '   ' }
+            : c,
+    );
+  }
+
+  it('has no column while nobody has written one, spaces included', async () => {
+    stored.commitments = SIGN_UPS.map((c) => (c.id === 'com_sam' ? { ...c, notes: '   ' } : c));
+    await renderTab();
+    expect(headers()).toEqual(['Name', 'Email', 'Slot', 'Spots', 'Status', 'Actions']);
+    expect(screen.queryByText('Notes')).not.toBeInTheDocument();
+  });
+
+  it('shows each note after the slot, as written, a cancelled row’s too', async () => {
+    withNotes();
+    await renderTab();
+    expect(headers()).toEqual(['Name', 'Email', 'Slot', 'Spots', 'Notes', 'Status', 'Actions']);
+    // The heading a phone shows over the note is hidden from screen readers,
+    // which hear the column's, so the cell is named by the note alone.
+    const pat = within(row('Pat Example')).getAllByRole('cell');
+    expect(pat[4]).toHaveAccessibleName('Chicken noodle soup');
+    expect(within(pat[4]!).getByText('Notes')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(row('Ann Example')).getAllByRole('cell')[4]).toHaveAccessibleName(
+      'Vegan, contains celery',
+    );
+    // A row without a note keeps its place in the column, empty, so a phone
+    // can leave it out.
+    for (const name of ['Sam Example', 'Kim Example', 'Bo Example']) {
+      const cells = within(row(name)).getAllByRole('cell');
+      expect(cells).toHaveLength(7);
+      expect(cells[4]).toBeEmptyDOMElement();
+    }
+  });
+
+  it('isn’t marked with the signup’s language, like the rest of what people gave', async () => {
+    ship('participant', CATALOG_LOCALES);
+    ship('organizer', CATALOG_LOCALES);
+    stored.signupLocale = OTHER_LOCALE;
+    withNotes();
+    await renderTab();
+    expect(screen.getByRole('cell', { name: 'Chicken noodle soup' })).not.toHaveAttribute('lang');
+  });
+
+  it.each(TEST_LOCALES)('is headed in the organizer’s language, %s', async (other) => {
+    ship('organizer', ['en', other]);
+    stored.organizerLocale = other;
+    withNotes();
+    await renderTab();
+    const notes = `organizer.responses.table.notes in ${other}`;
+    expect(headers()).toContain(notes);
+    expect(within(row('Pat Example')).getByText(notes)).toHaveAttribute('aria-hidden', 'true');
+  });
 });
 
 describe('Responses tab: nobody signed up', () => {

@@ -134,6 +134,12 @@ export function CreateAndPublishASignup() {
           </Step>
         </Steps>
         <p>
+          People see your slots in the order you put them in. To change it, open a slot and choose{' '}
+          <Ui>{UI.moveUp}</Ui> or <Ui>{UI.moveDown}</Ui>. On a phone, they&apos;re the up and down
+          arrows. You can also drag a slot by the dots at its left. If your slots are grouped by
+          date, a slot moves only within its date.
+        </p>
+        <p>
           You can&apos;t undo deleting a slot. To remove one you don&apos;t need, open it and choose{' '}
           <Ui>{UI.delete}</Ui>. Don&apos;t leave a slot empty: people see it as{' '}
           <Ui>{UI.untitledSlot}</Ui>.
@@ -168,9 +174,9 @@ export function CreateAndPublishASignup() {
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it and a QR code."
+              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code and Print sheet."
               width={420}
-              height={456}
+              height={527}
             />
           </Step>
           <Step>
@@ -196,6 +202,13 @@ export function CreateAndPublishASignup() {
                 <Ui>{UI.qrOnPhone}</Ui> to show the code, then <Ui>{UI.saveImage}</Ui>. Most phones
                 then open their share menu, where you can save the picture or send it. Choose{' '}
                 <Ui>{UI.hideQrCode}</Ui> to put the code away.
+              </li>
+              <li>
+                To put up a notice, choose <Ui>{UI.printSheet}</Ui>. It opens a page to print, in a
+                new tab. The page has your signup&apos;s title and its slots. It shows how many
+                spots are left in each slot with a limit. It has a QR code of the link too, but
+                never shows who signed up. Choose <Ui>{UI.print}</Ui> to print it. It says which day
+                its counts are from, since paper doesn&apos;t change when people sign up.
               </li>
             </ul>
           </Step>

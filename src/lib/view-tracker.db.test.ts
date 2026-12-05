@@ -233,6 +233,17 @@ describe('view-tracker (db)', () => {
       });
     });
 
+    it('records which of the site’s own links led there, when one did', async () => {
+      await recordLandingView({ ref: 'dialog_done', signals: browserSignals() });
+      const rows = await db.select().from(activity).where(eq(activity.eventType, 'landing.viewed'));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.payload).toEqual({
+        uaClass: 'browser',
+        refererHost: null,
+        ref: 'dialog_done',
+      });
+    });
+
     it('records uaClass=unknown when UA is missing', async () => {
       await recordLandingView({
         signals: { userAgent: null, referer: null, dnt: false },
