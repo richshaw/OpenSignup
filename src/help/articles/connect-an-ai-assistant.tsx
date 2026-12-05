@@ -1,4 +1,9 @@
-import { ACCESS_TOKEN_LIFETIME, CONNECTION_IDLE_LIMIT, GRANT_LIFETIME } from '@/lib/lifetimes';
+import {
+  ACCESS_TOKEN_LIFETIME,
+  CONNECTION_IDLE_LIMIT,
+  CONNECTION_REQUEST_LIFETIME,
+  GRANT_LIFETIME,
+} from '@/lib/lifetimes';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { MCP_RESOURCE_PATH } from '@/oauth/config';
 import { CopyText, Screenshot, Step, Steps, Ui } from '../components';
@@ -125,6 +130,11 @@ export function ConnectAnAiAssistant() {
               {INSTANCE_NAME} in your browser. If you aren&apos;t signed in, sign in first.
             </p>
             <p>
+              If you sign in by email and read the email on another device, or in another browser,
+              don&apos;t use its link. Type its code on the sign-in page instead, then choose{' '}
+              <Ui>{UI.signInWithCode}</Ui>.
+            </p>
+            <p>
               If the page says <Ui>{UI.expired}</Ui>, go back to your assistant and start again.
             </p>
           </Step>
@@ -195,6 +205,10 @@ export function ConnectAnAiAssistant() {
           Make a snack duty signup for six Saturday games, starting 3 October. Two families bring
           snacks to each game.
         </blockquote>
+        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
+          Set up parent-teacher conferences on 11 March: 15-minute slots from 3:30pm to 5pm, one
+          family per slot.
+        </blockquote>
         <p>
           The assistant makes it as a draft. You&apos;ll find it on the <Ui>{UI.yourSignups}</Ui>{' '}
           page, marked draft. Check every slot there before you publish.
@@ -203,6 +217,11 @@ export function ConnectAnAiAssistant() {
           When it looks right, publish it yourself or ask the assistant to. Then it&apos;s open, and
           anyone with the link can sign up.
         </p>
+        <p>Later, ask how a signup is going, or change it. For example:</p>
+        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
+          Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on
+          17 April, for six people.
+        </blockquote>
       </section>
 
       <section className="space-y-4">
@@ -250,6 +269,47 @@ export function ConnectAnAiAssistant() {
             </p>
           </Step>
         </Steps>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold tracking-tight">If it doesn&apos;t work</h2>
+        <ul className="list-disc space-y-3 pl-6">
+          <li className="space-y-2">
+            <p>
+              The page says <Ui>{UI.expired}</Ui>. A request lasts {CONNECTION_REQUEST_LIFETIME},
+              and works only in the browser that started it. So you also see this if you open the
+              sign-in email&apos;s link in another browser.
+            </p>
+            <p>
+              Go back to your assistant and start again. If you sign in by email, type the code from
+              the sign-in email this time, and choose <Ui>{UI.signInWithCode}</Ui>.
+            </p>
+          </li>
+          <li>
+            The approval page names the wrong email address. Choose <Ui>{UI.switchAccount}</Ui>,
+            below the buttons, and sign in with the right one.
+          </li>
+          <li className="space-y-2">
+            <p>
+              Your assistant asks you to connect again. That happens {GRANT_LIFETIME} after you
+              first choose <Ui>{UI.allow}</Ui>, after {CONNECTION_IDLE_LIMIT} without working on
+              your signups, or after you disconnect it. Approve it again as you did the first time.
+            </p>
+            <p>
+              It can also ask when it wants to do something you haven&apos;t allowed yet. The
+              approval page lists what it&apos;s asking for.
+            </p>
+          </li>
+          <li>
+            On a Team or Enterprise plan, Claude may not let you add {INSTANCE_NAME} yourself.
+            That&apos;s Claude&apos;s rule: on those plans, an owner of your Claude organization
+            adds connectors for everyone. Ask one to add it.
+          </li>
+          <li>
+            People who open your signup&apos;s link see <Ui>{UI.notReady}</Ui>. What your assistant
+            makes is a draft. Publish it, or ask your assistant to.
+          </li>
+        </ul>
       </section>
     </>
   );
