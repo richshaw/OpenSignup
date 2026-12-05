@@ -45,6 +45,10 @@ type WysiwygSlotProps = {
   onSetCapacity: (capacity: number | null) => void;
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /** The slot's place in its group, from 1, and the group's size, for the editor's Move up and Move down. */
+  position: number;
+  groupSize: number;
+  onMove: (direction: 'up' | 'down') => void;
   onDuplicate: () => void;
   onDelete: () => void;
   /** Optional drag-reorder bindings. When omitted, the grip is hidden. */
@@ -72,6 +76,9 @@ export function WysiwygSlot({
   onEditCell,
   onSetCapacity,
   onAddEnumOption,
+  position,
+  groupSize,
+  onMove,
   onDuplicate,
   onDelete,
   reorder,
@@ -126,7 +133,7 @@ export function WysiwygSlot({
     return (
       <div
         data-testid={`wysiwyg-slot-${row.id}`}
-        className="border-b border-t border-surface-sunk bg-surface-raised first:rounded-t-[11px] first:border-t-0"
+        className="border-b border-t border-surface-sunk bg-surface-raised first:rounded-t-[13px] first:border-t-0"
       >
         <SlotEditor
           row={row}
@@ -140,6 +147,9 @@ export function WysiwygSlot({
           onCellChange={onEditCell}
           onCapacity={onSetCapacity}
           onAddEnumOption={onAddEnumOption}
+          position={position}
+          groupSize={groupSize}
+          onMove={onMove}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
           onClose={onCollapse}
@@ -169,7 +179,7 @@ export function WysiwygSlot({
         }
       }}
       className={
-        'group relative border-t transition-colors duration-180 first:rounded-t-[11px] first:border-t-0 ' +
+        'group relative border-t transition-colors duration-180 first:rounded-t-[13px] first:border-t-0 ' +
         (isDragging
           ? 'border-transparent bg-brand-soft opacity-50'
           : isDropTarget

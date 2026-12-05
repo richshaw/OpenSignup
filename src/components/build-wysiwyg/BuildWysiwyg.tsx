@@ -367,14 +367,18 @@ function BuildSheet({
     });
   };
 
+  // Below md the sheet runs to the screen's edges, past the page's side
+  // padding, with no side borders. Framed there too, it sat in a margin of its
+  // own and boxed the slot list a second time, which cost the rows the width
+  // their details needed.
   return (
     <div
       ref={sheetRef}
       onKeyDown={enterIsDone}
-      className="-mb-8 -mt-6 min-h-[calc(100vh-12rem)] bg-surface-raised pb-24 pt-6 md:pb-32 md:pt-10"
+      className="-mx-4 -mb-8 -mt-6 min-h-[calc(100vh-12rem)] bg-surface-raised pb-24 pt-6 sm:-mx-6 md:mx-0 md:pb-32 md:pt-10"
     >
       <div
-        className={`mx-auto w-full rounded-none border border-t-[3px] border-surface-sunk border-t-brand bg-white shadow-card transition-[max-width] duration-180 ease-emphasized md:rounded-xl ${sheetMaxWidthClass(state.fields.length)}`}
+        className={`mx-auto w-full rounded-none border border-t-[3px] border-surface-sunk border-t-brand bg-white shadow-card transition-[max-width] duration-180 ease-emphasized max-md:border-x-0 md:rounded-xl ${sheetMaxWidthClass(state.fields.length)}`}
       >
         <EditingRail
           fieldCount={state.fields.length}
@@ -433,6 +437,14 @@ function BuildSheet({
                   void updateField(fieldId, {
                     config: { fieldType: 'enum', choices: [...field.config.choices, value] },
                   });
+                }}
+                onMoveRow={(rowId, neighborId) => {
+                  // Into the neighbor's place: moving up lands just before
+                  // it, moving down just after, as a drag onto it does.
+                  const fromIdx = state.rows.findIndex((r) => r.id === rowId);
+                  const toIdx = state.rows.findIndex((r) => r.id === neighborId);
+                  if (fromIdx < 0 || toIdx < 0) return;
+                  void moveRow(fromIdx, toIdx);
                 }}
                 onDuplicateRow={(rowId) => {
                   // Open the copy: the next thing changed is usually its date (#557).

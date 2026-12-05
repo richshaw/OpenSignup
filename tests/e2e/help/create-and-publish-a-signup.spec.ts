@@ -124,6 +124,21 @@ test.describe('help: create and publish your first signup', () => {
     await page.reload();
     await expect(rows.nth(0)).toContainText('Apr 6');
     await expect(rows.nth(1)).toContainText('Apr 13');
+    // "open a slot and choose Move up or Move down"
+    await page
+      .getByRole('button', { name: /^Edit slot — Fruit and water, / })
+      .nth(1)
+      .click();
+    // The open slot shows its date in a box, so it's found by its editor.
+    await slotEditor.getByRole('button', { name: UI.moveUp }).click();
+    await expect(rows.nth(0).locator(slotEditor)).toBeVisible();
+    await expect(rows.nth(1)).toContainText('Apr 6');
+    await slotEditor.getByRole('button', { name: UI.moveDown }).click();
+    await expect(rows.nth(0)).toContainText('Apr 6');
+    await expect(rows.nth(1).locator(slotEditor)).toBeVisible();
+    await slotEditor.getByRole('button', { name: UI.done }).click();
+    await expect(rows.nth(1)).toContainText('Apr 13');
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await page.getByText(UI.emptySlot, { exact: true }).click();
     await slotEditor.getByRole('button', { name: UI.delete }).click();
     await expect(page.getByRole('button', { name: /^Edit slot.*taken$/ })).toHaveCount(2);
@@ -202,6 +217,26 @@ test.describe('help: create and publish your first signup', () => {
     await expect(qr).toHaveAttribute('download', /^snack-duty-spring-season[-\w]*-qr\.png$/);
     const [download] = await Promise.all([page.waitForEvent('download'), qr.click()]);
     expect(download.suggestedFilename()).toMatch(/^snack-duty-spring-season[-\w]*-qr\.png$/);
+    // Print sheet opens a page to print in a new tab: the signup's title, its
+    // slots with the spots left in each, the code, and Print.
+    const [printed] = await Promise.all([
+      page.waitForEvent('popup'),
+      panel.getByRole('link', { name: UI.printSheet }).click(),
+    ]);
+    await expect(printed).toHaveURL(/\/s\/snack-duty-spring-season[-\w]*\/print$/);
+    await expect(printed.getByRole('heading', { level: 1 })).toHaveText(
+      'Snack duty — Spring season',
+    );
+    // The two slots of two spots each, nobody signed up yet.
+    await expect(printed.getByRole('listitem')).toHaveText([
+      /Fruit and water.*2 of 2 spots left/,
+      /Fruit and water.*2 of 2 spots left/,
+    ]);
+    await expect(printed.getByRole('figure')).toContainText('Scan to sign up');
+    await expect(printed.getByRole('button', { name: UI.print })).toBeVisible();
+    // Says which day its counts are from.
+    await expect(printed.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+    await printed.close();
 
     // Escape closes it, back to Share; Share opens it again, as the article says.
     await page.keyboard.press('Escape');
@@ -485,6 +520,10 @@ test.describe('help: create and publish your first signup', () => {
       await expect(code).toBeHidden();
       await expect(qr).toHaveAttribute('aria-expanded', 'false');
       await expect(sheet.getByRole('link', { name: UI.emailIt })).toBeInViewport();
+      // Print sheet is there on a phone too, last, opening the page to print.
+      const printSheet = sheet.getByRole('link', { name: UI.printSheet });
+      await expect(printSheet).toHaveAttribute('href', /\/s\/phone-publish-\d+[-\w]*\/print$/);
+      await expect(printSheet).toHaveAttribute('target', '_blank');
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 

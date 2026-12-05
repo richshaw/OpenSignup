@@ -115,6 +115,7 @@ describe('handleOAuthRequest', () => {
     );
     expect(json.status).toBe(429);
     expect(json.headers.get('retry-after')).toBe('42');
+    expect(json.headers.get('cache-control')).toBe('no-store');
     expect((await json.json()).error).toBe('too_many_requests');
     consume.mockResolvedValueOnce(7);
     const html = await handleOAuthRequest(
@@ -124,6 +125,8 @@ describe('handleOAuthRequest', () => {
     );
     expect(html.status).toBe(429);
     expect(html.headers.get('content-type')).toMatch(/text\/html/);
+    expect(html.headers.get('retry-after')).toBe('7');
+    expect(html.headers.get('cache-control')).toBe('no-store');
     expect(await html.text()).toContain('too_many_requests');
     consume.mockResolvedValueOnce(540);
     const long = await handleOAuthRequest(

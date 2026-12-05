@@ -6,6 +6,7 @@ import { Editable } from './Editable';
 import { EnumPicker } from './EnumPicker';
 import { WysiwygSlot } from './WysiwygSlot';
 import { prettyHeader, emptyHeaderCopy } from './prettyHeader';
+import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeSelect } from '../build-shared/TimeSelect';
@@ -46,6 +47,11 @@ type WysiwygGroupProps = {
   onSetCapacity: (rowId: string, capacity: number | null) => void;
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /**
+   * Move up or Move down in a slot's editor: put the slot in `neighborId`'s
+   * place, the slot before or after it in this group.
+   */
+  onMoveRow: (rowId: string, neighborId: string) => void;
   onDuplicateRow: (rowId: string) => void;
   onDeleteRow: (rowId: string) => void;
   onAddSlot: (groupKey: string) => void;
@@ -71,6 +77,7 @@ export function WysiwygGroup({
   onEditCell,
   onSetCapacity,
   onAddEnumOption,
+  onMoveRow,
   onDuplicateRow,
   onDeleteRow,
   onAddSlot,
@@ -107,11 +114,13 @@ export function WysiwygGroup({
           )}
         </div>
       )}
-      {/* No overflow-hidden: it cut off a List field's menu at the group's
-          bottom edge, hiding "Add to list". The rows and the button below round
-          their own corners instead, at 11px: rounded-xl less the 1px border. */}
-      <div className="flex flex-col gap-0 rounded-xl border border-surface-sunk bg-white">
-        {group.rows.map((row) => (
+      {/* Rounded as the participant page's slot list is, so the sheet shows
+          what people will see. No overflow-hidden: it cut off a List field's
+          menu at the group's bottom edge, hiding "Add to list". The rows and
+          the button below round their own corners instead, at 13px:
+          rounded-lg (14px) less the 1px border. */}
+      <div className="flex flex-col gap-0 rounded-lg border border-surface-sunk bg-white">
+        {group.rows.map((row, i) => (
           <WysiwygSlot
             key={row.id}
             row={row}
@@ -128,6 +137,12 @@ export function WysiwygGroup({
             onEditCell={(ref, v) => onEditCell(row.id, ref, v)}
             onSetCapacity={(c) => onSetCapacity(row.id, c)}
             onAddEnumOption={onAddEnumOption}
+            position={i + 1}
+            groupSize={group.rows.length}
+            onMove={(direction) => {
+              const neighborId = neighborInGroup(group.rows, row.id, direction);
+              if (neighborId) onMoveRow(row.id, neighborId);
+            }}
             onDuplicate={() => onDuplicateRow(row.id)}
             onDelete={() => onDeleteRow(row.id)}
             {...(reorder ? { reorder } : {})}
@@ -137,7 +152,7 @@ export function WysiwygGroup({
           type="button"
           onClick={() => onAddSlot(group.key)}
           className={
-            'inline-flex w-full items-center gap-1.5 rounded-b-[11px] px-3.5 py-2.5 text-left text-xs font-medium text-ink-muted first:rounded-t-[11px] ' +
+            'inline-flex w-full items-center gap-1.5 rounded-b-[13px] px-3.5 py-2.5 text-left text-xs font-medium text-ink-muted first:rounded-t-[13px] ' +
             'transition-colors duration-180 hover:bg-brand-soft hover:text-brand ' +
             (group.rows.length > 0 ? 'border-t border-dashed border-surface-sunk' : '')
           }

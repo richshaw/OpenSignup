@@ -2,24 +2,27 @@ import { describe, expect, it } from 'vitest';
 import { makeId } from '@/lib/ids';
 import { MAX_JSON_BODY_BYTES } from '@/lib/request-body';
 import {
+  MAX_BULK_SLOT_ROWS,
   MAX_REORDER_IDS,
+  MAX_SLOT_UPDATE_ROWS,
   SlotBulkInputSchema,
   SlotCapacitySchema,
   SlotCreateInputSchema,
   SlotReorderInputSchema,
+  SlotUpdateBulkInputSchema,
   SlotUpdateInputSchema,
 } from './slots';
 import { SlotFieldReorderInputSchema } from './slot-fields';
 
 describe('SlotCapacitySchema', () => {
-  it('takes a whole number from 1, or null for no limit', () => {
-    for (const ok of [1, 2, 500, null]) {
+  it('takes a whole number from 1 up to the int column maximum, or null for no limit', () => {
+    for (const ok of [1, 2, 500, 2_147_483_647, null]) {
       expect(SlotCapacitySchema.safeParse(ok).success).toBe(true);
     }
   });
 
-  it('refuses zero, negatives, fractions and anything not a number', () => {
-    for (const bad of [0, -1, 1.5, '2', undefined]) {
+  it('refuses zero, negatives, fractions, a number past the int column and anything not a number', () => {
+    for (const bad of [0, -1, 1.5, 2_147_483_648, '2', undefined]) {
       expect(SlotCapacitySchema.safeParse(bad).success).toBe(false);
     }
   });
@@ -39,6 +42,24 @@ describe('slot inputs keep their own capacity defaults', () => {
     expect(SlotCreateInputSchema.safeParse({ capacity: 0 }).success).toBe(false);
     expect(SlotBulkInputSchema.safeParse({ rows: [{ capacity: 1.5 }] }).success).toBe(false);
     expect(SlotUpdateInputSchema.safeParse({ capacity: -2 }).success).toBe(false);
+  });
+});
+
+describe('SlotUpdateBulkInputSchema', () => {
+  const rows = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ slotId: `slot_${i}`, capacity: 2 }));
+
+  it('takes 200 rows and refuses 201', () => {
+    expect(MAX_SLOT_UPDATE_ROWS).toBe(200);
+    expect(SlotUpdateBulkInputSchema.safeParse({ slots: rows(200) }).success).toBe(true);
+    const over = SlotUpdateBulkInputSchema.safeParse({ slots: rows(201) });
+    expect(over.error?.issues[0]).toMatchObject({ code: 'too_big', path: ['slots'] });
+  });
+
+  it('caps an update lower than a bulk add, which still takes its own maximum', () => {
+    expect(MAX_SLOT_UPDATE_ROWS).toBeLessThan(MAX_BULK_SLOT_ROWS);
+    const adds = Array.from({ length: MAX_BULK_SLOT_ROWS }, () => ({}));
+    expect(SlotBulkInputSchema.safeParse({ rows: adds }).success).toBe(true);
   });
 });
 

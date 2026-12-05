@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import { MAX_JSON_BODY_BYTES } from '@/lib/request-body';
-import { boundedArray, SortOrderSchema } from './common';
+import { boundedArray, MAX_INT4, SortOrderSchema } from './common';
 
 const SLOT_STATUSES = ['open', 'closed'] as const;
 export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 const SlotValuesSchema = z.record(z.string(), z.unknown());
 
-/** How many people a slot takes: a whole number from 1, or null for no limit. */
-export const SlotCapacitySchema = z.number().int().positive().nullable();
+/**
+ * How many people a slot takes: a whole number from 1, or null for no limit.
+ * Capped at the int `capacity` column's maximum, so a larger number is
+ * invalid_input on capacity rather than an out-of-range error from Postgres.
+ */
+export const SlotCapacitySchema = z.number().int().positive().max(MAX_INT4).nullable();
 
 export const SlotCreateInputSchema = z.object({
   values: SlotValuesSchema.default({}),
@@ -59,3 +63,26 @@ export const SlotUpdateInputSchema = z
   })
   .strict();
 export type SlotUpdateInput = z.infer<typeof SlotUpdateInputSchema>;
+
+/**
+ * Several slots of one signup changed in one call (`updateSlotsBulk`): each
+ * row is a slot's id and what changes, as in an update, without `sortOrder`
+ * (reordering takes the whole order, `SlotReorderInputSchema`). Up to
+ * `MAX_SLOT_UPDATE_ROWS`, and each slot once; the service checks the ids are
+ * this signup's.
+ */
+export const SlotUpdateRowSchema = SlotUpdateInputSchema.omit({ sortOrder: true }).extend({
+  slotId: z.string(),
+});
+
+/**
+ * The most slots one bulk update changes. Lower than the bulk add's cap: a row
+ * that passes values repeats every field of its slot, so a model writes far
+ * fewer of them in one call. It matches the largest signup Magic Compose
+ * drafts (`MAX_SLOTS`).
+ */
+export const MAX_SLOT_UPDATE_ROWS = 200;
+
+export const SlotUpdateBulkInputSchema = z.object({
+  slots: boundedArray(SlotUpdateRowSchema, { min: 1, max: MAX_SLOT_UPDATE_ROWS }),
+});

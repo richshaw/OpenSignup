@@ -4,6 +4,7 @@ import { MAX_REORDER_IDS } from './slots';
 import {
   CHOICE_MAX_LENGTH,
   FIELD_TYPES,
+  LABEL_MAX_LENGTH,
   MAX_CHOICES,
   REF_MAX_LENGTH,
   TEXT_DEFAULT_MAX_LENGTH,
@@ -21,8 +22,6 @@ export {
   type FieldType,
 } from './slot-field-basics';
 
-const LABEL_MAX_LENGTH = 80;
-
 export const RefSchema = z
   .string()
   .min(1)
@@ -31,8 +30,12 @@ export const RefSchema = z
 
 export const LabelSchema = z.string().min(1).max(LABEL_MAX_LENGTH);
 
-/** One choice of an enum field. */
-export const ChoiceSchema = z.string().min(1).max(CHOICE_MAX_LENGTH);
+/**
+ * One choice of an enum field, stored trimmed: a slot's value is trimmed
+ * before it is checked against the choices, so a padded choice could never be
+ * chosen, and a blank one is refused.
+ */
+const ChoiceSchema = z.string().trim().min(1).max(CHOICE_MAX_LENGTH);
 
 const TextConfigSchema = z.object({
   fieldType: z.literal('text'),
@@ -55,7 +58,21 @@ const NumberConfigSchema = z.object({
 
 const EnumConfigSchema = z.object({
   fieldType: z.literal('enum'),
-  choices: boundedArray(ChoiceSchema, { min: 1, max: MAX_CHOICES }),
+  // Unique once trimmed: the picker keys its options by value, and a second
+  // copy of a choice adds nothing a slot could be set to.
+  choices: boundedArray(ChoiceSchema, { min: 1, max: MAX_CHOICES }).superRefine((choices, ctx) => {
+    const seen = new Set<string>();
+    choices.forEach((choice, index) => {
+      if (seen.has(choice)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `choices must be unique: "${choice}" appears more than once`,
+          path: [index],
+        });
+      }
+      seen.add(choice);
+    });
+  }),
 });
 
 export const SlotFieldConfigSchema = z.discriminatedUnion('fieldType', [

@@ -112,8 +112,9 @@ export function CloseOrReopenASignup() {
           again, since it hasn&apos;t changed.
         </p>
         <p>
-          If an AI assistant gave your signup a closing time that has passed, reopening removes it.
-          A closing time still to come stays, and nobody can sign up after it.
+          If an AI assistant gave your signup a closing time, it closes by itself when that time
+          passes, and is marked <Ui>{UI.closed}</Ui>. Reopening it removes that time. A closing time
+          still to come stays, and nobody can sign up after it.
         </p>
       </HelpSection>
     </>

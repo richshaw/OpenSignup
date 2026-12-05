@@ -4,7 +4,8 @@ import { useId, useRef, useState } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useOutsideClose } from '@/hooks/useOutsideClose';
-import { CHOICE_COUNT_FROM, CHOICE_MAX_LENGTH, MAX_CHOICES } from '@/schemas/slot-field-basics';
+import { CHOICE_MAX_LENGTH, MAX_CHOICES } from '@/schemas/slot-field-basics';
+import { LengthCount } from './LengthCount';
 import { PickerOption } from './PickerOption';
 
 type EnumPickerProps = {
@@ -88,9 +89,6 @@ export function EnumPicker({
     settledRef.current = false;
     setAdding(true);
   };
-
-  const showCount = draft.length >= CHOICE_COUNT_FROM;
-  const atLengthLimit = draft.length >= CHOICE_MAX_LENGTH;
 
   function commitNew() {
     if (settledRef.current) return;
@@ -195,26 +193,13 @@ export function EnumPicker({
                     aria-describedby={lengthHintId}
                     className="min-w-0 rounded border border-surface-sunk bg-white py-1.5 pl-[9px] pr-2 text-xs text-ink outline-none placeholder:text-ink-soft focus:border-brand"
                   />
-                  {/* A count near the limit, so a box that stops taking
-                      characters (or a paste cut short by maxLength) explains
-                      itself. Its row is there from the moment the box opens
-                      and holds a blank until the count shows, so nothing moves
-                      while someone types. It isn't read out on every
-                      keystroke: the box is described by the fixed limit. */}
-                  <div
+                  <LengthCount
+                    length={draft.length}
+                    max={CHOICE_MAX_LENGTH}
+                    hintId={lengthHintId}
+                    testId="new-item-count"
                     ref={scrollIntoViewOnMount}
-                    aria-hidden="true"
-                    data-testid="new-item-count"
-                    className={`whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
-                  >
-                    {showCount
-                      ? t('count', {
-                          length: draft.length,
-                          max: CHOICE_MAX_LENGTH,
-                          atMax: atLengthLimit ? 'yes' : 'no',
-                        })
-                      : '\u00a0'}
-                  </div>
+                  />
                 </div>
                 <button
                   type="button"
@@ -227,9 +212,6 @@ export function EnumPicker({
                   {t('add')}
                 </button>
               </div>
-              <span id={lengthHintId} className="sr-only">
-                {t('maxLength', { max: CHOICE_MAX_LENGTH })}
-              </span>
             </>
           ) : options.length >= MAX_CHOICES ? (
             // The server refuses a longer list, so say so rather than offer an

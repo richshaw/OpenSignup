@@ -7,7 +7,9 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { standInMessages } from '@/i18n/testing/client-messages';
 import { getTranslator, messagesFor } from '@/i18n/translator';
-import { CHOICE_COUNT_FROM } from '@/schemas/slot-field-basics';
+import { CHOICE_MAX_LENGTH, countFrom } from '@/schemas/slot-field-basics';
+
+const CHOICE_COUNT_FROM = countFrom(CHOICE_MAX_LENGTH);
 import type { SignupSettings } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { BuildWysiwyg } from './BuildWysiwyg';
@@ -203,8 +205,8 @@ describe('the Build tab’s text', () => {
       'placeholder.number',
       'list.addToList',
       'list.newItem',
-      'list.count',
-      'list.maxLength',
+      'length.count',
+      'length.maxLength',
       'fields.label',
       'fields.title',
       'fields.groupBy',

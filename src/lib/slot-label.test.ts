@@ -203,3 +203,42 @@ describe('renderFieldValue with only spaces', () => {
     ]);
   });
 });
+
+describe('date and time formatters', () => {
+  const RealDateTimeFormat = Intl.DateTimeFormat;
+  let built = 0;
+
+  afterEach(() => {
+    Intl.DateTimeFormat = RealDateTimeFormat;
+  });
+
+  it('build one Intl formatter per language and keep their output', () => {
+    const read = () => [
+      formatSlotDate('2026-04-25', 'en'),
+      formatSlotDate('2025-05-03', 'sv'),
+      formatSlotDate('2025-05-03', 'de'),
+      formatSlotTime('18:30', 'en'),
+      formatSlotTime('18:30', 'sv'),
+      formatSlotTime('18:30', 'de'),
+    ];
+    const expected = ['Sat, Apr 25', 'lör 3 maj', 'Sa., 3. Mai', '6:30 PM', '18:30', '18:30'];
+
+    built = 0;
+    Intl.DateTimeFormat = class extends RealDateTimeFormat {
+      constructor(...args: ConstructorParameters<typeof RealDateTimeFormat>) {
+        super(...args);
+        built += 1;
+      }
+    } as typeof Intl.DateTimeFormat;
+    expect(read()).toEqual(expected);
+    // Dates in three languages and times in the two not written by hand,
+    // unless an earlier test already built some of them.
+    expect(built).toBeLessThanOrEqual(5);
+
+    built = 0;
+    expect(read()).toEqual(expected);
+    expect(formatSlotDate('2026-08-30', 'sv')).toBe('sön 30 aug.');
+    expect(formatSlotTime('09:05', 'de')).toBe('09:05');
+    expect(built).toBe(0);
+  });
+});

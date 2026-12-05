@@ -13,6 +13,7 @@ import {
   getOwnCommitment,
 } from '@/services/commitments';
 import { commitmentEditPath, commitmentEditUrl } from '@/lib/links';
+import { publicSignupPath } from '@/lib/participant-paths';
 import { editTokenFor } from '@/lib/token';
 import { recordEditLinkFollowed, trackAfterResponse } from '@/lib/view-tracker';
 import { cancelledPage } from '../../cancelled-message';
@@ -93,7 +94,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
         locale={locale}
         {...(state.removed ? copy.removed : copy[state.slot])}
         detail={state.slotName}
-        action={{ label: t('back'), href: `/s/${slug}` }}
+        action={{ label: t('back'), href: publicSignupPath(slug) }}
       />
     );
   }
@@ -107,7 +108,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   return (
     <main lang={locale} className="container-tight flex min-h-[100svh] flex-col gap-6 py-8">
       <header className="space-y-1">
-        <a href={`/s/${slug}`} className="text-sm text-ink-muted hover:underline">
+        <a href={publicSignupPath(slug)} className="text-sm text-ink-muted hover:underline">
           {t('back')}
         </a>
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>

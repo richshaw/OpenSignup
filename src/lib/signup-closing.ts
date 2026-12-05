@@ -12,7 +12,8 @@ interface ClosingSignup {
  * (`shownSignupStatus`), so the page and the service can't disagree.
  *
  * Passing the closing time leaves the stored status `open`: reminders keep
- * going for a closed signup, and the organizer's status changes expect it.
+ * going for a closed signup. Reopen goes by the shown status, so it takes such
+ * a signup; the other status changes go by the stored one.
  */
 export function signupShutReason(
   signup: ClosingSignup,

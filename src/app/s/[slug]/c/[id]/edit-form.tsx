@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { FormError, SuccessNotice } from '@/components/ui/form-error';
+import { commitmentApiPath } from '@/lib/participant-paths';
 import { wasCancelled } from '../../cancelled-message';
 import { errorCopyText, participantErrorCopy } from '../../participant-error';
 import { Field, NotesAndSpots } from '../../participant-fields';
@@ -83,7 +84,7 @@ export default function EditForm({
     };
     let res: Response;
     try {
-      res = await fetch(`/api/commitments/${commitmentId}?token=${encodeURIComponent(token)}`, {
+      res = await fetch(commitmentApiPath(commitmentId, token), {
         method: 'PATCH',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -132,7 +133,7 @@ export default function EditForm({
     setMessage(null);
     let res: Response;
     try {
-      res = await fetch(`/api/commitments/${commitmentId}?token=${encodeURIComponent(token)}`, {
+      res = await fetch(commitmentApiPath(commitmentId, token), {
         method: 'DELETE',
       });
     } catch {

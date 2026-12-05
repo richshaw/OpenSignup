@@ -52,7 +52,8 @@ export function safeCallbackUrl(raw: string | string[] | undefined | null): stri
  * The sign-in page, coming back to `callbackUrl` afterwards. `callbackUrl` is
  * encoded as one query value exactly as given; validating it is the caller's
  * job (`safeCallbackUrl` for request headers, the consent paths carry it
- * already).
+ * already). Where it goes also chooses the page's heading and intro
+ * (`SIGN_IN_DESTINATIONS` in `./sign-in-destination.ts`).
  */
 export function loginUrl(callbackUrl: string): string {
   return `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;

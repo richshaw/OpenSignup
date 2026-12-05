@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
-import type { CatalogLocale } from '@/i18n/config';
+import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
@@ -9,7 +9,6 @@ import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
-import { toSignupViewSignup, toSignupViewSlots } from './public-signup';
 import {
   ACTION_SIZING,
   buildMetaSegments,
@@ -19,8 +18,8 @@ import {
   slotDisplayName,
   formatGroupLabel,
   pickPrimaryField,
-  renderFieldValue,
 } from './slot-format';
+import { groupSlots, slotTitle } from './slot-groups';
 import type {
   OwnCommitment,
   SignupViewField,
@@ -29,26 +28,6 @@ import type {
 } from './signup-view-types';
 
 export type { SignupViewField, SignupViewSlot };
-
-/**
- * Everything the page needs from a signup as a service loads it, with the
- * sign-up counts per slot; the live page and the organizer's preview both pass
- * them, so a preview of a live signup shows the spots left. A field
- * definition already fits `SignupViewField`, so the fields go as they are.
- */
-export function toSignupViewProps(
-  signup: Parameters<typeof toSignupViewSlots>[0] &
-    Parameters<typeof toSignupViewSignup>[0] & { slug: string },
-  committedBySlot?: Record<string, number>,
-): Pick<SignupViewProps, 'signup' | 'fields' | 'groupByRef' | 'slots' | 'slug'> {
-  return {
-    signup: toSignupViewSignup(signup),
-    fields: signup.fields,
-    groupByRef: signup.settings.groupByFieldRefs?.[0] ?? null,
-    slots: toSignupViewSlots(signup, committedBySlot),
-    slug: signup.slug,
-  };
-}
 
 interface SignupViewCommonProps {
   signup: SignupViewSignup;
@@ -89,36 +68,6 @@ type SignupViewProps = SignupViewCommonProps &
 /** The Preview's tip, which describes each disabled Sign up button. One per page. */
 const PREVIEW_TIP_ID = 'preview-sign-up-tip';
 
-interface SlotGroup {
-  key: string;
-  label: string;
-  slots: SignupViewSlot[];
-}
-
-function groupSlots(
-  slots: SignupViewSlot[],
-  groupField: SignupViewField | null,
-  locale: CatalogLocale,
-  tSlot: Translator<'participant.slot'>,
-): SlotGroup[] {
-  if (!groupField) return [{ key: '__all__', label: '', slots }];
-  // A Map keeps its keys in the order they were first set, so the groups come
-  // out in the order of their first slot.
-  const map = new Map<string, SlotGroup>();
-  for (const slot of slots) {
-    const raw = slot.values[groupField.ref];
-    const key = isBlankSlotValue(raw) ? '__unset__' : String(raw);
-    const label = formatGroupLabel(groupField, raw, locale, tSlot);
-    const existing = map.get(key);
-    if (existing) {
-      existing.slots.push(slot);
-    } else {
-      map.set(key, { key, label, slots: [slot] });
-    }
-  }
-  return [...map.values()];
-}
-
 /**
  * The group a slot's name starts with, or null when the signup isn't grouped
  * or the slot has no value for the group field: "(no date)" heads that group
@@ -133,16 +82,6 @@ function nameGroupFor(
   if (!groupField) return null;
   const raw = slot.values[groupField.ref];
   return isBlankSlotValue(raw) ? null : formatGroupLabel(groupField, raw, locale, tSlot);
-}
-
-function titleFor(
-  slot: SignupViewSlot,
-  primary: SignupViewField | null,
-  locale: CatalogLocale,
-  t: Translator<'participant.signupView'>,
-): string {
-  const value = primary ? renderFieldValue(primary, slot.values[primary.ref], locale) : null;
-  return value || t('untitledSlot');
 }
 
 export function SignupViewBody(props: SignupViewProps) {
@@ -176,11 +115,17 @@ export function SignupViewBody(props: SignupViewProps) {
   const firstOwnName = firstOwnSlot
     ? slotDisplayName(
         nameGroupFor(firstOwnSlot, groupField, locale, tSlot),
-        titleFor(firstOwnSlot, primary, locale, t),
+        slotTitle(firstOwnSlot, primary, locale, t),
         buildMetaSegments({ fields, slot: firstOwnSlot, primaryRef, groupRef, locale }),
       )
     : '';
   const Title = mode === 'showcase' ? 'h2' : 'h1';
+  // The sign-up sheet's line under Done leads to the home page, which is in
+  // the site's languages only, so only a signup in one of them shows it: a
+  // Swedish participant isn't sent to an English page. Decided here rather
+  // than in the sheet, so the list of languages stays out of the browser's
+  // JavaScript.
+  const invite = isShipped('site', locale);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -252,12 +197,12 @@ export function SignupViewBody(props: SignupViewProps) {
                 {group.label}
               </h2>
             ) : null}
-            <ul className="overflow-hidden rounded-2xl border border-surface-sunk bg-white">
+            <ul className="overflow-hidden rounded-lg border border-surface-sunk bg-white">
               {group.slots.map((slot, idx) => {
                 const left = spotsLeft(slot.capacity, slot.committed);
                 const full = left === 0;
                 const closed = slot.status !== 'open' || effectiveStatus !== 'open' || full;
-                const title = titleFor(slot, primary, locale, t);
+                const title = slotTitle(slot, primary, locale, t);
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
                 const isOwn = own !== null;
@@ -359,6 +304,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               sendReminders: signup.sendReminders,
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
+                            invite={invite}
                           />
                         )}
                       </div>

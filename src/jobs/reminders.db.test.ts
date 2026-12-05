@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { activity } from '@/db/schema/activity';
+import { activity, type ActivityEvent } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -243,6 +243,19 @@ async function letTimePassBy(db: Db, signupId: string, slotId: string, ms: numbe
   }
 }
 
+async function activityPayloads(db: Db, eventType: ActivityEvent, commitmentId: string) {
+  const rows = await db
+    .select({ payload: activity.payload })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.eventType, eventType),
+        sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
+      ),
+    );
+  return rows.map((r) => r.payload);
+}
+
 async function reminderSentRows(db: Db, commitmentId: string): Promise<number> {
   const rows = await db
     .select({ id: activity.id })
@@ -312,14 +325,53 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).not.toContain(commitmentId);
   });
 
-  it('still reminds someone who committed inside the lead window', async () => {
-    // Regression: a `created_at < slot_at - lead` guard reads naturally but
-    // silently denies a reminder to everyone who commits within the lead
-    // window — at 24h, everyone who signs up the day before.
-    const { commitmentId } = await makeScenario(fx, 'Committed inside the window', {
+  it('does not remind someone who signed up less than a day before the slot', async () => {
+    // Their confirmation already has the slot's details and their link; a
+    // reminder an hour later would only repeat it. One signed up 20 hours
+    // before its slot just now; another 20 hours before its slot 18 hours ago,
+    // whose slot is now two hours away. Neither is selected.
+    const { commitmentId } = await makeScenario(fx, 'Signed up the day itself', {
       slotInHours: 20,
-      committedHoursAgo: 2,
+      committedHoursAgo: 0,
     });
+    expect(await dueIds()).not.toContain(commitmentId);
+    const later = await makeScenario(fx, 'Signed up the day itself, later', {
+      slotInHours: 2,
+      committedHoursAgo: 18,
+    });
+    expect(await dueIds()).not.toContain(later.commitmentId);
+  });
+
+  it('reminds someone who signed up a little more than a day before the slot', async () => {
+    const { commitmentId } = await makeScenario(fx, 'Signed up 26 hours ahead', {
+      slotInHours: 20,
+      committedHoursAgo: 6,
+    });
+    expect(await dueIds()).toContain(commitmentId);
+  });
+
+  it('reminds a late sign-up the day before, once the organizer moves the slot days later', async () => {
+    // The cutoff counts from the slot's current time, so a move gives the
+    // participant the reminder for the new one.
+    const { commitmentId, signupId, slotId } = await makeScenario(fx, 'Late, then moved', {
+      slotInHours: 6,
+      committedHoursAgo: 0,
+      dated: true,
+    });
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    const threeDaysOn = new Date(Date.now() + 3 * 24 * 3600_000).toISOString().slice(0, 10);
+    await moveSlotTo(fx, slotId, threeDaysOn, 6 + 72);
+    await ageMoves(fx.db, signupId, SLOT_CHANGE_SETTLE_MINUTES + 1);
+    expect(await dueIds()).not.toContain(commitmentId);
+
+    // Three days pass, until the new time is 6 hours away.
+    await letTimePassBy(fx.db, signupId, slotId, 72 * 3600_000);
+    await ageActivity(fx.db, signupId, 72 * 60);
+    await fx.db
+      .update(commitments)
+      .set({ createdAt: sql`${commitments.createdAt} - make_interval(hours => 72)` })
+      .where(eq(commitments.id, commitmentId));
     expect(await dueIds()).toContain(commitmentId);
   });
 
@@ -539,6 +591,71 @@ describe('selectDueReminders (db)', () => {
     expect(await reminderSentRows(fx.db, commitmentId)).toBe(1);
   });
 
+  describe('when the mail server refuses the address', () => {
+    /** A nodemailer-style refusal at RCPT TO, with the server's whole reply. */
+    const refusal = (response: string) =>
+      Object.assign(new Error(`Can't send mail - all recipients were rejected: ${response}`), {
+        code: 'EENVELOPE',
+        response,
+        responseCode: Number(response.slice(0, 3)),
+        command: 'RCPT TO',
+      });
+    const unknownUser = refusal('550 5.1.1 <pat@example.com>: Recipient address rejected');
+
+    it('records a permanent refusal and stops trying for that time', async () => {
+      const { commitmentId, slotId } = await makeScenario(fx, 'Refused for good', {
+        slotInHours: 20,
+      });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
+      const warn = vi.spyOn(log, 'warn');
+      try {
+        await expect(sendReminderJob({ commitmentId })).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.objectContaining({ commitmentId, eventType: 'reminder.refused' }),
+          'email refused for good; not sending it again for this slot time',
+        );
+        expect(await dueIds()).not.toContain(commitmentId);
+        // A job a scan queued before the refusal finds the row and sends nothing.
+        await sendReminderJob({ commitmentId });
+        expect(send).toHaveBeenCalledTimes(1);
+      } finally {
+        send.mockRestore();
+        warn.mockRestore();
+      }
+      const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([
+        expect.objectContaining({
+          commitmentId,
+          channel: 'email',
+          slotAt: slot!.slotAt!.toISOString(),
+        }),
+      ]);
+      expect(await reminderSentRows(fx.db, commitmentId)).toBe(0);
+    });
+
+    it.each([
+      ['a temporary refusal', refusal('421 4.7.0 Try again later')],
+      [
+        'a relay refusing every recipient',
+        refusal('554 5.7.1 <pat@example.com>: Relay access denied'),
+      ],
+      [
+        'a network error',
+        Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:587'), { code: 'ECONNECTION' }),
+      ],
+    ])('rethrows %s, so the job retries and the reminder stays due', async (_, failure) => {
+      const { commitmentId } = await makeScenario(fx, 'Refused for now', { slotInHours: 20 });
+      const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(failure);
+      try {
+        await expect(sendReminderJob({ commitmentId })).rejects.toThrow();
+      } finally {
+        send.mockRestore();
+      }
+      expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([]);
+      expect(await dueIds()).toContain(commitmentId);
+    });
+  });
+
   it('reminds again when the organizer moves the slot after its reminder went out', async () => {
     const { commitmentId, slotId, signupId } = await makeScenario(fx, 'Moved after its reminder', {
       slotInHours: 20,
@@ -595,6 +712,33 @@ describe('selectDueReminders (db)', () => {
       const [forSeveral, forOne] = send.mock.calls.map(([mail]) => mail);
       expect(forSeveral?.text).toContain('Spots: 3');
       expect(forOne?.text).not.toContain('Spots:');
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it('greets the name the reminded sign-up was made under', async () => {
+    const first = await makeScenario(fx, 'Two names, one email', { slotInHours: 20 });
+    const [p] = await fx.db
+      .select({ email: participants.email })
+      .from(participants)
+      .where(eq(participants.id, first.participantId));
+    const second = await addSlot(fx.db, fx.actor, first.signupId, { values: {}, capacity: 5 });
+    if (!second.ok) throw new Error(`addSlot failed: ${second.error.message}`);
+    const later = await commitToSlot(fx.db, second.value.id, {
+      name: 'Sam Example',
+      email: p!.email!,
+      quantity: 1,
+    });
+    if (!later.ok) throw new Error(`commitToSlot failed: ${later.error.message}`);
+    expect(later.value.commitment.participantId).toBe(first.participantId);
+
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await sendReminderJob({ commitmentId: first.commitmentId });
+      const [mail] = send.mock.calls.map(([m]) => m);
+      expect(mail?.text).toContain('Reminder Tester');
+      expect(mail?.text).not.toContain('Sam Example');
     } finally {
       send.mockRestore();
     }
