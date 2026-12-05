@@ -1,3 +1,4 @@
+import { isSignupId } from '@/lib/ids';
 import { WORKSPACE_LIST_LIMIT } from '@/schemas/signups';
 
 /**
@@ -7,10 +8,8 @@ import { WORKSPACE_LIST_LIMIT } from '@/schemas/signups';
  * that isn't a signup id (missing, repeated, garbled) means the first page; it
  * never errors. `before` wins if both come.
  */
-const SIGNUP_ID = /^sig_[0-9A-Za-z]{1,40}$/;
-
 function parseId(raw: string | string[] | undefined): string | undefined {
-  return typeof raw === 'string' && SIGNUP_ID.test(raw) ? raw : undefined;
+  return isSignupId(raw) ? raw : undefined;
 }
 
 export type DashboardCursor = { before: string } | { after: string } | null;

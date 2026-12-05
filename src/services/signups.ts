@@ -1,5 +1,6 @@
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { Db, Queryable } from '@/db/client';
+import { and, asc, desc, eq, inArray, isNull, notInArray, sql } from 'drizzle-orm';
+import type { Db, Queryable, Tx } from '@/db/client';
+import { activity, type ActivityEvent } from '@/db/schema/activity';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import type { Slot as SlotRow } from '@/db/schema/slots';
@@ -49,6 +50,7 @@ import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-f
 import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
   getSignupRowForOrganizer,
+  inWorkspace,
   lockOrganizersSignupsForWrite,
   lockSlotsForSignup,
   readLiveSignup,
@@ -131,6 +133,11 @@ export interface SignupWithSlots extends SignupRow {
  *
  * `opts.copy` is for `copySignup`: the signup the template was copied from,
  * and the days its dates moved, which `signup.created` records.
+ *
+ * `opts.redraftOf` is for Magic Compose's second try from a draft's banner:
+ * the draft this one is to replace (`replaceDraft`), which `signup.created`
+ * records only when it names a live signup this organizer made in this
+ * workspace, so the row never holds an unchecked id from a request.
  */
 export async function createSignup(
   db: Db,
@@ -141,6 +148,7 @@ export async function createSignup(
     template?: SignupTemplate;
     organizer?: { locale: string | null };
     copy?: { from: string; shiftedDays: number };
+    redraftOf?: string;
   } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   requireOrganizer(actor);
@@ -236,6 +244,11 @@ export async function createSignup(
       ? data.settings
       : { ...data.settings, reminderFromFieldRef: anchor.value };
 
+  const redraftOf =
+    opts.redraftOf === undefined
+      ? undefined
+      : await organizersLiveSignupId(db, actor.id, workspaceId, opts.redraftOf);
+
   const id = makeId('sig');
   const slug = await pickAvailableSlug(db, data.title);
 
@@ -292,6 +305,7 @@ export async function createSignup(
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
         ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
+        ...(redraftOf ? { redraftOf } : {}),
         ...(settings.locale === undefined
           ? {}
           : {
@@ -304,6 +318,31 @@ export async function createSignup(
   });
 
   return ok(row);
+}
+
+/**
+ * `signupId` when it names a live signup `organizerId` made in `workspaceId`,
+ * else undefined. Callers pass a workspace they've judged the actor against.
+ */
+async function organizersLiveSignupId(
+  db: Queryable,
+  organizerId: string,
+  workspaceId: string,
+  signupId: string,
+): Promise<string | undefined> {
+  const [row] = await db
+    .select({ id: signups.id })
+    .from(signups)
+    .where(
+      and(
+        eq(signups.id, signupId),
+        inWorkspace(signups.workspaceId, workspaceId),
+        eq(signups.organizerId, organizerId),
+        isNull(signups.deletedAt),
+      ),
+    )
+    .limit(1);
+  return row?.id;
 }
 
 export async function getSignupForOrganizer(
@@ -716,31 +755,126 @@ export async function deleteSignup(
   if (row.deletedAt) return ok(row);
 
   const updated = await db.transaction(async (tx) => {
-    const now = new Date();
-    // Conditional update: another concurrent call may have already deleted.
-    // Only the winner records the activity row, so the log stays single-write.
-    const [next] = await tx
-      .update(signups)
-      .set({ deletedAt: now, updatedAt: now })
-      .where(and(eq(signups.id, signupId), isNull(signups.deletedAt)))
-      .returning();
-    if (!next) {
-      const [existing] = await tx.select().from(signups).where(eq(signups.id, signupId)).limit(1);
-      if (!existing) throw new Error('signup vanished mid-delete');
-      return existing;
-    }
-
-    await recordActivity(tx, {
-      signupId,
-      workspaceId: row.workspaceId,
-      actor: activityActor(actor),
-      eventType: 'signup.deleted',
-      payload: { status: row.status },
-    });
-    return next;
+    const next = await softDeleteSignup(tx, actor, row);
+    if (next) return next;
+    // Another concurrent call deleted it first, and wrote the one activity row.
+    const [existing] = await tx.select().from(signups).where(eq(signups.id, signupId)).limit(1);
+    if (!existing) throw new Error('signup vanished mid-delete');
+    return existing;
   });
 
   return ok(updated);
+}
+
+/**
+ * The write a delete makes: `deleted_at` and `updated_at`, and `signup.deleted`
+ * (`status` as it was, plus `payload`) in the same transaction. Conditional, so
+ * of two deletes that overlap only the one that wins records the row: undefined
+ * when the signup was already deleted. Shared by `deleteSignup` and
+ * `replaceDraft`.
+ */
+async function softDeleteSignup(
+  tx: Tx,
+  actor: Actor,
+  row: SignupRow,
+  payload: Record<string, unknown> = {},
+): Promise<SignupRow | undefined> {
+  const now = new Date();
+  const [next] = await tx
+    .update(signups)
+    .set({ deletedAt: now, updatedAt: now })
+    .where(
+      and(
+        eq(signups.id, row.id),
+        inWorkspace(signups.workspaceId, row.workspaceId),
+        isNull(signups.deletedAt),
+      ),
+    )
+    .returning();
+  if (!next) return undefined;
+  await recordActivity(tx, {
+    signupId: row.id,
+    workspaceId: row.workspaceId,
+    actor: activityActor(actor),
+    eventType: 'signup.deleted',
+    payload: { status: row.status, ...payload },
+  });
+  return next;
+}
+
+/**
+ * The activity rows that leave a draft as Magic Compose made it: the row that
+ * made it, and the ones for looking at it, copying or sharing its link, and a
+ * publish that was refused. Every service that changes a signup's title,
+ * description, settings, fields or slots writes its own row (`signup.updated`,
+ * `field.*`, `slot.*`) in the same transaction as the change, so any row not
+ * on this list counts as a change, an event type added later included: that
+ * keeps a draft rather than deleting it. `signup.updated` is written for any
+ * save that sent a key, so a save that changed nothing counts too.
+ */
+export const DRAFT_UNCHANGED_BY = [
+  'signup.created',
+  'signup.viewed',
+  'signup.previewed',
+  'signup.editor_opened',
+  'signup.link_copied',
+  'signup.link_shared',
+  'signup.publish_refused',
+] as const satisfies readonly ActivityEvent[];
+
+/**
+ * What `replaceDraft` did with the draft it was asked to replace: deleted it,
+ * kept it only because it had been changed since it was made, or kept it for
+ * another reason (no longer a draft, someone else's, another workspace's, or
+ * not made by Magic Compose).
+ */
+export type ReplaceDraftOutcome = 'deleted' | 'kept_changed' | 'kept';
+
+/**
+ * Magic Compose's second try from a draft's banner: once the new draft
+ * (`replacedBy`) is saved, the one it came from (`replaced`) is deleted, as
+ * Delete signup deletes it, with `replacedBy` on its `signup.deleted` row. Only
+ * when it's still a draft, this organizer made it in the new draft's
+ * workspace, Magic Compose made it (its `signup.created` says so), and nobody
+ * has changed it since (`DRAFT_UNCHANGED_BY`). Under the signup lock and then
+ * its slots', as a publish takes them, so a slot delete already holding a slot
+ * finishes first and its row is seen. A deleted draft is not found, and a
+ * viewer is refused by the policy guard.
+ */
+export async function replaceDraft(
+  db: Db,
+  actor: Actor,
+  { replaced, replacedBy }: { replaced: string; replacedBy: string },
+): Promise<Result<ReplaceDraftOutcome, ServiceError>> {
+  const organizerId = requireOrganizerId(actor);
+  return withSignupWriteLock(db, actor, replaced, async (tx, row) => {
+    await lockSlotsForSignup(tx, row.id, row.workspaceId);
+    if (row.status !== 'draft' || row.organizerId !== organizerId) return ok('kept');
+    if (row.workspaceId === null) return ok('kept');
+    const newer = await organizersLiveSignupId(tx, organizerId, row.workspaceId, replacedBy);
+    if (!newer || newer === row.id) return ok('kept');
+
+    const forSignup = and(
+      eq(activity.signupId, row.id),
+      inWorkspace(activity.workspaceId, row.workspaceId),
+    );
+    const [created] = await tx
+      .select({ templateId: sql<string | null>`${activity.payload}->>'templateId'` })
+      .from(activity)
+      .where(and(forSignup, eq(activity.eventType, 'signup.created')))
+      .limit(1);
+    if (created?.templateId !== 'magic-compose') return ok('kept');
+
+    const [changed] = await tx
+      .select({ id: activity.id })
+      .from(activity)
+      .where(and(forSignup, notInArray(activity.eventType, [...DRAFT_UNCHANGED_BY])))
+      .limit(1);
+    if (changed) return ok('kept_changed');
+
+    const deleted = await softDeleteSignup(tx, actor, row, { replacedBy: newer });
+    return ok(deleted ? 'deleted' : 'kept');
+  });
 }
 
 async function transitionStatus(
