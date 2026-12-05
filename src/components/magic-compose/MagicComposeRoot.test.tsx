@@ -229,7 +229,9 @@ describe('<MagicComposeRoot /> from the draft banner’s link (?redraft=)', () =
     await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(KEPT));
     expect(readAiDraftDescription(FIRST)).toBe(KEPT);
     expect(
-      JSON.parse(window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`) ?? 'null'),
+      JSON.parse(
+        window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`) ?? 'null',
+      ),
     ).toEqual([{ code: 'stray_values', count: 1 }]);
   });
 
