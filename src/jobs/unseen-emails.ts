@@ -33,6 +33,7 @@ import { signupShutReasonSql, slotInLockoutSql } from '@/services/signup-closing
 import { getPublicSignup } from '@/services/signups';
 import { allOf } from './notify-rules';
 import {
+  hoursAgo,
   joinOwner,
   organizerEmailSkipReasons,
   organizerOptOutLinks,
@@ -43,9 +44,6 @@ import {
 } from './organizer-email';
 import { getBoss, type UnseenEmailSendPayload } from './queue';
 import { QUEUES } from './queue-names';
-
-/** `hours` before now, as SQL. */
-const hoursAgo = (hours: number) => sql`now() - make_interval(hours => ${hours})`;
 
 /**
  * When a signup's email is due, as named SQL rules over signups joined to

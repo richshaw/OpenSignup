@@ -21,6 +21,9 @@ import { log } from '@/lib/log';
 import { draftEmailOptOutTokenFor } from '@/services/draft-email-optout';
 import { failedRuleNames } from './notify-rules';
 
+/** `hours` before now, as SQL: the edges of each organizer email's window. */
+export const hoursAgo = (hours: number): SQL => sql`now() - make_interval(hours => ${hours})`;
+
 /**
  * Joins a select from signups to the signup's creator: the query shape every
  * rule below, and each email's own rules, are written over. Each email's

@@ -23,6 +23,7 @@ import { buildPageUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { allOf } from './notify-rules';
 import {
+  hoursAgo,
   joinOwner,
   organizerEmailSkipReasons,
   organizerOptOutLinks,
@@ -46,10 +47,10 @@ import { QUEUES } from './queue-names';
 export const draftNudgeDueRules = {
   'not a draft': eq(signups.status, 'draft'),
   'signup deleted': isNull(signups.deletedAt),
-  'created too recently': sql`${signups.createdAt} <= now() - make_interval(hours => ${DRAFT_NUDGE_DELAY_HOURS})`,
+  'created too recently': sql`${signups.createdAt} <= ${hoursAgo(DRAFT_NUDGE_DELAY_HOURS)}`,
   // Bounds the scan (see DRAFT_NUDGE_MAX_AGE_HOURS): the first deploy must
   // not email every old draft in the table.
-  'created too long ago': sql`${signups.createdAt} > now() - make_interval(hours => ${DRAFT_NUDGE_MAX_AGE_HOURS})`,
+  'created too long ago': sql`${signups.createdAt} > ${hoursAgo(DRAFT_NUDGE_MAX_AGE_HOURS)}`,
   // A slot with something other than whitespace under one of the signup's
   // own fields. `->>` gives NULL for a missing key and for JSON null, which
   // fail the match. Values under a ref no field has don't count, as they
