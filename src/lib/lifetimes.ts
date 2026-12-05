@@ -42,6 +42,13 @@ export function accessTokenLifetime(locale: string): string {
 export const CONNECTION_IDLE_LIMIT = fromSeconds(OAUTH_TTL.REFRESH_TOKEN);
 
 /**
+ * How long a connection request waits for Allow, counted from when the app
+ * asked, sign-in included: after that the approval page says the request has
+ * expired.
+ */
+export const CONNECTION_REQUEST_LIFETIME = fromSeconds(OAUTH_TTL.INTERACTION);
+
+/**
  * The longest a cookie set while connecting an app lasts (`os_oauth_session`;
  * the others last minutes), in hours as the page has always said ("24 hours",
  * not "1 day").
