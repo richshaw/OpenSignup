@@ -24,7 +24,12 @@ export const SignupSettingsSchema = z
     requireEmail: z.boolean().default(true),
     allowNotes: z.boolean().default(true),
     showWhoSignedUp: z.boolean().default(true),
-    maxCommitmentsPerParticipant: z.number().int().positive().optional(),
+    /**
+     * The most spots one participant (one email address on this signup) may
+     * hold at once, across every slot: read it with
+     * `spotsPerParticipantLimit`. Absent means no limit.
+     */
+    maxSpotsPerParticipant: z.number().int().positive().optional(),
     lockoutHoursBeforeSlot: z.number().int().nonnegative().default(0),
     /** The only reminder off switch. Timing is fixed: see `@/lib/reminder-lead`. */
     sendReminders: z.boolean().default(true),
@@ -81,6 +86,19 @@ export function requiresEmail(settings: unknown): boolean {
 export function sendsReminders(settings: unknown): boolean {
   const parsed = SignupSettingsSchema.safeParse(settings ?? {});
   return parsed.success ? parsed.data.sendReminders : true;
+}
+
+/**
+ * The most spots one participant may hold on a signup, summed over every
+ * sign-up of theirs that holds a place, or null when it sets no limit. Settings
+ * that fail to parse also mean null, so a bad row never refuses anyone. A
+ * value saved under the setting's old name, `maxCommitmentsPerParticipant`,
+ * limits nothing: it was never enforced, and an organizer who set it weeks
+ * ago shouldn't find people refused by it now.
+ */
+export function spotsPerParticipantLimit(settings: unknown): number | null {
+  const parsed = SignupSettingsSchema.safeParse(settings ?? {});
+  return parsed.success ? (parsed.data.maxSpotsPerParticipant ?? null) : null;
 }
 
 /**
