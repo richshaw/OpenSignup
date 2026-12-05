@@ -842,6 +842,7 @@ declare const messages: {
         "action": "Reopen signup",
         "reopening": "Reopening…"
       },
+      "runAgain": "Run it again",
       "announce": {
         "closed": "Closed. People can't sign up now.",
         "reopened": "Reopened. People can sign up again."

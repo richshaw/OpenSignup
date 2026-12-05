@@ -6,6 +6,7 @@ import {
   ACCESS_TOKEN_LIFETIME,
   CONNECTION_IDLE_LIMIT,
   GRANT_LIFETIME,
+  RUN_AGAIN_AFTER_LAST_SLOT,
   SLOT_CHANGE_DELAY,
   accessTokenLifetime,
 } from './lifetimes';
@@ -29,6 +30,10 @@ describe('shared lifetimes', () => {
 
   it('says how long after the last move a moved-slot email goes out', () => {
     expect(SLOT_CHANGE_DELAY).toBe('10 minutes');
+  });
+
+  it('says how long after its last slot a signup is offered Run it again', () => {
+    expect(RUN_AGAIN_AFTER_LAST_SLOT).toBe('a day');
   });
 
   it('says how long a connection lasts, and how long it can sit unused', () => {

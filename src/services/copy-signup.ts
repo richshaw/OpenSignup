@@ -8,6 +8,7 @@ import { requireOrganizerId, requireWorkspaceWrite, type Actor } from '@/lib/pol
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { err, type Result } from '@/lib/result';
 import { isCalendarDate, isRealDate, MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { shiftSlotDates } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { sanitizeEnumChoices, type SlotFieldDefinition } from '@/schemas/slot-fields';
@@ -48,14 +49,16 @@ import { listSlotsForSignup } from './slots';
  * List's value is trimmed first, as its choices now are (`validSlotValues`).
  *
  * `signup.created` records `templateId: 'copy'`, the original's id as
- * `copiedFrom` and how many days the dates moved as `shiftedDays` (0 when they
- * didn't).
+ * `copiedFrom`, how many days the dates moved as `shiftedDays` (0 when they
+ * didn't), and `opts.via`, where the organizer chose Run it again, when they
+ * came to the copy that way.
  */
 export async function copySignup(
   db: Db,
   actor: Actor,
   signupId: string,
   rawInput: unknown,
+  opts: { via?: RunAgainEntryPoint | undefined } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   const source = await readLiveSignup(db, signupId);
   if (!source) return err(serviceError('not_found', 'signup not found'));
@@ -121,7 +124,7 @@ export async function copySignup(
       tags: source.tags,
       settings: copiedSettings(source.settings, fields),
     },
-    { template, copy: { from: source.id, shiftedDays: shifted.days } },
+    { template, copy: { from: source.id, shiftedDays: shifted.days, via: opts.via } },
   );
 }
 
