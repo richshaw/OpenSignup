@@ -116,6 +116,12 @@
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
       },
+      "limit": {
+        "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
+        "giveBack": "To take this one, free up a spot using the link in your confirmation email.",
+        "more": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can take {remaining, number, ::group-off} more.",
+        "atMost": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can have at most {remaining, number, ::group-off} here."
+      },
       "gone": {
         "message": "Sorry, this is no longer available.",
         "suggestion": "Reload the page to see what has changed."
