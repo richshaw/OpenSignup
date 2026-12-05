@@ -87,7 +87,7 @@ describe('the draft emails page, in English', () => {
       {
         heading: 'Emails about your signups turned back on',
         sentence:
-          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. And once a signup people signed up for is over, we'll email you once, with a link to run it again.",
+          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. Once a signup people signed up for is over, we'll also email you once, with a link to run it again.",
         alert: null,
         controls: 'Go to your signups',
       },
