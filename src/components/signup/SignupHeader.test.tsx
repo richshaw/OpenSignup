@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getTestServerTranslator } from '@/i18n/testing/translator';
 import type { SpotCounts } from '@/lib/spot-counts';
 import type { SignupStatus } from '@/schemas/signups';
@@ -327,11 +327,10 @@ describe('SignupHeader’s title', () => {
   );
 
   it('is marked in the phone’s More actions sheet too', () => {
-    const other = CATALOG_LOCALES.find((locale) => locale !== 'en') ?? 'en';
-    const { phone } = renderHeader('open', SPOTS, undefined, 'en', other);
+    const { phone } = renderHeader('open', SPOTS, undefined, 'en', OTHER_LOCALE);
     fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
     const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
-    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', other);
+    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', OTHER_LOCALE);
   });
 
   it('isn’t marked in the sheet in the organizer’s language', () => {

@@ -447,6 +447,11 @@ declare const messages: {
       },
       "editor": {
         "title": "Editing slot",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "movedTo": "Moved to {position, number, ::group-off} of {count, number, ::group-off}",
+        "atTop": "Already at the top",
+        "atBottom": "Already at the bottom",
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
@@ -942,7 +947,14 @@ declare const messages: {
       "linkInvalid": "That sign-in link is no longer valid. It may have been used already or it may have expired. Request a new one below.",
       "failed": "Something went wrong. Try again.",
       "continueWith": "Continue with {provider}",
-      "or": "or"
+      "or": "or",
+      "connect": "An app wants to connect to your {instance} account. New here? Signing in also sets up your account.",
+      "start": {
+        "tabTitle": "Make your signup",
+        "heading": "Make your signup",
+        "intro": "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+        "introWithProviders": "Continue with a provider below, or get a link by email to get started. There's no password, and the first time, this sets up your account."
+      }
     },
     "form": {
       "email": "Email",
