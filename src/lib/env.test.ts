@@ -343,6 +343,23 @@ describe('parseEnv', () => {
       expect(parse('draft,draft')).toEqual(['draft']);
     });
 
+    // The two emails by name, so a new kind, or one dropped, fails here as
+    // well as in the tests above that read the list.
+    it('sends the draft email and the ended email when unset', () => {
+      expect(parse()).toEqual(['draft', 'ended']);
+    });
+
+    it('takes ended alone', () => {
+      expect(parse('ended')).toEqual(['ended']);
+    });
+
+    it.each(['draft,ended', 'ended,draft', ' ended , draft '])(
+      'reads %j as both, in the order of ORGANIZER_EMAIL_KINDS',
+      (value) => {
+        expect(parse(value)).toEqual(['draft', 'ended']);
+      },
+    );
+
     // A typo stops the app like any other bad setting, rather than quietly
     // sending, or not sending, an email nobody chose.
     it.each(['drafts', 'DRAFT', 'None', 'all', 'draft;none', 'draft nudge'])(
@@ -445,5 +462,18 @@ describe('organizerEmailOn', () => {
     for (const other of ORGANIZER_EMAIL_KINDS) {
       expect(organizerEmailOn(other)).toBe(other === kind);
     }
+  });
+
+  it('is on for the ended email while unset or named, and off while left out', () => {
+    withOrganizerEmails(undefined);
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('ended');
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('draft,ended');
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('draft');
+    expect(organizerEmailOn('ended')).toBe(false);
+    withOrganizerEmails('none');
+    expect(organizerEmailOn('ended')).toBe(false);
   });
 });

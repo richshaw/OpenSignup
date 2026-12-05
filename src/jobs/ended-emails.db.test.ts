@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
@@ -9,6 +9,7 @@ import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { getEmailTransport } from '@/email';
+import { resetEnvCache } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import { log } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
@@ -20,7 +21,26 @@ import { commitToSlot, committedBySlot } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
 import { archiveSignup, createSignup, deleteSignup, publishSignup } from '@/services/signups';
 import { listSlotsForSignup } from '@/services/slots';
-import { selectDueEndedEmails, sendEndedEmailJob } from './ended-emails';
+import { dispatchEndedEmails, selectDueEndedEmails, sendEndedEmailJob } from './ended-emails';
+import { QUEUES } from './queue-names';
+
+// pg-boss, as the dispatch scan sees it: a stand-in that records each job it
+// is sent, so a test can see what a scan queues with no worker running.
+const queue = vi.hoisted(() => ({ send: vi.fn(async (..._job: unknown[]) => 'job-id') }));
+vi.mock('./queue', () => ({ getBoss: async () => ({ send: queue.send }) }));
+
+// Every test here but the switch's own expects the ended email on, as it is
+// with ORGANIZER_EMAILS unset, whatever a developer's .env.local says.
+const developerOrganizerEmails = process.env.ORGANIZER_EMAILS;
+beforeAll(() => {
+  delete process.env.ORGANIZER_EMAILS;
+  resetEnvCache();
+});
+afterAll(() => {
+  if (developerOrganizerEmails === undefined) delete process.env.ORGANIZER_EMAILS;
+  else process.env.ORGANIZER_EMAILS = developerOrganizerEmails;
+  resetEnvCache();
+});
 
 interface Fixture {
   db: Db;
@@ -520,4 +540,82 @@ describe('email after a signup is over, for an organizer who turned these emails
       );
     expect(rows).toEqual([]);
   });
+});
+
+describe('ended email while the instance turns it off (db)', () => {
+  let fx: Fixture;
+
+  /** ORGANIZER_EMAILS as the worker would read it at its next start. */
+  function organizerEmails(value: string | undefined): void {
+    if (value === undefined) delete process.env.ORGANIZER_EMAILS;
+    else process.env.ORGANIZER_EMAILS = value;
+    resetEnvCache();
+  }
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterEach(() => {
+    organizerEmails(undefined);
+    queue.send.mockClear();
+  });
+
+  afterAll(async () => {
+    await teardown(fx);
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['ended', 'ended'],
+    ['draft,ended', 'draft,ended'],
+  ])('queues a due signup while ORGANIZER_EMAILS is %s', async (_, value) => {
+    organizerEmails(value);
+    const signupId = await makeSignup(fx, 'Turned on');
+    const { enqueued } = await dispatchEndedEmails();
+    expect(queue.send).toHaveBeenCalledWith(
+      QUEUES.endedEmailSend,
+      { signupId },
+      { singletonKey: signupId },
+    );
+    expect(enqueued).toBe(queue.send.mock.calls.length);
+  });
+
+  it.each(['draft', 'none'])(
+    'scans and queues nothing while ORGANIZER_EMAILS is %s',
+    async (value) => {
+      organizerEmails(value);
+      const signupId = await makeSignup(fx, 'Turned off');
+      // Due by its own rules: only the setting holds it back.
+      expect(await dueIds(fx.db)).toContain(signupId);
+      await expect(dispatchEndedEmails()).resolves.toEqual({ enqueued: 0 });
+      expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['draft', 'none'])(
+    'sends nothing for a job queued before the worker restarted with ORGANIZER_EMAILS %s',
+    async (value) => {
+      const signupId = await makeSignup(fx, 'Queued before the restart');
+      organizerEmails(value);
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      const info = vi.spyOn(log, 'info');
+      try {
+        await sendEndedEmailJob({ signupId });
+        expect(send).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          { signupId },
+          'ended emails are off (ORGANIZER_EMAILS); skipping',
+        );
+      } finally {
+        send.mockRestore();
+        info.mockRestore();
+      }
+      expect(await sentRows(fx.db, signupId)).toEqual([]);
+      expect(await refusedRows(fx.db, signupId)).toBe(0);
+      // Nothing was recorded, so turned on again it is still due.
+      organizerEmails(undefined);
+      expect(await dueIds(fx.db)).toContain(signupId);
+    },
+  );
 });

@@ -15,11 +15,18 @@ config({ path: '.env' });
 import { getDb } from '@/db/client';
 import { dispatchEndedEmails, selectDueEndedEmails } from '@/jobs/ended-emails';
 import { ENDED_EMAIL_MAX_AGE_HOURS } from '@/lib/ended-email';
+import { organizerEmailOn } from '@/lib/env';
 import { OVER_HOURS_AFTER_LAST_SLOT } from '@/lib/run-again';
 
 async function main(): Promise<void> {
   const shouldDispatch = process.argv.includes('--dispatch');
   const due = await selectDueEndedEmails(getDb());
+  if (!organizerEmailOn('ended')) {
+    console.log(
+      'Ended emails are off: ORGANIZER_EMAILS does not name ended, so the worker\n' +
+        'queues and sends none of the signups below.\n',
+    );
+  }
 
   if (due.length === 0) {
     console.log('No ended emails are due right now.');
