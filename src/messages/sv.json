@@ -963,6 +963,8 @@
       "sentTo": "Länken har skickats till {email}. Kolla din inkorg.",
       "sendAgain": "Skicka igen",
       "tryAgain": "Försök igen",
+      "didYouMean": "Menade du {email}?",
+      "sendAsTyped": "Nej, skicka den till {email}",
       "errors": {
         "invalidEmail": "Det ser inte ut som en giltig e-postadress.",
         "sendFailed": "Det gick inte att skicka. Försök igen.",

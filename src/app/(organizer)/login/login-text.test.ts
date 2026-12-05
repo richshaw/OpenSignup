@@ -17,6 +17,8 @@ describe('loginFormText', () => {
       sentTo: { before: 'Link sent to ', after: '. Check your inbox.' },
       sendAgain: 'Send again',
       tryAgain: 'Try again',
+      didYouMean: { before: 'Did you mean ', after: '?' },
+      sendAsTyped: { before: 'No, send it to ', after: '' },
       errors: {
         invalid_email: "That doesn't look like a valid email address.",
         send_failed: "Couldn't send. Please try again.",
@@ -43,10 +45,12 @@ describe('loginFormText', () => {
     const text = loginFormText(getStandInTranslator(locale, 'auth'));
     const words = (value: unknown): string[] =>
       typeof value === 'string' ? [value] : Object.values(value as object).flatMap(words);
-    // The line after a sent link is cut where the address goes, and the
+    // The lines with an address in them are cut where it goes, and the
     // stand-in has no address in it, so all of it comes before.
-    const { sentTo, ...rest } = text;
+    const { sentTo, didYouMean, sendAsTyped, ...rest } = text;
     expect(sentTo).toEqual({ before: `auth.form.sentTo in ${locale}`, after: '' });
+    expect(didYouMean).toEqual({ before: `auth.form.didYouMean in ${locale}`, after: '' });
+    expect(sendAsTyped).toEqual({ before: `auth.form.sendAsTyped in ${locale}`, after: '' });
     for (const word of words(rest)) {
       expect(word).toMatch(new RegExp(`^auth\\.(form|code)\\.[\\w.]+ in ${locale}$`));
     }
@@ -67,6 +71,29 @@ describe('loginFormText', () => {
     }) as unknown as Translator<'auth'>;
     expect(loginFormText(t).sentTo).toEqual({ before, after });
   });
+
+  it.each([
+    ['at the start', '{email}?', '', '?'],
+    ['in the middle', 'Was it {email} you meant?', 'Was it ', ' you meant?'],
+    ['at the end', 'Perhaps {email}', 'Perhaps ', ''],
+  ])(
+    'cuts the question and its answer where the address goes, %s',
+    (_where, message, before, after) => {
+      const t = createTranslator({
+        locale: 'en',
+        namespace: 'auth',
+        messages: {
+          ...en,
+          auth: {
+            ...en.auth,
+            form: { ...en.auth.form, didYouMean: message, sendAsTyped: message },
+          },
+        },
+      }) as unknown as Translator<'auth'>;
+      expect(loginFormText(t).didYouMean).toEqual({ before, after });
+      expect(loginFormText(t).sendAsTyped).toEqual({ before, after });
+    },
+  );
 });
 
 describe('loginPageText', () => {

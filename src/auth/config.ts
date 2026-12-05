@@ -8,6 +8,7 @@ import { signInSubject } from '@/email/subjects';
 import { MagicLinkEmail } from '@/email/templates/magic-link';
 import { getServerTranslator } from '@/i18n/server';
 import { recordActivityBestEffort } from '@/lib/activity';
+import { signInEmailSuggestion } from '@/lib/email-suggest';
 import { getEnv } from '@/lib/env';
 import { normalizeEmail } from '@/schemas/common';
 import { SignupAdapter } from './adapter';
@@ -95,6 +96,9 @@ function buildConfig(): NextAuthConfig {
               expiresInMinutes,
               // Where signing in goes next, from a closed set, never the URL.
               next: magicLinkDestination(url),
+              // An address /login would have asked about, worked out from
+              // the domain above, so nothing more about it is kept.
+              ...(signInEmailSuggestion(subject) ? { looksMistyped: true } : {}),
             },
           });
         },

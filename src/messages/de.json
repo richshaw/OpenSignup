@@ -963,6 +963,8 @@
       "sentTo": "Wir haben den Link an {email} geschickt. Schau in deinen Posteingang.",
       "sendAgain": "Noch einmal senden",
       "tryAgain": "Noch einmal versuchen",
+      "didYouMean": "Meintest du {email}?",
+      "sendAsTyped": "Nein, an {email} senden",
       "errors": {
         "invalidEmail": "Das sieht nicht nach einer gültigen E-Mail-Adresse aus.",
         "sendFailed": "Senden hat nicht geklappt. Bitte versuch es noch einmal.",
