@@ -84,12 +84,11 @@ describe('participantErrorCopy', () => {
       details: { reason: 'spots_per_participant', limit: 2, remaining: 0 },
     };
     expect(errorCopyText(participantErrorCopy(limited, 'join', t))).toBe(
-      'One person can take up to 2 spots on this signup, and you already have that many. ' +
-        'To take this one, give back or cancel a spot using the link in your confirmation email.',
+      "You've reached the limit of 2 spots per person. " +
+        'To take this one, free up a spot using the link in your confirmation email.',
     );
     expect(errorCopyText(participantErrorCopy(limited, 'save', t))).toBe(
-      "One person can take up to 2 spots on this signup, so you can't add more here. " +
-        'Keep the number you have.',
+      "You've reached the limit of 2 spots per person. Keep the number you have.",
     );
     // A conflict without that reason still reads as a repeat sign-up.
     expect(participantErrorCopy({ code: 'conflict' }, 'join', t).message).toBe(

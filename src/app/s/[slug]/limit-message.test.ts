@@ -20,22 +20,21 @@ const over = (limit: unknown, remaining: unknown) => ({
 describe('limitMessage on the sign-up sheet', () => {
   it('says the person has reached the limit, and how to make room', () => {
     expect(limitMessage(over(2, 0), 'join', t)).toEqual({
-      message: 'One person can take up to 2 spots on this signup, and you already have that many.',
-      suggestion:
-        'To take this one, give back or cancel a spot using the link in your confirmation email.',
+      message: "You've reached the limit of 2 spots per person.",
+      suggestion: 'To take this one, free up a spot using the link in your confirmation email.',
     });
     expect(limitMessage(over(1, 0), 'join', t)?.message).toBe(
-      'One person can take up to 1 spot on this signup, and you already have that many.',
+      "You've reached the limit of 1 spot per person.",
     );
   });
 
-  it('says how many more they can take', () => {
+  it('says the limit and how many more they can take', () => {
     expect(limitMessage(over(3, 1), 'join', t)).toEqual({
-      message: 'You can take 1 more spot on this signup.',
+      message: 'The limit is 3 spots per person, so you can take 1 more.',
       suggestion: 'Ask for 1 instead.',
     });
     expect(limitMessage(over(5, 3), 'join', t)).toEqual({
-      message: 'You can take 3 more spots on this signup.',
+      message: 'The limit is 5 spots per person, so you can take 3 more.',
       suggestion: 'Ask for 3 or fewer.',
     });
   });
@@ -43,9 +42,9 @@ describe('limitMessage on the sign-up sheet', () => {
 
 describe('limitMessage on the edit page', () => {
   // `remaining` there is the most this sign-up may hold, its own spots included.
-  it('says no more can be added when this sign-up can hold 1 or none', () => {
+  it('says the person is at the limit when this sign-up can hold 1 or none', () => {
     const copy = {
-      message: "One person can take up to 2 spots on this signup, so you can't add more here.",
+      message: "You've reached the limit of 2 spots per person.",
       suggestion: 'Keep the number you have.',
     };
     expect(limitMessage(over(2, 1), 'change', t)).toEqual(copy);
@@ -54,7 +53,7 @@ describe('limitMessage on the edit page', () => {
 
   it('says the most this sign-up can hold', () => {
     expect(limitMessage(over(4, 3), 'change', t)).toEqual({
-      message: 'One person can take up to 4 spots on this signup, so you can have at most 3 here.',
+      message: 'The limit is 4 spots per person, so you can have at most 3 here.',
       suggestion: 'Ask for 3 or fewer.',
     });
   });
@@ -63,26 +62,22 @@ describe('limitMessage on the edit page', () => {
 describe('limitMessage in Swedish', () => {
   it('words each form', () => {
     expect(limitMessage(over(2, 0), 'join', sv)).toEqual({
-      message:
-        'En person kan ha högst 2 platser på den här anmälningslistan, och du har redan nått gränsen.',
-      suggestion:
-        'Vill du ha det här, använd länken i bekräftelsemejlet för att lämna tillbaka en plats eller avboka.',
+      message: 'Du har nått gränsen på 2 platser per person.',
+      suggestion: 'Vill du ha det här, använd länken i bekräftelsemejlet för att frigöra en plats.',
     });
     expect(limitMessage(over(3, 1), 'join', sv)).toEqual({
-      message: 'Du kan ha 1 plats till på den här anmälningslistan.',
+      message: 'Gränsen är 3 platser per person, så du kan ha 1 till.',
       suggestion: 'Välj 1 i stället.',
     });
     expect(limitMessage(over(5, 3), 'join', sv)?.message).toBe(
-      'Du kan ha 3 platser till på den här anmälningslistan.',
+      'Gränsen är 5 platser per person, så du kan ha 3 till.',
     );
     expect(limitMessage(over(1, 0), 'change', sv)).toEqual({
-      message:
-        'En person kan ha högst 1 plats på den här anmälningslistan, så du kan inte lägga till fler här.',
+      message: 'Du har nått gränsen på 1 plats per person.',
       suggestion: 'Behåll det antal du har.',
     });
     expect(limitMessage(over(4, 3), 'change', sv)).toEqual({
-      message:
-        'En person kan ha högst 4 platser på den här anmälningslistan, så du kan ha högst 3 här.',
+      message: 'Gränsen är 4 platser per person, så du kan ha högst 3 här.',
       suggestion: 'Välj 3 eller färre.',
     });
   });
@@ -102,7 +97,7 @@ describe('limitMessage in the signup’s language', () => {
       suggestion: say('capacity.askForOrFewer'),
     });
     expect(limitMessage(over(2, 1), 'change', other)).toEqual({
-      message: say('limit.cantAdd'),
+      message: say('limit.reached'),
       suggestion: say('keepNumber'),
     });
     expect(limitMessage(over(4, 3), 'change', other)).toEqual({

@@ -37,16 +37,16 @@ export function limitMessage(
       return { message: t('limit.reached', { limit }), suggestion: t('limit.giveBack') };
     }
     return {
-      message: t('limit.more', { remaining }),
+      message: t('limit.more', { limit, remaining }),
       suggestion:
         remaining === 1 ? t('capacity.askForOne') : t('capacity.askForOrFewer', { remaining }),
     };
   }
 
   // At 1 or less there is nothing to raise the number to: the one spot this
-  // sign-up could hold is the one it has.
+  // sign-up could hold is the one it has, so the person is at the limit.
   if (remaining <= 1) {
-    return { message: t('limit.cantAdd', { limit }), suggestion: t('keepNumber') };
+    return { message: t('limit.reached', { limit }), suggestion: t('keepNumber') };
   }
   return {
     message: t('limit.atMost', { limit, remaining }),

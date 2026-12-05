@@ -961,9 +961,7 @@ describe('<CommitDialog /> sheet', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
       const alert = await screen.findByRole('alert', {}, settle);
-      expect(alert).toHaveTextContent(
-        'One person can take up to 2 spots on this signup, and you already have that many.',
-      );
+      expect(alert).toHaveTextContent("You've reached the limit of 2 spots per person.");
       expect(alert).not.toHaveTextContent("You're already signed up for this slot.");
       expect(alert).not.toHaveTextContent('one person can take up to 2 spots');
       expect(within(alert).queryByRole('link', { name: 'See alternatives' })).toBeNull();

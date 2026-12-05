@@ -114,11 +114,10 @@
         "change": "Din anmälan går inte att ändra längre."
       },
       "limit": {
-        "reached": "En person kan ha högst {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} på den här anmälningslistan, och du har redan nått gränsen.",
-        "giveBack": "Vill du ha det här, använd länken i bekräftelsemejlet för att lämna tillbaka en plats eller avboka.",
-        "more": "Du kan ha {remaining, plural, one {{remaining, number} plats} other {{remaining, number} platser}} till på den här anmälningslistan.",
-        "cantAdd": "En person kan ha högst {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} på den här anmälningslistan, så du kan inte lägga till fler här.",
-        "atMost": "En person kan ha högst {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} på den här anmälningslistan, så du kan ha högst {remaining, number} här."
+        "reached": "Du har nått gränsen på {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person.",
+        "giveBack": "Vill du ha det här, använd länken i bekräftelsemejlet för att frigöra en plats.",
+        "more": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha {remaining, number} till.",
+        "atMost": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha högst {remaining, number} här."
       },
       "gone": {
         "message": "Tyvärr, det här finns inte längre.",
