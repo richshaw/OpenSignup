@@ -368,6 +368,11 @@ describe('parseEnv', () => {
     it('refuses none with another email beside it', () => {
       expect(() => parse('none,draft')).toThrow(/- ORGANIZER_EMAILS: none can't be listed/);
     });
+
+    it('reads none named twice as none', () => {
+      expect(parse('none,none')).toEqual([]);
+      expect(parse(' none , none ')).toEqual([]);
+    });
   });
 
   it('accepts GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET together', () => {

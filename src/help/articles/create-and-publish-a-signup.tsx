@@ -86,7 +86,7 @@ export function CreateAndPublishASignup() {
           If you fill in a slot but don&apos;t publish your draft, you get one email about it{' '}
           {NUDGE} after you created it. It links back to the draft, and has a link to stop these
           emails. You don&apos;t get one for a draft an AI assistant made for you, or for a copy of
-          another signup.
+          another signup. Your site can also turn these emails off for everyone.
         </p>
       </section>
 

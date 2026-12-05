@@ -27,6 +27,19 @@ import { QUEUES } from './queue-names';
 const queue = vi.hoisted(() => ({ send: vi.fn(async (..._job: unknown[]) => 'job-id') }));
 vi.mock('./queue', () => ({ getBoss: async () => ({ send: queue.send }) }));
 
+// Every test here but the switch's own expects the draft email on, as it is
+// with ORGANIZER_EMAILS unset, whatever a developer's .env.local says.
+const developerOrganizerEmails = process.env.ORGANIZER_EMAILS;
+beforeAll(() => {
+  delete process.env.ORGANIZER_EMAILS;
+  resetEnvCache();
+});
+afterAll(() => {
+  if (developerOrganizerEmails === undefined) delete process.env.ORGANIZER_EMAILS;
+  else process.env.ORGANIZER_EMAILS = developerOrganizerEmails;
+  resetEnvCache();
+});
+
 interface Fixture {
   db: Db;
   workspaceId: string;
@@ -474,7 +487,6 @@ describe('draft email for an organizer who turned it off (db)', () => {
 
 describe('draft email while the instance turns it off (db)', () => {
   let fx: Fixture;
-  const original = process.env.ORGANIZER_EMAILS;
 
   /** ORGANIZER_EMAILS as the worker would read it at its next start. */
   function organizerEmails(value: string | undefined): void {
@@ -488,7 +500,7 @@ describe('draft email while the instance turns it off (db)', () => {
   });
 
   afterEach(() => {
-    organizerEmails(original);
+    organizerEmails(undefined);
     queue.send.mockClear();
   });
 

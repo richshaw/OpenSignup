@@ -35,7 +35,7 @@ export const organizerEmailsSetting = () =>
     .optional()
     .transform((raw, ctx): OrganizerEmailKind[] => {
       if (raw === undefined) return [...ORGANIZER_EMAIL_KINDS];
-      const entries = raw.split(',').map((entry) => entry.trim());
+      const entries = [...new Set(raw.split(',').map((entry) => entry.trim()))];
       if (entries.length === 1 && entries[0] === NONE) return [];
       for (const entry of entries) {
         if (isKind(entry)) continue;

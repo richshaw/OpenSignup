@@ -116,7 +116,7 @@ function organizerEmailOptOutQuery(organizerId: string, token: string): string {
 }
 
 /**
- * The draft email opt-out page's path, which the email links to and the
+ * The organizer email opt-out page's path, which the email links to and the
  * opt-out route sends people back to, with the outcome of a submit when there
  * is one (the same outcomes as the reminder opt-out's).
  */

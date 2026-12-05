@@ -57,6 +57,10 @@ primary_region = "iad"
   # stops the reminder worker at startup and fails every page that needs the
   # database. See "Branding your instance" in the README.
   # DEFAULT_LOCALE = "en"
+  # Optional: the emails the worker sends organizers about their own signups,
+  # comma-separated; unset sends all of them and "none" sends none. See
+  # "Optional features" in the README.
+  # ORGANIZER_EMAILS = "none"
 
 [http_service]
   internal_port = 3000
