@@ -146,6 +146,19 @@ export const SignupCreateInputSchema = z.object({
   settings: SignupSettingsSchema,
 });
 
+/**
+ * What a copy of a signup takes (`copySignup`): a title for the copy, else the
+ * original's, and a day to move its dates to, as YYYY-MM-DD, so that the
+ * earliest date in its slots falls on it. `copySignup` checks the day is a
+ * real one. Strict, so a misspelt key is refused rather than ignored.
+ */
+export const SignupCopyInputSchema = z
+  .object({
+    title: TitleSchema.optional(),
+    firstDate: z.string().optional(),
+  })
+  .strict();
+
 export const SignupUpdateInputSchema = SignupCreateInputSchema.partial().extend({
   /** `null` clears the closing time; omitted leaves it alone. */
   closesAt: z.string().datetime().nullable().optional(),

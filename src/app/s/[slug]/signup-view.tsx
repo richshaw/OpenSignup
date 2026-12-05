@@ -1,15 +1,17 @@
+import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
-import type { CatalogLocale } from '@/i18n/config';
+import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
-import { toSignupViewSignup, toSignupViewSlots } from './public-signup';
+import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
   buildMetaSegments,
@@ -19,8 +21,8 @@ import {
   slotDisplayName,
   formatGroupLabel,
   pickPrimaryField,
-  renderFieldValue,
 } from './slot-format';
+import { groupSlots, slotTitle } from './slot-groups';
 import type {
   OwnCommitment,
   SignupViewField,
@@ -29,26 +31,6 @@ import type {
 } from './signup-view-types';
 
 export type { SignupViewField, SignupViewSlot };
-
-/**
- * Everything the page needs from a signup as a service loads it, with the
- * sign-up counts per slot; the live page and the organizer's preview both pass
- * them, so a preview of a live signup shows the spots left. A field
- * definition already fits `SignupViewField`, so the fields go as they are.
- */
-export function toSignupViewProps(
-  signup: Parameters<typeof toSignupViewSlots>[0] &
-    Parameters<typeof toSignupViewSignup>[0] & { slug: string },
-  committedBySlot?: Record<string, number>,
-): Pick<SignupViewProps, 'signup' | 'fields' | 'groupByRef' | 'slots' | 'slug'> {
-  return {
-    signup: toSignupViewSignup(signup),
-    fields: signup.fields,
-    groupByRef: signup.settings.groupByFieldRefs?.[0] ?? null,
-    slots: toSignupViewSlots(signup, committedBySlot),
-    slug: signup.slug,
-  };
-}
 
 interface SignupViewCommonProps {
   signup: SignupViewSignup;
@@ -71,10 +53,24 @@ interface SignupViewCommonProps {
  * - 'showcase': marketing/example use (homepage); Sign-up button is rendered
  *   as an inert solid-blue span so the card matches a published signup
  *   visually. The wrapping context must convey that it's not real.
+ * - 'embed': shown inside another website's page (`/s/[slug]/embed`), for
+ *   looking only. Each Sign up is a link that opens the signup's own page in
+ *   a new tab, with that slot's form open (`signUpForSlotPath`), so nobody
+ *   signs up inside the frame and nothing in it changes anything.
  */
 type SignupViewProps = SignupViewCommonProps &
   (
-    | { mode: 'live' | 'showcase' }
+    | {
+        mode: 'live';
+        /**
+         * The slot whose sign-up form opens as the page loads, from the
+         * page's address (`SIGN_UP_SLOT_PARAM`). Ignored unless that slot
+         * can be signed up for: open, with a place left, and not already
+         * this browser's.
+         */
+        openSlotId?: string | null;
+      }
+    | { mode: 'showcase' | 'embed' }
     | {
         mode: 'preview';
         /**
@@ -88,36 +84,6 @@ type SignupViewProps = SignupViewCommonProps &
 
 /** The Preview's tip, which describes each disabled Sign up button. One per page. */
 const PREVIEW_TIP_ID = 'preview-sign-up-tip';
-
-interface SlotGroup {
-  key: string;
-  label: string;
-  slots: SignupViewSlot[];
-}
-
-function groupSlots(
-  slots: SignupViewSlot[],
-  groupField: SignupViewField | null,
-  locale: CatalogLocale,
-  tSlot: Translator<'participant.slot'>,
-): SlotGroup[] {
-  if (!groupField) return [{ key: '__all__', label: '', slots }];
-  // A Map keeps its keys in the order they were first set, so the groups come
-  // out in the order of their first slot.
-  const map = new Map<string, SlotGroup>();
-  for (const slot of slots) {
-    const raw = slot.values[groupField.ref];
-    const key = isBlankSlotValue(raw) ? '__unset__' : String(raw);
-    const label = formatGroupLabel(groupField, raw, locale, tSlot);
-    const existing = map.get(key);
-    if (existing) {
-      existing.slots.push(slot);
-    } else {
-      map.set(key, { key, label, slots: [slot] });
-    }
-  }
-  return [...map.values()];
-}
 
 /**
  * The group a slot's name starts with, or null when the signup isn't grouped
@@ -135,16 +101,6 @@ function nameGroupFor(
   return isBlankSlotValue(raw) ? null : formatGroupLabel(groupField, raw, locale, tSlot);
 }
 
-function titleFor(
-  slot: SignupViewSlot,
-  primary: SignupViewField | null,
-  locale: CatalogLocale,
-  t: Translator<'participant.signupView'>,
-): string {
-  const value = primary ? renderFieldValue(primary, slot.values[primary.ref], locale) : null;
-  return value || t('untitledSlot');
-}
-
 export function SignupViewBody(props: SignupViewProps) {
   const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments } = props;
   const t = getServerTranslator(locale, 'participant.signupView');
@@ -153,6 +109,7 @@ export function SignupViewBody(props: SignupViewProps) {
   // the Preview's disabled button and the showcase's stand-in say the same.
   const tDialog = getServerTranslator(locale, 'participant.dialog');
   const isPreview = mode === 'preview';
+  const openSlotId = props.mode === 'live' ? (props.openSlotId ?? null) : null;
   // The Preview banner and the disabled button's tip are the organizer's, not
   // the participants': in the organizer app's language, and marked so where
   // the element allows, since a preview is otherwise in the signup's.
@@ -176,11 +133,23 @@ export function SignupViewBody(props: SignupViewProps) {
   const firstOwnName = firstOwnSlot
     ? slotDisplayName(
         nameGroupFor(firstOwnSlot, groupField, locale, tSlot),
-        titleFor(firstOwnSlot, primary, locale, t),
+        slotTitle(firstOwnSlot, primary, locale, t),
         buildMetaSegments({ fields, slot: firstOwnSlot, primaryRef, groupRef, locale }),
       )
     : '';
   const Title = mode === 'showcase' ? 'h2' : 'h1';
+  // The sign-up sheet's line under Done leads to the home page, which is in
+  // the site's languages only, so only a signup in one of them shows it: a
+  // Swedish participant isn't sent to an English page. Decided here rather
+  // than in the sheet, so the list of languages stays out of the browser's
+  // JavaScript.
+  const invite = isShipped('site', locale);
+  // Whether an embed's rows link out to sign up: the line above the list says
+  // where those links go, so it shows only when there's one to follow.
+  const embedLinksOut =
+    mode === 'embed' &&
+    effectiveStatus === 'open' &&
+    slots.some((s) => s.status === 'open' && spotsLeft(s.capacity, s.committed) !== 0);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -244,6 +213,17 @@ export function SignupViewBody(props: SignupViewProps) {
         ) : null}
       </header>
 
+      {embedLinksOut ? (
+        // Said once above the list, where everyone sees it before choosing, as
+        // GOV.UK advises for a list of links that open a new tab; each link
+        // also says it to screen readers (NEW_TAB).
+        <p className="flex items-start gap-1.5 text-sm text-ink-muted">
+          {/* On the first line's middle, should the sentence wrap. */}
+          <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {t('embedHint')}
+        </p>
+      ) : null}
+
       <div className="flex flex-col gap-7">
         {groups.map((group) => (
           <section key={group.key} className="flex flex-col gap-2.5">
@@ -257,7 +237,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const left = spotsLeft(slot.capacity, slot.committed);
                 const full = left === 0;
                 const closed = slot.status !== 'open' || effectiveStatus !== 'open' || full;
-                const title = titleFor(slot, primary, locale, t);
+                const title = slotTitle(slot, primary, locale, t);
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
                 const isOwn = own !== null;
@@ -268,12 +248,15 @@ export function SignupViewBody(props: SignupViewProps) {
                   : capacityLabel(slot.committed, slot.capacity, tSlot);
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
+                const linksOut = mode === 'embed' && !closed && !isOwn;
                 return (
                   <li
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''}`}
+                    } ${isOwn ? 'bg-success/5' : ''} ${
+                      linksOut ? 'group relative transition hover:bg-surface-raised' : ''
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
                       {/* Two lines, not `truncate`: the part a long name cut
@@ -341,6 +324,24 @@ export function SignupViewBody(props: SignupViewProps) {
                           <span className={`${ACTION_SIZING} bg-brand font-medium text-white`}>
                             {tDialog('signUp')}
                           </span>
+                        ) : mode === 'embed' ? (
+                          // A plain link, not next/link: prefetching the
+                          // signup's page from every website it's shown on
+                          // would render it for nobody. A link's look, not
+                          // the sheet's solid button, and the whole row is it
+                          // (`after:`): it goes to the signup's page rather
+                          // than signing anyone up here. ACTION_SIZING's
+                          // height, but a minimum width, so the arrow fits
+                          // beside a longer word.
+                          <a
+                            href={signUpForSlotPath(slug, slot.id)}
+                            aria-label={tDialog('signUpFor', { slot: actionName })}
+                            className="inline-flex min-h-11 min-w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg text-sm font-medium text-brand after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand group-hover:underline sm:min-h-9 sm:min-w-24"
+                            {...NEW_TAB}
+                          >
+                            {tDialog('signUp')}
+                            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                          </a>
                         ) : (
                           <CommitDialog
                             slotId={slot.id}
@@ -359,6 +360,8 @@ export function SignupViewBody(props: SignupViewProps) {
                               sendReminders: signup.sendReminders,
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
+                            invite={invite}
+                            openOnLoad={slot.id === openSlotId}
                           />
                         )}
                       </div>
@@ -370,6 +373,12 @@ export function SignupViewBody(props: SignupViewProps) {
           </section>
         ))}
       </div>
+      {mode === 'embed' ? (
+        // What every link out of an embed is described by (NEW_TAB).
+        <p id={NEW_TAB_NOTE_ID} hidden>
+          {t('opensInNewTab')}
+        </p>
+      ) : null}
       {preview ? (
         // The disabled Sign up buttons' tip, as their description: in the
         // organizer's language and marked with it, which their `title`

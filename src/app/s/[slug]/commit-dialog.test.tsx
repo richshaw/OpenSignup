@@ -2,8 +2,8 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -11,6 +11,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getTranslator, messagesFor } from '@/i18n/translator';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { PREFILL_KEY } from './prefill-key';
 import { ACTION_SIZING } from './slot-format';
 import { QUANTITY_MAX } from '@/lib/participant-limits';
 import { urlBreakSegments } from './url-breaks';
@@ -37,6 +38,7 @@ describe('<CommitDialog /> trigger', () => {
         slug="example"
         requireEmail
         sendsReminder={false}
+        invite
       />,
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
     );
@@ -73,6 +75,7 @@ describe('<CommitDialog /> sheet', () => {
     requireEmail = true,
     slotAt = null,
     sendsReminder = false,
+    invite = true,
     wrapper = englishMessages(COMMIT_DIALOG_NAMESPACES),
     trigger = /^Sign up for /,
   }: {
@@ -83,6 +86,8 @@ describe('<CommitDialog /> sheet', () => {
     requireEmail?: boolean;
     slotAt?: string | null;
     sendsReminder?: boolean;
+    /** Whether "You're in." ends with the line under Done, as the page decides. */
+    invite?: boolean;
     /** What gives the sheet its messages: the page's, in English, unless a test says. */
     wrapper?: (props: { children: ReactNode }) => ReactNode;
     /** The Sign up button's name in those messages. */
@@ -103,6 +108,7 @@ describe('<CommitDialog /> sheet', () => {
         slug="example"
         requireEmail={requireEmail}
         sendsReminder={sendsReminder}
+        invite={invite}
       />,
       { wrapper },
     );
@@ -708,6 +714,7 @@ describe('<CommitDialog /> sheet', () => {
     }
 
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
       delete (navigator as { clipboard?: unknown }).clipboard;
     });
@@ -754,6 +761,93 @@ describe('<CommitDialog /> sheet', () => {
       // The status stays for screen readers but is hidden on screen.
       expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
       expect(status).toHaveClass('sr-only');
+    });
+
+    // For use under fake timers, where waitFor can't wait: act lets the
+    // clipboard's promise, and the state it sets, land before it returns.
+    const press = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+
+    // The two buttons used to keep a timer each and clear neither, so a second
+    // copy 1.2 s after the first went back to the button's own name 0.8 s
+    // later. Save your link copies only where there's no share sheet, as here.
+    it.each([
+      ['Copy link', ''],
+      ['Save your link', 'jordan@example.test'],
+    ])('keeps %s on Link copied for 2 seconds after a second copy', async (button, email) => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail(email);
+      vi.useFakeTimers();
+
+      await press(button);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1200));
+      await press('Link copied');
+
+      // Well past the first copy's 2 seconds, not yet the second's.
+      act(() => vi.advanceTimersByTime(1999));
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    });
+
+    // The hook still says copied for 2 seconds after the first press, so it's
+    // the failure that has to win while it lasts, and the next copy that
+    // clears the failure.
+    it('lets a failed copy replace Link copied, and a later copy replace the failure', async () => {
+      const writeText = vi
+        .fn<(text: string) => Promise<void>>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('not allowed'))
+        .mockResolvedValueOnce(undefined);
+      stubClipboard(writeText);
+      await signUpWithEmail('');
+      const status = screen.getByRole('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Link copied' }));
+      await waitFor(
+        () =>
+          expect(status).toHaveTextContent(
+            "Couldn't copy it. Select the link above and copy it yourself.",
+          ),
+        settle,
+      );
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(status).not.toHaveClass('sr-only');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      expect(status).toHaveClass('sr-only');
+    });
+
+    // The sheet stays mounted after Done, so Link copied used to be waiting on
+    // the next sign-up's panel when that came within 2 seconds.
+    it('starts the next sign-up on Copy link, not Link copied', async () => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail('');
+      // Fake timers for the copy alone: its 2 seconds then never run out by
+      // themselves, so only closing the sheet can clear Link copied.
+      vi.useFakeTimers();
+      await press('Copy link');
+      vi.useRealTimers();
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), settle);
+      fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
+      await screen.findByLabelText('Your name', {}, settle);
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jordan Fields' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByRole('heading', { name: "You're in." }, settle);
+
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
     it('says to copy the link by hand when the browser will not', async () => {
@@ -1201,6 +1295,64 @@ describe('<CommitDialog /> sheet', () => {
   // stand in for another language's: each reads as where it was asked for
   // ("participant.dialog.done in sv"). Every word the sheet shows,
   // or gives a screen reader, has to be one of them, or the test's own data.
+  // One quiet line under Done, for someone who might run a signup of their
+  // own. Whether it shows is the page's call, by the signup's language: see
+  // signup-view.test.tsx.
+  describe('the line under Done', () => {
+    const editUrl = 'https://example.test/s/example/c/com_1';
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** Signs up and returns the "You're in." screen. */
+    async function signUp(invite: boolean) {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => ({
+          ok: true,
+          json: async () => ({ data: { commitment: { id: 'com_1' }, editUrl } }),
+        })),
+      );
+      openSheet({ invite });
+      fireEvent.change(await screen.findByLabelText('Your name', {}, settle), {
+        target: { value: 'Jordan Fields' },
+      });
+      fireEvent.change(screen.getByLabelText('Email'), {
+        target: { value: 'jordan@example.test' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      return screen.findByRole('dialog', { name: "You're in." }, settle);
+    }
+
+    it('says they could make one, as a plain link to the home page in a new tab', async () => {
+      const dialog = await signUp(true);
+      const link = within(dialog).getByRole('link', { name: 'Make a free signup' });
+      expect(link.closest('p')).toHaveTextContent(
+        'Organizing something yourself? Make a free signup',
+      );
+      // The ref says which link it was; a new tab keeps this screen, and the
+      // private link on it, where it was.
+      expect(link).toHaveAttribute('href', '/?ref=dialog_done');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener');
+      // After Done, so it never comes before the participant's own next step.
+      const done = within(dialog).getByRole('button', { name: 'Done' });
+      expect(done.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('is left out when the page says so', async () => {
+      const dialog = await signUp(false);
+      expect(within(dialog).queryByText(/Organizing something yourself/)).not.toBeInTheDocument();
+      // The private link is the only link on the screen.
+      expect(
+        within(dialog)
+          .getAllByRole('link')
+          .map((a) => a.getAttribute('href')),
+      ).toEqual([editUrl]);
+    });
+  });
+
   describe('in the signup’s language', () => {
     const say = (key: string) => `participant.${key} in ${OTHER_LOCALE}`;
     const inOther = standInMessages(OTHER_LOCALE, COMMIT_DIALOG_NAMESPACES);
@@ -1375,6 +1527,7 @@ describe('<CommitDialog /> sheet', () => {
       expect(screen.getByRole('button', { name: say('dialog.addToCalendar') })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: say('dialog.saveYourLink') })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: say('dialog.done') })).toBeInTheDocument();
+      expect(screen.getByText(say('dialog.invite'))).toBeInTheDocument();
       expect(untranslated(dialog)).toBe('');
     });
 
@@ -1513,5 +1666,95 @@ describe('<CommitDialog /> sheet', () => {
       expect(text).toContain(slotName);
       expect(text).toContain(words);
     });
+  });
+});
+
+describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
+    render(
+      around(
+        <CommitDialog
+          slotId="slot_1"
+          slotTitle="Cookies"
+          actionName="Sat, May 16, Cookies, Vinland Elementary"
+          slotName="Sat, May 16 · Cookies · Vinland Elementary"
+          slotContext="Sat, May 16 · Vinland Elementary"
+          slotAt={null}
+          slotHasTime={false}
+          spotsLeft={null}
+          capacity={null}
+          signupTitle="Snack duty"
+          slug="example"
+          requireEmail
+          sendsReminder={false}
+          invite
+          openOnLoad={openOnLoad}
+        />,
+      ),
+      { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
+    );
+  }
+
+  it('opens as the page loads, on the name box, and takes the slot out of the address', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true);
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toHaveAccessibleName(
+      'Sign up for Sat, May 16, Cookies, Vinland Elementary',
+    );
+    await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveFocus(), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
+    expect(window.location.pathname).toBe('/s/example');
+  });
+
+  it('takes the slot out where the router hears of it, so its next refresh keeps it out', async () => {
+    // As Next's router does, this one starts watching replaceState in an
+    // effect of its own, which runs after its children's. It never hears of a
+    // change made before then, and writes its older address back at its next
+    // refresh, such as the one after signing up.
+    const heard: string[] = [];
+    const original = window.history.replaceState;
+    function Router({ children }: { children: ReactNode }) {
+      useEffect(() => {
+        window.history.replaceState = (data, unused, url) => {
+          if (url) heard.push(new URL(url, window.location.href).search);
+          original.call(window.history, data, unused, url);
+        };
+        return () => {
+          window.history.replaceState = original;
+        };
+      }, []);
+      return children;
+    }
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true, (dialog) => <Router>{dialog}</Router>);
+    await waitFor(() => expect(heard).toEqual(['?utm_source=school']));
+  });
+
+  it('fills in the name and email this browser remembers, as a tap on Sign up does', async () => {
+    window.localStorage.setItem(
+      PREFILL_KEY,
+      JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+    );
+    renderOpening(true);
+    expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+      'Sam Example',
+    );
+  });
+
+  it('stays shut otherwise, leaving the address alone', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1');
+    renderOpening(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.search).toBe('?slot=slot_1');
   });
 });

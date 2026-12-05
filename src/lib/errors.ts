@@ -77,7 +77,8 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  * - `title_too_short` (`invalid_input` on `title`): under `TITLE_MIN_LENGTH`
  *   once trimmed, creating or updating a signup (`SIGNUP_INPUT_REASONS`).
  * - `date_too_early` (`invalid_input` on a date field's ref): a slot's date is
- *   a real day, but before `MIN_DATE_YEAR`.
+ *   a real day, but before `MIN_DATE_YEAR`. Also on `firstDate`, the day a
+ *   copy of a signup moves its dates to (`copySignup`).
  * - `slot_ids_mismatch` (`invalid_input` on `slotIds`) and
  *   `field_ids_mismatch` (`invalid_input` on `fieldIds`): a new order that
  *   doesn't name every slot, or every field, of the signup exactly once, as
