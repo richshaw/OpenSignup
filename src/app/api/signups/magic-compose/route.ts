@@ -8,6 +8,7 @@ import { activityActor, recordActivityBestEffort } from '@/lib/activity';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
 import { serviceError, ServiceException } from '@/lib/errors';
+import { isSignupId } from '@/lib/ids';
 import { link, publicSignupUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
@@ -25,15 +26,16 @@ import {
   MagicComposeDraftSchema,
   type PromptContext,
 } from '@/lib/magic-compose/prompt';
-import { warningSentence } from '@/lib/magic-compose/draft-warnings';
+import { warningSentence, type DraftWarning } from '@/lib/magic-compose/draft-warnings';
 import { fitDraftText } from '@/lib/magic-compose/fit-text';
 import { PROMPT_MAX_LENGTH } from '@/lib/magic-compose/limits';
 import { persistDraft } from '@/lib/magic-compose/persist';
 import { answeredNothing, type FollowUp } from '@/lib/magic-compose/questions';
 import { magicComposeFailure, requestCancelled } from './errors';
 import { buildDraftPreview } from './preview';
-import { recordAnswered, recordAsked, type FollowUpOutcome } from './telemetry';
+import { recordAnswered, recordAsked, redraftPayload, type FollowUpOutcome } from './telemetry';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { replaceDraft, type ReplaceDraftOutcome } from '@/services/signups';
 
 const PromptBodySchema = z.object({
   prompt: z
@@ -45,6 +47,9 @@ const PromptBodySchema = z.object({
   // The answers to a questions reply. Parsed on its own below, so a bad one
   // is reported against `followUp` rather than the prompt.
   followUp: z.unknown().optional(),
+  // The draft this try is to replace, a second try from its banner. Parsed
+  // on its own too, so a bad one is reported against `replaces`.
+  replaces: z.unknown().optional(),
 });
 
 /**
@@ -59,13 +64,36 @@ async function recordFailed(
   actor: Actor,
   workspaceId: string,
   code: MagicComposeErrorCode | 'refusal' | 'not_saved' | 'over_limit' | 'asked_again',
+  replaces: string | undefined,
 ): Promise<void> {
   await recordActivityBestEffort(db, {
     workspaceId,
     actor: activityActor(actor),
     eventType: 'magic_compose.failed',
-    payload: { code },
+    payload: { code, ...redraftPayload(replaces) },
   });
+}
+
+/**
+ * Deletes the draft a second try replaces (`replaceDraft`), once the new one
+ * is saved. Never an error for the organizer: the new draft exists, and an
+ * error would invite a retry that makes a third. A failure is logged and
+ * reads as kept.
+ */
+async function replaceEarlierDraft(
+  db: Db,
+  actor: Actor,
+  replaced: string,
+  replacedBy: string,
+): Promise<ReplaceDraftOutcome> {
+  try {
+    const result = await replaceDraft(db, actor, { replaced, replacedBy });
+    if (result.ok) return result.value;
+    log.warn({ err: result.error, replaced, replacedBy }, 'magic-compose kept the earlier draft');
+  } catch (e) {
+    log.warn({ err: e, replaced, replacedBy }, 'magic-compose could not replace the earlier draft');
+  }
+  return 'kept';
 }
 
 /**
@@ -154,6 +182,15 @@ export async function POST(req: NextRequest) {
       }
       followUp = answers.data;
     }
+    const { replaces: sentReplaces } = parsed.data;
+    if (sentReplaces !== undefined && !isSignupId(sentReplaces)) {
+      return fail(
+        serviceError('invalid_input', 'replaces must be the id of a signup', {
+          field: 'replaces',
+        }),
+      );
+    }
+    const replaces = sentReplaces;
 
     try {
       await consumeRateLimit(db, RateLimits.magicComposePerOrganizer, actor.id);
@@ -161,14 +198,14 @@ export async function POST(req: NextRequest) {
       // The organizer used up this instance's quota: as much a failed draft to
       // them as the provider's own limit, so it's counted, then answered 429.
       if (e instanceof ServiceException && e.serviceError.code === 'rate_limited') {
-        await recordFailed(db, actor, workspaceId, 'over_limit');
+        await recordFailed(db, actor, workspaceId, 'over_limit', replaces);
       }
       throw e;
     }
 
     const outcome: FollowUpOutcome = { retried: false, gaveUp: false };
     if (followUp) {
-      pending.answered = () => recordAnswered(db, actor, workspaceId, followUp, outcome);
+      pending.answered = () => recordAnswered(db, actor, workspaceId, followUp, outcome, replaces);
     }
 
     // The organizer's language for participants. The signup starts in it, as
@@ -203,7 +240,13 @@ export async function POST(req: NextRequest) {
           { promptLength: userPrompt.length, msLeft: left, aborted: req.signal.aborted },
           'magic-compose asked again after the answers, with no time to retry',
         );
-        await recordFailed(db, actor, workspaceId, req.signal.aborted ? 'aborted' : 'asked_again');
+        await recordFailed(
+          db,
+          actor,
+          workspaceId,
+          req.signal.aborted ? 'aborted' : 'asked_again',
+          replaces,
+        );
         return askedAgain(followUp);
       }
       log.info(
@@ -219,7 +262,7 @@ export async function POST(req: NextRequest) {
       if (raw.ok && asksQuestions(raw.value)) {
         outcome.gaveUp = true;
         log.warn({ promptLength: userPrompt.length }, 'magic-compose asked again after the retry');
-        await recordFailed(db, actor, workspaceId, 'asked_again');
+        await recordFailed(db, actor, workspaceId, 'asked_again', replaces);
         return askedAgain(followUp);
       }
     }
@@ -251,7 +294,7 @@ export async function POST(req: NextRequest) {
           'magic-compose asked questions in a shape the page cannot ask, with no time to retry',
         );
         if (req.signal.aborted) {
-          await recordFailed(db, actor, workspaceId, 'aborted');
+          await recordFailed(db, actor, workspaceId, 'aborted', replaces);
           return fail(requestCancelled());
         }
       }
@@ -259,7 +302,7 @@ export async function POST(req: NextRequest) {
 
     if (!raw.ok) {
       log.warn({ llmError: raw.error }, 'magic-compose generation failed');
-      await recordFailed(db, actor, workspaceId, raw.error.code);
+      await recordFailed(db, actor, workspaceId, raw.error.code, replaces);
       return fail(magicComposeFailure(raw.error));
     }
 
@@ -273,7 +316,7 @@ export async function POST(req: NextRequest) {
         { issues: draft.error.issues.slice(0, 5), raw: raw.value },
         'magic-compose draft failed Zod',
       );
-      await recordFailed(db, actor, workspaceId, 'schema_mismatch');
+      await recordFailed(db, actor, workspaceId, 'schema_mismatch', replaces);
       // Drop `received` and `path` from issues before returning to the client.
       // `received` echoes the raw LLM output back into the response envelope,
       // bypassing pino redaction and potentially leaking provider-generated
@@ -299,7 +342,7 @@ export async function POST(req: NextRequest) {
         { refusalReason: draft.data.refusalReason, promptLength: userPrompt.length },
         'magic-compose refusal returned by model',
       );
-      await recordFailed(db, actor, workspaceId, 'refusal');
+      await recordFailed(db, actor, workspaceId, 'refusal', replaces);
       return fail(
         serviceError('invalid_input', draft.data.refusalReason, {
           details: { reason: 'refusal' },
@@ -325,7 +368,7 @@ export async function POST(req: NextRequest) {
       );
       // Questions nobody saw would count as "asked, then left the questions
       // screen", so a request the organizer has already left records none.
-      if (!req.signal.aborted) await recordAsked(db, actor, workspaceId, questions);
+      if (!req.signal.aborted) await recordAsked(db, actor, workspaceId, questions, replaces);
       return ok({ questions });
     }
 
@@ -338,22 +381,32 @@ export async function POST(req: NextRequest) {
         { promptLength: userPrompt.length },
         'magic-compose request aborted before persistence',
       );
-      await recordFailed(db, actor, workspaceId, 'aborted');
+      await recordFailed(db, actor, workspaceId, 'aborted', replaces);
       return fail(requestCancelled());
     }
 
     const persisted = await persistDraft(db, actor, workspaceId, draft.data, {
       logContext: { promptLength: userPrompt.length },
       organizer: session,
+      ...(replaces ? { redraftOf: replaces } : {}),
     });
     if (!persisted.ok) {
-      await recordFailed(db, actor, workspaceId, 'not_saved');
+      await recordFailed(db, actor, workspaceId, 'not_saved', replaces);
       return fail(persisted.error);
     }
     const { signup: created, template, groupByFieldRefs, warnings } = persisted.value;
+    // Only now that the new draft is saved: had saving it failed, the
+    // organizer would still have the first.
+    const replaced = replaces
+      ? await replaceEarlierDraft(db, actor, replaces, created.id)
+      : undefined;
     // Each warning as a code with its arguments, for the organizer's screen to
     // word in their language, and in English, as the API has always given them.
-    const codedWarnings = [...fitted.warnings, ...warnings];
+    const codedWarnings: DraftWarning[] = [
+      ...fitted.warnings,
+      ...warnings,
+      ...(replaced === 'kept_changed' ? [{ code: 'earlier_draft_kept' as const }] : []),
+    ];
 
     return ok(
       {
@@ -368,6 +421,7 @@ export async function POST(req: NextRequest) {
         warnings: codedWarnings.map(warningSentence),
         codedWarnings,
         draft: buildDraftPreview(draft.data, template),
+        ...(replaces ? { replaced: { id: replaces, deleted: replaced === 'deleted' } } : {}),
       },
       {
         links: {

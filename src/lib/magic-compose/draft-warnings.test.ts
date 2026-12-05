@@ -8,6 +8,7 @@ const EVERY_KIND: DraftWarning[] = [
   { code: 'stray_values', count: 3 },
   { code: 'text_cut', field: 'title', max: 120 },
   { code: 'text_cut', field: 'description', max: 2000 },
+  { code: 'earlier_draft_kept' },
 ];
 
 describe('isDraftWarning', () => {
@@ -36,6 +37,7 @@ describe('isDraftWarning', () => {
       { code: 'enum_fields_to_text', fields: 'role' },
       { code: 'text_cut', field: 'slots', max: 10 },
       { code: 'text_cut', field: 'title' },
+      { code: 'earlierDraftKept' },
     ]) {
       expect(isDraftWarning(value), JSON.stringify(value)).toBe(false);
     }
@@ -51,6 +53,7 @@ describe('warningSentence', () => {
       "Ignored 3 stray values that didn't match any field.",
       "The AI's title was longer than 120 characters, so the end was cut off. Check it below.",
       "The AI's description was longer than 2,000 characters, so the end was cut off. Check it below.",
+      "Your earlier draft had been changed, so we kept it. It's still on Your signups.",
     ]);
   });
 });

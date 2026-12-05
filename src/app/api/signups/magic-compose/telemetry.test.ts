@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FollowUp } from '@/lib/magic-compose/questions';
-import { answeredPayload } from './telemetry';
+import { answeredPayload, redraftPayload } from './telemetry';
 
 const NEITHER = { retried: false, gaveUp: false };
 
@@ -70,5 +70,12 @@ describe('answeredPayload', () => {
       ),
     );
     for (const text of ['Set up', '2026', '09:00']) expect(oneDay).not.toContain(text);
+  });
+});
+
+describe('redraftPayload', () => {
+  it('marks a request that named a draft to replace, and adds nothing otherwise', () => {
+    expect(redraftPayload('sig_first')).toEqual({ redraft: true });
+    expect(redraftPayload(undefined)).toEqual({});
   });
 });

@@ -36,6 +36,9 @@ export interface PersistedDraft {
  * settings, where `createSignup` refuses one that hasn't shipped. Without it
  * the signup starts in `organizer`'s language for new signups
  * (`createSignup` decides).
+ *
+ * `redraftOf` is the draft a second try from its banner is to replace, for
+ * `signup.created` (`createSignup` records it only once it has checked it).
  */
 export async function persistDraft(
   db: Db,
@@ -48,6 +51,7 @@ export async function persistDraft(
     logContext?: Record<string, unknown>;
     locale?: string;
     organizer: { locale: string | null };
+    redraftOf?: string;
   },
 ): Promise<Result<PersistedDraft, ServiceError>> {
   const { template, groupByFieldRefs, dropped } = magicComposeToTemplate(
@@ -89,7 +93,11 @@ export async function persistDraft(
         ...(opts.locale === undefined ? {} : { locale: opts.locale }),
       },
     },
-    { template, organizer: opts.organizer },
+    {
+      template,
+      organizer: opts.organizer,
+      ...(opts.redraftOf ? { redraftOf: opts.redraftOf } : {}),
+    },
   );
   if (!created.ok) return created;
   return ok({ signup: created.value, template, groupByFieldRefs, warnings });
