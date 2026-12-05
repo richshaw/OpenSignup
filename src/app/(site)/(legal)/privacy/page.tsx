@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { INSTANCE_NAME, SUPPORT_EMAIL, SUPPORT_MAILTO, operatorLabel } from '@/lib/site-config';
 import { pageMetadata } from '@/lib/seo';
-import { ACCESS_TOKEN_LIFETIME, GRANT_LIFETIME } from '@/lib/lifetimes';
+import { ACCESS_TOKEN_LIFETIME, GRANT_LIFETIME, UNSEEN_EMAIL_AFTER } from '@/lib/lifetimes';
 import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
@@ -130,10 +130,11 @@ export default function PrivacyPage() {
           We count visits to our pages and to signup pages, and clicks on some buttons, to see how
           the site is used. A count records the page or button, the kind of browser, the site, or
           which of our own links, you came from and, on a signup page, whether this browser has
-          signed up to it; not your name, email address or IP address. We don&apos;t make these
-          counts when your browser sends a Do Not Track or Global Privacy Control signal. That
-          doesn&apos;t apply to the record of activity in an organizer&apos;s own account, described
-          above.
+          signed up to it and whether you&apos;re signed in as one of its organizers; not your name,
+          email address or IP address. The counts on a signup page also decide whether to email its
+          organizer when nobody seems to have opened it. We don&apos;t make these counts when your
+          browser sends a Do Not Track or Global Privacy Control signal. That doesn&apos;t apply to
+          the record of activity in an organizer&apos;s own account, described above.
         </p>
         <p>
           To prevent abuse, we keep the IP address behind sign-ins, sign-ups and some other
@@ -146,14 +147,16 @@ export default function PrivacyPage() {
         <h2 className="text-xl font-semibold tracking-tight">Emails</h2>
         <p>
           {sender} sends organizers sign-in emails. It may also email an organizer once about a
-          draft they haven&apos;t published, and once after the last date of a signup people signed
-          up for, to say how it went and offer to run it again. Each has a link that turns both off,
-          and we keep that choice. We may also email organizers about changes to our terms or this
-          policy. {sender} sends people who sign up with an email address a confirmation and, if the
-          organizer has reminders on, a reminder before their slot and an email if the slot moves to
-          a new date or time. Each of these participant emails has a private link to change or
-          cancel, so don&apos;t forward them. Reminders and moved-slot emails also have a link that
-          stops both for that signup. {sender} sends no other marketing email.
+          draft they haven&apos;t published; once when nobody has signed up {UNSEEN_EMAIL_AFTER}{' '}
+          after they publish a signup, with its link to send; and once after the last date of a
+          signup people signed up for, to say how it went and offer to run it again. Each has a link
+          that turns all three off, and we keep that choice. We may also email organizers about
+          changes to our terms or this policy. {sender} sends people who sign up with an email
+          address a confirmation and, if the organizer has reminders on, a reminder before their
+          slot and an email if the slot moves to a new date or time. Each of these participant
+          emails has a private link to change or cancel, so don&apos;t forward them. Reminders and
+          moved-slot emails also have a link that stops both for that signup. {sender} sends no
+          other marketing email.
           {added ? (
             <>
               {' '}
@@ -224,9 +227,10 @@ export default function PrivacyPage() {
             these emails has a link that stops them.)
           </li>
           <li>
-            To email an organizer once about a draft they haven&apos;t published, and once after
-            their signup is over, offering to run it again. (Our legitimate interest in helping
-            organizers use the service. Both emails have a link that stops them.)
+            To email an organizer once about a draft they haven&apos;t published, once when nobody
+            has signed up for a signup they published, with its link, and once after their signup is
+            over, offering to run it again. (Our legitimate interest in helping organizers use the
+            service. Each of these emails has a link that stops them.)
           </li>
           <li>
             To keep the service safe and working: the abuse-prevention records, the activity records

@@ -42,7 +42,8 @@
     "oauth:keys": "tsx src/oauth/keys-cli.ts",
     "reminders:due": "tsx scripts/dev-reminders.ts",
     "drafts:due": "tsx scripts/dev-draft-nudges.ts",
-    "ended:due": "tsx scripts/dev-ended-emails.ts"
+    "ended:due": "tsx scripts/dev-ended-emails.ts",
+    "unseen:due": "tsx scripts/dev-unseen-emails.ts"
   },
   "dependencies": {
     "@auth/drizzle-adapter": "^1.11.3",
