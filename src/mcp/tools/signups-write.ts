@@ -95,10 +95,10 @@ export const createSignupTool = defineTool({
  * Settings arrive sparse: only the keys the model wants to change. The service
  * merges them over the row.
  *
- * Every setting in UNREAD_SETTINGS is left out until something reads it.
- * Accepting maxCommitmentsPerParticipant told the organizer a limit was in
- * place when anyone could still take every spot. The others would do the same
- * for a hidden notes box, names on the public page or a confirmation message.
+ * Every setting in UNREAD_SETTINGS is left out. maxSpotsPerParticipant is
+ * enforced now, but stays out until organizers and participants can see the
+ * limit too (#317). The others would tell the organizer about a hidden notes
+ * box, names on the public page or a confirmation message that never appear.
  * Strict, so a client that sends one anyway is refused rather than told the
  * change went through.
  *
@@ -207,7 +207,7 @@ export const closeSignupTool = statusTool(
 export const reopenSignupTool = statusTool(
   'reopen_signup',
   'Reopen signup',
-  'Start taking signups again on a closed signup, at the same public link. Existing commitments stay. Only a closed signup can be reopened, not a draft or an archived one. A closing time that has already passed is removed, so people can sign up straight away, and the result then shows closesAt as null; a later closing time stays.',
+  'Start taking signups again on a closed signup, at the same public link. Existing commitments stay. Only a closed signup can be reopened, not a draft or an archived one; an open signup whose closing time has passed takes no signups and counts as closed here. A closing time that has already passed is removed, so people can sign up straight away, and the result then shows closesAt as null; a later closing time stays.',
   // Not in the ask-first line: a reopen only ever follows the organizer asking
   // for one, and close_signup undoes it. The line also sits in the part of the
   // instructions some clients cut off at 2048 bytes, which has little room left.

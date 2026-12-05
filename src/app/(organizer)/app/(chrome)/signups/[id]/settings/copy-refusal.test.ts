@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest';
+import { getTestTranslator } from '@/i18n/testing/translator';
+import { serviceError } from '@/lib/errors';
+import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
+import { copyRefusal, copyRefusalPath, copyTyped } from './copy-refusal';
+
+const t = getTestTranslator('organizer.errors');
+const SETTINGS = '/app/signups/sig_1/settings';
+
+/** What the card says after the action refused with `error`. */
+function said(error: Parameters<typeof copyRefusalPath>[1]) {
+  const url = new URL(copyRefusalPath(SETTINGS, error), 'https://your-site.example');
+  return copyRefusal(t, Object.fromEntries(url.searchParams));
+}
+
+describe('copyRefusalPath', () => {
+  it('goes back to the Run it again card with the code, never the message', () => {
+    const path = copyRefusalPath(
+      SETTINGS,
+      serviceError('forbidden', 'your role cannot modify this workspace'),
+    );
+    expect(path).toBe(`${SETTINGS}?copyError=forbidden#use-again`);
+  });
+
+  it('keeps a too-short title’s reason, and the minutes the quota says to wait', () => {
+    expect(
+      copyRefusalPath(
+        SETTINGS,
+        serviceError('invalid_input', 'too short', { details: { reason: 'title_too_short' } }),
+      ),
+    ).toBe(`${SETTINGS}?copyError=invalid_input&copyReason=title_too_short#use-again`);
+    expect(
+      copyRefusalPath(
+        SETTINGS,
+        serviceError('rate_limited', 'too many requests', {
+          details: { retryAfterSeconds: 1500, bucket: 'signup.create' },
+        }),
+      ),
+    ).toBe(`${SETTINGS}?copyError=rate_limited&copyWait=25#use-again`);
+  });
+  // So a copy made after the refusal still says where Run it again was chosen.
+  it('keeps where the organizer came from', () => {
+    expect(copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), {}, 'list')).toBe(
+      `${SETTINGS}?copyError=forbidden&via=list#use-again`,
+    );
+    expect(
+      copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), { title: 'Spring' }, 'list'),
+    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=list#use-again`);
+  });
+});
+
+describe('copyRefusalPath and copyTyped', () => {
+  /** What the card's boxes show after the action refused `typed`. */
+  function shownAgain(typed: Parameters<typeof copyRefusalPath>[2]) {
+    const path = copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), typed);
+    const url = new URL(path, 'https://your-site.example');
+    return copyTyped(Object.fromEntries(url.searchParams));
+  }
+
+  it('carries what was typed back to the card, as typed', () => {
+    expect(
+      copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), {
+        title: 'Snacks & drinks — 2027',
+        firstDate: '2027-03-06',
+      }),
+    ).toBe(
+      `${SETTINGS}?copyError=forbidden&copyTitle=Snacks+%26+drinks+%E2%80%94+2027&copyFirstDate=2027-03-06#use-again`,
+    );
+    expect(shownAgain({ title: ' a ', firstDate: '2027-03-06' })).toEqual({
+      title: ' a ',
+      firstDate: '2027-03-06',
+    });
+    expect(shownAgain({ title: 'Spring' })).toEqual({ title: 'Spring' });
+    expect(shownAgain({})).toEqual({});
+  });
+
+  it('puts nothing back without a refusal, so a link can’t fill the boxes', () => {
+    expect(copyTyped({ copyTitle: 'Spring', copyFirstDate: '2027-03-06' })).toEqual({});
+    expect(
+      copyTyped({ copyError: 'not a code', copyTitle: 'Spring', copyFirstDate: '2027-03-06' }),
+    ).toEqual({});
+  });
+
+  it('puts back only what the boxes could hold', () => {
+    expect(
+      copyTyped({
+        copyError: 'forbidden',
+        copyTitle: 'x'.repeat(TITLE_MAX_LENGTH + 1),
+        copyFirstDate: 'next Saturday',
+      }),
+    ).toEqual({});
+    expect(
+      copyTyped({
+        copyError: 'forbidden',
+        copyTitle: 'x'.repeat(TITLE_MAX_LENGTH),
+        copyFirstDate: '2027-02-30',
+      }),
+    ).toEqual({ title: 'x'.repeat(TITLE_MAX_LENGTH) });
+  });
+});
+
+describe('copyRefusal', () => {
+  it('says nothing without a refusal', () => {
+    expect(copyRefusal(t, {})).toBeNull();
+  });
+
+  it('words each refusal from its code and reason, as the other organizer screens do', () => {
+    expect(said(serviceError('forbidden', 'your role cannot modify this workspace'))).toBe(
+      "You don't have edit access.",
+    );
+    expect(said(serviceError('not_found', 'signup not found'))).toBe('No longer available.');
+    expect(
+      said(serviceError('invalid_input', 'too short', { details: { reason: 'title_too_short' } })),
+    ).toBe('Title must be at least 2 characters.');
+    expect(
+      said(
+        serviceError('invalid_input', 'firstDate must be a date in 1900 or later', {
+          field: 'firstDate',
+          details: { reason: 'date_too_early' },
+        }),
+      ),
+    ).toBe("Some values weren't accepted.");
+  });
+
+  it('says how long to wait when the create quota is used up', () => {
+    const refused = serviceError('rate_limited', 'too many requests', {
+      details: { retryAfterSeconds: 61 },
+    });
+    expect(said(refused)).toBe(
+      "You've created a lot of signups in the last hour. Try again in about 2 minutes.",
+    );
+  });
+
+  it('ignores anything a link could put there that the action doesn’t', () => {
+    for (const copyError of ['Your account is locked.', 'toString', '']) {
+      expect(copyRefusal(t, { copyError })).toBeNull();
+    }
+    for (const copyWait of ['0', '61', '2.5', 'soon', '']) {
+      expect(copyRefusal(t, { copyError: 'rate_limited', copyWait })).toBe(
+        'Slow down — try again in a moment.',
+      );
+    }
+    expect(copyRefusal(t, { copyError: 'forbidden', copyReason: 'title_too_short' })).toBe(
+      "You don't have edit access.",
+    );
+    expect(copyRefusal(t, { copyError: 'invalid_input', copyReason: 'toString' })).toBe(
+      "Some values weren't accepted.",
+    );
+  });
+});

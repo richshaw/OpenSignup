@@ -52,6 +52,15 @@ export interface SharePanelText {
   unavailable: string;
   chip: PublicLinkChipText;
   qr: ShareQrText;
+  print: SharePrintText;
+}
+
+/** The row that opens the signup's sheet to print. */
+export interface SharePrintText {
+  /** What the sheet is, beside its link. */
+  lead: string;
+  /** The link, which opens the sheet in a new tab. */
+  open: string;
 }
 
 /** The QR code's words, on a computer and a phone. */
@@ -131,6 +140,7 @@ export function shareText(t: Translator<'organizer.share'>, title: string): Shar
         saved: t('qr.saved'),
         savedNotice: t('qr.savedNotice'),
       },
+      print: { lead: t('print.lead'), open: t('print.open') },
     },
   };
 }

@@ -22,6 +22,8 @@ import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { POST as commitPost } from './api/slots/[id]/commitments/route';
 import PublicSignupPage from './s/[slug]/page';
+import PrintSheetPage from './s/[slug]/print/page';
+import EmbeddedSignupPage from './s/[slug]/embed/page';
 
 // Work handed to after() runs once the response has gone, so the participant
 // never waits on it. It is left out of the count.
@@ -180,7 +182,10 @@ describe('query budgets for the participant hot path (db)', () => {
 
     let page: unknown;
     const count = await countStatements(async () => {
-      page = await PublicSignupPage({ params: Promise.resolve({ slug }) });
+      page = await PublicSignupPage({
+        params: Promise.resolve({ slug }),
+        searchParams: Promise.resolve({}),
+      });
     });
     // A participant gets no organizer strip.
     expect((page as { props: { children: unknown[] } }).props.children[0]).toBeNull();
@@ -205,7 +210,10 @@ describe('query budgets for the participant hot path (db)', () => {
 
     let page: unknown;
     const count = await countStatements(async () => {
-      page = await PublicSignupPage({ params: Promise.resolve({ slug }) });
+      page = await PublicSignupPage({
+        params: Promise.resolve({ slug }),
+        searchParams: Promise.resolve({}),
+      });
     });
     cookieHeader = '';
     // The page is a fragment: the organizer strip, then <main>.
@@ -213,6 +221,34 @@ describe('query budgets for the participant hot path (db)', () => {
       .props.children[0];
     expect(strip?.props.signupId).toBe(signupId);
     expectWithinBudget('GET /s/[slug], signed in as its organizer', count);
+  });
+
+  // The sheet an organizer prints, counted as the page is: its layout and
+  // metadata read the signup through the same cached loader. Anyone with the
+  // link can open it, and it reads no cookie, so a visitor and the organizer
+  // cost the same.
+  it('GET /s/[slug]/print', async () => {
+    let page: unknown;
+    const count = await countStatements(async () => {
+      page = await PrintSheetPage({ params: Promise.resolve({ slug }) });
+    });
+    expect((page as { props: { url: string } }).props.url).toMatch(new RegExp(`/s/${slug}$`));
+    expectWithinBudget('GET /s/[slug]/print', count);
+  });
+
+  // The sheet another website shows in a frame, counted as the page is. It
+  // reads no cookie and no session, so a returning participant, a visitor and
+  // the organizer cost the same: a cookie here, which the embed never reads,
+  // shows that.
+  it('GET /s/[slug]/embed', async () => {
+    cookieHeader = `${COMMIT_COOKIE_NAME}=whatever`;
+    let page: unknown;
+    const count = await countStatements(async () => {
+      page = await EmbeddedSignupPage({ params: Promise.resolve({ slug }) });
+    });
+    cookieHeader = '';
+    expect((page as { props: { lang: string } }).props.lang).toBeTruthy();
+    expectWithinBudget('GET /s/[slug]/embed', count);
   });
 
   it('POST /api/slots/[id]/commitments, for a new participant', async () => {

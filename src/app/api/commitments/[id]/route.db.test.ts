@@ -188,7 +188,7 @@ describe('/api/commitments/[id] (db)', () => {
       settings: {
         sendReminders: false,
         lockoutHoursBeforeSlot: 6,
-        maxCommitmentsPerParticipant: 2,
+        maxSpotsPerParticipant: 2,
         confirmationMessage: 'Organizers only: the gate code is 4321',
       },
     });
@@ -222,7 +222,7 @@ describe('/api/commitments/[id] (db)', () => {
     );
     // Nowhere, nested or not, by key or by value.
     expect(JSON.stringify(payload)).not.toMatch(
-      /"(settings|locale|signupLocale|sendReminders|lockoutHoursBeforeSlot|maxCommitmentsPerParticipant|confirmationMessage)"|gate code/,
+      /"(settings|locale|signupLocale|sendReminders|lockoutHoursBeforeSlot|maxSpotsPerParticipant|confirmationMessage)"|gate code/,
     );
   });
 

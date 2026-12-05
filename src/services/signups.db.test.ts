@@ -1085,6 +1085,51 @@ describe('signups service (db)', () => {
       }
     });
 
+    // What Your signups needs to tell a signup has run its course
+    // (`signupFinished`), in the same statement: the latest slot's time, or
+    // none while any slot has none, as `lastSlotAt` reads loaded slots.
+    it("reads each signup's last slot time, and none while a slot has no time", async () => {
+      const pageFx = await setupWorkspace();
+      try {
+        const base = Date.UTC(2030, 0, 1);
+        const [dated, partly, undated, empty] = await insertPlain(pageFx, 4, (i) => {
+          return new Date(base + i * 1000);
+        });
+        if (!dated || !partly || !undated || !empty) throw new Error('setup failed');
+        const slot = (signupId: string, ref: string, slotAt: string | null) => ({
+          id: makeId('slot'),
+          signupId,
+          workspaceId: pageFx.workspaceId,
+          ref,
+          slotAt: slotAt === null ? null : new Date(slotAt),
+        });
+        await pageFx.db
+          .insert(slots)
+          .values([
+            slot(dated.id, 'a', '2026-04-11T12:00:00Z'),
+            slot(dated.id, 'b', '2026-04-18T09:30:00Z'),
+            slot(dated.id, 'c', '2026-04-04T12:00:00Z'),
+            slot(partly.id, 'a', '2026-04-11T12:00:00Z'),
+            slot(partly.id, 'b', null),
+            slot(undated.id, 'a', null),
+          ]);
+
+        const page = await listSignupSummaryPageForWorkspace(
+          pageFx.db,
+          pageFx.actor,
+          pageFx.workspaceId,
+        );
+        if (!page.ok) throw new Error('list failed');
+        const lastOf = (id: string) => page.value.rows.find((r) => r.id === id)?.lastSlotAt;
+        expect(lastOf(dated.id)).toEqual(new Date('2026-04-18T09:30:00Z'));
+        expect(lastOf(partly.id)).toBeNull();
+        expect(lastOf(undated.id)).toBeNull();
+        expect(lastOf(empty.id)).toBeNull();
+      } finally {
+        await teardownWorkspace(pageFx.db, pageFx.workspaceId, pageFx.organizerId);
+      }
+    });
+
     it('shows each signup once when several share a created_at across the page boundary', async () => {
       const pageFx = await setupWorkspace();
       try {
@@ -1450,7 +1495,7 @@ describe('signups service (db)', () => {
       // must not bring reminders back on or reset anything else.
       const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
         ...validCreateInput('Sparse save'),
-        settings: { lockoutHoursBeforeSlot: 6, maxCommitmentsPerParticipant: 2 },
+        settings: { lockoutHoursBeforeSlot: 6, maxSpotsPerParticipant: 2 },
       });
       if (!created.ok) throw new Error('setup failed');
       const off = await updateSignup(fx.db, fx.actor, created.value.id, {
@@ -1480,23 +1525,23 @@ describe('signups service (db)', () => {
       });
       expect(row?.settings).toMatchObject({
         lockoutHoursBeforeSlot: 6,
-        maxCommitmentsPerParticipant: 2,
+        maxSpotsPerParticipant: 2,
       });
     });
 
     it('clears a setting sent as null, and refills a defaulted one', async () => {
       const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
         ...validCreateInput('Null clears'),
-        settings: { lockoutHoursBeforeSlot: 6, maxCommitmentsPerParticipant: 2 },
+        settings: { lockoutHoursBeforeSlot: 6, maxSpotsPerParticipant: 2 },
       });
       if (!created.ok) throw new Error('setup failed');
 
       const r = await updateSignup(fx.db, fx.actor, created.value.id, {
-        settings: { maxCommitmentsPerParticipant: null, lockoutHoursBeforeSlot: null },
+        settings: { maxSpotsPerParticipant: null, lockoutHoursBeforeSlot: null },
       });
       expect(r.ok, JSON.stringify(r)).toBe(true);
       if (!r.ok) return;
-      expect(r.value.settings).not.toHaveProperty('maxCommitmentsPerParticipant');
+      expect(r.value.settings).not.toHaveProperty('maxSpotsPerParticipant');
       expect(r.value.settings).toMatchObject({
         lockoutHoursBeforeSlot: 0,
         reminderFromFieldRef: 'date',
@@ -2172,6 +2217,57 @@ describe('signups service (db)', () => {
         if (!r.ok) return;
         expect(r.value.closesAt).toEqual(later);
         expect(await reopenedRows(signupId)).toEqual([{ from: 'closed', to: 'open' }]);
+      });
+
+      it('reopens an open signup whose closing time has passed, removing it, and takes sign-ups again', async () => {
+        const { signupId, slotId } = await draftWithOneSlot('Open past its closing time');
+        if (!(await publishSignup(fx.db, fx.actor, signupId)).ok) throw new Error('setup failed');
+        const passed = new Date(Date.now() - 60 * 60 * 1000);
+        const set = await updateSignup(fx.db, fx.actor, signupId, {
+          closesAt: passed.toISOString(),
+        });
+        if (!set.ok) throw new Error('setup failed');
+        const turnedAway = await commitToSlot(fx.db, slotId, {
+          name: 'Sam Example',
+          email: 'sam@example.com',
+          quantity: 1,
+        });
+        expect(turnedAway.ok).toBe(false);
+
+        const r = await reopenSignup(fx.db, fx.actor, signupId);
+        expect(r.ok, JSON.stringify(r)).toBe(true);
+        if (!r.ok) return;
+        expect(r.value.status).toBe('open');
+        expect(r.value.closesAt).toBeNull();
+        expect(await reopenedRows(signupId)).toEqual([
+          { from: 'open', to: 'open', clearedClosesAt: passed.toISOString() },
+        ]);
+        const signedUp = await commitToSlot(fx.db, slotId, {
+          name: 'Sam Example',
+          email: 'sam@example.com',
+          quantity: 1,
+        });
+        expect(signedUp.ok, JSON.stringify(signedUp)).toBe(true);
+      });
+
+      it('still refuses an open signup whose closing time is still to come', async () => {
+        const { signupId } = await draftWithOneSlot('Open before its closing time');
+        if (!(await publishSignup(fx.db, fx.actor, signupId)).ok) throw new Error('setup failed');
+        const later = new Date(Date.now() + 60 * 60 * 1000);
+        const set = await updateSignup(fx.db, fx.actor, signupId, {
+          closesAt: later.toISOString(),
+        });
+        if (!set.ok) throw new Error('setup failed');
+
+        const r = await reopenSignup(fx.db, fx.actor, signupId);
+        expect(r.ok).toBe(false);
+        if (r.ok) return;
+        expect(r.error.code).toBe('conflict');
+        expect(r.error.field).toBe('status');
+        expect(r.error.received).toBe('open');
+        expect(r.error.expected).toBe('closed');
+        expect(r.error.details).toEqual({ reason: 'status_changed' });
+        expect(await reopenedRows(signupId)).toEqual([]);
       });
 
       it('refuses a signup with no slots left, saying reopen, and records no refused publish', async () => {

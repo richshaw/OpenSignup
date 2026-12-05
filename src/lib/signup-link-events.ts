@@ -18,10 +18,11 @@ export type SignupLinkCopySurface = (typeof SIGNUP_LINK_COPY_SURFACES)[number];
 
 /**
  * How the share panel sent the link on: the phone's own share menu (once it
- * says it sent), Email it (the click that opens the email app) and the QR
- * code's Download (the click that saves the picture).
+ * says it sent), Email it (the click that opens the email app), the QR
+ * code's Download (the click that saves the picture) and Print sheet (the
+ * click that opens the sheet to print, with the QR code on it).
  */
-export const SIGNUP_LINK_SHARE_SURFACES = ['share_menu', 'email', 'qr_code'] as const;
+export const SIGNUP_LINK_SHARE_SURFACES = ['share_menu', 'email', 'qr_code', 'print'] as const;
 type SignupLinkShareSurface = (typeof SIGNUP_LINK_SHARE_SURFACES)[number];
 
 export function emitSignupLinkEvent(

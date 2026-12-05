@@ -2,7 +2,7 @@ import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
-import type { Slot as SlotRow } from '@/db/schema/slots';
+import { slots as slotsTable, type Slot as SlotRow } from '@/db/schema/slots';
 import { type CatalogLocale, SHIPPED, isShipped } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup, newSignupLocale } from '@/i18n/locale';
@@ -27,6 +27,7 @@ import {
 } from '@/lib/policy';
 import { err, ok, type Result } from '@/lib/result';
 import { chooseAnchorRef } from '@/lib/reminder-fields';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { defaultTemplate, type SignupTemplate } from '@/lib/signup-templates';
 import { slugBase, toSlug } from '@/lib/slug';
 import {
@@ -44,6 +45,7 @@ import {
   WORKSPACE_LIST_LIMIT,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
+import { shownSignupStatus } from '@/lib/signup-closing';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
 import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
@@ -122,18 +124,26 @@ export interface SignupWithSlots extends SignupRow {
  * Create a draft signup, with the template's fields and slots, in one
  * transaction. Its language is the `settings.locale` in `rawInput` if the
  * caller sent one, refused unless it has shipped to participants, with source
- * `api` on `signup.created`. Without one, `opts.organizer`'s language for new
- * signups (`newSignupLocale`, which records the step that chose it), and
- * without an organizer, none. Without `opts.template` it starts from
- * `defaultTemplate`, its columns named in the language its participants will
- * get (`localeOfSignup`).
+ * `api` on `signup.created` (`copy` for a copy, `opts.copy`). Without one,
+ * `opts.organizer`'s language for new signups (`newSignupLocale`, which
+ * records the step that chose it), and without an organizer, none. Without
+ * `opts.template` it starts from `defaultTemplate`, its columns named in the
+ * language its participants will get (`localeOfSignup`).
+ *
+ * `opts.copy` is for `copySignup`: the signup the template was copied from,
+ * the days its dates moved, and where the organizer chose Run it again, if
+ * they came that way, which `signup.created` records.
  */
 export async function createSignup(
   db: Db,
   actor: Actor,
   workspaceId: string,
   rawInput: unknown,
-  opts: { template?: SignupTemplate; organizer?: { locale: string | null } } = {},
+  opts: {
+    template?: SignupTemplate;
+    organizer?: { locale: string | null };
+    copy?: { from: string; shiftedDays: number; via?: RunAgainEntryPoint | undefined };
+  } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   requireOrganizer(actor);
   requireWorkspaceWrite(actor, workspaceId);
@@ -283,9 +293,14 @@ export async function createSignup(
         templateId: template.id,
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
+        ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
+        ...(opts.copy?.via ? { via: opts.copy.via } : {}),
         ...(settings.locale === undefined
           ? {}
-          : { locale: settings.locale, localeSource: chosen?.source ?? 'api' }),
+          : {
+              locale: settings.locale,
+              localeSource: chosen?.source ?? (opts.copy ? 'copy' : 'api'),
+            }),
       },
     });
     return inserted;
@@ -668,9 +683,10 @@ export async function closeSignup(
 /**
  * Takes sign-ups again on a closed signup, at the same link. Everyone already
  * signed up keeps their spot, and the first publish's `opensAt` stays. Only a
- * closed signup reopens: a draft is published, and an archived one stays put
- * away. A closing time that has passed is removed (see `transitionStatus`),
- * and one still to come is kept.
+ * signup that shows as closed reopens: a closed one, or an open one whose
+ * closing time has passed (its activity row then says `from: 'open'`). A draft
+ * is published, and an archived one stays put away. A closing time that has
+ * passed is removed (see `transitionStatus`), and one still to come is kept.
  */
 export async function reopenSignup(
   db: Db,
@@ -748,7 +764,13 @@ async function transitionStatus(
   // had they run one after the other.
   const result = await withSignupWriteLock(db, actor, signupId, async (tx, row) => {
     workspaceId = row.workspaceId;
-    if (from !== null && row.status !== from) {
+    const now = new Date();
+    // A reopen goes by the status the signup shows (`shownSignupStatus`): an
+    // open signup whose closing time has passed takes no sign-ups and shows
+    // as closed, so it reopens like a closed one.
+    const status =
+      eventType === 'signup.reopened' ? shownSignupStatus(row, now.getTime()) : row.status;
+    if (from !== null && status !== from) {
       const verb = eventType === 'signup.reopened' ? 'reopen' : to;
       return err(
         serviceError('conflict', `cannot ${verb} a signup that is ${row.status}`, {
@@ -780,7 +802,6 @@ async function transitionStatus(
       }
     }
 
-    const now = new Date();
     // A publish or a reopen takes sign-ups straight away, so a closing time
     // that has passed goes: kept, it would refuse everyone from the start
     // (`signupShutReason`), and the web app has no way to change it. At now as
@@ -861,11 +882,22 @@ const signupSummaryColumns = {
 /**
  * The summary columns and, of the settings, only `locale`, as stored, so Your
  * signups can mark each title with its signup's language (`localeOfSignup`)
- * in the same statement.
+ * in the same statement. And `lastSlotAt`, the latest of its slots' times, or
+ * null while any slot has none (or there are none), as `lastSlotAt` in
+ * src/lib/run-again.ts reads loaded slots, so the list can tell a signup has
+ * run its course (`signupFinished`) without reading its slots. A subquery per
+ * row on `slots_by_signup_sort`, for a page of up to WORKSPACE_LIST_LIMIT.
  */
 const signupSummaryPageColumns = {
   ...signupSummaryColumns,
   locale: sql<string | null>`${signups.settings}->>'locale'`,
+  // Spelled out with an alias: in a sql template Drizzle writes a column
+  // without its table, and an unqualified "id" here would be the slot's own.
+  lastSlotAt: sql<Date | null>`(
+    select case when count(*) = count(s.slot_at) then max(s.slot_at) end
+    from slots s
+    where s.signup_id = signups.id and s.workspace_id = signups.workspace_id
+  )`.mapWith(slotsTable.slotAt),
 };
 
 /** A signup as a list shows it: no description, settings or tags. */
@@ -897,7 +929,7 @@ export async function listSignupSummariesForWorkspace(
 
 /** One page of a workspace's signups, newest first, and where it sits in the list. */
 export type SignupSummaryPage = {
-  rows: (SignupSummary & { locale: string | null })[];
+  rows: (SignupSummary & { locale: string | null; lastSlotAt: Date | null })[];
   /** How many live signups come before this page, so its first row is number offset + 1. */
   offset: number;
   /** The id to pass as `before` for the next, older page; null on the last page. */

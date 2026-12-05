@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { findReminderFields } from '@/lib/reminder-fields';
-import { validateSlotValues } from './slot-fields';
+import { validSlotValues, validateSlotValues } from './slot-fields';
 
 const def = (overrides: Partial<SlotFieldDefinition>): SlotFieldDefinition => ({
   id: 'fld_aaaaaaaaaaaaaaaaaaaaaa',
@@ -318,5 +318,49 @@ describe('validateSlotValues and blank values', () => {
   it('keeps the spaces around a real value', () => {
     const r = validateSlotValues([def({}), text], { what: ' Snacks ' });
     expect(r).toEqual({ ok: true, value: { what: ' Snacks ' } });
+  });
+});
+
+describe('validSlotValues', () => {
+  const text = def({
+    ref: 'what',
+    label: 'What',
+    fieldType: 'text',
+    config: { fieldType: 'text', maxLength: 10 },
+  });
+
+  it('keeps every value its field takes', () => {
+    const values = { date: '2026-05-15', what: ' Snacks ' };
+    expect(validSlotValues([def({}), text], values)).toEqual({ values, dropped: 0 });
+  });
+
+  it('leaves out, and counts, a value its field refuses or whose field is gone', () => {
+    const values = { date: '1066-10-14', what: 'Far too long a value', gone: 'x', ok: 1 };
+    expect(validSlotValues([def({}), text], values)).toEqual({ values: {}, dropped: 4 });
+    expect(validSlotValues([def({}), text], { date: '2026-05-15', what: 'Far too long' })).toEqual({
+      values: { date: '2026-05-15' },
+      dropped: 1,
+    });
+  });
+
+  it('leaves out blank values without counting them', () => {
+    expect(validSlotValues([def({}), text], { date: '  ', what: '' })).toEqual({
+      values: {},
+      dropped: 0,
+    });
+  });
+
+  it('trims a List value, so one chosen from a padded choice matches it trimmed', () => {
+    const shift = def({
+      ref: 'shift',
+      label: 'Shift',
+      fieldType: 'enum',
+      config: { fieldType: 'enum', choices: ['AM', 'PM'] },
+    });
+    expect(validSlotValues([shift, text], { shift: ' PM ', what: ' Snacks ' })).toEqual({
+      values: { shift: 'PM', what: ' Snacks ' },
+      dropped: 0,
+    });
+    expect(validSlotValues([shift], { shift: ' Evening ' })).toEqual({ values: {}, dropped: 1 });
   });
 });

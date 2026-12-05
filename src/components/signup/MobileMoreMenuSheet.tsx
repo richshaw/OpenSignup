@@ -19,8 +19,8 @@ type MobileMoreMenuSheetProps = {
   title: string;
   /** The title's `lang`: the signup's language, where it isn't the header's. */
   titleLang?: CatalogLocale;
-  /** `PhonePreviewItem`, rendered on the server. */
-  previewItem: ReactNode;
+  /** `PhoneRunAgainItem` on a finished signup, then `PhonePreviewItem`, rendered on the server. */
+  linkItems: ReactNode;
   /** The words of its ✕ and its items, from the server. */
   text: SignupHeaderText;
   closeQuestion: string;
@@ -29,11 +29,11 @@ type MobileMoreMenuSheetProps = {
 };
 
 /**
- * The phone's More actions: Preview, which a computer has beside Publish and
- * share, then on an open signup Close signup, which asks first, or on a
- * closed one Reopen signup, which doesn't. Publish and Share are in the bar
- * at the bottom of the screen. Close signup runs in a scope of its own here,
- * and Reopen signup in another.
+ * The phone's More actions: Run it again on a finished signup, Preview, which
+ * a computer has beside Publish and share, then on an open signup Close
+ * signup, which asks first, or on a closed one Reopen signup, which doesn't.
+ * Publish and Share are in the bar at the bottom of the screen. Close signup
+ * runs in a scope of its own here, and Reopen signup in another.
  */
 export function MobileMoreMenuSheet({
   open,
@@ -41,7 +41,7 @@ export function MobileMoreMenuSheet({
   status,
   title,
   titleLang,
-  previewItem,
+  linkItems,
   text,
   closeQuestion,
   closeAction,
@@ -67,8 +67,9 @@ export function MobileMoreMenuSheet({
           <CloseSignupConfirm phone question={closeQuestion} onNotYet={onClose} text={text.close} />
         ) : (
           <div className="flex flex-col">
-            {/* Preview opens a new tab, so the sheet closes behind it. */}
-            <div onClick={onClose}>{previewItem}</div>
+            {/* Preview opens a new tab, and Run it again goes to the
+                Settings tab, so the sheet closes behind either. */}
+            <div onClick={onClose}>{linkItems}</div>
             {status === 'open' ? (
               <button type="button" onClick={() => setConfirming(true)} className={SHEET_ITEM}>
                 <XCircle size={16} aria-hidden="true" />

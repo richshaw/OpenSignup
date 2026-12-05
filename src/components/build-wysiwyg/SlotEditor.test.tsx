@@ -42,6 +42,9 @@ function renderEditor(
     onCellChange?: Mock<(fieldRef: string, value: string) => void>;
     onCapacity?: Mock<(capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
+    position?: number;
+    groupSize?: number;
+    onMove?: Mock<(direction: 'up' | 'down') => void>;
     onDuplicate?: Mock<() => void>;
     onDelete?: Mock<() => void>;
     onClose?: Mock<() => void>;
@@ -53,6 +56,7 @@ function renderEditor(
   const onCapacity = overrides.onCapacity ?? vi.fn<(capacity: number | null) => void>();
   const onAddEnumOption =
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
+  const onMove = overrides.onMove ?? vi.fn<(direction: 'up' | 'down') => void>();
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
   const onDelete = overrides.onDelete ?? vi.fn<() => void>();
   const onClose = overrides.onClose ?? vi.fn<() => void>();
@@ -69,12 +73,36 @@ function renderEditor(
       onCellChange={onCellChange}
       onCapacity={onCapacity}
       onAddEnumOption={onAddEnumOption}
+      position={overrides.position ?? 1}
+      groupSize={overrides.groupSize ?? 1}
+      onMove={onMove}
       onDuplicate={onDuplicate}
       onDelete={onDelete}
       onClose={onClose}
     />,
   );
-  return { ...utils, onCellChange, onCapacity, onAddEnumOption, onDuplicate, onDelete, onClose };
+  return {
+    ...utils,
+    onCellChange,
+    onCapacity,
+    onAddEnumOption,
+    onMove,
+    onDuplicate,
+    onDelete,
+    onClose,
+  };
+}
+
+/**
+ * What the editor's status lines say now. It has two: one for a reorder, one
+ * for a save that moved the slot's date or time. Each speaks only when its
+ * own text changes.
+ */
+function announced(): string {
+  return screen
+    .queryAllByRole('status')
+    .map((s) => s.textContent)
+    .join('');
 }
 
 describe('SlotEditor', () => {
@@ -103,7 +131,7 @@ describe('SlotEditor', () => {
       "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details.";
     expect(screen.getByRole('note').textContent).toBe(moved);
     // Announced through a status, since a note's new text isn't.
-    expect(screen.getByRole('status').textContent).toBe(moved);
+    expect(announced()).toBe(moved);
   });
 
   it('says "the person" when one person holds the moved slot', () => {
@@ -126,6 +154,9 @@ describe('SlotEditor', () => {
         onCellChange={vi.fn()}
         onCapacity={vi.fn()}
         onAddEnumOption={vi.fn()}
+        position={1}
+        groupSize={1}
+        onMove={vi.fn()}
         onDuplicate={vi.fn()}
         onDelete={vi.fn()}
         onClose={vi.fn()}
@@ -134,7 +165,7 @@ describe('SlotEditor', () => {
     expect(screen.getByRole('note').textContent).toBe(
       "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
     );
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(announced()).toBe('');
   });
 
   it('keeps the reminders-off note after a move, since nobody is emailed', () => {
@@ -142,7 +173,7 @@ describe('SlotEditor', () => {
     expect(screen.getByRole('note').textContent).toBe(
       "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(announced()).toBe('');
   });
 
   it("stops a text value at its field's maxLength", () => {
@@ -380,5 +411,62 @@ describe('SlotEditor', () => {
     expect(screen.getByRole('button', { name: 'Kind value' })).toBeTruthy();
     // Other cells keep their label.
     expect(screen.getByLabelText('Name value').closest('label')).not.toBeNull();
+  });
+});
+
+describe('SlotEditor — Move up and Move down', () => {
+  it('asks to move the slot, and says where it went once it has', () => {
+    const { onMove, rerender } = renderEditor({ position: 3, groupSize: 4 });
+    const up = screen.getByRole('button', { name: 'Move up' });
+    up.focus();
+    fireEvent.click(up);
+    expect(onMove).toHaveBeenCalledWith('up');
+    rerender(
+      <SlotEditor
+        row={makeRow({ values: { name: 'Existing' } })}
+        label="Editing slot — Existing"
+        fields={[makeField()]}
+        taken={0}
+        remindersOn
+        onCellChange={vi.fn()}
+        onCapacity={vi.fn()}
+        onAddEnumOption={vi.fn()}
+        position={2}
+        groupSize={4}
+        onMove={onMove}
+        onDuplicate={vi.fn()}
+        onDelete={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(announced()).toBe('Moved to 2 of 4');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move up' }));
+  });
+
+  it('does nothing at the top, says so, and keeps focus on the button', () => {
+    const { onMove } = renderEditor({ position: 1, groupSize: 3 });
+    const up = screen.getByRole('button', { name: 'Move up' });
+    expect(up.getAttribute('aria-disabled')).toBe('true');
+    expect((up as HTMLButtonElement).disabled).toBe(false);
+    up.focus();
+    fireEvent.click(up);
+    expect(onMove).not.toHaveBeenCalled();
+    expect(announced()).toBe('Already at the top');
+    expect(document.activeElement).toBe(up);
+    expect(screen.getByRole('button', { name: 'Move down' }).getAttribute('aria-disabled')).toBe(
+      'false',
+    );
+  });
+
+  it('does nothing at the bottom, and says so', () => {
+    const { onMove } = renderEditor({ position: 3, groupSize: 3 });
+    fireEvent.click(screen.getByRole('button', { name: 'Move down' }));
+    expect(onMove).not.toHaveBeenCalled();
+    expect(announced()).toBe('Already at the bottom');
+  });
+
+  it('says nothing on the status line before a move', () => {
+    renderEditor({ position: 2, groupSize: 3 });
+    expect(announced()).toBe('');
   });
 });

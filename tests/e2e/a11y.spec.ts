@@ -27,6 +27,23 @@ test.describe('accessibility', () => {
     ).toEqual([]);
   });
 
+  test('a signup’s embed has no WCAG A/AA violations', async ({ page }) => {
+    await page.goto(`/s/${seed.publicSlug}/embed`);
+    await expect(page.getByRole('heading', { name: seed.publicTitle })).toBeVisible();
+
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+
+    expect(
+      results.violations.map((v) => ({
+        id: v.id,
+        impact: v.impact,
+        nodes: v.nodes.map((n) => n.target),
+      })),
+    ).toEqual([]);
+  });
+
   // In a test language, the page's language is on <html> and <main>, and
   // longer words go in the same boxes.
   for (const locale of TEST_LOCALES) {
@@ -118,8 +135,9 @@ test.describe('accessibility', () => {
     });
   }
 
-  // A sign-up's own pages, in English and in each test signup's language,
-  // which the whole page takes, from <html lang> to the footer.
+  // A sign-up's own pages, and a signup's printed sheet, in English and in
+  // each test signup's language, which the whole page takes, from <html lang>
+  // to the footer.
   for (const { name, path, locale } of [
     {
       name: 'an edit page',
@@ -127,6 +145,7 @@ test.describe('accessibility', () => {
       locale: null,
     },
     { name: 'an unsubscribe page', path: `/s/${seed.publicSlug}/unsubscribe`, locale: null },
+    { name: 'a printed sheet', path: `/s/${seed.publicSlug}/print`, locale: null },
     ...TEST_LOCALES.flatMap((locale) => [
       {
         name: `the ${englishName(locale)} test signup’s edit page`,
@@ -136,6 +155,11 @@ test.describe('accessibility', () => {
       {
         name: `the ${englishName(locale)} test signup’s unsubscribe page`,
         path: seed.languages[locale].open.unsubscribePath,
+        locale,
+      },
+      {
+        name: `the ${englishName(locale)} test signup’s printed sheet`,
+        path: `/s/${seed.languages[locale].open.slug}/print`,
         locale,
       },
     ]),
@@ -325,6 +349,12 @@ test.describe('accessibility', () => {
       await expect(page.getByRole('heading', { level: 1 }), unshippedHint).toHaveText(
         messagesIn(locale, 'organizer.dashboard')('title'),
       );
+      // The closed and archived signups' rows have Run it again under them.
+      await expect(
+        page
+          .getByRole('link', { name: messagesIn(locale, 'organizer.signup')('runAgain') })
+          .first(),
+      ).toBeVisible();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

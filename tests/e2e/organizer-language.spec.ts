@@ -2,11 +2,13 @@ import { createHash, randomBytes } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatGrantDate } from '@/app/(organizer)/app/(chrome)/settings/connected-apps/grant-date';
+import { copyDates } from '@/app/(organizer)/app/(chrome)/signups/[id]/settings/copy-dates';
 import { AI_DRAFT_WARNINGS_KEY_PREFIX } from '@/components/magic-compose/ai-draft-warnings';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { accessTokenLifetime } from '@/lib/lifetimes';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL } from './helpers/fixtures';
 import {
@@ -154,7 +156,12 @@ for (const stored of STORED) {
       await expect(here).toHaveText(crumbs('settings'));
       expect(await languageOf(here)).toBe(locale);
       await page.goto('/app/settings/connected-apps');
-      await expect(trail.getByRole('link', { name: crumbs('settings') })).toBeVisible();
+      // The trail shows from md up: on a phone the header has room only for
+      // the site's name, and the page's own heading says where you are.
+      const phone = (page.viewportSize()?.width ?? 1280) < 768;
+      await expect(trail.getByRole('link', { name: crumbs('settings') })).toBeVisible({
+        visible: !phone,
+      });
       await expect(here).toHaveText(crumbs('connectedApps'));
       await page.goto('/app/signups/new');
       await expect(here).toHaveText(crumbs('newSignup'));
@@ -551,6 +558,105 @@ for (const stored of STORED) {
       await shot(page, 'signup-settings-delete');
       await confirm.getByRole('button', { name: settings('delete.cancel') }).click();
       await expect(danger.getByRole('button', { name: settings('delete.start') })).toBeVisible();
+
+      // Run it again: a new title for the copy, filled in. No copy is made
+      // here, as it would be one more signup on this organizer's list for the
+      // other tests. The open signup's one slot has no date, so there's no
+      // New first date to pick.
+      const copy = page.getByRole('region', { name: settings('copy.title') });
+      await expect(copy.getByText(settings('copy.body'))).toBeVisible();
+      expect(await languageOf(copy)).toBe(locale);
+      await expect(
+        copy.getByRole('textbox', { name: settings('copy.titleLabel') }),
+      ).not.toHaveValue('');
+      await expect(copy.getByLabel(settings('copy.firstDate'))).toHaveCount(0);
+      await expect(copy.getByRole('button', { name: settings('copy.submit') })).toBeVisible();
+
+      // With a date on the slot, New first date says where the dates start
+      // and which weekday keeps them, in the organizer's language, and says
+      // so first when every date has passed. The slot's date is taken off
+      // again after, for the tests that follow.
+      const dateSlot = async (values: Record<string, string>) => {
+        const res = await page.request.patch(`/api/slots/${organizer.open.slotId}`, {
+          data: { values },
+        });
+        expect(res.ok()).toBe(true);
+      };
+      const today = new Date().toISOString().slice(0, 10);
+      try {
+        for (const [date, name] of [
+          ['2020-09-12', 'signup-settings-copy-passed'],
+          ['2030-09-14', 'signup-settings-copy-dated'],
+        ] as const) {
+          await dateSlot({ what: 'Cookies', date });
+          await page.goto(tab);
+          const dates = copyDates(
+            [{ values: { date } }],
+            [{ ref: 'date', fieldType: 'date' }],
+            locale,
+            today,
+          );
+          if (!dates) throw new Error('the slot should have a date to move');
+          const firstDate = copy.getByLabel(settings('copy.firstDate'));
+          await expect(firstDate).toHaveValue('');
+          await expect(firstDate).toHaveAccessibleDescription(
+            settings('copy.firstDateHelp', {
+              first: dates.first,
+              weekday: dates.weekday,
+              passed: dates.passed ? 'yes' : 'no',
+            }),
+          );
+          await shot(page, name);
+        }
+      } finally {
+        await dateSlot({ what: 'Cookies' });
+      }
+      // A refused copy comes back to the card, worded from its code.
+      await page.goto(`${tab}?copyError=rate_limited&copyWait=25#use-again`);
+      await expect(copy.getByRole('alert')).toHaveText(errors('tooManySignups', { minutes: 25 }));
+      await shot(page, 'signup-settings-copy-refused');
+
+      // Pressing Make a copy and being refused lands on the card too, on a
+      // phone and a computer, though the address comes back without its
+      // #use-again: the refusal line is in view and has the focus, so a screen
+      // reader reads it. A title of one letter once trimmed gets past the
+      // browser's own check and is refused by the server, before anything is
+      // made.
+      const title = copy.getByRole('textbox', { name: settings('copy.titleLabel') });
+      const makeCopy = copy.getByRole('button', { name: settings('copy.submit') });
+      const line = copy.getByRole('alert');
+      const viewport = page.viewportSize();
+      for (const size of [
+        { width: 390, height: 844 },
+        { width: 1280, height: 900 },
+      ]) {
+        await page.setViewportSize(size);
+        await page.goto(tab);
+        await title.fill(' a');
+        await makeCopy.click();
+        await page.waitForURL(/copyError=invalid_input&copyReason=title_too_short/);
+        await expect(line).toHaveText(errors('titleTooShort', { min: TITLE_MIN_LENGTH }));
+        // The title box shows what was typed, not the signup's title again.
+        await expect(title).toHaveValue(' a');
+        await expect(line.locator('..')).toBeFocused();
+        await expect(line).toBeInViewport({ ratio: 1 });
+        await expect(copy.getByRole('heading', { name: settings('copy.title') })).toBeInViewport();
+        expect(new URL(page.url()).hash, 'the address the refusal came back to').toBe('');
+
+        // Refused again, at the same address: the focus has moved to the
+        // Title box, so it's the second refusal that takes it back.
+        await title.fill(' a');
+        await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' && new URL(response.url()).pathname === tab,
+          ),
+          makeCopy.click(),
+        ]);
+        await expect(line.locator('..')).toBeFocused();
+        await expect(line).toBeInViewport({ ratio: 1 });
+      }
+      if (viewport) await page.setViewportSize(viewport);
 
       // A refused save or delete comes back as its code.
       await page.goto(`${tab}?error=forbidden`);

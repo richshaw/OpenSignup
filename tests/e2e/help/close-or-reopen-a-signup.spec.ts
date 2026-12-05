@@ -211,7 +211,14 @@ test.describe('help: close or reopen a signup', () => {
       expect(reopenGap).toBeGreaterThanOrEqual(0);
       expect(reopenGap).toBeLessThan(16);
       expect(reopenBox.y).toBeLessThan(150);
-      await helpShot(page, SLUG, [preview, reopen], 'reopen-button');
+      // Less of the page at the sides than above and below: a finished
+      // signup has Run it again just before Preview, which isn't this step's.
+      await helpShot(page, SLUG, [preview, reopen], 'reopen-button', {
+        top: 16,
+        right: 6,
+        bottom: 16,
+        left: 6,
+      });
       await reopen.click();
 
       await expect(banner).toHaveCount(0);
