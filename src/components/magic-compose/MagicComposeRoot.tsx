@@ -20,7 +20,8 @@ import {
   type DraftErrorTranslators,
 } from './draft-errors';
 import { useHandFillHref } from './hand-fill';
-import { writeAiDraftWarnings } from './ai-draft-warnings';
+import { keepAiDraft, readAiDraftDescription } from './ai-draft-keep';
+import { clearAiDraft } from './ai-draft-storage';
 import { signupTabPath } from '@/lib/organizer-paths';
 
 // The questions, and the Drafting from card after them, show only once the AI
@@ -56,7 +57,8 @@ interface ApiBody {
  * builder, or → `questions` → `drafting` with the answers → the builder. A call
  * with answers that fails or is cancelled comes back to `questions`, never to
  * compose, so every answer stays in front of the organizer. Back from the
- * questions is `idle` with `back`, which focuses the description.
+ * questions is `idle` with `back`, which focuses the description at its end,
+ * as filling it from a draft's banner does.
  */
 type Phase =
   | { kind: 'idle'; back?: true }
@@ -90,9 +92,16 @@ const DRAFTING_WATCHDOG_HEADROOM_MS = 30_000;
  */
 export function MagicComposeRoot({
   llmTimeoutMs = LLM_TIMEOUT_DEFAULT_MS,
+  replaces,
 }: {
   /** The instance's `LLM_TIMEOUT_MS`. */
   llmTimeoutMs?: number;
+  /**
+   * The draft whose banner's link opened New signup (`?redraft=`): every call
+   * of this try names it, so the route deletes it once the new draft is saved,
+   * unless it was changed.
+   */
+  replaces?: string | undefined;
 }) {
   const locale = useLocale();
   const compose = useTranslations('organizer.compose.errors');
@@ -129,8 +138,10 @@ export function MagicComposeRoot({
     return () => clearTimeout(timer);
   }, [phase.kind, llmTimeoutMs, compose]);
 
+  // `description` is what the draft is made from as the organizer would edit
+  // it again: the prompt, or with answers, the prompt with them written in.
   const request = useCallback(
-    async (followUp: FollowUp | null) => {
+    async (followUp: FollowUp | null, description?: string) => {
       const trimmed = prompt.trim();
       if (!trimmed) return;
 
@@ -143,7 +154,12 @@ export function MagicComposeRoot({
         const res = await fetch('/api/signups/magic-compose', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(followUp ? { prompt: trimmed, followUp } : { prompt: trimmed }),
+          body: JSON.stringify({
+            prompt: trimmed,
+            ...(followUp ? { followUp } : {}),
+            // Left out of the JSON when there's none.
+            replaces,
+          }),
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
@@ -174,7 +190,11 @@ export function MagicComposeRoot({
 
         const id = data.id;
         const draft = data.draft;
-        writeAiDraftWarnings(id, data.codedWarnings ?? []);
+        keepAiDraft(id, data.codedWarnings || [], description || trimmed);
+        // The description now goes with the new draft, so the browser's Back
+        // to this page doesn't fill the box for the first one, which the
+        // route has deleted if it hadn't been changed.
+        if (replaces) clearAiDraft(replaces);
 
         setPhase((p) => (p.kind === 'drafting' ? { ...p, draft, response: { id } } : p));
       } catch (e) {
@@ -182,11 +202,14 @@ export function MagicComposeRoot({
         setPhase(failed(followUp, { kind: 'message', text: explainFetchError(e, compose) }));
       }
     },
-    [prompt, compose, errors],
+    [prompt, replaces, compose, errors],
   );
 
   const onDraft = useCallback(() => void request(null), [request]);
-  const onSend = useCallback((followUp: FollowUp) => void request(followUp), [request]);
+  const onSend = useCallback(
+    (followUp: FollowUp, description: string) => void request(followUp, description),
+    [request],
+  );
 
   const onInvalid = useCallback((text: string) => {
     setPhase({ kind: 'questions', error: { kind: 'message', text } });
@@ -201,6 +224,14 @@ export function MagicComposeRoot({
     setAnswers(null);
     setPhase({ kind: 'idle', back: true });
   }, []);
+
+  // The description the draft was made from, if this tab kept it, in the box
+  // as Back puts it there. Read after the first render, since the server's
+  // has no storage and an empty box.
+  useEffect(() => {
+    const kept = replaces && readAiDraftDescription(replaces);
+    if (kept) onBack(kept);
+  }, [replaces, onBack]);
 
   // The questions can't show: their code won't load, most likely because a
   // deploy replaced it, or they throw while rendering. Back to compose, with
@@ -287,6 +318,7 @@ export function MagicComposeRoot({
         setPrompt={setPrompt}
         onDraft={onDraft}
         focusAtEnd={phase.kind === 'idle' && phase.back === true}
+        replaces={replaces}
       />
     </>
   );

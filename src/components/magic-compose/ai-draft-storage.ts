@@ -1,17 +1,23 @@
-import type { DraftWarning } from '@/lib/magic-compose/draft-warnings';
-
 /**
- * The sessionStorage key a draft's AI warnings are kept under is this prefix
- * plus the signup's id. Exported so the cookies page names the real key.
+ * What the tab keeps for a draft Magic Compose made, until the tab is closed:
+ * its warnings, for the banner, and the description it was drafted from, for
+ * a second try from the banner's link. Each under its prefix plus the
+ * signup's id; exported so the e2e specs can seed them.
+ *
+ * The banner and Magic Compose's screens are on different pages, so what
+ * only one of them uses is kept out of this module, which both load: the
+ * banner's read is in `AiDraftBanner.tsx`, and Magic Compose's writes and
+ * reads are in `ai-draft-keep.ts`.
  */
 export const AI_DRAFT_WARNINGS_KEY_PREFIX = 'opensignup:ai-draft-warnings:';
+export const AI_DRAFT_DESCRIPTION_KEY_PREFIX = 'opensignup:ai-draft-description:';
 
 /**
  * Run `fn` against sessionStorage, or return `fallback` when there is none
- * (server render) or it throws (disabled, quota, private mode). Losing the
- * banner's warnings is fine; breaking the page over them is not.
+ * (server render) or it throws (disabled, quota, private mode). Losing what
+ * the tab kept is fine; breaking the page over it is not.
  */
-function withStorage<T>(fallback: T, fn: (s: Storage) => T): T {
+export function withStorage<T>(fallback: T, fn: (s: Storage) => T): T {
   if (typeof window === 'undefined') return fallback;
   try {
     return fn(window.sessionStorage);
@@ -20,36 +26,10 @@ function withStorage<T>(fallback: T, fn: (s: Storage) => T): T {
   }
 }
 
-/**
- * Keeps a new draft's warnings for its page's banner, as codes with their
- * arguments (`DraftWarning`): the banner words them in the organizer's
- * language when it shows them.
- */
-export function writeAiDraftWarnings(signupId: string, warnings: readonly DraftWarning[]): void {
-  if (warnings.length === 0) {
-    clearAiDraftWarnings(signupId);
-    return;
-  }
-  withStorage(undefined, (s) =>
-    s.setItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${signupId}`, JSON.stringify(warnings)),
-  );
-}
-
-/**
- * What the tab kept for a draft, unchecked: the warnings box shows only the
- * entries that are warnings it knows (`isDraftWarning`), so an English
- * sentence kept by a tab opened before warnings had codes is left out there.
- * Checked there rather than here, so the check loads only with the box.
- */
-export function readAiDraftWarnings(signupId: string): unknown[] {
-  return withStorage([], (s) => {
-    const raw = s.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${signupId}`);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? parsed : [];
+/** Forgets everything the tab kept for a draft: its warnings and its description. */
+export function clearAiDraft(signupId: string): void {
+  withStorage(undefined, (s) => {
+    s.removeItem(AI_DRAFT_WARNINGS_KEY_PREFIX + signupId);
+    s.removeItem(AI_DRAFT_DESCRIPTION_KEY_PREFIX + signupId);
   });
-}
-
-export function clearAiDraftWarnings(signupId: string): void {
-  withStorage(undefined, (s) => s.removeItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${signupId}`));
 }

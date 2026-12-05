@@ -17,6 +17,7 @@ const SAMPLES: DraftWarning[] = [
   { code: 'stray_values', count: 2 },
   { code: 'text_cut', field: 'title', max: 120 },
   { code: 'text_cut', field: 'description', max: 2000 },
+  { code: 'earlier_draft_kept' },
 ];
 
 describe('warningText', () => {
@@ -46,6 +47,7 @@ describe('warningText', () => {
       'strayValues',
       'titleCut',
       'descriptionCut',
+      'earlierDraftKept',
     ]);
   });
 });

@@ -2,9 +2,11 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { getTestTranslator } from '@/i18n/testing/translator';
+import { keepAiDraft, readAiDraftDescription } from './ai-draft-keep';
+import { AI_DRAFT_DESCRIPTION_KEY_PREFIX, AI_DRAFT_WARNINGS_KEY_PREFIX } from './ai-draft-storage';
 import { MAGIC_COMPOSE_NAMESPACES } from './client-namespaces';
 import { MagicComposeRoot, explainFetchError as explainFetchErrorIn } from './MagicComposeRoot';
 
@@ -19,6 +21,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  window.sessionStorage.clear();
 });
 
 function stubFetch(status: number, body: unknown) {
@@ -132,6 +135,104 @@ describe('<MagicComposeRoot /> errors', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'AI drafting is taking longer than expected. Try again or simplify your prompt.',
     );
+  });
+});
+
+describe('<MagicComposeRoot /> from the draft banner’s link (?redraft=)', () => {
+  const FIRST = 'sig_first';
+  const KEPT = 'Snack duty for our U9 team, six Saturdays.\nWhat: Snacks (2)';
+  const REPLACES_LINE =
+    "Your new draft will replace the one you came from, unless you've changed it.";
+  const DRAFT = { title: 'Snack duty', description: '', fields: [], slots: [] };
+
+  /** Answers every call with `body`, and returns what each call sent. */
+  function stubCalls(status: number, body: unknown) {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(body), { status }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return (call: number) => JSON.parse(String(fetchMock.mock.calls[call]?.[1]?.body)) as unknown;
+  }
+
+  const description = () => screen.getByRole('textbox', { name: 'Describe your signup' });
+
+  it('fills the box with the description this tab kept for the draft, and focuses its end', async () => {
+    keepAiDraft(FIRST, [], KEPT);
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    await waitFor(() => expect(description()).toHaveValue(KEPT));
+    expect(description()).toHaveFocus();
+    expect(description()).toHaveProperty('selectionStart', KEPT.length);
+    expect(screen.getByText(REPLACES_LINE)).toBeVisible();
+    expect(description()).toHaveAccessibleDescription(REPLACES_LINE);
+  });
+
+  it('starts empty, with the line, when this tab kept no description', async () => {
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    expect(screen.getByText(REPLACES_LINE)).toBeVisible();
+    await act(async () => {});
+    expect(description()).toHaveValue('');
+  });
+
+  it('says nothing about replacing, and sends no replaces, from New signup itself', async () => {
+    keepAiDraft(FIRST, [], KEPT);
+    const sent = stubCalls(200, { data: { id: 'sig_new', draft: DRAFT } });
+    render(<MagicComposeRoot />, { wrapper });
+    await act(async () => {});
+    expect(description()).toHaveValue('');
+    expect(screen.queryByText(REPLACES_LINE)).not.toBeInTheDocument();
+    fireEvent.change(description(), { target: { value: 'Bake sale' } });
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe('Bake sale'));
+    expect(sent(0)).toEqual({ prompt: 'Bake sale' });
+  });
+
+  it('sends replaces with the first call, and keeps the new draft’s description', async () => {
+    keepAiDraft(FIRST, [], KEPT);
+    const sent = stubCalls(200, {
+      data: { id: 'sig_new', draft: DRAFT, replaced: { id: FIRST, deleted: true } },
+    });
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    await waitFor(() => expect(description()).toHaveValue(KEPT));
+    fireEvent.change(description(), { target: { value: `${KEPT}, no nuts` } });
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(`${KEPT}, no nuts`));
+    expect(sent(0)).toEqual({ prompt: `${KEPT}, no nuts`, replaces: FIRST });
+  });
+
+  // Deleted, it's gone; kept, it's on Your signups, whose links show no banner.
+  it.each([true, false])(
+    'forgets what the tab kept for the first draft once the new one is saved (deleted: %s)',
+    async (deleted) => {
+      keepAiDraft(FIRST, [{ code: 'stray_values', count: 1 }], KEPT);
+      stubCalls(200, { data: { id: 'sig_new', draft: DRAFT, replaced: { id: FIRST, deleted } } });
+      render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+      await waitFor(() => expect(description()).toHaveValue(KEPT));
+      fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+      await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(KEPT));
+      expect(
+        window.sessionStorage.getItem(`${AI_DRAFT_DESCRIPTION_KEY_PREFIX}${FIRST}`),
+      ).toBeNull();
+      expect(window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`)).toBeNull();
+    },
+  );
+
+  it('keeps what the tab kept for the first draft when the call fails', async () => {
+    keepAiDraft(FIRST, [], KEPT);
+    stubCalls(429, {
+      error: {
+        code: 'rate_limited',
+        message: 'too many requests',
+        details: { retryAfterSeconds: 700, bucket: 'magic.compose' },
+      },
+    });
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    await waitFor(() => expect(description()).toHaveValue(KEPT));
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "You've used this hour's AI drafts.",
+    );
+    expect(readAiDraftDescription(FIRST)).toBe(KEPT);
+    expect(description()).toHaveValue(KEPT);
   });
 });
 

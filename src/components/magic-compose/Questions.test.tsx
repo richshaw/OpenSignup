@@ -9,6 +9,7 @@ import { getTranslator, messagesFor } from '@/i18n/translator';
 import { formatSlotTime } from '@/lib/slot-label';
 import { WHAT_ITEMS_MAX } from '@/lib/magic-compose/limits';
 import type { MagicComposeQuestions } from '@/lib/magic-compose/questions';
+import { keepAiDraft, readAiDraftDescription } from './ai-draft-keep';
 import { MAGIC_COMPOSE_NAMESPACES } from './client-namespaces';
 import { MagicComposeRoot } from './MagicComposeRoot';
 import { timeLength } from './answers';
@@ -22,6 +23,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -51,11 +53,14 @@ function stubReplies(...replies: Reply[]) {
   return (call: number) => JSON.parse(String(fetchMock.mock.calls[call]?.[1]?.body)) as unknown;
 }
 
-/** Magic Compose as its page renders it, with its messages in `locale`. */
-function renderRoot(locale: CatalogLocale = 'en') {
+/**
+ * Magic Compose as its page renders it, with its messages in `locale`, and
+ * the draft it replaces when opened from a draft's banner.
+ */
+function renderRoot(locale: CatalogLocale = 'en', replaces?: string) {
   render(
     <ClientMessages locale={locale} messages={messagesFor(locale, MAGIC_COMPOSE_NAMESPACES)}>
-      <MagicComposeRoot />
+      <MagicComposeRoot replaces={replaces} />
     </ClientMessages>,
   );
 }
@@ -520,6 +525,50 @@ describe('<MagicComposeRoot /> questions', () => {
     expect(screen.getByRole('textbox')).toHaveValue(
       'Bake sale\nWhat: Staff the table (no limit)\nWhen: 9am to 1pm',
     );
+  });
+});
+
+describe('<MagicComposeRoot /> questions on a second try from a draft’s banner', () => {
+  const DRAFTED: Reply = {
+    status: 200,
+    body: {
+      data: {
+        id: 'sig_new',
+        draft: { title: 'Bake sale', description: '', fields: [], slots: [] },
+        replaced: { id: 'sig_first', deleted: true },
+      },
+    },
+  };
+
+  it('sends replaces with the answers too, and keeps the description with the answers written in, as Back writes it', async () => {
+    keepAiDraft('sig_first', [], 'Bake sale for the PTA');
+    const sent = stubReplies(asks(), DRAFTED);
+    renderRoot('en', 'sig_first');
+    await vi.waitFor(() =>
+      expect(screen.getByRole('textbox')).toHaveValue('Bake sale for the PTA'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await screen.findByRole('heading', { name: 'A few details first' });
+    answerEverything();
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await vi.waitFor(() => expect(readAiDraftDescription('sig_new')).not.toBeNull());
+
+    expect(sent(0)).toEqual({ prompt: 'Bake sale for the PTA', replaces: 'sig_first' });
+    expect(sent(1)).toEqual({
+      prompt: 'Bake sale for the PTA',
+      followUp: ANSWERED,
+      replaces: 'sig_first',
+    });
+    expect(readAiDraftDescription('sig_new')).toMatch(
+      new RegExp(
+        [
+          '^Bake sale for the PTA',
+          'What: Bake something to sell \\(no limit\\), Staff the table \\(2\\), Bring drinks \\(1\\), Clean up after \\(no limit\\)',
+          'When: Saturday, November 14(, 2026)?, 9am to 1pm$',
+        ].join('\n'),
+      ),
+    );
+    expect(readAiDraftDescription('sig_first')).toBeNull();
   });
 });
 

@@ -1,9 +1,11 @@
 type Kind = 'preview' | 'closed' | 'aiDraft';
 
+// `brand` on its own 10% tint is 4.07:1, under WCAG AA's 4.5:1 for this
+// size; `brand.hover` is 5.7:1.
 const STYLES: Record<Kind, string> = {
-  preview: 'bg-brand/10 text-brand',
+  preview: 'bg-brand/10 text-brand-hover',
   closed: 'bg-surface-sunk text-ink-muted',
-  aiDraft: 'bg-brand/10 text-brand',
+  aiDraft: 'bg-brand/10 text-brand-hover',
 };
 
 /** A ✕ that closes the banner, or none. */

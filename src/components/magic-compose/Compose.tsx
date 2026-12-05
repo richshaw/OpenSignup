@@ -17,12 +17,18 @@ export function Compose({
   setPrompt,
   onDraft,
   focusAtEnd = false,
+  replaces,
 }: {
   prompt: string;
   setPrompt: (value: string) => void;
   onDraft: () => void;
-  /** Back from the questions: focus the description, with the caret after the answers. */
+  /**
+   * Focus the description, with the caret at its end: back from the questions,
+   * after the answers, or filled from a draft's banner.
+   */
   focusAtEnd?: boolean;
+  /** The draft whose banner opened New signup: say over the box that the new draft replaces it. */
+  replaces?: string | undefined;
 }) {
   const t = useTranslations('organizer.compose');
   const starters = starterPrompts(useTranslations('organizer.compose.starters'));
@@ -57,7 +63,8 @@ export function Compose({
   return (
     <div className="mx-auto mt-6 flex max-w-[760px] flex-col gap-7">
       <header className="flex flex-col items-start gap-2.5">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-medium tracking-wide text-brand">
+        {/* `brand.hover`, since `brand` on its own tint is under 4.5:1. */}
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-brand/10 px-3 py-1 text-xs font-medium tracking-wide text-brand-hover">
           <Sparkles className="h-3 w-3" aria-hidden="true" />
           {t('eyebrow')}
         </span>
@@ -71,6 +78,11 @@ export function Compose({
         </p>
       </header>
 
+      {replaces && (
+        <p id="compose-replaces" className="-mb-4 text-sm text-ink-muted">
+          {t('replaces')}
+        </p>
+      )}
       <div className="overflow-hidden rounded-2xl border border-surface-sunk bg-white shadow-sm transition focus-within:border-brand">
         <textarea
           ref={taRef}
@@ -78,7 +90,9 @@ export function Compose({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={onKeyDown}
-          aria-describedby={showCount ? COUNT_ID : undefined}
+          aria-describedby={
+            (replaces ? 'compose-replaces ' : '') + (showCount ? COUNT_ID : '') || undefined
+          }
           placeholder={t('placeholder')}
           className="min-h-[160px] w-full resize-none border-0 bg-white px-6 pb-3 pt-5 text-base leading-relaxed text-ink outline-none"
         />

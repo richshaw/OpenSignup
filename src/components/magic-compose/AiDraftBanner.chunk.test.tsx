@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { messagesFor } from '@/i18n/translator';
-import { writeAiDraftWarnings } from './ai-draft-warnings';
+import { keepAiDraft } from './ai-draft-keep';
 import { AiDraftBanner } from './AiDraftBanner';
 
 vi.mock('next/navigation', () => ({
@@ -25,14 +25,15 @@ afterEach(() => {
 });
 
 describe('<AiDraftBanner /> when its warnings’ code won’t load', () => {
-  it('keeps the banner and the page, and leaves the warnings out', async () => {
-    writeAiDraftWarnings('sig_test', [{ code: 'stray_values', count: 1 }]);
+  it('keeps the banner, its link and the page, and leaves the warnings out', async () => {
+    keepAiDraft('sig_test', [{ code: 'stray_values', count: 1 }], '');
     render(
       <main>
         <AiDraftBanner
           signupId="sig_test"
           signupStatus="draft"
           text={{ title: 'Your draft', body: 'Edit it', dismiss: 'Dismiss' }}
+          redraft={{ href: '/app/signups/new?redraft=sig_test', label: 'Change it' }}
           locale="en"
           warningMessages={messagesFor('en', 'organizer.aiDraft.warnings')}
         />
@@ -43,5 +44,6 @@ describe('<AiDraftBanner /> when its warnings’ code won’t load', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(screen.getByText('Your draft')).toBeInTheDocument();
     expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Change it' })).toBeInTheDocument();
   });
 });

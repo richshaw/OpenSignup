@@ -26,5 +26,7 @@ export function warningText(
       return warning.field === 'title'
         ? t('titleCut', { max: warning.max })
         : t('descriptionCut', { max: warning.max });
+    case 'earlier_draft_kept':
+      return t('earlierDraftKept');
   }
 }

@@ -171,6 +171,22 @@ describe('New signup: Magic Compose', () => {
     expect(compose.messages?.locale).toBe('en');
   });
 
+  it('names the draft whose banner opened it, to replace', async () => {
+    stored.magic = true;
+    await open({ redraft: 'sig_first123' });
+    expect(compose.props).toEqual({ llmTimeoutMs: 1000, replaces: 'sig_first123' });
+  });
+
+  it('ignores a redraft that isn’t a signup id', async () => {
+    stored.magic = true;
+    for (const redraft of ['', 'slot_abc', 'sig_a b', '../app']) {
+      await open({ redraft });
+      expect(compose.props, redraft).toEqual({ llmTimeoutMs: 1000 });
+      expect(compose.props, redraft).not.toHaveProperty('replaces');
+      cleanup();
+    }
+  });
+
   it('gives way to the form when asked to fill in by hand', async () => {
     stored.magic = true;
     await open({ manual: '1' });
@@ -204,6 +220,20 @@ describe('New signup: the view it records', () => {
         payload: { mode: 'magic', ref },
       }),
     ]);
+  });
+
+  it('records a second try from a draft’s banner', async () => {
+    stored.magic = true;
+    await open({ redraft: 'sig_first123' });
+    expect(views).toEqual([expect.objectContaining({ payload: { mode: 'magic', redraft: true } })]);
+  });
+
+  it('records no second try for a redraft it ignores, or with Magic Compose off', async () => {
+    stored.magic = true;
+    await open({ redraft: 'nonsense' });
+    stored.magic = false;
+    await open({ redraft: 'sig_first123' });
+    expect(views.map((v) => v.payload)).toEqual([{ mode: 'magic' }, { mode: 'manual' }]);
   });
 
   it('drops a ref that is not on the list', async () => {
