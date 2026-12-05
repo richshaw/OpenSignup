@@ -16,6 +16,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { getTranslator } from '@/i18n/translator';
+import { copySignup } from '@/services/copy-signup';
 import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
 import { selectDueDraftNudges, sendDraftNudgeJob } from './draft-nudges';
 
@@ -266,6 +267,21 @@ describe('draft email (db)', () => {
     });
     expect(await dueIds(fx.db)).not.toContain(signupId);
     await expectNoSend(signupId, 'made by an AI assistant');
+  });
+
+  it('sends nothing for a copy made with Run it again', async () => {
+    const original = await makeDraft(fx, 'Snack duty — Spring season', { startedHoursAgo: 72 });
+    const copied = await copySignup(fx.db, fx.actor, original, {
+      title: 'Snack duty — Autumn season',
+    });
+    if (!copied.ok) throw new Error(`copySignup failed: ${copied.error.message}`);
+    const signupId = copied.value.id;
+    await fx.db
+      .update(signups)
+      .set({ createdAt: sql`now() - interval '4 hours'` })
+      .where(eq(signups.id, signupId));
+    expect(await dueIds(fx.db)).not.toContain(signupId);
+    await expectNoSend(signupId, 'made as a copy');
   });
 
   it('counts a value of only spaces as empty', async () => {

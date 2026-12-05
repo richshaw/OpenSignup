@@ -64,6 +64,16 @@ export const draftNudgeDueRules = {
       AND ${activity.eventType} = 'signup.created'
       AND ${activity.payload} ? 'viaClientId'
   )`,
+  // A copy is made on purpose, often well ahead of its dates (Run it again,
+  // the REST API or an assistant's copy), and the organizer chose to leave it
+  // a draft: "Run a signup again" tells them nobody gets an email about it.
+  // copySignup records the original's id on `signup.created` as `copiedFrom`.
+  'made as a copy': sql`NOT EXISTS (
+    SELECT 1 FROM ${activity}
+    WHERE ${activity.signupId} = ${signups.id}
+      AND ${activity.eventType} = 'signup.created'
+      AND ${activity.payload} ? 'copiedFrom'
+  )`,
   // The email's button opens a page to publish from: someone since made a
   // viewer of the workspace, or taken out of it, can't. Active members only,
   // as the session counts them (src/auth/organizer-session.ts).
