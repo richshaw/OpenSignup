@@ -10,7 +10,7 @@ import { homeLocaleAt } from '@/i18n/locale';
 
 type SlugParams = Promise<{ slug: string }>;
 
-/** The article at `slug` that reads in `code`'s language, or none. */
+/** The article at `slug`, if it has been put in the catalogs, or none. */
 function translatedArticle(slug: string) {
   const article = findHelpArticle(slug);
   return article?.translated ? article : undefined;
