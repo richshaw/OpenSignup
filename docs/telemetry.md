@@ -202,12 +202,12 @@ unsubscribe adds nothing.
 
 ### Draft email
 
-| event                   | actor     | payload                | fired from                                                                                                 |
-| ----------------------- | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `draft.nudge_sent`      | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                     |
-| `draft.nudge_refused`   | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                     |
-| `draft_email.opted_out` | organizer | `{}`                   | `services/draft-email-optout.ts`, from the draft email's link or the mail provider's one-click unsubscribe |
-| `draft_email.opted_in`  | organizer | `{}`                   | `services/draft-email-optout.ts`, from the page that link opens, turning the emails back on                |
+| event                       | actor     | payload                | fired from                                                                                                                                           |
+| --------------------------- | --------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `draft.nudge_sent`          | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                               |
+| `draft.nudge_refused`       | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                               |
+| `organizer_email.opted_out` | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the link in an organizer email (today, only the draft email) or the mail provider's one-click unsubscribe |
+| `organizer_email.opted_in`  | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the page that link opens, turning the emails back on                                                      |
 
 `draft.nudge_sent` is the one email an organizer gets about a draft they
 haven't published, a few hours after they created it (see
@@ -216,9 +216,10 @@ records that the mail server refused the address for good, as
 `reminder.refused` does. Either row stops any other email about that draft.
 Both carry the draft's `signup_id` and `workspace_id`.
 
-The opt-out rows have neither: the setting is the organizer's, for all their
-drafts, and `actor_id` names them. Like the reminder opt-out rows, they are
-written only when the setting changes.
+The opt-out rows have neither: the setting is the organizer's, for every
+email the worker sends them about their signups (today, only this one), and
+`actor_id` names them. Like the reminder opt-out rows, they are written only
+when the setting changes.
 
 ### Marketing / acquisition
 

@@ -959,14 +959,17 @@ assistant (`auth`) use the terms above, and these. From #953's second batch.
 ### The email about a draft
 
 The email about a draft that wasn't published, and the page its link opens
-(`organizer.draftEmail`, `organizer.draftEmailOptOut`), use the terms above,
-and these. From #560.
+(`organizer.draftEmail`, `organizer.emailOptOut`), use the terms above, and
+these. From #560. The switch on that page turns off every email to an
+organizer about their signups, not only this one, so it is named for all of
+them: "emails about your signups".
 
-| English                                       | Swedish                                     | Notes                                                                                                            |
-| --------------------------------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| start (a signup you haven't published)        | börja på                                    | "anmälningslistor som du börjar på men inte publicerar". _Skapa_ says the list is finished; _påbörja_ is stiffer |
-| draft emails; emails about unpublished drafts | mejl om utkast; mejl om opublicerade utkast | Turned off and on with _stäng av_ and _slå på … igen_, as the reminders are                                      |
-| sign-in emails                                | mejl för att logga in                       | The email, not only its link: it carries the code too                                                            |
+| English                                       | Swedish                                     | Notes                                                                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| start (a signup you haven't published)        | börja på                                    | "anmälningslistor som du börjar på men inte publicerar". _Skapa_ says the list is finished; _påbörja_ is stiffer                                                                                                    |
+| draft emails; emails about unpublished drafts | mejl om utkast; mejl om opublicerade utkast | The draft email itself, where a sentence names it alone. The switch is "emails about your signups", below                                                                                                           |
+| emails about your signups (the switch)        | mejl om dina anmälningslistor               | "Stäng av mejl om dina anmälningslistor", "Mejlen om dina anmälningslistor är avstängda". The whole word, as everywhere but "Ny lista". Turned off and on with _stäng av_ and _slå på … igen_, as the reminders are |
+| sign-in emails                                | mejl för att logga in                       | The email, not only its link: it carries the code too                                                                                                                                                               |
 
 ### Style
 
@@ -1270,15 +1273,18 @@ _Aufgabe_, _Platz_, _Eintrag_), and these for the words only organizers see.
 ### The email about a draft
 
 The email about a draft that wasn't published, and the page its link opens
-(`organizer.draftEmail`, `organizer.draftEmailOptOut`), use the terms above,
-and these. From #560.
+(`organizer.draftEmail`, `organizer.emailOptOut`), use the terms above, and
+these. From #560. The switch on that page turns off every email to an
+organizer about their signups, not only this one, so it is named for all of
+them: "emails about your signups".
 
-| English                                       | German                                                        | Notes                                                                                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| start (a signup you haven't published)        | anlegen                                                       | "Listen, die du anlegst und nicht veröffentlichst". _Erstellen_ stays the button's word ("Liste erstellen") and says the list is made; _anlegen_ leaves it unfinished. Not _anfangen_ or _beginnen_ |
-| draft emails; emails about unpublished drafts | E-Mails zu Entwürfen; E-Mails zu unveröffentlichten Entwürfen | Not _Entwurfs-E-Mails_, which reads as emails that are themselves drafts. Turned off with _abbestellen_ (the state is _abgestellt_) and back on with _wieder einschalten_, as the reminders are     |
-| sign-in emails                                | E-Mails zum Anmelden                                          | The email, not only its _Anmeldelink_: it carries the code too                                                                                                                                      |
-| signed out (in a sentence)                    | nicht angemeldet                                              | "Falls du nicht angemeldet bist". _Abgemeldet_ beside _abbestellen_ can read as unsubscribed; the button stays _Abmelden_                                                                           |
+| English                                       | German                                                        | Notes                                                                                                                                                                                                     |
+| --------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| start (a signup you haven't published)        | anlegen                                                       | "Listen, die du anlegst und nicht veröffentlichst". _Erstellen_ stays the button's word ("Liste erstellen") and says the list is made; _anlegen_ leaves it unfinished. Not _anfangen_ or _beginnen_       |
+| draft emails; emails about unpublished drafts | E-Mails zu Entwürfen; E-Mails zu unveröffentlichten Entwürfen | The draft email itself, where a sentence names it alone. Not _Entwurfs-E-Mails_, which reads as emails that are themselves drafts. The switch is "emails about your signups", below                       |
+| emails about your signups (the switch)        | E-Mails zu deinen Listen                                      | "E-Mails zu deinen Listen abbestellen", "E-Mails zu deinen Listen sind abgestellt". Turned off with _abbestellen_ (the state is _abgestellt_) and back on with _wieder einschalten_, as the reminders are |
+| sign-in emails                                | E-Mails zum Anmelden                                          | The email, not only its _Anmeldelink_: it carries the code too                                                                                                                                            |
+| signed out (in a sentence)                    | nicht angemeldet                                              | "Falls du nicht angemeldet bist". _Abgemeldet_ beside _abbestellen_ can read as unsubscribed; the button stays _Abmelden_                                                                                 |
 
 ### Style
 

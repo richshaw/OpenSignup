@@ -939,10 +939,10 @@
       "intro": "Du hast <b>{title}</b> angelegt, aber noch nicht veröffentlicht. Die Liste ist noch ein Entwurf, deshalb kann sie noch niemand sehen.",
       "finish": "Fertigstellen und veröffentlichen",
       "why": "Diese E-Mail schicken wir einmal für jeden Entwurf, den du anlegst und nicht veröffentlichst. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
-      "stop": "E-Mails zu unveröffentlichten Entwürfen abbestellen"
+      "stop": "E-Mails zu deinen Listen abbestellen"
     },
-    "draftEmailOptOut": {
-      "title": "E-Mails zu Entwürfen",
+    "emailOptOut": {
+      "title": "E-Mails zu deinen Listen",
       "incomplete": {
         "title": "Dieser Link ist unvollständig",
         "body": "Links zum Abbestellen funktionieren nur vollständig. Öffne den Link direkt aus der E-Mail zu deinem Entwurf."
@@ -952,19 +952,19 @@
         "body": "Vielleicht ist der Link unvollständig, oder das Konto wurde gelöscht. Öffne den Link direkt aus der E-Mail zu deinem Entwurf."
       },
       "confirm": {
-        "title": "E-Mails zu unveröffentlichten Entwürfen abbestellen?",
+        "title": "E-Mails zu deinen Listen abbestellen?",
         "body": "Wir schicken dann keine E-Mails mehr an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst. Das gilt für alle deine Entwürfe, und die Entwürfe selbst bleiben, wie sie sind."
       },
       "stop": "Abbestellen",
       "keep": "Behalten",
       "turnOffFailed": "Wir konnten diese E-Mails nicht abstellen. Bitte versuch es noch einmal.",
-      "turnedOff": "E-Mails zu Entwürfen abgestellt",
-      "areOff": "E-Mails zu Entwürfen sind abgestellt",
+      "turnedOff": "E-Mails zu deinen Listen abgestellt",
+      "areOff": "E-Mails zu deinen Listen sind abgestellt",
       "offBody": "Wir schicken keine E-Mails an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst. Deine Entwürfe bleiben unverändert, und E-Mails zum Anmelden bekommst du weiterhin.",
       "turnBackOn": "Wieder einschalten",
       "turnOnFailed": "Wir konnten diese E-Mails nicht wieder einschalten. Bitte versuch es noch einmal.",
       "turnedOn": {
-        "title": "E-Mails zu Entwürfen wieder eingeschaltet",
+        "title": "E-Mails zu deinen Listen wieder eingeschaltet",
         "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später einmal eine E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste."
       },
       "back": "Zu deinen Listen"

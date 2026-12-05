@@ -199,10 +199,10 @@ describe('draft email (db)', () => {
       expect(message?.text).toContain('Finish and publish');
       expect(message?.text).toContain(`/app/signups/${signupId}/build`);
       expect(message?.html).toMatch(/<html[^>]* lang="en"/);
-      expect(message?.text).toContain('Stop emails about unpublished drafts');
-      expect(message?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
+      expect(message?.text).toContain('Stop emails about your signups');
+      expect(message?.text).toContain(`/login/organizer-emails?o=${fx.organizerId}&token=`);
       expect(message?.headers?.['List-Unsubscribe']).toContain(
-        `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,
+        `/api/public/organizer-email-optout?o=${fx.organizerId}&token=`,
       );
       expect(message?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     } finally {
@@ -452,7 +452,7 @@ describe('draft email for an organizer who turned it off (db)', () => {
     expect(await dueIds(fx.db)).toContain(signupId);
     await fx.db
       .update(organizers)
-      .set({ draftEmailsOptedOutAt: new Date() })
+      .set({ organizerEmailsOptedOutAt: new Date() })
       .where(eq(organizers.id, fx.organizerId));
     expect(await dueIds(fx.db)).not.toContain(signupId);
 

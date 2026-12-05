@@ -4,8 +4,8 @@ import type { CatalogLocale } from '@/i18n/config';
 
 /**
  * The card an email's unsubscribe link opens on: a participant's reminders
- * (`/s/[slug]/unsubscribe`) and an organizer's draft email
- * (`/login/draft-emails`). An incomplete or invalid link shows
+ * (`/s/[slug]/unsubscribe`) and an organizer's emails about their signups
+ * (`/login/organizer-emails`). An incomplete or invalid link shows
  * `SignupStateMessage` instead.
  *
  * `locale` is the language the card is in, read from the row the link's

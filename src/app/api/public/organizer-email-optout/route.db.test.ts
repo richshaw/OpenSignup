@@ -6,7 +6,7 @@ import { organizers } from '@/db/schema/organizers';
 import { rateLimits } from '@/db/schema/rate-limits';
 import { makeId } from '@/lib/ids';
 import { RateLimits } from '@/lib/rate-limit';
-import { draftEmailOptOutTokenFor } from '@/services/draft-email-optout';
+import { organizerEmailOptOutTokenFor } from '@/services/organizer-email-optout';
 import { GET, POST } from './route';
 
 // A distinct source address per request, from the documentation range, so the
@@ -18,14 +18,14 @@ function nextIp(): string {
 }
 
 function post(body: Record<string, string>, query = '', ip = nextIp()): Request {
-  return new Request(`http://localhost/api/public/draft-email-optout${query}`, {
+  return new Request(`http://localhost/api/public/organizer-email-optout${query}`, {
     method: 'POST',
     headers: { 'x-forwarded-for': ip },
     body: new URLSearchParams(body),
   });
 }
 
-describe('/api/public/draft-email-optout (db)', () => {
+describe('/api/public/organizer-email-optout (db)', () => {
   const db = getDb();
   const ids: string[] = [];
 
@@ -35,12 +35,12 @@ describe('/api/public/draft-email-optout (db)', () => {
     await db
       .insert(organizers)
       .values({ id, email: `${id.slice(-10).toLowerCase()}@example.test` });
-    return { id, token: draftEmailOptOutTokenFor(id) };
+    return { id, token: organizerEmailOptOutTokenFor(id) };
   }
 
   async function optedOutAt(id: string) {
     const [row] = await db
-      .select({ at: organizers.draftEmailsOptedOutAt })
+      .select({ at: organizers.organizerEmailsOptedOutAt })
       .from(organizers)
       .where(eq(organizers.id, id));
     return row?.at ?? null;
@@ -49,7 +49,7 @@ describe('/api/public/draft-email-optout (db)', () => {
   afterAll(async () => {
     await db
       .delete(rateLimits)
-      .where(eq(rateLimits.bucket, RateLimits.draftEmailOptOutPerIp.bucket));
+      .where(eq(rateLimits.bucket, RateLimits.organizerEmailOptOutPerIp.bucket));
     for (const id of ids) {
       await db.delete(activity).where(eq(activity.actorId, id));
       await db.delete(organizers).where(eq(organizers.id, id));
@@ -71,7 +71,7 @@ describe('/api/public/draft-email-optout (db)', () => {
     const o = await makeOrganizer();
     const res = await POST(post({ o: o.id, token: o.token, page: '1' }));
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toContain(`/login/draft-emails?o=${o.id}&token=`);
+    expect(res.headers.get('location')).toContain(`/login/organizer-emails?o=${o.id}&token=`);
     expect(res.headers.get('location')).toContain('done=off');
     expect(await optedOutAt(o.id)).not.toBeNull();
 
@@ -91,7 +91,7 @@ describe('/api/public/draft-email-optout (db)', () => {
       .from(rateLimits)
       .where(
         and(
-          eq(rateLimits.bucket, RateLimits.draftEmailOptOutPerIp.bucket),
+          eq(rateLimits.bucket, RateLimits.organizerEmailOptOutPerIp.bucket),
           eq(rateLimits.subject, ip),
         ),
       );
@@ -108,7 +108,7 @@ describe('/api/public/draft-email-optout (db)', () => {
   it('refuses once the caller has spent its rate limit, changing nothing', async () => {
     const o = await makeOrganizer();
     const ip = nextIp();
-    const policy = RateLimits.draftEmailOptOutPerIp;
+    const policy = RateLimits.organizerEmailOptOutPerIp;
     const windowStart = new Date(
       Math.floor(Date.now() / (policy.windowSeconds * 1000)) * policy.windowSeconds * 1000,
     );
@@ -139,7 +139,7 @@ describe('/api/public/draft-email-optout (db)', () => {
     const res = await POST(
       post(
         { 'List-Unsubscribe': 'One-Click' },
-        `?o=${ghost}&token=${encodeURIComponent(draftEmailOptOutTokenFor(ghost))}`,
+        `?o=${ghost}&token=${encodeURIComponent(organizerEmailOptOutTokenFor(ghost))}`,
       ),
     );
     expect(res.status).toBe(200);
@@ -149,11 +149,11 @@ describe('/api/public/draft-email-optout (db)', () => {
     const o = await makeOrganizer();
     const res = GET(
       new Request(
-        `http://localhost/api/public/draft-email-optout?o=${o.id}&token=${encodeURIComponent(o.token)}`,
+        `http://localhost/api/public/organizer-email-optout?o=${o.id}&token=${encodeURIComponent(o.token)}`,
       ),
     );
     expect(res.status).toBe(302);
-    expect(res.headers.get('location')).toContain(`/login/draft-emails?o=${o.id}&token=`);
+    expect(res.headers.get('location')).toContain(`/login/organizer-emails?o=${o.id}&token=`);
     expect(await optedOutAt(o.id)).toBeNull();
   });
 });

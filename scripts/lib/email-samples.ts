@@ -108,7 +108,7 @@ function draftNudge(locale: CatalogLocale, signupTitle: string): EmailSample {
       locale,
       signupTitle,
       buildUrl,
-      unsubscribeUrl: 'https://example.test/login/draft-emails?o=org_1&token=abc',
+      unsubscribeUrl: 'https://example.test/login/organizer-emails?o=org_1&token=abc',
     }),
     subject: draftNudgeSubject(t, signupTitle),
     expect: [

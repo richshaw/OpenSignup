@@ -23,9 +23,13 @@ import { localeOfOrganizer } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
 import { DRAFT_NUDGE_DELAY_HOURS, DRAFT_NUDGE_MAX_AGE_HOURS } from '@/lib/draft-nudge';
 import { organizerEmailOn } from '@/lib/env';
-import { buildPageUrl, draftEmailUnsubscribePostUrl, draftEmailUnsubscribeUrl } from '@/lib/links';
+import {
+  buildPageUrl,
+  organizerEmailUnsubscribePostUrl,
+  organizerEmailUnsubscribeUrl,
+} from '@/lib/links';
 import { log } from '@/lib/log';
-import { draftEmailOptOutTokenFor } from '@/services/draft-email-optout';
+import { organizerEmailOptOutTokenFor } from '@/services/organizer-email-optout';
 import { allOf, failedRuleNames } from './notify-rules';
 import { getBoss, type DraftNudgeSendPayload } from './queue';
 import { QUEUES } from './queue-names';
@@ -85,7 +89,7 @@ export const draftNudgeDueRules = {
       AND ${workspaceMembers.status} = 'active'
       AND ${workspaceMembers.role} <> 'viewer'
   )`,
-  'organizer opted out': isNull(organizers.draftEmailsOptedOutAt),
+  'organizer opted out': isNull(organizers.organizerEmailsOptedOutAt),
   // Sent already, or refused for good by the mail server (see
   // sendDraftNudgeJob): another try would only be refused again.
   'already sent': sql`NOT EXISTS (
@@ -180,7 +184,7 @@ export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise
   // worker process runs send jobs one at a time, which is why an instance
   // runs exactly one `pnpm worker`. It can't catch an email that went out
   // when recording it then failed; that job's retry sends it again.
-  const token = draftEmailOptOutTokenFor(row.organizerId);
+  const token = organizerEmailOptOutTokenFor(row.organizerId);
   const event = await sendOrRefuse(row.id, () =>
     sendDraftNudge(
       row.email,
@@ -190,9 +194,9 @@ export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise
         locale: localeOfOrganizer({ locale: row.locale }),
         signupTitle: row.title,
         buildUrl: buildPageUrl(row.id),
-        unsubscribeUrl: draftEmailUnsubscribeUrl(row.organizerId, token),
+        unsubscribeUrl: organizerEmailUnsubscribeUrl(row.organizerId, token),
       },
-      { unsubscribePostUrl: draftEmailUnsubscribePostUrl(row.organizerId, token) },
+      { unsubscribePostUrl: organizerEmailUnsubscribePostUrl(row.organizerId, token) },
     ),
   );
 
