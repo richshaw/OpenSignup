@@ -38,6 +38,15 @@ describe('copyRefusalPath', () => {
       ),
     ).toBe(`${SETTINGS}?copyError=rate_limited&copyWait=25#use-again`);
   });
+  // So a copy made after the refusal still says where Run it again was chosen.
+  it('keeps where the organizer came from', () => {
+    expect(copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), {}, 'list')).toBe(
+      `${SETTINGS}?copyError=forbidden&via=list#use-again`,
+    );
+    expect(
+      copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), { title: 'Spring' }, 'list'),
+    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=list#use-again`);
+  });
 });
 
 describe('copyRefusalPath and copyTyped', () => {

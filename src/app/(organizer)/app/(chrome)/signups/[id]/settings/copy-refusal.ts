@@ -3,6 +3,7 @@ import { isErrorCode, type ServiceError } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
 import { isCalendarDate } from '@/lib/reminder-fields';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 
 /** What the organizer typed into the card's boxes, as the form sent it. */
@@ -19,15 +20,17 @@ export interface CopyTyped {
  * (`copyWait`), never the service's English message. What was typed in the
  * boxes comes back too (`copyTitle`, `copyFirstDate`), so the card shows it
  * again rather than the original's title and no date, which a quick retry
- * would copy. The `#use-again` reaches the browser only on a full page load
- * (before any script has loaded, or with none); after the redirect in the
- * browser Next drops it, and the refusal line brings the card into view
- * itself (`RefusalInView`).
+ * would copy. Where they chose Run it again, if they came that way (`via`),
+ * goes back too, so the card sends it with the next try. The `#use-again`
+ * reaches the browser only on a full page load (before any script has loaded,
+ * or with none); after the redirect in the browser Next drops it, and the
+ * refusal line brings the card into view itself (`RefusalInView`).
  */
 export function copyRefusalPath(
   settingsPath: string,
   error: ServiceError,
   typed: CopyTyped = {},
+  via?: RunAgainEntryPoint,
 ): string {
   const query = new URLSearchParams({ copyError: error.code });
   if (error.details?.reason === 'title_too_short') query.set('copyReason', error.details.reason);
@@ -37,6 +40,7 @@ export function copyRefusalPath(
   }
   if (typed.title !== undefined) query.set('copyTitle', typed.title);
   if (typed.firstDate !== undefined) query.set('copyFirstDate', typed.firstDate);
+  if (via) query.set('via', via);
   return `${settingsPath}?${query.toString()}#use-again`;
 }
 

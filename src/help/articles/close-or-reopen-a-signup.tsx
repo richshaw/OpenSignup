@@ -102,7 +102,7 @@ export function CloseOrReopenASignup() {
             <Screenshot
               src="/help/close-or-reopen-a-signup/reopen-button.png"
               alt="Preview and a blue Reopen signup button, at the top right of a closed signup’s page."
-              width={280}
+              width={260}
               height={68}
             />
           </Step>

@@ -839,6 +839,7 @@
         "action": "Liste wieder öffnen",
         "reopening": "Wird wieder geöffnet…"
       },
+      "runAgain": "Noch einmal durchführen",
       "announce": {
         "closed": "Geschlossen. Zurzeit kann sich niemand eintragen.",
         "reopened": "Wieder geöffnet. Man kann sich wieder eintragen."
