@@ -77,6 +77,8 @@ export const ACTIVITY_EVENTS = [
   'draft.nudge_refused',
   'signup.ended_email_sent',
   'signup.ended_email_refused',
+  'signup.unseen_email_sent',
+  'signup.unseen_email_refused',
   'draft_email.opted_out',
   'draft_email.opted_in',
   'auth.magic_link_sent',

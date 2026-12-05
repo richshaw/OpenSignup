@@ -1,8 +1,9 @@
 /**
  * Subject lines, shared with the templates so the subject and the in-body
  * preview text can never drift apart. The participant emails' come first;
- * the sign-in email's, the draft email's and the email after a signup is
- * over, all the organizer's, are at the end.
+ * the sign-in email's, the draft email's, the email after a signup is over
+ * and the one about a signup nobody has signed up for, all the organizer's,
+ * are at the end.
  *
  * The signup title comes first because that is what identifies the email in a
  * crowded inbox; the slot summary follows so two confirmations from the same
@@ -115,4 +116,18 @@ export function endedEmailSubject(
   taken: number,
 ): string {
   return t('subject', { title: signupTitle, taken });
+}
+
+/**
+ * The subject of the email about a signup nobody has signed up for two days
+ * after it was published (src/jobs/unseen-emails.ts), from
+ * `organizer.unseenEmail` in the organizer's language, whose preview text it
+ * is too. It says nobody has signed up, the Responses tab's words, never that
+ * nobody opened it: a visit can go uncounted.
+ */
+export function unseenEmailSubject(
+  t: Translator<'organizer.unseenEmail'>,
+  signupTitle: string,
+): string {
+  return t('subject', { title: signupTitle });
 }

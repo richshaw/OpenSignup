@@ -22,6 +22,8 @@ describe('BUILT_IN_JOBS', () => {
     [QUEUES.draftNudgeSend, undefined, 'draft email failed'],
     [QUEUES.endedEmailDispatch, '41 * * * *', 'ended email dispatch failed'],
     [QUEUES.endedEmailSend, undefined, 'ended email failed'],
+    [QUEUES.unseenEmailDispatch, '29 * * * *', 'unseen email dispatch failed'],
+    [QUEUES.unseenEmailSend, undefined, 'unseen email failed'],
   ])('%s keeps its schedule and failure message', (name, schedule, failureMessage) => {
     const job = byName.get(name);
     expect(job?.schedule).toBe(schedule);
@@ -39,6 +41,12 @@ describe('BUILT_IN_JOBS', () => {
 
   it("names the signup in a failed ended email's log line", () => {
     expect(byName.get(QUEUES.endedEmailSend)?.logFields?.({ signupId: 'sig_1' })).toEqual({
+      signupId: 'sig_1',
+    });
+  });
+
+  it("names the signup in a failed unseen email's log line", () => {
+    expect(byName.get(QUEUES.unseenEmailSend)?.logFields?.({ signupId: 'sig_1' })).toEqual({
       signupId: 'sig_1',
     });
   });

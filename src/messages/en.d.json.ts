@@ -954,6 +954,17 @@ declare const messages: {
       "why": "We send this once for each signup people signed up for, after its last slot. If you're signed out, you'll sign in first, then land on your signup.",
       "stop": "Stop emails about your signups"
     },
+    "unseenEmail": {
+      "subject": "Nobody has signed up for {title} yet",
+      "heading": "Nobody has signed up yet",
+      "intro": "Nobody has signed up for <b>{title}</b> yet. People find a signup through its link, so if you haven't sent it to them yet, here it is.",
+      "messageLead": "A message to send with it:",
+      "printLead": "For a notice board, there's a sheet to print, with a QR code of the link:",
+      "open": "Open your signup",
+      "share": "On your signup, <b>{share}</b> has the QR code and more ways to send the link.",
+      "why": "We send this once for each signup nobody has signed up for {days, plural, one {a day} other {# days}} after you publish it. If you're signed out, you'll sign in first, then land on your signup.",
+      "stop": "Stop emails about your signups"
+    },
     "draftEmailOptOut": {
       "title": "Emails about your signups",
       "incomplete": {
@@ -966,19 +977,19 @@ declare const messages: {
       },
       "confirm": {
         "title": "Stop emails about your signups?",
-        "body": "We'll stop emailing <b>{email}</b> about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are."
+        "body": "We'll stop emailing <b>{email}</b> about signups you start and don't publish, signups nobody has signed up for yet, and signups once they're over. This covers all your signups, and the signups themselves stay as they are."
       },
       "stop": "Stop these emails",
       "keep": "Keep them",
       "turnOffFailed": "We couldn't turn off these emails. Please try again.",
       "turnedOff": "Emails about your signups turned off",
       "areOff": "Emails about your signups are off",
-      "offBody": "We won't email <b>{email}</b> about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
+      "offBody": "We won't email <b>{email}</b> about signups you start and don't publish, signups nobody has signed up for yet, or signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
       "turnBackOn": "Turn them back on",
       "turnOnFailed": "We couldn't turn these emails back on. Please try again.",
       "turnedOn": {
         "title": "Emails about your signups turned back on",
-        "body": "When you start a signup and don't publish it, we'll email <b>{email}</b> once, {hours, plural, one {an hour} other {# hours}} later, with a link back to it. Once a signup people signed up for is over, we'll also email you once, with a link to run it again."
+        "body": "When you start a signup and don't publish it, we'll email <b>{email}</b> once, {hours, plural, one {an hour} other {# hours}} later, with a link back to it. If nobody has signed up {days, plural, one {a day} other {# days}} after you publish a signup, we'll also email you its link, once. Once a signup people signed up for is over, we'll also email you once, with a link to run it again."
       },
       "back": "Go to your signups"
     }

@@ -6,6 +6,7 @@ import { getDb } from '@/db/client';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, signInLocale } from '@/i18n/locale';
 import { DRAFT_NUDGE_DELAY_HOURS } from '@/lib/draft-nudge';
+import { UNSEEN_EMAIL_DELAY_HOURS } from '@/lib/unseen-email';
 import { previewDraftEmailOptOut } from '@/services/draft-email-optout';
 
 /**
@@ -103,7 +104,11 @@ export default async function DraftEmailUnsubscribePage({ searchParams }: PagePr
     return (
       <UnsubscribeCard locale={locale} title={t('turnedOn.title')}>
         <p className="text-sm text-ink-muted">
-          {t.rich('turnedOn.body', { ...email, hours: DRAFT_NUDGE_DELAY_HOURS })}
+          {t.rich('turnedOn.body', {
+            ...email,
+            hours: DRAFT_NUDGE_DELAY_HOURS,
+            days: UNSEEN_EMAIL_DELAY_HOURS / 24,
+          })}
         </p>
         <a href="/app" className="block w-fit text-sm text-brand underline">
           {t('back')}

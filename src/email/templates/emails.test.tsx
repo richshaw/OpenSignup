@@ -3,7 +3,7 @@ import path from 'node:path';
 import { createElement, type ReactElement } from 'react';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
-import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
+import { englishName, OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getPrecompiledTranslator } from '@/i18n/testing/precompiled';
 import type { Namespace } from '@/i18n/translator';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
@@ -86,6 +86,9 @@ describe('each email, from the catalogs as the web process gets them', () => {
       'auth.email' as const,
       'organizer.draftEmail' as const,
       'organizer.endedEmail' as const,
+      'organizer.unseenEmail' as const,
+      // The unseen email's button name, Share, as the signup's header has it.
+      'organizer.share' as const,
     ];
     for (const locale of CATALOG_LOCALES) {
       for (const namespace of namespaces) {
@@ -98,10 +101,11 @@ describe('each email, from the catalogs as the web process gets them', () => {
   });
 
   // Every English sample but the sign-in email, the email about an
-  // unpublished draft and the one after a signup is over, which are the
-  // organizer's, is a participant's. Each test language has a sample of each,
-  // and of the organizer's three.
-  const organizerEmails = ['magic-link', 'draft-nudge', 'signup-ended'];
+  // unpublished draft, the one after a signup is over and the one about a
+  // signup nobody has signed up for, which are the organizer's, is a
+  // participant's. Each test language has a sample of each, and of the
+  // organizer's four.
+  const organizerEmails = ['magic-link', 'draft-nudge', 'signup-ended', 'signup-unseen'];
   const participantEmails = emailSamples
     .filter(({ lang, name }) => lang === 'en' && !organizerEmails.includes(name))
     .map(({ name }) => name);
@@ -160,6 +164,29 @@ describe('each email but the sign-in email', () => {
   )('previews %s with its subject', async (_name, { element, subject }) => {
     const { html } = await render(element, { web: false });
     expect(previewText(html)).toBe(subject);
+  });
+});
+
+// The English sample's signup is in another language: its title and its
+// message are the signup's own words, so they carry its language, in an email
+// that is in the organizer's.
+describe('the email about a signup nobody has signed up for', () => {
+  it("marks the signup's title and message with the signup's language", async () => {
+    const sample = emailSamples.find(({ name }) => name === 'signup-unseen')!;
+    const { html } = await render(sample.element, { web: false });
+    expect(html).toMatch(/<html[^>]* lang="en"/);
+    expect(html).toMatch(new RegExp(`<strong lang="${OTHER_LOCALE}">[^<]+</strong>`));
+    expect(html).toMatch(new RegExp(`<p[^>]* lang="${OTHER_LOCALE}"`));
+  });
+
+  it('says nobody has signed up, never that nobody opened it', async () => {
+    for (const sample of emailSamples.filter(({ name }) => name.startsWith('signup-unseen'))) {
+      if (sample.lang !== 'en') continue;
+      const { html, text } = await render(sample.element, { web: false });
+      for (const part of [sample.subject, html, text]) {
+        expect(part).not.toMatch(/opened|seen|visited/i);
+      }
+    }
   });
 });
 

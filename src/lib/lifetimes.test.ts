@@ -8,6 +8,7 @@ import {
   GRANT_LIFETIME,
   RUN_AGAIN_AFTER_LAST_SLOT,
   SLOT_CHANGE_DELAY,
+  UNSEEN_EMAIL_AFTER,
   accessTokenLifetime,
 } from './lifetimes';
 
@@ -34,6 +35,10 @@ describe('shared lifetimes', () => {
 
   it('says how long after its last slot a signup is offered Run it again', () => {
     expect(RUN_AGAIN_AFTER_LAST_SLOT).toBe('a day');
+  });
+
+  it('says how long after publishing the email about a signup nobody signed up for comes', () => {
+    expect(UNSEEN_EMAIL_AFTER).toBe('2 days');
   });
 
   it('says how long a connection lasts, and how long it can sit unused', () => {
