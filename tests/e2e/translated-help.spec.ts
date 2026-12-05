@@ -23,6 +23,21 @@ const TRANSLATED = HELP_ARTICLES.filter((a) => a.translated);
 const ENGLISH_ONLY = HELP_ARTICLES.filter((a) => !a.translated);
 
 /**
+ * Takes the site's support address out of the page before the no-English
+ * check: it's the site's setting, printed as it is, and CI's
+ * (`ci@signup.local`) holds an English word.
+ */
+async function withoutSupportAddress(page: Page): Promise<void> {
+  await page
+    .locator('a[href^="mailto:"]')
+    .evaluateAll((links) =>
+      links
+        .filter((link) => link.textContent === link.getAttribute('href')?.slice('mailto:'.length))
+        .forEach((link) => link.remove()),
+    );
+}
+
+/**
  * Help in each test language, at `/<code>/help`: the index, and each article
  * whose text is in the catalog. A language that hasn't shipped to `site` has
  * help there only on a server started with it in `E2E_UNSHIPPED_LOCALES`, as
@@ -55,7 +70,9 @@ for (const locale of TEST_LOCALES) {
         'href',
         new RegExp(`/${locale}/help$`),
       );
+      await withoutSupportAddress(page);
       await noEnglishCheck(locale, 'site')(page.locator('body'));
+      await page.reload();
       expect(await violations(page)).toEqual([]);
       await translationShot(page, locale, 'help');
     });
@@ -81,7 +98,9 @@ for (const locale of TEST_LOCALES) {
           'href',
           new RegExp(`/help/${article.slug}$`),
         );
+        await withoutSupportAddress(page);
         await noEnglishCheck(locale, 'site')(page.locator('body'));
+        await page.reload();
         expect(await violations(page)).toEqual([]);
         await translationShot(page, locale, `help-${article.slug}`);
       });
