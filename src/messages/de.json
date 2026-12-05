@@ -1103,7 +1103,7 @@
           "description": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird. Alle anderen bleiben eingetragen, und die Person bekommt keine E-Mail.",
           "intro": "Du kannst eine Person aus einer Aufgabe entfernen, etwa wenn jemand nicht kommen kann und sich nicht ausgetragen hat. Der Platz wird frei, und alle anderen bleiben eingetragen.",
           "remove": {
-            "heading": "Jemanden aus einer Aufgabe entfernen",
+            "heading": "So entfernst du jemanden",
             "lead": "Das lässt sich nicht rückgängig machen, also prüf zuerst den Namen und die Aufgabe. Die Person bekommt keine E-Mail dazu.",
             "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
             "chooseResponses": "Wähl unter dem Titel deiner Liste den Tab <ui>{responses}</ui>. Dort stehen alle, die sich eingetragen haben.",

@@ -1103,7 +1103,7 @@
           "description": "Ta bort en person från ett pass på din anmälningslista, så att platsen blir ledig för någon annan. Alla andra är kvar, och personen du tar bort får inget mejl.",
           "intro": "Du kan ta bort en person från ett pass, till exempel någon som inte kan komma men inte har avbokat. Platsen blir ledig, och alla andra är fortfarande anmälda.",
           "remove": {
-            "heading": "Ta bort någon från ett pass",
+            "heading": "Så tar du bort någon",
             "lead": "Det går inte att ångra, så kontrollera namnet och passet först. Personen får inget mejl om det.",
             "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
             "chooseResponses": "Välj fliken <ui>{responses}</ui> under anmälningslistans titel. Där finns alla som har anmält sig.",
