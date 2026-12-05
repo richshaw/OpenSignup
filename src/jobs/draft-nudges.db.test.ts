@@ -511,6 +511,7 @@ describe('draft email while the instance turns it off (db)', () => {
   it.each([
     ['unset', undefined],
     ['draft', 'draft'],
+    ['draft,ended', 'draft,ended'],
   ])('queues a due draft while ORGANIZER_EMAILS is %s', async (_, value) => {
     organizerEmails(value);
     const signupId = await makeDraft(fx, 'Turned on');
@@ -523,35 +524,41 @@ describe('draft email while the instance turns it off (db)', () => {
     expect(enqueued).toBe(queue.send.mock.calls.length);
   });
 
-  it('scans and queues nothing while ORGANIZER_EMAILS is none', async () => {
-    organizerEmails('none');
-    const signupId = await makeDraft(fx, 'Turned off');
-    // Due by its own rules: only the setting holds it back.
-    expect(await dueIds(fx.db)).toContain(signupId);
-    await expect(dispatchDraftNudges()).resolves.toEqual({ enqueued: 0 });
-    expect(queue.send).not.toHaveBeenCalled();
-  });
+  it.each(['ended', 'none'])(
+    'scans and queues nothing while ORGANIZER_EMAILS is %s',
+    async (value) => {
+      organizerEmails(value);
+      const signupId = await makeDraft(fx, 'Turned off');
+      // Due by its own rules: only the setting holds it back.
+      expect(await dueIds(fx.db)).toContain(signupId);
+      await expect(dispatchDraftNudges()).resolves.toEqual({ enqueued: 0 });
+      expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
 
-  it('sends nothing for a job queued before the worker restarted with it off', async () => {
-    const signupId = await makeDraft(fx, 'Queued before the restart');
-    organizerEmails('none');
-    const send = vi.spyOn(getEmailTransport(), 'send');
-    const info = vi.spyOn(log, 'info');
-    try {
-      await sendDraftNudgeJob({ signupId });
-      expect(send).not.toHaveBeenCalled();
-      expect(info).toHaveBeenCalledWith(
-        { signupId },
-        'draft emails are off (ORGANIZER_EMAILS); skipping',
-      );
-    } finally {
-      send.mockRestore();
-      info.mockRestore();
-    }
-    expect(await sentRows(fx.db, signupId)).toEqual([]);
-    expect(await refusedRows(fx.db, signupId)).toBe(0);
-    // Nothing was recorded, so turned on again it is still due.
-    organizerEmails(undefined);
-    expect(await dueIds(fx.db)).toContain(signupId);
-  });
+  it.each(['ended', 'none'])(
+    'sends nothing for a job queued before the worker restarted with ORGANIZER_EMAILS %s',
+    async (value) => {
+      const signupId = await makeDraft(fx, 'Queued before the restart');
+      organizerEmails(value);
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      const info = vi.spyOn(log, 'info');
+      try {
+        await sendDraftNudgeJob({ signupId });
+        expect(send).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          { signupId },
+          'draft emails are off (ORGANIZER_EMAILS); skipping',
+        );
+      } finally {
+        send.mockRestore();
+        info.mockRestore();
+      }
+      expect(await sentRows(fx.db, signupId)).toEqual([]);
+      expect(await refusedRows(fx.db, signupId)).toBe(0);
+      // Nothing was recorded, so turned on again it is still due.
+      organizerEmails(undefined);
+      expect(await dueIds(fx.db)).toContain(signupId);
+    },
+  );
 });
