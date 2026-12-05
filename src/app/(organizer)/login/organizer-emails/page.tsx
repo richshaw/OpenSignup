@@ -28,7 +28,8 @@ const OPT_OUT_ROUTE = '/api/public/organizer-email-optout';
 
 /**
  * Where the link in an email to an organizer about their signups lands (the
- * email about an unpublished draft, and the one after a signup is over), which
+ * email about an unpublished draft, the one when nobody has signed up, and the
+ * one after a signup is over), which
  * turns all of those emails off or back on: it asks first, and the form POSTs
  * to the opt-out route, so a link scanner opening the URL turns nothing off.
  * No sign-in: the token in the link stands in for it, as on a participant's

@@ -1,9 +1,10 @@
 /**
  * The organizer's switch for the emails the worker sends them about their own
  * signups (`ORGANIZER_EMAIL_KINDS` in src/lib/organizer-emails.ts): the email
- * about a draft they haven't published (src/jobs/draft-nudges.ts) and the one
- * after a signup of theirs is over (src/jobs/ended-emails.ts). It is set from
- * the link in those emails.
+ * about a draft they haven't published (src/jobs/draft-nudges.ts), the one
+ * when nobody has signed up for one they published
+ * (src/jobs/unseen-emails.ts), and the one after a signup of theirs is over
+ * (src/jobs/ended-emails.ts). It is set from the link in those emails.
  *
  * Shaped like the participant's reminder opt-out (`./reminder-optout.ts`): the
  * link carries `HMAC(AUTH_SECRET, organizerId + 'organizer-email-optout')`, so

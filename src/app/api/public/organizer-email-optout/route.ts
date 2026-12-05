@@ -31,7 +31,8 @@ export function GET(request: Request) {
 
 /**
  * Turns the organizer's emails about their signups off (the email about an
- * unpublished draft, and the one after a signup is over), or back on when the
+ * unpublished draft, the one when nobody has signed up, and the one after a
+ * signup is over), or back on when the
  * confirm page asks to, as the reminder opt-out route does for a participant's
  * reminders (see its comments for the why of each choice). POST, so a link
  * scanner can't unsubscribe anyone, and the target of `List-Unsubscribe` /

@@ -358,7 +358,7 @@ describe('parseEnv', () => {
     });
 
     it.each(['draft,ended', 'ended,draft', ' ended , draft '])(
-      'reads %j as both, in the order of ORGANIZER_EMAIL_KINDS',
+      'reads %j as the two emails it names, in the order of ORGANIZER_EMAIL_KINDS',
       (value) => {
         expect(parse(value)).toEqual(['draft', 'ended']);
       },
