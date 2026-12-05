@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
@@ -714,6 +714,7 @@ describe('<CommitDialog /> sheet', () => {
     }
 
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
       delete (navigator as { clipboard?: unknown }).clipboard;
     });
@@ -760,6 +761,93 @@ describe('<CommitDialog /> sheet', () => {
       // The status stays for screen readers but is hidden on screen.
       expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
       expect(status).toHaveClass('sr-only');
+    });
+
+    // For use under fake timers, where waitFor can't wait: act lets the
+    // clipboard's promise, and the state it sets, land before it returns.
+    const press = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+
+    // The two buttons used to keep a timer each and clear neither, so a second
+    // copy 1.2 s after the first went back to the button's own name 0.8 s
+    // later. Save your link copies only where there's no share sheet, as here.
+    it.each([
+      ['Copy link', ''],
+      ['Save your link', 'jordan@example.test'],
+    ])('keeps %s on Link copied for 2 seconds after a second copy', async (button, email) => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail(email);
+      vi.useFakeTimers();
+
+      await press(button);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1200));
+      await press('Link copied');
+
+      // Well past the first copy's 2 seconds, not yet the second's.
+      act(() => vi.advanceTimersByTime(1999));
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    });
+
+    // The hook still says copied for 2 seconds after the first press, so it's
+    // the failure that has to win while it lasts, and the next copy that
+    // clears the failure.
+    it('lets a failed copy replace Link copied, and a later copy replace the failure', async () => {
+      const writeText = vi
+        .fn<(text: string) => Promise<void>>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('not allowed'))
+        .mockResolvedValueOnce(undefined);
+      stubClipboard(writeText);
+      await signUpWithEmail('');
+      const status = screen.getByRole('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Link copied' }));
+      await waitFor(
+        () =>
+          expect(status).toHaveTextContent(
+            "Couldn't copy it. Select the link above and copy it yourself.",
+          ),
+        settle,
+      );
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(status).not.toHaveClass('sr-only');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      expect(status).toHaveClass('sr-only');
+    });
+
+    // The sheet stays mounted after Done, so Link copied used to be waiting on
+    // the next sign-up's panel when that came within 2 seconds.
+    it('starts the next sign-up on Copy link, not Link copied', async () => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail('');
+      // Fake timers for the copy alone: its 2 seconds then never run out by
+      // themselves, so only closing the sheet can clear Link copied.
+      vi.useFakeTimers();
+      await press('Copy link');
+      vi.useRealTimers();
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), settle);
+      fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
+      await screen.findByLabelText('Your name', {}, settle);
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jordan Fields' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByRole('heading', { name: "You're in." }, settle);
+
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
     it('says to copy the link by hand when the browser will not', async () => {

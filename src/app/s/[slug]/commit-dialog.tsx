@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
+import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import { useLocale, useTranslations } from 'next-intl';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
@@ -181,9 +182,12 @@ export default function CommitDialog({
   // The server then refuses a blank one, and the box says so from then on.
   const [emailNowRequired, setEmailNowRequired] = useState(false);
   const emailRequired = requireEmail || emailNowRequired;
-  const [shareCopied, setShareCopied] = useState(false);
+  // Both buttons copy the same link and only one is on screen at a time, so one
+  // hook covers them. It owns the "Link copied" window, and clears the previous
+  // timer on a second copy — the hand-written versions here did not.
+  const linkCopy = useClipboardCopy();
   // What happened to the last Copy link, said in a live region.
-  const [copyResult, setCopyResult] = useState<'copied' | 'failed' | null>(null);
+  const [copyFailed, setCopyFailed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -372,8 +376,10 @@ export default function CommitDialog({
     setError(null);
     setReported(null);
     if (wasSuccess) lastAttempt.current = null;
-    setShareCopied(false);
-    setCopyResult(null);
+    // The sheet stays mounted, so a copy just before Done would otherwise
+    // still say Link copied on the next sign-up's panel.
+    linkCopy.reset();
+    setCopyFailed(false);
     if (wasSuccess) router.refresh();
   }
 
@@ -419,32 +425,20 @@ export default function CommitDialog({
         // user cancelled or share failed; fall through to copy
       }
     }
-    try {
-      await navigator.clipboard.writeText(success.editUrl);
-      setShareCopied(true);
-      setTimeout(() => setShareCopied(false), 2000);
-    } catch {
-      // last resort: do nothing — link is already on screen
-    }
+    // last resort: if the clipboard refuses, do nothing — the link is on screen
+    await linkCopy.copy(success.editUrl);
   }
 
   // Someone without an email gets Copy link, not Save your link: the link is how
   // they change or cancel, and a share sheet invites them to post it.
   async function handleCopy() {
     if (!success) return;
-    try {
-      await navigator.clipboard.writeText(success.editUrl);
-      setCopyResult('copied');
-      // Back to Copy link, as Save your link does, unless a failure replaced it.
-      setTimeout(() => setCopyResult((r) => (r === 'copied' ? null : r)), 2000);
-    } catch {
-      // No clipboard over plain HTTP, or the browser refused.
-      setCopyResult('failed');
-    }
+    // No clipboard over plain HTTP, or the browser refused: say so in the region.
+    setCopyFailed(!(await linkCopy.copy(success.editUrl)));
   }
 
   // Save your link and Copy link each say "Link copied" on themselves after a copy.
-  const linkCopied = success?.emailed ? shareCopied : copyResult === 'copied';
+  const linkCopied = linkCopy.copied && !copyFailed;
   // The trigger's name and the sheet's: every row's button reads "Sign up".
   const signUpFor = t('signUpFor', { slot: actionName });
 
@@ -562,15 +556,8 @@ export default function CommitDialog({
                 // change. Not display:none while empty, which would stop that.
                 // A copy shows on the button itself, so only the failure, which
                 // says what to do next, shows here on screen.
-                <p
-                  role="status"
-                  className={copyResult === 'failed' ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}
-                >
-                  {copyResult === 'copied'
-                    ? t('copied')
-                    : copyResult === 'failed'
-                      ? t('copyFailed')
-                      : null}
+                <p role="status" className={copyFailed ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}>
+                  {copyFailed ? t('copyFailed') : linkCopied ? t('copied') : null}
                 </p>
               )}
             </div>

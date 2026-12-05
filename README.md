@@ -67,7 +67,7 @@ The easiest way to run your own OpenSignup is Docker Compose. It runs the web ap
    - The branding values in [Branding your instance](#branding-your-instance).
    - The email settings. Organizers sign in with a link that we email to them, so you need working email to sign in. For most email providers, set `EMAIL_TRANSPORT=smtp`, fill in the `SMTP_` values, and set `EMAIL_FROM` to an address your provider lets you send from. To use Resend instead, set `EMAIL_TRANSPORT=resend` and `RESEND_API_KEY`.
 
-   You do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
+   With Compose, you do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
 
 3. Start OpenSignup:
 
@@ -101,11 +101,13 @@ These are off until you set them:
 
 ### Other ways to run it
 
-You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, you run three parts:
+You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, set `DATABASE_URL` to your database, for example `postgres://signup:password@localhost:5432/signup`. A role that owns an empty database is enough. From the source code, run `pnpm install` first.
+
+Then you run three parts:
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
-- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code.
-- `pnpm worker`, which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
+- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code. `pnpm start` doesn't read `PORT` from `.env`, so for a port other than 3000 run `PORT=8080 pnpm start`.
+- `pnpm worker` (from the source code, `NODE_ENV=production pnpm worker`), which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 
