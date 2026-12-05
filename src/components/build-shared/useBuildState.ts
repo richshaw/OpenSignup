@@ -873,12 +873,8 @@ export function useBuildState(
           await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
           savedCapacity.set(rowId, capacity);
         } catch (e) {
-          const current = stateRef.current.rows.find((r) => r.id === rowId);
-          if (
-            current?.capacity === capacity &&
-            savedCapacity.has(rowId) &&
-            !timersRef.current.has(key)
-          ) {
+          const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
+          if (shown === capacity && !timersRef.current.has(key)) {
             dispatch({
               type: 'OPTIMISTIC_SET_CAPACITY',
               rowId,
