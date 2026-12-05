@@ -1095,6 +1095,11 @@ for (const stored of STORED) {
       await expect(page).toHaveURL(new RegExp(`/app/signups/new\\?redraft=${escaped(id)}$`));
       const box = page.getByRole('textbox', { name: compose('describe') });
       await expect(box).toHaveValue(description);
+      // The description arrives after hydration, which turns Draft on, and the
+      // button fades up from its disabled look. Axe would measure it half-faded.
+      const draft = page.getByRole('button', { name: compose('draft') });
+      await expect(draft).toBeEnabled();
+      await expect(draft).toHaveCSS('opacity', '1');
       const replaces = page.getByText(compose('replaces'));
       await expect(replaces).toBeVisible();
       expect(await languageOf(replaces)).toBe(locale);
