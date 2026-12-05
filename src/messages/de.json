@@ -37,7 +37,9 @@
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
-      "closed": "Gesperrt"
+      "closed": "Gesperrt",
+      "opensInNewTab": "Öffnet sich in einem neuen Tab",
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
     },
     "slot": {
       "noValue": "(ohne {label})",
@@ -113,6 +115,12 @@
         "message": "Du bist hier schon eingetragen.",
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
+      },
+      "limit": {
+        "reached": "Du hast die Grenze von {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person erreicht.",
+        "giveBack": "Um dich hier einzutragen, gib über den Link in deiner Bestätigungs-E-Mail einen Platz frei.",
+        "more": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst also noch {remaining, number} dazunehmen.",
+        "atMost": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst hier also höchstens {remaining, number} haben."
       },
       "gone": {
         "message": "Leider ist das nicht mehr verfügbar.",

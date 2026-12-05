@@ -8,7 +8,9 @@ import type { Translator } from '@/i18n/translator';
  *
  * `'join'` is the sign-up dialog, where a `conflict` means the same email
  * already holds a place on this slot, signed up from another device or with
- * other details. The error carries the existing commitment's id, but the copy
+ * other details, unless its `details.reason` is `spots_per_participant`: that
+ * one is the person's limit on spots, which `limitMessage` words and
+ * `participantErrorCopy` asks first. The error carries the existing commitment's id, but the copy
  * never offers a link to it: anyone who knows an email address could then take
  * over that person's sign-up. The confirmation email is the safe way back to
  * it.
