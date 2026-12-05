@@ -15,19 +15,27 @@ config({ path: '.env' });
 import { getDb } from '@/db/client';
 import { dispatchDraftNudges, selectDueDraftNudges } from '@/jobs/draft-nudges';
 import { DRAFT_NUDGE_DELAY_HOURS, DRAFT_NUDGE_MAX_AGE_HOURS } from '@/lib/draft-nudge';
+import { organizerEmailOn } from '@/lib/env';
 
 async function main(): Promise<void> {
   const shouldDispatch = process.argv.includes('--dispatch');
   const due = await selectDueDraftNudges(getDb());
+  if (!organizerEmailOn('draft')) {
+    console.log(
+      'Draft emails are off: ORGANIZER_EMAILS does not name draft, so the worker\n' +
+        'queues and sends none of the drafts below.\n',
+    );
+  }
 
   if (due.length === 0) {
     console.log('No draft emails are due right now.');
     console.log(
       `A draft's email is due when it was started between ${DRAFT_NUDGE_DELAY_HOURS} and\n` +
         `${DRAFT_NUDGE_MAX_AGE_HOURS} hours ago, is still an unpublished, undeleted draft with a\n` +
-        'slot filled in, was not made by a connected AI assistant, its organizer\n' +
-        'can still edit it and has not turned these emails off, and no\n' +
-        'draft.nudge_sent (or draft.nudge_refused) was recorded for it.\n' +
+        'slot filled in, was not made by a connected AI assistant or as a copy of\n' +
+        'another signup, its organizer can still edit it and has not turned these\n' +
+        'emails off, and no draft.nudge_sent (or draft.nudge_refused) was recorded\n' +
+        'for it.\n' +
         'To try one, move a draft back in time:\n' +
         "  UPDATE signups SET created_at = now() - interval '4 hours' WHERE id = '<sig_…>';",
     );
