@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Eye } from 'lucide-react';
+import { Eye, Repeat } from 'lucide-react';
 import { PublicLinkChip } from '@/components/PublicLinkChip';
 import { shareText } from '@/components/share/share-text';
 import { StatusPill } from '@/components/status-pill';
@@ -8,7 +8,13 @@ import { getServerTranslator } from '@/i18n/server';
 import { closeSignupQuestion, spotsTakenLine, type SpotCounts } from '@/lib/spot-counts';
 import type { SignupStatus } from '@/schemas/signups';
 import type { CloseQuestionAction } from './CloseSignupConfirm';
-import { DraftLine, PhonePreviewItem, PhoneStanding, type DraftLineText } from './HeaderParts';
+import {
+  DraftLine,
+  PhonePreviewItem,
+  PhoneRunAgainItem,
+  PhoneStanding,
+  type DraftLineText,
+} from './HeaderParts';
 import type { SignupHeaderText } from './header-text';
 import { HEADER_BUTTON, OUTLINED } from './header-buttons';
 import { MobileSignupHeader } from './MobileSignupHeader';
@@ -20,6 +26,7 @@ import { ShareScope } from './ShareScope';
 import { signupStatusLabel } from './status-label';
 import type { StatusAction, StatusChangeAction } from './StatusActionForm';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { runAgainPath } from '@/lib/run-again';
 
 interface SignupHeaderProps {
   /** The organizer's language, which all of the header's own text is in. */
@@ -52,6 +59,12 @@ interface SignupHeaderProps {
   publishAction: StatusAction;
   closeAction: StatusChangeAction;
   reopenAction: StatusChangeAction;
+  /**
+   * Whether to offer Run it again: the signup has run its course
+   * (`signupFinished`) and the organizer can make a copy of it (a viewer
+   * can't). It goes to the Settings tab's Run it again card.
+   */
+  runAgain: boolean;
 }
 
 export function SignupHeader({
@@ -68,6 +81,7 @@ export function SignupHeader({
   publishAction,
   closeAction,
   reopenAction,
+  runAgain,
 }: SignupHeaderProps) {
   const t = getServerTranslator(locale, 'organizer.signup');
   // The `lang` of the signup's own words, inside the header's.
@@ -122,7 +136,14 @@ export function SignupHeader({
               draftLine={draftLine}
             />
           }
-          previewItem={<PhonePreviewItem href={previewHref} label={t('preview')} />}
+          linkItems={
+            <>
+              {runAgain ? (
+                <PhoneRunAgainItem href={runAgainPath(signupId, 'menu')} label={t('runAgain')} />
+              ) : null}
+              <PhonePreviewItem href={previewHref} label={t('preview')} />
+            </>
+          }
           text={text}
           spotsTaken={spotsTaken}
           closeQuestion={closeQuestion}
@@ -133,9 +154,11 @@ export function SignupHeader({
       </div>
       {/* Preview, then Publish and share on a draft, on an open signup
           Share and the ⋯ that holds Close signup, or on a closed one Reopen
-          signup. Publish's refusal shows on its own full-width line under
-          the header, not by the buttons, and so does Reopen signup's; Close
-          signup's shows in its panel, which runs it. */}
+          signup. A finished signup has Run it again before Preview, so the
+          status action stays next to Preview, as help says. Publish's
+          refusal shows on its own full-width line under the header, not by
+          the buttons, and so does Reopen signup's; Close signup's shows in
+          its panel, which runs it. */}
       <header className="hidden space-y-3 md:block">
         <ReopenScope reopenAction={reopenAction} active={status === 'closed'}>
           <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
@@ -169,6 +192,15 @@ export function SignupHeader({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
+              {runAgain ? (
+                <Link
+                  href={runAgainPath(signupId, 'header')}
+                  className={`${HEADER_BUTTON} ${OUTLINED}`}
+                >
+                  <Repeat size={15} aria-hidden="true" />
+                  {t('runAgain')}
+                </Link>
+              ) : null}
               <Link
                 href={previewHref}
                 target="_blank"

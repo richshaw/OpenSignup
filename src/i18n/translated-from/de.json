@@ -585,6 +585,7 @@
   "organizer.signup.closed.dismiss": "Dismiss",
   "organizer.signup.reopen.action": "Reopen signup",
   "organizer.signup.reopen.reopening": "Reopening…",
+  "organizer.signup.runAgain": "Run it again",
   "organizer.signup.announce.closed": "Closed. People can't sign up now.",
   "organizer.signup.announce.reopened": "Reopened. People can sign up again.",
   "organizer.signup.tabs.label": "Signup sections",

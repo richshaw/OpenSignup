@@ -831,6 +831,7 @@
         "action": "Öppna anmälan igen",
         "reopening": "Öppnar igen…"
       },
+      "runAgain": "Kör den igen",
       "announce": {
         "closed": "Stängd. Det går inte att anmäla sig nu.",
         "reopened": "Öppen igen. Nu går det att anmäla sig."
