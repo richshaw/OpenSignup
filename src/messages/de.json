@@ -1089,12 +1089,12 @@
     "help": {
       "title": "Hilfe",
       "intro": "Kurze Anleitungen für alle, die Listen erstellen. Wenn dir jemand einen Link zum Eintragen geschickt hat, brauchst du kein Konto. Öffne den Link und wähl aus, wofür du dich eintragen möchtest.",
-      "description": "Schritt-für-Schritt-Anleitungen für alle, die Listen erstellen: erstellen, veröffentlichen, schließen, wieder öffnen, kopieren, jemanden entfernen, KI nutzen.",
+      "description": "Anleitungen für alle, die Listen erstellen: veröffentlichen, schließen, wieder öffnen, kopieren, jemanden entfernen und einen KI-Assistenten verbinden.",
       "contact": "Nicht gefunden, was du suchst? Schreib eine E-Mail an <link>{email}</link>.",
       "articles": {
         "createAndPublishASignup": {
           "title": "Deine erste Liste erstellen und veröffentlichen",
-          "summary": "Erstell eine Liste, füg die Aufgaben hinzu, für die man sich eintragen kann, und veröffentliche sie, dann teil den Link.",
+          "summary": "Erstell eine Liste, füg Aufgaben zum Eintragen hinzu, veröffentliche sie und teil den Link.",
           "description": "Erstell deine erste Liste Schritt für Schritt: Gib ihr einen Titel, füg die Aufgaben hinzu, veröffentliche sie und teil den Link. Niemand braucht ein Konto."
         },
         "takeSomeoneOffASlot": {
@@ -1104,19 +1104,19 @@
           "intro": "Du kannst eine Person aus einer Aufgabe entfernen, etwa wenn jemand nicht kommen kann und sich nicht ausgetragen hat. Der Platz wird frei, und alle anderen bleiben eingetragen.",
           "remove": {
             "heading": "So entfernst du jemanden",
-            "lead": "Das lässt sich nicht rückgängig machen, also prüf zuerst den Namen und die Aufgabe. Die Person bekommt keine E-Mail dazu.",
+            "lead": "Entfernen lässt sich nicht rückgängig machen, also prüf zuerst den Namen und die Aufgabe. Die Person bekommt keine E-Mail dazu.",
             "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
             "chooseResponses": "Wähl unter dem Titel deiner Liste den Tab <ui>{responses}</ui>. Dort stehen alle, die sich eingetragen haben.",
             "chooseRemove": "Such die Person und wähl am Ende ihrer Zeile <ui>{remove}</ui>. Auf dem Handy hat jede Person eine Karte, und <ui>{remove}</ui> steht neben ihrer E-Mail-Adresse.",
-            "onlySignedUp": "Diese Schaltfläche gibt es nur bei Personen, die noch eingetragen sind. Wer für mehrere Aufgaben eingetragen ist, steht für jede einmal da, also prüf die Aufgabe.",
-            "confirm": "Eine Frage nennt die Person und ihre Aufgabe. Wähl <ui>{yesRemove}</ui>. Soll die Person eingetragen bleiben, wähl stattdessen <ui>{keep}</ui>.",
+            "onlySignedUp": "Diese Schaltfläche gibt es nur bei Personen, die noch eingetragen sind. Wer für mehrere Aufgaben eingetragen ist, taucht für jede einmal auf, also prüf die Aufgabe.",
+            "confirm": "Du siehst eine Frage mit dem Namen der Person und ihrer Aufgabe. Wähl <ui>{yesRemove}</ui>. Soll die Person eingetragen bleiben, wähl stattdessen <ui>{keep}</ui>.",
             "confirmAlt": "Die Frage „Sam Example aus Obst und Wasser · Sa., 6. Apr. entfernen“, darunter zwei Schaltflächen: {keep} und {yesRemove}."
           },
           "next": {
             "heading": "Was danach passiert",
             "spotOpens": "Der Platz wird frei. Solange die Liste offen ist, kann sich jemand anderes dafür eintragen. Hatte die Person mehrere Plätze, werden alle frei.",
             "staysListed": "Die Person bleibt im Tab <ui>{responses}</ui>, markiert als <ui>{removed}</ui>. Die Zahl am Tab sinkt um eins.",
-            "noEmail": "Die Person bekommt keine E-Mail dazu. Auch keine Erinnerung, außer sie wurde schon verschickt, bevor du die Person entfernt hast.",
+            "noEmail": "Die Person bekommt keine E-Mail dazu. Auch keine Erinnerung, es sei denn, diese wurde schon vor dem Entfernen verschickt.",
             "theirLink": "Öffnet die Person ihren Link zum Ändern oder Austragen, steht dort <ui>{removedPage}</ui>, mit dem Namen der Aufgabe."
           }
         },
