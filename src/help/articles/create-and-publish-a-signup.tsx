@@ -1,4 +1,5 @@
 import { languageName, SHIPPED } from '@/i18n/config';
+import { DRAFT_NUDGE_DELAY_HOURS } from '@/lib/draft-nudge';
 import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
 import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { INSTANCE_NAME } from '@/lib/site-config';
@@ -10,6 +11,9 @@ export { UI };
 
 // A sign-up made closer to its slot than this gets no reminder (src/jobs/reminders.ts).
 const CUTOFF = `${REMINDER_CUTOFF_HOURS} hours`;
+
+// When the email about a draft nobody published goes out (src/jobs/draft-nudges.ts).
+const NUDGE = DRAFT_NUDGE_DELAY_HOURS === 1 ? 'an hour' : `${DRAFT_NUDGE_DELAY_HOURS} hours`;
 
 // A language besides English that signups can be in, to show how the choice
 // names each one: in its own words, as Svenska for Swedish.
@@ -78,6 +82,11 @@ export function CreateAndPublishASignup() {
             </p>
           </Step>
         </Steps>
+        <p>
+          If you don&apos;t publish your draft, you get one email about it {NUDGE} after you created
+          it, with a link back to it. You don&apos;t get one for a draft an AI assistant made for
+          you. The email has a link to stop these emails.
+        </p>
       </section>
 
       <section className="space-y-4">
