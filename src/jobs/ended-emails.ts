@@ -13,7 +13,6 @@ import { and, eq, gt, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
-import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import { sendSignupEnded } from '@/email/send';
@@ -27,10 +26,13 @@ import { spotCounts } from '@/lib/spot-counts';
 import { committedBySlot, holdsPlace } from '@/services/commitments';
 import { lastSlotAtSql } from '@/services/signups';
 import { listSlotsForSignup } from '@/services/slots';
-import { allOf, failedRuleNames } from './notify-rules';
+import { allOf } from './notify-rules';
 import {
+  joinOwner,
+  organizerEmailSkipReasons,
   organizerOptOutLinks,
   ownerCanEdit,
+  ownerColumns,
   ownerHasEmailsOn,
   sendOrRefuse,
 } from './organizer-email';
@@ -99,20 +101,6 @@ export const endedEmailDueRules = {
 const endedEmailDueCondition = allOf(endedEmailDueRules);
 
 /**
- * The names of the rules a signup fails right now, or null when there is no
- * such signup. Only for the log line of a skipped send.
- */
-async function endedEmailSkipReasons(db: Db, signupId: string): Promise<string[] | null> {
-  const [row] = await db
-    .select({ reasons: failedRuleNames(endedEmailDueRules) })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
-    .where(eq(signups.id, signupId))
-    .limit(1);
-  return row ? row.reasons : null;
-}
-
-/**
  * The signups whose email is due now. Only those with a slot inside the
  * window are asked the rules, found through `slots_by_slot_at`: a signup
  * whose last slot is in the window has a slot there.
@@ -127,11 +115,9 @@ export async function selectDueEndedEmails(db: Db): Promise<{ signupId: string }
         lt(slots.slotAt, hoursAgo(OVER_HOURS_AFTER_LAST_SLOT)),
       ),
     );
-  return db
-    .select({ signupId: signups.id })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
-    .where(and(inArray(signups.id, inWindow), endedEmailDueCondition));
+  return joinOwner(db.select({ signupId: signups.id }).from(signups).$dynamic()).where(
+    and(inArray(signups.id, inWindow), endedEmailDueCondition),
+  );
 }
 
 /** Queues one ended-emails.send job per due signup. */
@@ -154,24 +140,24 @@ export async function dispatchEndedEmails(): Promise<{ enqueued: number }> {
 
 export async function sendEndedEmailJob(payload: EndedEmailSendPayload): Promise<void> {
   const db = getDb();
-  const [row] = await db
-    .select({
-      id: signups.id,
-      title: signups.title,
-      signupLocale: sql<string | null>`${signups.settings}->>'locale'`,
-      workspaceId: signups.workspaceId,
-      organizerId: signups.organizerId,
-      lastSlotAt: lastSlotAtSql,
-      email: organizers.email,
-      locale: organizers.locale,
-    })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
+  const [row] = await joinOwner(
+    db
+      .select({
+        id: signups.id,
+        title: signups.title,
+        signupLocale: sql<string | null>`${signups.settings}->>'locale'`,
+        workspaceId: signups.workspaceId,
+        lastSlotAt: lastSlotAtSql,
+        ...ownerColumns,
+      })
+      .from(signups)
+      .$dynamic(),
+  )
     .where(and(eq(signups.id, payload.signupId), endedEmailDueCondition))
     .limit(1);
 
   if (!row) {
-    const reasons = await endedEmailSkipReasons(db, payload.signupId);
+    const reasons = await organizerEmailSkipReasons(db, payload.signupId, endedEmailDueRules);
     if (reasons === null) {
       log.warn({ signupId: payload.signupId }, 'signup not found for ended email');
     } else {
