@@ -18,6 +18,7 @@ describe('runAgainPath', () => {
     );
     expect(runAgainPath('sig_1', 'menu')).toBe('/app/signups/sig_1/settings?via=menu#use-again');
     expect(runAgainPath('sig_1', 'list')).toBe('/app/signups/sig_1/settings?via=list#use-again');
+    expect(runAgainPath('sig_1', 'email')).toBe('/app/signups/sig_1/settings?via=email#use-again');
   });
 });
 
@@ -26,8 +27,13 @@ describe('runAgainEntryPoint', () => {
     expect(runAgainEntryPoint(via)).toBe(via);
   });
 
+  // The button in the email the day after a signup's last slot.
+  it('keeps email', () => {
+    expect(runAgainEntryPoint('email')).toBe('email');
+  });
+
   // The query is anyone's to write, and the value goes into the activity log.
-  it.each([undefined, null, '', 'Header', 'email', 'header ', ['header'], 1])(
+  it.each([undefined, null, '', 'Header', 'Email', 'mail', 'header ', ['header'], 1])(
     'drops %j',
     (value) => {
       expect(runAgainEntryPoint(value)).toBeUndefined();

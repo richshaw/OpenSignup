@@ -571,14 +571,15 @@ describe('Settings tab: Run it again', () => {
   });
 });
 
-// Run it again, on a finished signup's header, its phone menu and its row on
-// Your signups, comes here with where it was chosen (`?via=`).
+// Run it again, on a finished signup's header, its phone menu, its row on
+// Your signups and in the email the day after its last slot, comes here with
+// where it was chosen (`?via=`).
 describe('Settings tab: reached by Run it again', () => {
   const card = () => within(screen.getByRole('region', { name: 'Run it again' }));
   const title = () => card().getByRole('textbox', { name: 'New title' });
   const viaSent = () => (title() as HTMLInputElement).form!.querySelector('input[name="via"]');
 
-  it.each(['header', 'menu', 'list'])(
+  it.each(['header', 'menu', 'list', 'email'])(
     'sends %s with the copy, and puts the caret in New title',
     async (via) => {
       await renderTab({ via });
@@ -601,7 +602,7 @@ describe('Settings tab: reached by Run it again', () => {
   });
 
   // The address is anyone's to write, and the value goes into the activity log.
-  it.each(['email', 'Header', ''])('drops %j', async (via) => {
+  it.each(['mail', 'Header', ''])('drops %j', async (via) => {
     await renderTab({ via });
     expect(viaSent()).toBeNull();
     expect(title()).not.toHaveFocus();

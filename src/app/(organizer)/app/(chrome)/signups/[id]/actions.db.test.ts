@@ -1038,8 +1038,16 @@ describe('copySignupAction (db)', () => {
     expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'list' });
   });
 
+  // The button in the email the day after a signup's last slot opens the tab
+  // with via=email (runAgainUrl), which the card sends on with the copy.
+  it('records a copy made from the email’s Run it again as via email', async () => {
+    await copy(copyForm('Snack duty — From the email', '', 'email'));
+    const [made] = await titled('Snack duty — From the email');
+    expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'email' });
+  });
+
   // The tab's address is anyone's to write; only the closed list is recorded.
-  it.each([['email'], ['HEADER'], ['']])('drops %j, and still makes the copy', async (via) => {
+  it.each([['mail'], ['HEADER'], ['']])('drops %j, and still makes the copy', async (via) => {
     const title = `Snack duty — Via ${JSON.stringify(via)}`;
     const url = await copy(copyForm(title, '', via));
     const [made] = await titled(title);

@@ -6,12 +6,14 @@ import { shownSignupStatus } from './signup-closing';
 
 /**
  * Where an organizer chose Run it again: the signup's header on a computer
- * (`header`), its ⋯ sheet on a phone (`menu`), or its row on Your signups
- * (`list`). The link carries it to the Settings tab as `?via=`, the card's
- * form sends it on, and `signup.created` records it as `via`. A closed list,
- * so the activity log never holds a value someone typed into a link.
+ * (`header`), its ⋯ sheet on a phone (`menu`), its row on Your signups
+ * (`list`), or the button in the email the day after its last slot
+ * (`email`, src/jobs/ended-emails.ts). The link carries it to the Settings
+ * tab as `?via=`, the card's form sends it on, and `signup.created` records it
+ * as `via`. A closed list, so the activity log never holds a value someone
+ * typed into a link.
  */
-export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu', 'list'] as const;
+export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu', 'list', 'email'] as const;
 export type RunAgainEntryPoint = (typeof RUN_AGAIN_ENTRY_POINTS)[number];
 
 /** `value` if it's one of `RUN_AGAIN_ENTRY_POINTS`, else undefined: anything else is dropped. */
