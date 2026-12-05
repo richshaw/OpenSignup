@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
-import { FormError } from '@/components/ui/form-error';
+import { UnsubscribeCard } from '@/components/unsubscribe-card';
 import { getDb } from '@/db/client';
-import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup } from '@/i18n/locale';
 import { unsubscribePath } from '@/lib/links';
@@ -27,32 +26,6 @@ type PageParams = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ p?: string; token?: string; done?: 'on' | 'off'; error?: string }>;
 };
-
-function Shell({
-  locale,
-  title,
-  error,
-  children,
-}: {
-  locale: CatalogLocale;
-  title: string;
-  /** Why the last try failed, already in the page's language. */
-  error?: string;
-  children: ReactNode;
-}) {
-  return (
-    <main
-      lang={locale}
-      className="container-tight flex min-h-[100svh] flex-col justify-center gap-4 py-8"
-    >
-      <div className="space-y-4 rounded-xl border border-surface-sunk bg-white p-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {error ? <FormError>{error}</FormError> : null}
-        {children}
-      </div>
-    </main>
-  );
-}
 
 export default async function UnsubscribePage({ params, searchParams }: PageParams) {
   const { slug } = await params;
@@ -131,7 +104,7 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
         or give up and mark the mail as spam. `done=off` still earns the
         affirmative wording; without it we say only what the row shows.
       */
-      <Shell
+      <UnsubscribeCard
         locale={locale}
         title={done === 'off' ? t('turnedOff.title') : t('areOff.title')}
         error={error === 'on' ? t('turnOnFailed') : undefined}
@@ -168,12 +141,12 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
         >
           {t('back')}
         </a>
-      </Shell>
+      </UnsubscribeCard>
     );
   }
 
   return (
-    <Shell
+    <UnsubscribeCard
       locale={locale}
       title={done === 'on' ? t('turnedOn.title') : t('confirm.title')}
       error={error === 'off' ? t('turnOffFailed') : undefined}
@@ -197,7 +170,7 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
           {t('keep')}
         </a>
       </form>
-    </Shell>
+    </UnsubscribeCard>
   );
 }
 

@@ -101,3 +101,43 @@ export function reminderUnsubscribeUrl(slug: string, participantId: string, toke
 export function reminderUnsubscribePostUrl(participantId: string, token: string): string {
   return absoluteUrl(`/api/public/reminder-optout?${optOutQuery(participantId, token)}`);
 }
+
+/**
+ * The page that turns the email about an unpublished draft off or back on
+ * (src/app/(organizer)/login/draft-emails/page.tsx). Under `/login`, the
+ * root layout for pages nobody need be signed in on: the organizer opens it
+ * from their inbox, signed out as often as not.
+ */
+const DRAFT_EMAIL_OPT_OUT_PAGE = '/login/draft-emails';
+
+/** The credentials every draft email opt-out link carries, encoded so neither can add a parameter. */
+function draftEmailOptOutQuery(organizerId: string, token: string): string {
+  return `o=${encodeURIComponent(organizerId)}&token=${encodeURIComponent(token)}`;
+}
+
+/**
+ * The draft email opt-out page's path, which the email links to and the
+ * opt-out route sends people back to, with the outcome of a submit when there
+ * is one (the same outcomes as the reminder opt-out's).
+ */
+export function draftEmailUnsubscribePath(
+  organizerId: string,
+  token: string,
+  status?: UnsubscribeStatus,
+): string {
+  const query = draftEmailOptOutQuery(organizerId, token);
+  return `${DRAFT_EMAIL_OPT_OUT_PAGE}?${status ? `${query}&${status}` : query}`;
+}
+
+/** Human-visible link in the draft email: lands on a confirm page, opts out only on submit. */
+export function draftEmailUnsubscribeUrl(organizerId: string, token: string): string {
+  return absoluteUrl(draftEmailUnsubscribePath(organizerId, token));
+}
+
+/**
+ * The draft email's `List-Unsubscribe` / RFC 8058 one-click target: the API
+ * route, never the page, for the reason `reminderUnsubscribePostUrl` gives.
+ */
+export function draftEmailUnsubscribePostUrl(organizerId: string, token: string): string {
+  return absoluteUrl(`/api/public/draft-email-optout?${draftEmailOptOutQuery(organizerId, token)}`);
+}
