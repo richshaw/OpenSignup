@@ -40,7 +40,9 @@ declare const messages: {
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
-      "closed": "Closed"
+      "closed": "Closed",
+      "opensInNewTab": "Opens in a new tab",
+      "embedHint": "Pick a slot to sign up for it in a new tab."
     },
     "slot": {
       "noValue": "(no {label})",

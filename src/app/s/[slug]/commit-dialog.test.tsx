@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -11,6 +11,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getTranslator, messagesFor } from '@/i18n/translator';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { PREFILL_KEY } from './prefill-key';
 import { ACTION_SIZING } from './slot-format';
 import { QUANTITY_MAX } from '@/lib/participant-limits';
 import { urlBreakSegments } from './url-breaks';
@@ -1625,5 +1626,95 @@ describe('<CommitDialog /> sheet', () => {
       expect(text).toContain(slotName);
       expect(text).toContain(words);
     });
+  });
+});
+
+describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
+    render(
+      around(
+        <CommitDialog
+          slotId="slot_1"
+          slotTitle="Cookies"
+          actionName="Sat, May 16, Cookies, Vinland Elementary"
+          slotName="Sat, May 16 · Cookies · Vinland Elementary"
+          slotContext="Sat, May 16 · Vinland Elementary"
+          slotAt={null}
+          slotHasTime={false}
+          spotsLeft={null}
+          capacity={null}
+          signupTitle="Snack duty"
+          slug="example"
+          requireEmail
+          sendsReminder={false}
+          invite
+          openOnLoad={openOnLoad}
+        />,
+      ),
+      { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
+    );
+  }
+
+  it('opens as the page loads, on the name box, and takes the slot out of the address', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true);
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toHaveAccessibleName(
+      'Sign up for Sat, May 16, Cookies, Vinland Elementary',
+    );
+    await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveFocus(), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
+    expect(window.location.pathname).toBe('/s/example');
+  });
+
+  it('takes the slot out where the router hears of it, so its next refresh keeps it out', async () => {
+    // As Next's router does, this one starts watching replaceState in an
+    // effect of its own, which runs after its children's. It never hears of a
+    // change made before then, and writes its older address back at its next
+    // refresh, such as the one after signing up.
+    const heard: string[] = [];
+    const original = window.history.replaceState;
+    function Router({ children }: { children: ReactNode }) {
+      useEffect(() => {
+        window.history.replaceState = (data, unused, url) => {
+          if (url) heard.push(new URL(url, window.location.href).search);
+          original.call(window.history, data, unused, url);
+        };
+        return () => {
+          window.history.replaceState = original;
+        };
+      }, []);
+      return children;
+    }
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true, (dialog) => <Router>{dialog}</Router>);
+    await waitFor(() => expect(heard).toEqual(['?utm_source=school']));
+  });
+
+  it('fills in the name and email this browser remembers, as a tap on Sign up does', async () => {
+    window.localStorage.setItem(
+      PREFILL_KEY,
+      JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+    );
+    renderOpening(true);
+    expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+      'Sam Example',
+    );
+  });
+
+  it('stays shut otherwise, leaving the address alone', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1');
+    renderOpening(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.search).toBe('?slot=slot_1');
   });
 });
