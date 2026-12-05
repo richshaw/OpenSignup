@@ -5,7 +5,7 @@
  */
 import type { Metadata, MetadataRoute } from 'next';
 import { HELP_ARTICLES } from '@/help/articles';
-import { openGraphLocale } from '@/i18n/config';
+import { type CatalogLocale, openGraphLocale, SHIPPED } from '@/i18n/config';
 import { withSiteName } from '@/lib/tab-title';
 
 /**
@@ -54,16 +54,23 @@ export function pageMetadata(page: {
   siteName: string;
   /** The title already contains the site name, so use it as-is. */
   absoluteTitle?: boolean;
+  /** The page's language, for link previews. English unless given. */
+  locale?: CatalogLocale;
+  /** The same page in each language it has, as `hreflang` alternates (`homeAlternates`). */
+  languages?: Record<string, string> | undefined;
 }): Metadata {
   const fullTitle = page.absoluteTitle ? page.title : withSiteName(page.title, page.siteName);
   return {
     title: page.absoluteTitle ? { absolute: page.title } : page.title,
     description: page.description,
-    alternates: { canonical: page.path },
+    alternates: {
+      canonical: page.path,
+      ...(page.languages ? { languages: page.languages } : {}),
+    },
     openGraph: {
       type: 'website',
       siteName: page.siteName,
-      locale: openGraphLocale('en'),
+      locale: openGraphLocale(page.locale ?? 'en'),
       url: page.path,
       title: fullTitle,
       description: page.description,
@@ -78,13 +85,45 @@ export function pageMetadata(page: {
   };
 }
 
-export function buildSitemap(origin: string): MetadataRoute.Sitemap {
+/**
+ * The home page's address in `locale`: English's is `/`, and every other
+ * language's is its code (`/sv`), so no link already shared changes.
+ */
+export function homePathIn(locale: CatalogLocale): string {
+  return locale === 'en' ? '/' : `/${locale}`;
+}
+
+/**
+ * The home page in each of `locales`, as `hreflang` alternates
+ * (`alternates.languages`), with `/` as the page for any other language
+ * (`x-default`). Undefined for one language, which has no other to name.
+ */
+export function homeAlternates(
+  locales: readonly CatalogLocale[],
+): Record<string, string> | undefined {
+  if (locales.length < 2) return undefined;
+  return {
+    ...Object.fromEntries(locales.map((locale) => [locale, homePathIn(locale)])),
+    'x-default': homePathIn('en'),
+  };
+}
+
+/**
+ * `sitemap.xml`'s entries: the home page in each language shipped to `site`
+ * (`siteLocales`), then every other page in `INDEXABLE_ROUTES`.
+ */
+export function buildSitemap(
+  origin: string,
+  siteLocales: readonly CatalogLocale[] = SHIPPED.site,
+): MetadataRoute.Sitemap {
   const lastModified = new Date();
-  return INDEXABLE_ROUTES.map((path) => ({
+  const homes = siteLocales.filter((locale) => locale !== 'en').map((locale) => homePathIn(locale));
+  const paths = INDEXABLE_ROUTES.flatMap((path) => (path === '' ? ['', ...homes] : [path]));
+  return paths.map((path) => ({
     url: `${origin}${path || '/'}`,
     lastModified,
     changeFrequency: 'monthly',
-    priority: path === '' ? 1 : 0.5,
+    priority: path === '' || homes.includes(path) ? 1 : 0.5,
   }));
 }
 

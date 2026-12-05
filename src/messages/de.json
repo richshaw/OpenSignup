@@ -839,6 +839,7 @@
         "action": "Liste wieder öffnen",
         "reopening": "Wird wieder geöffnet…"
       },
+      "runAgain": "Noch einmal durchführen",
       "announce": {
         "closed": "Geschlossen. Zurzeit kann sich niemand eintragen.",
         "reopened": "Wieder geöffnet. Man kann sich wieder eintragen."
@@ -1049,6 +1050,41 @@
       "noDescription": "Die Anfrage konnte nicht abgeschlossen werden.",
       "nothingConnected": "Mit deinem Konto wurde nichts verbunden. Schließ dieses Fenster und versuch es in der App noch einmal, oder <home>geh zur Startseite</home>.",
       "tooManyRequests": "Zu viele Versuche. Warte {wait} und versuch es dann noch einmal."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – kostenlose Listen zum Eintragen, ohne Werbung",
+      "description": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Werbefrei, Open Source, kein Konto für Teilnehmende – nur ein Link.",
+      "languages": "Sprachen",
+      "signIn": "Zum Organisieren anmelden",
+      "badge": "Ohne Werbung · Kein Konto für Teilnehmende",
+      "headline": {
+        "first": "Listen zum Eintragen,",
+        "second": "neu gedacht."
+      },
+      "lead": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Für Schuleltern, Trainerinnen und Trainer und alle, die im Verein oder in der Nachbarschaft etwas organisieren.",
+      "start": "Liste erstellen",
+      "watchDemo": "Demo ansehen",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Video schließen",
+      "smallPrint": "Kostenlos · in Minuten online · keine Kreditkarte.",
+      "example": {
+        "badge": "Beispiel",
+        "runBy": "Ohne Werbung · Betrieben von {instance}",
+        "title": "Snack-Dienst U9-Fußball",
+        "description": "Zwei Familien pro Spiel bringen Snacks und Getränke mit. Bitte nur nussfreie Snacks.",
+        "date": "Datum",
+        "team": "Mannschaft",
+        "teams": {
+          "hawks": "Habichte",
+          "foxes": "Füchse",
+          "bears": "Bären",
+          "otters": "Fischotter",
+          "wolves": "Wölfe",
+          "lions": "Löwen"
+        }
+      }
     }
   }
 }

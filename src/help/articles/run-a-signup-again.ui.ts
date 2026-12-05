@@ -22,6 +22,13 @@ export const UI = {
   makeACopy: 'Make a copy',
   // The copy's status, beside its title.
   draft: 'draft',
+  // A finished signup's link to the Run it again card, named as the card is:
+  // under its row on Your signups, and at the top of its page, before
+  // Preview. On a phone it's behind the three dots, an icon-only button the
+  // article describes in words.
+  runItAgainLink: 'Run it again',
+  preview: 'Preview',
+  moreActions: 'More actions',
 } as const;
 
 /**
@@ -45,4 +52,7 @@ export const FROM_CATALOG: {
   firstDate: 'organizer.signupSettings.copy.firstDate',
   makeACopy: 'organizer.signupSettings.copy.submit',
   draft: 'organizer.status.draft',
+  runItAgainLink: 'organizer.signup.runAgain',
+  preview: 'organizer.signup.preview',
+  moreActions: 'organizer.signup.moreActions',
 };
