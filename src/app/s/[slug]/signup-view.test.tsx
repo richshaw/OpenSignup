@@ -14,6 +14,7 @@ import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import { ACTION_SIZING } from './slot-format';
 import { toSignupViewSignup, toSignupViewSlots } from './public-signup';
 import { SignupViewBody, type SignupViewField, type SignupViewSlot } from './signup-view';
+import type { SignupViewSignup } from './signup-view-types';
 
 // Only the 'live' tests mount the real CommitDialog, which calls useRouter().
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -1391,5 +1392,119 @@ describe('the sign-up sheet’s line under Done', () => {
     expect(link?.closest('p')).toHaveTextContent(
       dialog.markup('invite', { link: (chunks) => chunks }),
     );
+  });
+});
+
+describe('<SignupViewBody mode="embed" />, shown inside another website', () => {
+  const ROWS: SignupViewSlot[] = [
+    { ...SLOTS[0]!, id: 'slot_open', values: { date: '2026-05-17', team: 'Hawks' } },
+    {
+      ...SLOTS[0]!,
+      id: 'slot_full',
+      values: { date: '2026-05-24', team: 'Owls' },
+      capacity: 1,
+      committed: 1,
+    },
+    {
+      ...SLOTS[0]!,
+      id: 'slot_closed',
+      values: { date: '2026-05-31', team: 'Wrens' },
+      status: 'closed',
+    },
+  ];
+
+  function renderEmbed(over: Partial<SignupViewSignup> = {}) {
+    provided.length = 0;
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={{ ...SIGNUP, ...over }}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={ROWS}
+        slug="snack-duty"
+        mode="embed"
+      />,
+    );
+  }
+
+  it('makes Sign up a link to the signup’s page, opening that slot’s form in a new tab', () => {
+    renderEmbed();
+    const link = screen.getByRole('link', { name: /^Sign up for .*Hawks/ });
+    expect(link).toHaveAttribute('href', '/s/snack-duty?slot=slot_open');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener');
+    expect(link).toHaveAccessibleDescription('Opens in a new tab');
+    expect(link).toHaveTextContent('Sign up');
+    for (const cls of ACTION_SIZING.split(' ')) expect(link).toHaveClass(cls);
+  });
+
+  it('has no form to fill in, so it sends the page no sign-up messages', () => {
+    renderEmbed();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(provided).toEqual([]);
+  });
+
+  it('says Full and Closed where nobody can sign up, with no link', () => {
+    renderEmbed();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByText('Full')).toBeInTheDocument();
+    expect(screen.getByText('Closed')).toBeInTheDocument();
+  });
+
+  it('links nowhere on a closed signup, under its Closed banner', () => {
+    renderEmbed({ status: 'closed' });
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('This signup is no longer collecting responses.')).toBeInTheDocument();
+  });
+
+  it('keeps the title as the frame’s own h1', () => {
+    renderEmbed();
+    expect(screen.getByRole('heading', { level: 1, name: 'Snack duty' })).toBeInTheDocument();
+  });
+});
+
+describe('<SignupViewBody mode="live" /> opening a slot’s form from the address', () => {
+  const ROWS: SignupViewSlot[] = [
+    { ...SLOTS[0]!, id: 'slot_hawks', values: { date: '2026-05-17', team: 'Hawks' } },
+    { ...SLOTS[0]!, id: 'slot_owls', values: { date: '2026-05-24', team: 'Owls' } },
+  ];
+
+  function renderLive(
+    openSlotId: string | null,
+    ownCommitments?: { slotId: string; editUrl: string }[],
+  ) {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={SIGNUP}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={ROWS}
+        slug="snack-duty"
+        mode="live"
+        openSlotId={openSlotId}
+        {...(ownCommitments ? { ownCommitments } : {})}
+      />,
+    );
+  }
+
+  it('opens the named slot’s form as the page loads', async () => {
+    renderLive('slot_owls');
+    const sheet = await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(sheet).toHaveAccessibleName(/^Sign up for .*Owls/);
+  });
+
+  it('opens nothing for an id that isn’t one of its slots', async () => {
+    renderLive('slot_other');
+    // Give an effect the chance to open it before saying it didn't.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('opens nothing for a slot this browser already holds, which shows Edit', async () => {
+    renderLive('slot_owls', [{ slotId: 'slot_owls', editUrl: '/s/snack-duty/c/com_1?token=t' }]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

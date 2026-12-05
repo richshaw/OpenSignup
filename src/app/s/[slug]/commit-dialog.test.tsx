@@ -11,6 +11,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getTranslator, messagesFor } from '@/i18n/translator';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { PREFILL_KEY } from './prefill-key';
 import { ACTION_SIZING } from './slot-format';
 import { QUANTITY_MAX } from '@/lib/participant-limits';
 import { urlBreakSegments } from './url-breaks';
@@ -1537,5 +1538,69 @@ describe('<CommitDialog /> sheet', () => {
       expect(text).toContain(slotName);
       expect(text).toContain(words);
     });
+  });
+});
+
+describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  function renderOpening(openOnLoad: boolean) {
+    render(
+      <CommitDialog
+        slotId="slot_1"
+        slotTitle="Cookies"
+        actionName="Sat, May 16, Cookies, Vinland Elementary"
+        slotName="Sat, May 16 · Cookies · Vinland Elementary"
+        slotContext="Sat, May 16 · Vinland Elementary"
+        slotAt={null}
+        slotHasTime={false}
+        spotsLeft={null}
+        capacity={null}
+        signupTitle="Snack duty"
+        slug="example"
+        requireEmail
+        sendsReminder={false}
+        invite
+        openOnLoad={openOnLoad}
+      />,
+      { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
+    );
+  }
+
+  it('opens as the page loads, on the name box, and takes the slot out of the address', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true);
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toHaveAccessibleName(
+      'Sign up for Sat, May 16, Cookies, Vinland Elementary',
+    );
+    await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveFocus(), {
+      timeout: 5000,
+    });
+    expect(window.location.pathname).toBe('/s/example');
+    expect(window.location.search).toBe('?utm_source=school');
+  });
+
+  it('fills in the name and email this browser remembers, as a tap on Sign up does', async () => {
+    window.localStorage.setItem(
+      PREFILL_KEY,
+      JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+    );
+    renderOpening(true);
+    expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+      'Sam Example',
+    );
+  });
+
+  it('stays shut otherwise, leaving the address alone', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1');
+    renderOpening(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.search).toBe('?slot=slot_1');
   });
 });

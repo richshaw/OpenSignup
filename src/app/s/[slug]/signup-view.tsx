@@ -4,11 +4,13 @@ import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
   buildMetaSegments,
@@ -50,10 +52,24 @@ interface SignupViewCommonProps {
  * - 'showcase': marketing/example use (homepage); Sign-up button is rendered
  *   as an inert solid-blue span so the card matches a published signup
  *   visually. The wrapping context must convey that it's not real.
+ * - 'embed': shown inside another website's page (`/s/[slug]/embed`), for
+ *   looking only. Each Sign up is a link that opens the signup's own page in
+ *   a new tab, with that slot's form open (`signUpForSlotPath`), so nobody
+ *   signs up inside the frame and nothing in it changes anything.
  */
 type SignupViewProps = SignupViewCommonProps &
   (
-    | { mode: 'live' | 'showcase' }
+    | {
+        mode: 'live';
+        /**
+         * The slot whose sign-up form opens as the page loads, from the
+         * page's address (`SIGN_UP_SLOT_PARAM`). Ignored unless that slot
+         * can be signed up for: open, with a place left, and not already
+         * this browser's.
+         */
+        openSlotId?: string | null;
+      }
+    | { mode: 'showcase' | 'embed' }
     | {
         mode: 'preview';
         /**
@@ -92,6 +108,7 @@ export function SignupViewBody(props: SignupViewProps) {
   // the Preview's disabled button and the showcase's stand-in say the same.
   const tDialog = getServerTranslator(locale, 'participant.dialog');
   const isPreview = mode === 'preview';
+  const openSlotId = props.mode === 'live' ? (props.openSlotId ?? null) : null;
   // The Preview banner and the disabled button's tip are the organizer's, not
   // the participants': in the organizer app's language, and marked so where
   // the element allows, since a preview is otherwise in the signup's.
@@ -286,6 +303,18 @@ export function SignupViewBody(props: SignupViewProps) {
                           <span className={`${ACTION_SIZING} bg-brand font-medium text-white`}>
                             {tDialog('signUp')}
                           </span>
+                        ) : mode === 'embed' ? (
+                          // A plain link, not next/link: prefetching the
+                          // signup's page from every website it's shown on
+                          // would render it for nobody.
+                          <a
+                            href={signUpForSlotPath(slug, slot.id)}
+                            aria-label={tDialog('signUpFor', { slot: actionName })}
+                            className={`${ACTION_SIZING} bg-brand font-medium text-white transition hover:bg-brand-hover`}
+                            {...NEW_TAB}
+                          >
+                            {tDialog('signUp')}
+                          </a>
                         ) : (
                           <CommitDialog
                             slotId={slot.id}
@@ -305,6 +334,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
                             invite={invite}
+                            openOnLoad={slot.id === openSlotId}
                           />
                         )}
                       </div>
@@ -316,6 +346,12 @@ export function SignupViewBody(props: SignupViewProps) {
           </section>
         ))}
       </div>
+      {mode === 'embed' ? (
+        // What every link out of an embed is described by (NEW_TAB).
+        <p id={NEW_TAB_NOTE_ID} hidden>
+          {t('opensInNewTab')}
+        </p>
+      ) : null}
       {preview ? (
         // The disabled Sign up buttons' tip, as their description: in the
         // organizer's language and marked with it, which their `title`
