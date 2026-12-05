@@ -15,6 +15,7 @@ describe('draftNudgeDueRules', () => {
       'created too long ago',
       'no slot filled in',
       'made by an AI assistant',
+      'made as a copy',
       'organizer can no longer edit it',
       'organizer opted out',
       'already sent',
