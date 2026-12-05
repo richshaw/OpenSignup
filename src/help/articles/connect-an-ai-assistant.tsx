@@ -131,8 +131,8 @@ export function ConnectAnAiAssistant() {
             </p>
             <p>
               If you sign in by email and read the email on another device, or in another browser,
-              don&apos;t use its link. Type its code on the sign-in page instead, then choose{' '}
-              <Ui>{UI.signInWithCode}</Ui>.
+              don&apos;t use its link. Type its code in the window you started in instead, then
+              choose <Ui>{UI.signInWithCode}</Ui>.
             </p>
             <p>
               If the page says <Ui>{UI.expired}</Ui>, go back to your assistant and start again.
@@ -281,8 +281,8 @@ export function ConnectAnAiAssistant() {
               sign-in email&apos;s link in another browser.
             </p>
             <p>
-              Go back to your assistant and start again. If you sign in by email, type the code from
-              the sign-in email this time, and choose <Ui>{UI.signInWithCode}</Ui>.
+              Go back to your assistant and start again. If you sign in by email, you get a new
+              email. Type the code from the new one, and choose <Ui>{UI.signInWithCode}</Ui>.
             </p>
           </li>
           <li>
