@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
 import { ServiceException, serviceError } from './errors';
-import { fail, handle, readJson, respond } from './api-response';
+import { fail, handle, readJson, readOptionalJson, respond } from './api-response';
 import { link } from './links';
 import { MAX_JSON_BODY_BYTES } from './request-body';
 import { err, ok } from './result';
@@ -148,5 +148,35 @@ describe('readJson()', () => {
     });
     expect(cancel).toHaveBeenCalled();
     expect(sent).toBeLessThan(MAX_JSON_BODY_BYTES + 2 * chunk.byteLength);
+  });
+});
+
+describe('readOptionalJson()', () => {
+  const post = (body?: string) =>
+    new Request('http://localhost/x', { method: 'POST', ...(body === undefined ? {} : { body }) });
+
+  it('returns the parsed body', async () => {
+    expect(await readOptionalJson(post('{"a":1}'))).toEqual({ a: 1 });
+  });
+
+  it('returns {} when there is no body, or only whitespace', async () => {
+    expect(await readOptionalJson(post())).toEqual({});
+    expect(await readOptionalJson(post(''))).toEqual({});
+    expect(await readOptionalJson(post(' \n'))).toEqual({});
+  });
+
+  it('refuses a body that is there but isn’t JSON as a 400, rather than reading it as {}', async () => {
+    const res = await handle(async () => {
+      await readOptionalJson(post('{"title":"Autumn", firstDate: "2030-09-07"}'));
+      return expect.unreachable('a broken body must not be read as {}');
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({
+      error: { code: 'invalid_input', message: 'request body is not JSON' },
+    });
+  });
+
+  it('leaves a body that is JSON but not an object to the service’s parse', async () => {
+    expect(await readOptionalJson(post('[]'))).toEqual([]);
   });
 });

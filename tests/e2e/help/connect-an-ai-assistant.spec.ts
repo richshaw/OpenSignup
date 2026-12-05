@@ -171,6 +171,28 @@ test.describe('help: connect an AI assistant', () => {
     const row = page.getByRole('link', { name: new RegExp(title) });
     await expect(row.getByText('draft', { exact: true })).toBeVisible();
 
+    // Run it again: the copy is a new draft on Your signups, its dates moved,
+    // and the signup copied stays as it is.
+    const made = created.body?.result?.structuredContent as { signup: { id: string } };
+    const copyTitle = 'Snack duty — Spring season';
+    const copied = await mcp(request, address, tokens.access_token, 'tools/call', {
+      name: 'copy_signup',
+      arguments: { signupId: made.signup.id, title: copyTitle, firstDate: '2031-03-06' },
+    });
+    expect(copied.body?.result?.isError ?? false).toBe(false);
+    const copy = copied.body?.result?.structuredContent as {
+      signup: { id: string; status: string };
+      slots: { values: Record<string, unknown>; filled: number }[];
+    };
+    expect(copy.signup.id).not.toBe(made.signup.id);
+    expect(copy.slots).toEqual([
+      expect.objectContaining({ values: { what: 'Snacks', date: '2031-03-06' }, filled: 0 }),
+    ]);
+    await page.reload();
+    const copyRow = page.getByRole('link', { name: new RegExp(copyTitle) });
+    await expect(copyRow.getByText('draft', { exact: true })).toBeVisible();
+    await expect(row.getByText('draft', { exact: true })).toBeVisible();
+
     // Disconnect an assistant. On a wide screen the link reads as your email.
     await page.getByRole('link', { name: me.email, exact: true }).click();
     await expect(page.getByRole('heading', { name: UI.settings, level: 1 })).toBeVisible();

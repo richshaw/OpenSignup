@@ -66,7 +66,11 @@ function callThrough(client: Client): CallTool {
   };
 }
 
-/** The one signup in the case's workspace, read through the tools. */
+/**
+ * The newest signup in the case's workspace (`list_signups` lists the newest
+ * first), read through the tools: the one the first message made, or one a
+ * follow-up made from it, such as a copy.
+ */
 async function readSignup(
   client: Client,
 ): Promise<{ slots: SlotState[]; editLink: string } | null> {

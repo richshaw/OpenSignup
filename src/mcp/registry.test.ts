@@ -115,6 +115,7 @@ describe('the tool registry', () => {
   it('toolScope answers for known tools and null for unknown ones', () => {
     expect(toolScope('list_signups')).toBe('signups:read');
     expect(toolScope('create_signup')).toBe('signups:write');
+    expect(toolScope('copy_signup')).toBe('signups:write');
     expect(toolScope('nope')).toBeNull();
   });
 
@@ -128,6 +129,7 @@ describe('the tool registry', () => {
       'add_slots',
       'archive_signup',
       'close_signup',
+      'copy_signup',
       'create_signup',
       'delete_field',
       'delete_signup',
