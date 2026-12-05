@@ -156,12 +156,8 @@ export function MagicComposeRoot({
         const res = await fetch('/api/signups/magic-compose', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            prompt: trimmed,
-            ...(followUp ? { followUp } : {}),
-            // Left out of the JSON when there's none.
-            replaces,
-          }),
+          // JSON leaves out a key whose value is undefined.
+          body: JSON.stringify({ prompt: trimmed, followUp: followUp || undefined, replaces }),
           signal: controller.signal,
         });
         if (controller.signal.aborted) return;
@@ -197,7 +193,9 @@ export function MagicComposeRoot({
         // deleted the first one, forget what the tab kept for it, so the
         // browser's Back to this page doesn't fill the box for a draft that's
         // gone. One it kept, because it had been changed, keeps both.
-        if (data.replaced?.deleted) clearAiDraft(data.replaced.id);
+        // `&&` rather than `?.`, which the build spells out at more length
+        // for older browsers, on a page with no bytes to spare.
+        if (data.replaced && data.replaced.deleted) clearAiDraft(data.replaced.id);
 
         setPhase((p) => (p.kind === 'drafting' ? { ...p, draft, response: { id } } : p));
       } catch (e) {
