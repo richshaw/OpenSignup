@@ -190,7 +190,8 @@ export async function sendEndedEmailJob(payload: EndedEmailSendPayload): Promise
   // The 'already sent' rule above is the only thing stopping a second email,
   // and it is a check, not a lock, as in sendReminderJob: it holds while one
   // worker process runs send jobs one at a time, which is why an instance
-  // runs exactly one `pnpm worker`.
+  // runs exactly one `pnpm worker`. It can't catch an email that went out
+  // when recording it then failed; that job's retry sends it again.
   const links = organizerOptOutLinks(row.organizerId);
   const event = await sendOrRefuse(
     row.id,

@@ -129,6 +129,7 @@ async function makeSignup(fx: Fixture, title: string, opts: SignupOptions = {}):
       const commit = await commitToSlot(fx.db, slot.id, {
         name: 'Pat Example',
         email: `pat+${slot.id.slice(-8).toLowerCase()}@example.com`,
+        notes: 'Bringing the orange slices',
         quantity,
       });
       if (!commit.ok) throw new Error(`commitToSlot failed: ${commit.error.message}`);
@@ -235,15 +236,18 @@ describe('email after a signup is over (db)', () => {
       expect(message?.text).toContain(`/app/signups/${signupId}/settings?via=email#use-again`);
       expect(message?.html).toContain(`/app/signups/${signupId}/settings?via=email#use-again`);
       expect(message?.html).toMatch(/<html[^>]* lang="en"/);
-      expect(message?.text).toContain('Stop emails about drafts and past signups');
+      expect(message?.text).toContain('Stop emails about your signups');
       expect(message?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
       expect(message?.headers?.['List-Unsubscribe']).toContain(
         `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,
       );
       expect(message?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-      // Nobody's name or address: the organizer has them on Responses.
-      expect(message?.text).not.toContain('Pat Example');
-      expect(message?.text).not.toContain('@example.com');
+      // Nobody's name, address or note: the organizer has them on Responses.
+      for (const part of [message?.subject, message?.text, message?.html]) {
+        expect(part).not.toContain('Pat Example');
+        expect(part).not.toContain('@example.com');
+        expect(part).not.toContain('orange slices');
+      }
     } finally {
       send.mockRestore();
     }
@@ -401,6 +405,8 @@ describe('email after a signup is over (db)', () => {
       await sendEndedEmailJob({ signupId });
       const message = send.mock.calls[0]?.[0];
       expect(message?.html).toMatch(new RegExp(`<html[^>]* lang="${OTHER_LOCALE}"`));
+      // The signup itself is still in English, so its title is marked so.
+      expect(message?.html).toContain('<strong lang="en">In their language</strong>');
       expect(message?.subject).toBe(
         getTranslator(OTHER_LOCALE, 'organizer.endedEmail', {
           onError: (error) => {

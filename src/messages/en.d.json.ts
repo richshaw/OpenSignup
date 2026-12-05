@@ -943,7 +943,7 @@ declare const messages: {
       "intro": "You started <b>{title}</b> but haven't published it. It's still a draft, so nobody can see it yet.",
       "finish": "Finish and publish",
       "why": "We send this once for each draft you start and don't publish. If you're signed out, you'll sign in first, then land on your signup.",
-      "stop": "Stop emails about drafts and past signups"
+      "stop": "Stop emails about your signups"
     },
     "endedEmail": {
       "subject": "{title} is over: {taken, plural, one {{taken, number, ::group-off} spot taken} other {{taken, number, ::group-off} spots taken}}",
@@ -952,10 +952,10 @@ declare const messages: {
       "copy": "To run it again, make a copy. It keeps the slots and fields, and you can move the dates to the next time.",
       "runAgain": "Run it again",
       "why": "We send this once for each signup people signed up for, after its last slot. If you're signed out, you'll sign in first, then land on your signup.",
-      "stop": "Stop emails about drafts and past signups"
+      "stop": "Stop emails about your signups"
     },
     "draftEmailOptOut": {
-      "title": "Emails about drafts and past signups",
+      "title": "Emails about your signups",
       "incomplete": {
         "title": "This link is incomplete",
         "body": "Unsubscribe links only work in full. Open the link straight from the email we sent you."
@@ -965,19 +965,19 @@ declare const messages: {
         "body": "The link may be incomplete, or the account has been deleted. Open the link straight from the email we sent you."
       },
       "confirm": {
-        "title": "Stop emails about drafts and past signups?",
+        "title": "Stop emails about your signups?",
         "body": "We'll stop emailing <b>{email}</b> about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are."
       },
       "stop": "Stop these emails",
       "keep": "Keep them",
       "turnOffFailed": "We couldn't turn off these emails. Please try again.",
-      "turnedOff": "Emails about drafts and past signups turned off",
-      "areOff": "Emails about drafts and past signups are off",
+      "turnedOff": "Emails about your signups turned off",
+      "areOff": "Emails about your signups are off",
       "offBody": "We won't email <b>{email}</b> about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
       "turnBackOn": "Turn them back on",
       "turnOnFailed": "We couldn't turn these emails back on. Please try again.",
       "turnedOn": {
-        "title": "Emails about drafts and past signups turned back on",
+        "title": "Emails about your signups turned back on",
         "body": "When you start a signup and don't publish it, we'll email <b>{email}</b> once, {hours, plural, one {an hour} other {# hours}} later, with a link back to it. And once a signup people signed up for is over, we'll email you once, with a link to run it again."
       },
       "back": "Go to your signups"

@@ -61,7 +61,7 @@ describe('the draft emails page, in English', () => {
       optedIn,
       {},
       {
-        heading: 'Stop emails about drafts and past signups?',
+        heading: 'Stop emails about your signups?',
         sentence:
           "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: null,
@@ -73,7 +73,7 @@ describe('the draft emails page, in English', () => {
       optedIn,
       { error: 'off' },
       {
-        heading: 'Stop emails about drafts and past signups?',
+        heading: 'Stop emails about your signups?',
         sentence:
           "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: "We couldn't turn off these emails. Please try again.",
@@ -85,7 +85,7 @@ describe('the draft emails page, in English', () => {
       optedIn,
       { done: 'on' },
       {
-        heading: 'Emails about drafts and past signups turned back on',
+        heading: 'Emails about your signups turned back on',
         sentence:
           "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. And once a signup people signed up for is over, we'll email you once, with a link to run it again.",
         alert: null,
@@ -97,7 +97,7 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { done: 'off' },
       {
-        heading: 'Emails about drafts and past signups turned off',
+        heading: 'Emails about your signups turned off',
         sentence:
           "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
@@ -109,7 +109,7 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { done: 'on' },
       {
-        heading: 'Emails about drafts and past signups are off',
+        heading: 'Emails about your signups are off',
         sentence:
           "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
@@ -121,7 +121,7 @@ describe('the draft emails page, in English', () => {
       optedOut,
       { error: 'on' },
       {
-        heading: 'Emails about drafts and past signups are off',
+        heading: 'Emails about your signups are off',
         sentence:
           "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: "We couldn't turn these emails back on. Please try again.",
@@ -159,7 +159,7 @@ describe('the draft emails page, in English', () => {
 
   it('is hidden from search engines', async () => {
     expect(await generateMetadata()).toEqual({
-      title: 'Emails about drafts and past signups',
+      title: 'Emails about your signups',
       robots: { index: false, follow: false },
     });
   });
