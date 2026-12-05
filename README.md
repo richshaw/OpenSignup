@@ -67,7 +67,7 @@ The easiest way to run your own OpenSignup is Docker Compose. It runs the web ap
    - The branding values in [Branding your instance](#branding-your-instance).
    - The email settings. Organizers sign in with a link that we email to them, so you need working email to sign in. For most email providers, set `EMAIL_TRANSPORT=smtp`, fill in the `SMTP_` values, and set `EMAIL_FROM` to an address your provider lets you send from. To use Resend instead, set `EMAIL_TRANSPORT=resend` and `RESEND_API_KEY`.
 
-   You do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
+   With Compose, you do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
 
 3. Start OpenSignup:
 
@@ -94,6 +94,8 @@ These are off until you set them:
 - **Sign in with Google**, as well as by email link: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `.env.example` says how to get them.
 - **AI drafting**: an organizer describes their signup in their own words and gets a draft to edit. Set `LLM_BASE_URL` and `LLM_MODEL`, and `LLM_API_KEY` if your provider needs one. Any OpenAI-compatible service works, including Ollama.
 
+Two are on until you turn them off: the worker emails an organizer once about a draft they started a few hours ago and haven't published, and once a signup people signed up for is over, the day after its last slot. Each organizer can turn both off from a link in either email. To turn them off for your whole site, set `ORGANIZER_EMAILS`, which lists the emails the worker sends organizers about their own signups, separated by commas. There are two: `draft`, the email about a draft, and `ended`, the email after a signup is over. Left unset or blank, the worker sends all of them; `none` sends none. For example, `ORGANIZER_EMAILS=draft` sends only the email about a draft. A name it doesn't know, an empty entry, or `none` listed with a name stops the worker at startup with an "Invalid environment" error, and every page that needs the database too if the web app has the setting (Docker Compose gives both the same `.env`). Only the worker uses it, so the web app doesn't need it. The worker reads it when it starts, so changing it needs a restart of the worker, not a rebuild. Put it where `DEFAULT_LOCALE` goes, below.
+
 ### If something goes wrong
 
 - To see what happened, read the logs: `docker compose -f docker-compose.prod.yml logs migrate web worker`.
@@ -101,11 +103,13 @@ These are off until you set them:
 
 ### Other ways to run it
 
-You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, you run three parts:
+You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, set `DATABASE_URL` to your database, for example `postgres://signup:password@localhost:5432/signup`. A role that owns an empty database is enough. From the source code, run `pnpm install` first.
+
+Then you run three parts:
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
-- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code.
-- `pnpm worker`, which sends reminders, the emails about moved slots and the emails to organizers about their drafts, about signups nobody has signed up for yet, and about their signups once they're over, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
+- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code. `pnpm start` doesn't read `PORT` from `.env`, so for a port other than 3000 run `PORT=8080 pnpm start`.
+- `pnpm worker` (from the source code, `NODE_ENV=production pnpm worker`), which sends reminders, the emails about moved slots and the emails to organizers about their drafts, about signups nobody has signed up for yet, and about their signups once they're over, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 

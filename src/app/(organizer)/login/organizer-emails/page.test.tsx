@@ -7,13 +7,13 @@ import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { serviceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 
-const previewDraftEmailOptOut = vi.fn();
+const previewOrganizerEmailOptOut = vi.fn();
 // The instance's DEFAULT_LOCALE: none unless a test sets one.
 const request = vi.hoisted(() => ({ instanceDefault: undefined as string | undefined }));
 
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
-vi.mock('@/services/draft-email-optout', () => ({
-  previewDraftEmailOptOut: (...args: unknown[]) => previewDraftEmailOptOut(...args),
+vi.mock('@/services/organizer-email-optout', () => ({
+  previewOrganizerEmailOptOut: (...args: unknown[]) => previewOrganizerEmailOptOut(...args),
 }));
 // English from the catalog; any other language answers with the key it was
 // asked for and the language (`getTestServerTranslator`).
@@ -22,7 +22,7 @@ vi.mock('@/i18n/server', async () => ({
   getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
 }));
 
-const { default: DraftEmailsPage, generateMetadata } = await import('./page');
+const { default: OrganizerEmailsPage, generateMetadata } = await import('./page');
 
 const optedIn = {
   organizerId: 'org_1',
@@ -33,7 +33,7 @@ const optedIn = {
 const optedOut = { ...optedIn, optedOut: true };
 
 async function renderPage(searchParams: Record<string, string>) {
-  return render(await DraftEmailsPage({ searchParams: Promise.resolve(searchParams) }));
+  return render(await OrganizerEmailsPage({ searchParams: Promise.resolve(searchParams) }));
 }
 
 /** The page's heading, its sentence, its alert if any, and its controls' names. */
@@ -50,11 +50,11 @@ function said() {
 
 afterEach(() => {
   cleanup();
-  previewDraftEmailOptOut.mockReset();
+  previewOrganizerEmailOptOut.mockReset();
   request.instanceDefault = undefined;
 });
 
-describe('the draft emails page, in English', () => {
+describe('the organizer emails page, in English', () => {
   it.each([
     [
       'asks before stopping',
@@ -129,16 +129,16 @@ describe('the draft emails page, in English', () => {
       },
     ],
   ])('%s', async (_name, target, query, expected) => {
-    previewDraftEmailOptOut.mockResolvedValue(ok(target));
+    previewOrganizerEmailOptOut.mockResolvedValue(ok(target));
     await renderPage({ o: 'org_1', token: 'tok', ...query });
     expect(said()).toEqual(expected);
   });
 
   it('posts both choices to the opt-out route, marked as from the page', async () => {
-    previewDraftEmailOptOut.mockResolvedValue(ok(optedOut));
+    previewOrganizerEmailOptOut.mockResolvedValue(ok(optedOut));
     const { container } = await renderPage({ o: 'org_1', token: 'tok' });
     const form = container.querySelector('form');
-    expect(form?.getAttribute('action')).toBe('/api/public/draft-email-optout');
+    expect(form?.getAttribute('action')).toBe('/api/public/organizer-email-optout');
     expect(form?.getAttribute('method')).toBe('post');
     const fields = Object.fromEntries(new FormData(form!).entries());
     expect(fields).toEqual({ o: 'org_1', token: 'tok', page: '1', action: 'start' });
@@ -146,12 +146,12 @@ describe('the draft emails page, in English', () => {
 
   it('explains an incomplete link without reading anything', async () => {
     await renderPage({ o: 'org_1' });
-    expect(previewDraftEmailOptOut).not.toHaveBeenCalled();
+    expect(previewOrganizerEmailOptOut).not.toHaveBeenCalled();
     expect(screen.getByText('This link is incomplete')).toBeInTheDocument();
   });
 
   it('refuses a link whose token is wrong, as the refusal’s code says, not its message', async () => {
-    previewDraftEmailOptOut.mockResolvedValue(err(serviceError('forbidden', 'any words')));
+    previewOrganizerEmailOptOut.mockResolvedValue(err(serviceError('forbidden', 'any words')));
     await renderPage({ o: 'org_1', token: 'bad' });
     expect(screen.getByText("This link isn't valid")).toBeInTheDocument();
     expect(screen.queryByText('any words')).toBeNull();
@@ -167,7 +167,7 @@ describe('the draft emails page, in English', () => {
 
 // The card is in the organizer's own language, from the account the token
 // opened, by the rule their screens use (`localeOfOrganizer`).
-describe('the draft emails page, in the organizer’s language', () => {
+describe('the organizer emails page, in the organizer’s language', () => {
   beforeEach(shipOnlyEnglish);
 
   async function mainLang(searchParams: Record<string, string>) {
@@ -180,27 +180,27 @@ describe('the draft emails page, in the organizer’s language', () => {
     ['off', optedOut],
   ])('marks the card with the language stored on the account, emails %s', async (_, target) => {
     ship('organizer', ['en', OTHER_LOCALE]);
-    previewDraftEmailOptOut.mockResolvedValue(ok({ ...target, locale: OTHER_LOCALE }));
+    previewOrganizerEmailOptOut.mockResolvedValue(ok({ ...target, locale: OTHER_LOCALE }));
     expect(await mainLang({ o: 'org_1', token: 'tok' })).toBe(OTHER_LOCALE);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain(`in ${OTHER_LOCALE}`);
   });
 
   it("stays English for a stored language that hasn't shipped", async () => {
-    previewDraftEmailOptOut.mockResolvedValue(ok({ ...optedIn, locale: OTHER_LOCALE }));
+    previewOrganizerEmailOptOut.mockResolvedValue(ok({ ...optedIn, locale: OTHER_LOCALE }));
     expect(await mainLang({ o: 'org_1', token: 'tok' })).toBe('en');
   });
 
   it("takes the instance's language for an account with none, once it has shipped", async () => {
     ship('organizer', ['en', OTHER_LOCALE]);
     request.instanceDefault = OTHER_LOCALE;
-    previewDraftEmailOptOut.mockResolvedValue(ok(optedIn));
+    previewOrganizerEmailOptOut.mockResolvedValue(ok(optedIn));
     expect(await mainLang({ o: 'org_1', token: 'tok' })).toBe(OTHER_LOCALE);
   });
 
   it('marks a link it can’t read with the site’s language, as its layout is', async () => {
     ship('organizer', ['en', OTHER_LOCALE]);
     request.instanceDefault = OTHER_LOCALE;
-    previewDraftEmailOptOut.mockResolvedValue(err(serviceError('forbidden', 'not valid')));
+    previewOrganizerEmailOptOut.mockResolvedValue(err(serviceError('forbidden', 'not valid')));
     expect(await mainLang({ o: 'org_1', token: 'bad' })).toBe(OTHER_LOCALE);
     expect(await mainLang({ o: 'org_1' })).toBe(OTHER_LOCALE);
   });

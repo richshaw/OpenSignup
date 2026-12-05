@@ -19,6 +19,7 @@ import { sendSignupEnded } from '@/email/send';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { recordActivity } from '@/lib/activity';
 import { ENDED_EMAIL_MAX_AGE_HOURS } from '@/lib/ended-email';
+import { organizerEmailOn } from '@/lib/env';
 import { runAgainUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { OVER_HOURS_AFTER_LAST_SLOT } from '@/lib/run-again';
@@ -118,8 +119,12 @@ export async function selectDueEndedEmails(db: Db): Promise<{ signupId: string }
   );
 }
 
-/** Queues one ended-emails.send job per due signup. */
+/**
+ * Queues one ended-emails.send job per due signup, unless the instance has
+ * turned this email off (`ORGANIZER_EMAILS`), when it scans nothing.
+ */
 export async function dispatchEndedEmails(): Promise<{ enqueued: number }> {
+  if (!organizerEmailOn('ended')) return { enqueued: 0 };
   const rows = await selectDueEndedEmails(getDb());
   if (rows.length === 0) return { enqueued: 0 };
   const boss = await getBoss();
@@ -137,6 +142,13 @@ export async function dispatchEndedEmails(): Promise<{ enqueued: number }> {
 }
 
 export async function sendEndedEmailJob(payload: EndedEmailSendPayload): Promise<void> {
+  // A job queued before the worker restarted with this email turned off. It
+  // records nothing, so the signup is still due if the email is turned on
+  // again before its last slot is ENDED_EMAIL_MAX_AGE_HOURS past.
+  if (!organizerEmailOn('ended')) {
+    log.info({ signupId: payload.signupId }, 'ended emails are off (ORGANIZER_EMAILS); skipping');
+    return;
+  }
   const db = getDb();
   const [row] = await joinOwner(
     db

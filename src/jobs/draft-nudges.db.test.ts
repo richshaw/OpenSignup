@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
@@ -8,6 +8,7 @@ import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { getEmailTransport } from '@/email';
+import { resetEnvCache } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import { log } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
@@ -18,7 +19,26 @@ import { getTestTranslator } from '@/i18n/testing/translator';
 import { getTranslator } from '@/i18n/translator';
 import { copySignup } from '@/services/copy-signup';
 import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
-import { selectDueDraftNudges, sendDraftNudgeJob } from './draft-nudges';
+import { dispatchDraftNudges, selectDueDraftNudges, sendDraftNudgeJob } from './draft-nudges';
+import { QUEUES } from './queue-names';
+
+// pg-boss, as the dispatch scan sees it: a stand-in that records each job it
+// is sent, so a test can see what a scan queues with no worker running.
+const queue = vi.hoisted(() => ({ send: vi.fn(async (..._job: unknown[]) => 'job-id') }));
+vi.mock('./queue', () => ({ getBoss: async () => ({ send: queue.send }) }));
+
+// Every test here but the switch's own expects the draft email on, as it is
+// with ORGANIZER_EMAILS unset, whatever a developer's .env.local says.
+const developerOrganizerEmails = process.env.ORGANIZER_EMAILS;
+beforeAll(() => {
+  delete process.env.ORGANIZER_EMAILS;
+  resetEnvCache();
+});
+afterAll(() => {
+  if (developerOrganizerEmails === undefined) delete process.env.ORGANIZER_EMAILS;
+  else process.env.ORGANIZER_EMAILS = developerOrganizerEmails;
+  resetEnvCache();
+});
 
 interface Fixture {
   db: Db;
@@ -193,9 +213,9 @@ describe('draft email (db)', () => {
       expect(message?.text).toContain(`/app/signups/${signupId}/build`);
       expect(message?.html).toMatch(/<html[^>]* lang="en"/);
       expect(message?.text).toContain('Stop emails about your signups');
-      expect(message?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
+      expect(message?.text).toContain(`/login/organizer-emails?o=${fx.organizerId}&token=`);
       expect(message?.headers?.['List-Unsubscribe']).toContain(
-        `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,
+        `/api/public/organizer-email-optout?o=${fx.organizerId}&token=`,
       );
       expect(message?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
     } finally {
@@ -445,7 +465,7 @@ describe('draft email for an organizer who turned it off (db)', () => {
     expect(await dueIds(fx.db)).toContain(signupId);
     await fx.db
       .update(organizers)
-      .set({ draftEmailsOptedOutAt: new Date() })
+      .set({ organizerEmailsOptedOutAt: new Date() })
       .where(eq(organizers.id, fx.organizerId));
     expect(await dueIds(fx.db)).not.toContain(signupId);
 
@@ -463,4 +483,82 @@ describe('draft email for an organizer who turned it off (db)', () => {
       info.mockRestore();
     }
   });
+});
+
+describe('draft email while the instance turns it off (db)', () => {
+  let fx: Fixture;
+
+  /** ORGANIZER_EMAILS as the worker would read it at its next start. */
+  function organizerEmails(value: string | undefined): void {
+    if (value === undefined) delete process.env.ORGANIZER_EMAILS;
+    else process.env.ORGANIZER_EMAILS = value;
+    resetEnvCache();
+  }
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterEach(() => {
+    organizerEmails(undefined);
+    queue.send.mockClear();
+  });
+
+  afterAll(async () => {
+    await teardown(fx);
+  });
+
+  it.each([
+    ['unset', undefined],
+    ['draft', 'draft'],
+    ['draft,ended', 'draft,ended'],
+  ])('queues a due draft while ORGANIZER_EMAILS is %s', async (_, value) => {
+    organizerEmails(value);
+    const signupId = await makeDraft(fx, 'Turned on');
+    const { enqueued } = await dispatchDraftNudges();
+    expect(queue.send).toHaveBeenCalledWith(
+      QUEUES.draftNudgeSend,
+      { signupId },
+      { singletonKey: signupId },
+    );
+    expect(enqueued).toBe(queue.send.mock.calls.length);
+  });
+
+  it.each(['ended', 'none'])(
+    'scans and queues nothing while ORGANIZER_EMAILS is %s',
+    async (value) => {
+      organizerEmails(value);
+      const signupId = await makeDraft(fx, 'Turned off');
+      // Due by its own rules: only the setting holds it back.
+      expect(await dueIds(fx.db)).toContain(signupId);
+      await expect(dispatchDraftNudges()).resolves.toEqual({ enqueued: 0 });
+      expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['ended', 'none'])(
+    'sends nothing for a job queued before the worker restarted with ORGANIZER_EMAILS %s',
+    async (value) => {
+      const signupId = await makeDraft(fx, 'Queued before the restart');
+      organizerEmails(value);
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      const info = vi.spyOn(log, 'info');
+      try {
+        await sendDraftNudgeJob({ signupId });
+        expect(send).not.toHaveBeenCalled();
+        expect(info).toHaveBeenCalledWith(
+          { signupId },
+          'draft emails are off (ORGANIZER_EMAILS); skipping',
+        );
+      } finally {
+        send.mockRestore();
+        info.mockRestore();
+      }
+      expect(await sentRows(fx.db, signupId)).toEqual([]);
+      expect(await refusedRows(fx.db, signupId)).toBe(0);
+      // Nothing was recorded, so turned on again it is still due.
+      organizerEmails(undefined);
+      expect(await dueIds(fx.db)).toContain(signupId);
+    },
+  );
 });

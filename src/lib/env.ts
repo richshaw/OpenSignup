@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { booleanFlag, formatIssues, requiredString } from './zod-env';
 import { LLM_TIMEOUT_DEFAULT_MS } from './magic-compose/limits';
+import { organizerEmailsSetting, type OrganizerEmailKind } from './organizer-emails';
 
 const transportEnum = z.enum(['console', 'smtp', 'resend']);
 
@@ -44,6 +45,11 @@ const baseSchema = z.object({
   // its own. It takes effect for an audience only once its language has
   // shipped to them (`resolveLocale` in src/i18n/config.ts). Unset is English.
   DEFAULT_LOCALE: z.enum(CATALOG_LOCALES).optional(),
+  // The emails the reminder worker sends organizers about their own signups,
+  // as a comma-separated list of ORGANIZER_EMAIL_KINDS; unset is all of them
+  // and `none` is none. Only the worker reads it (`organizerEmailOn`), when
+  // it starts.
+  ORGANIZER_EMAILS: organizerEmailsSetting(),
   // JSON array of pre-registered OAuth clients for MCP clients that cannot
   // identify themselves with a Client ID Metadata Document (and for local
   // testing). Validated in src/oauth/static-clients.ts; unset means none.
@@ -193,4 +199,14 @@ export function resetEnvCache(): void {
 export function magicComposeEnabled(): boolean {
   const env = getEnv();
   return Boolean(env.LLM_BASE_URL && env.LLM_MODEL);
+}
+
+/**
+ * Whether this instance sends the organizer email `kind`: whether
+ * `ORGANIZER_EMAILS` names it. Its dispatch job asks before it scans, and its
+ * send job before it sends, so a job queued before the worker restarted
+ * with the email turned off sends nothing.
+ */
+export function organizerEmailOn(kind: OrganizerEmailKind): boolean {
+  return getEnv().ORGANIZER_EMAILS.includes(kind);
 }

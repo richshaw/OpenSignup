@@ -151,11 +151,12 @@ export const RateLimits = {
   // participant lookup, so a bogus request costs this bucket's own upsert and
   // an HMAC, nothing more.
   reminderOptOutPerIp: { bucket: 'reminder.optout.ip', max: 300, windowSeconds: 3600 },
-  // The organizer's switch for the email about a draft they haven't published,
-  // from the link in it: unauthenticated and token-guarded like the reminder
-  // opt-out above, and generous for the same reason (one-click POSTs arrive
-  // from a mail provider's few egress IPs).
-  draftEmailOptOutPerIp: { bucket: 'draft_email.optout.ip', max: 300, windowSeconds: 3600 },
+  // The organizer's switch for the emails about their signups (about a draft
+  // they haven't published, and after a signup is over), from the link in them:
+  // unauthenticated and token-guarded like the reminder opt-out above, and
+  // generous for the same reason (one-click POSTs arrive from a mail
+  // provider's few egress IPs).
+  organizerEmailOptOutPerIp: { bucket: 'organizer_email.optout.ip', max: 300, windowSeconds: 3600 },
   // Unauthenticated writes into the append-only activity log.
   telemetryPerIp: { bucket: 'telemetry.ip', max: 30, windowSeconds: 3600 },
   // OAuth token endpoint: authorization-code exchange and refresh. The main

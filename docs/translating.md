@@ -963,9 +963,10 @@ assistant (`auth`) use the terms above, and these. From #953's second batch.
 The email about a draft that wasn't published, the email after a signup is
 over, the email when nobody has signed up, and the page their links open
 (`organizer.draftEmail`, `organizer.endedEmail`, `organizer.unseenEmail`,
-`organizer.draftEmailOptOut`), use the terms above, and these. From #560,
-#1243 and #1247. One switch on that page turns all three emails off, so it is
-named for all of them: "emails about your signups".
+`organizer.emailOptOut`), use the terms above, and these. From #560, #1243 and
+#1247. One switch on that page turns off every email to an organizer about
+their signups, all three of these, so it is named for all of them: "emails
+about your signups".
 
 | English                                       | Swedish                                     | Notes                                                                                                                                                                                                                                                               |
 | --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -1284,9 +1285,10 @@ _Aufgabe_, _Platz_, _Eintrag_), and these for the words only organizers see.
 The email about a draft that wasn't published, the email after a signup is
 over, the email when nobody has signed up, and the page their links open
 (`organizer.draftEmail`, `organizer.endedEmail`, `organizer.unseenEmail`,
-`organizer.draftEmailOptOut`), use the terms above, and these. From #560,
-#1243 and #1247. One switch on that page turns all three emails off, so it is
-named for all of them: "emails about your signups".
+`organizer.emailOptOut`), use the terms above, and these. From #560, #1243 and
+#1247. One switch on that page turns off every email to an organizer about
+their signups, all three of these, so it is named for all of them: "emails
+about your signups".
 
 | English                                       | German                                                        | Notes                                                                                                                                                                                                                                                                                                                 |
 | --------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

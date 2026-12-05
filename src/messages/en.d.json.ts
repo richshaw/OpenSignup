@@ -965,7 +965,7 @@ declare const messages: {
       "why": "We send this once for each signup, when nobody has signed up {days, plural, one {a day} other {# days}} after you publish it. If you're signed out, you'll sign in first, then land on your signup.",
       "stop": "Stop emails about your signups"
     },
-    "draftEmailOptOut": {
+    "emailOptOut": {
       "title": "Emails about your signups",
       "incomplete": {
         "title": "This link is incomplete",

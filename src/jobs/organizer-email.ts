@@ -5,9 +5,9 @@
  * one after a signup is over (./ended-emails.ts). Each goes to the signup's
  * creator, in the language stored on their account (read with
  * `ownerColumns`, over `joinOwner`), each is turned off by the one switch on
- * their account (`organizers.draft_emails_opted_out_at`,
- * src/services/draft-email-optout.ts), and each records a sent or refused row
- * that stops a second email.
+ * their account (`organizers.organizer_emails_opted_out_at`,
+ * src/services/organizer-email-optout.ts), and each records a sent or refused
+ * row that stops a second email.
  */
 import { eq, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
@@ -16,9 +16,9 @@ import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
 import { isPermanentSendFailure } from '@/email/send-error';
-import { draftEmailUnsubscribePostUrl, draftEmailUnsubscribeUrl } from '@/lib/links';
+import { organizerEmailUnsubscribePostUrl, organizerEmailUnsubscribeUrl } from '@/lib/links';
 import { log } from '@/lib/log';
-import { draftEmailOptOutTokenFor } from '@/services/draft-email-optout';
+import { organizerEmailOptOutTokenFor } from '@/services/organizer-email-optout';
 import { failedRuleNames } from './notify-rules';
 
 /** `hours` before now, as SQL: the edges of each organizer email's window. */
@@ -86,7 +86,7 @@ export const ownerCanEdit: SQL = sql`EXISTS (
  * The organizer hasn't turned these emails off. SQL over a query joining
  * signups to their organizer.
  */
-export const ownerHasEmailsOn: SQL = isNull(organizers.draftEmailsOptedOutAt);
+export const ownerHasEmailsOn: SQL = isNull(organizers.organizerEmailsOptedOutAt);
 
 /**
  * The link at the foot of an organizer email, to the page that turns these
@@ -94,10 +94,10 @@ export const ownerHasEmailsOn: SQL = isNull(organizers.draftEmailsOptedOutAt);
  * route, never the page (see `sendDraftNudge`).
  */
 export function organizerOptOutLinks(organizerId: string) {
-  const token = draftEmailOptOutTokenFor(organizerId);
+  const token = organizerEmailOptOutTokenFor(organizerId);
   return {
-    unsubscribeUrl: draftEmailUnsubscribeUrl(organizerId, token),
-    unsubscribePostUrl: draftEmailUnsubscribePostUrl(organizerId, token),
+    unsubscribeUrl: organizerEmailUnsubscribeUrl(organizerId, token),
+    unsubscribePostUrl: organizerEmailUnsubscribePostUrl(organizerId, token),
   };
 }
 

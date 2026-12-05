@@ -962,7 +962,7 @@
       "why": "Vi skickar det här mejlet en gång för varje anmälningslista som ingen har anmält sig till {days, plural, one {en dag} other {# dagar}} efter att du har publicerat den. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
       "stop": "Stäng av mejl om dina anmälningslistor"
     },
-    "draftEmailOptOut": {
+    "emailOptOut": {
       "title": "Mejl om dina anmälningslistor",
       "incomplete": {
         "title": "Länken är ofullständig",

@@ -309,9 +309,9 @@ describe('email about a signup nobody has signed up for (db)', () => {
         'Nobody has signed up for Snack duty — Spring season yet.',
       );
       expect(sent?.text).toContain('Stop emails about your signups');
-      expect(sent?.text).toContain(`/login/draft-emails?o=${fx.organizerId}&token=`);
+      expect(sent?.text).toContain(`/login/organizer-emails?o=${fx.organizerId}&token=`);
       expect(sent?.headers?.['List-Unsubscribe']).toContain(
-        `/api/public/draft-email-optout?o=${fx.organizerId}&token=`,
+        `/api/public/organizer-email-optout?o=${fx.organizerId}&token=`,
       );
       expect(sent?.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
       // It never claims nobody opened it: a visit can go uncounted.
@@ -657,7 +657,7 @@ describe('email about a signup nobody has signed up for, once organizer emails a
     expect(await dueIds(fx.db)).toContain(signupId);
     await fx.db
       .update(organizers)
-      .set({ draftEmailsOptedOutAt: new Date() })
+      .set({ organizerEmailsOptedOutAt: new Date() })
       .where(eq(organizers.id, fx.organizerId));
     expect(await dueIds(fx.db)).not.toContain(signupId);
 

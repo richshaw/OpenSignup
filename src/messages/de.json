@@ -962,7 +962,7 @@
       "why": "Diese E-Mail schicken wir einmal für jede Liste, für die sich {days, plural, one {einen Tag} other {# Tage}} nach dem Veröffentlichen noch niemand eingetragen hat. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
       "stop": "E-Mails zu deinen Listen abbestellen"
     },
-    "draftEmailOptOut": {
+    "emailOptOut": {
       "title": "E-Mails zu deinen Listen",
       "incomplete": {
         "title": "Dieser Link ist unvollständig",
