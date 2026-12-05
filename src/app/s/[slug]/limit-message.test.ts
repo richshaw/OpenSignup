@@ -63,7 +63,7 @@ describe('limitMessage in Swedish', () => {
   it('words each form', () => {
     expect(limitMessage(over(2, 0), 'join', sv)).toEqual({
       message: 'Du har nått gränsen på 2 platser per person.',
-      suggestion: 'Vill du ha det här, använd länken i bekräftelsemejlet för att frigöra en plats.',
+      suggestion: 'Vill du ha det här? Frigör en plats via länken i bekräftelsemejlet.',
     });
     expect(limitMessage(over(3, 1), 'join', sv)).toEqual({
       message: 'Gränsen är 3 platser per person, så du kan ha 1 till.',

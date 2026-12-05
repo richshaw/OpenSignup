@@ -115,7 +115,7 @@
       },
       "limit": {
         "reached": "Du har nått gränsen på {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person.",
-        "giveBack": "Vill du ha det här, använd länken i bekräftelsemejlet för att frigöra en plats.",
+        "giveBack": "Vill du ha det här? Frigör en plats via länken i bekräftelsemejlet.",
         "more": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha {remaining, number} till.",
         "atMost": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha högst {remaining, number} här."
       },
