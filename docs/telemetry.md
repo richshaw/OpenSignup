@@ -74,18 +74,18 @@ outside any transaction, and a failed write never fails the request.
 
 ### Slot / field lifecycle
 
-| event                | actor     | payload                                                                                                                                                         | fired from                                                                                              |
-| -------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `slot.created`       | organizer | `{ slotId }` from `addSlot`; `{ count, bulk: true, slotIds, beforeSlotId? }` from `addSlotsBulk` (the bulk endpoint and the `add_slots` tool), one row per call | `services/slots.ts`                                                                                     |
-| `slot.updated`       | organizer | `{ slotId, changed }` (the keys the update sent)                                                                                                                | `services/slots.ts`                                                                                     |
-| `slot.rescheduled`   | organizer | `{ slotId, from, to }` (the slot's time before and after, ISO or `null`), alongside the `slot.updated` of an edit that moved it                                 | `services/slots.ts` (`updateSlot`; a field change that re-times every slot writes none)                 |
-| `slot.reordered`     | organizer | `{ slotIds }` (every slot, in the new order; written even when the order did not change)                                                                        | `services/slots.ts` (`reorderSlots`, from a drag in the Build tab and the `reorder_slots` tool)         |
-| `slot.deleted`       | organizer | `{ slotId, commitmentsRemoved, places }` (the sign-ups deleted with it, as commitments and as places)                                                           | `services/slots.ts`                                                                                     |
-| `commitment.removed` | organizer | `{ commitmentId, participantId, slotId }` (an organizer took the person off their slot on the Responses tab; nobody is emailed)                                 | `services/commitments.ts` (`removeCommitment`)                                                          |
-| `field.created`      | organizer | `{ fieldId, ref, fieldType, beforeFieldId?, reminderFromFieldRef? }` (`beforeFieldId` when the field was put in front of another)                               | `services/slot-fields.ts`                                                                               |
-| `field.updated`      | organizer | `{ fieldId, ref, changes, reminderFromFieldRef?, convertedSlotValues? }` (`changes`: each key sent, to its new value)                                           | `services/slot-fields.ts`                                                                               |
-| `field.reordered`    | organizer | `{ fieldIds, reminderFromFieldRef? }` (every field, in the new order; written even when the order did not change)                                               | `services/slot-fields.ts` (`reorderFields`, from a drag in the Build tab and the `reorder_fields` tool) |
-| `field.deleted`      | organizer | `{ fieldId, ref, reminderFromFieldRef?, removedFromGroupByFieldRefs? }`                                                                                         | `services/slot-fields.ts`                                                                               |
+| event                | actor     | payload                                                                                                                                                                                                           | fired from                                                                                                                                 |
+| -------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `slot.created`       | organizer | `{ slotId }` from `addSlot`; `{ count, bulk: true, slotIds, beforeSlotId? }` from `addSlotsBulk` (the bulk endpoint and the `add_slots` tool), one row per call                                                   | `services/slots.ts`                                                                                                                        |
+| `slot.updated`       | organizer | `{ slotId, changed }` (the keys the update sent) from `updateSlot`; `{ slotIds, changed, bulk: true }` from `updateSlotsBulk` (the `update_slots` tool), one row per call, `changed` being every key any row sent | `services/slots.ts`                                                                                                                        |
+| `slot.rescheduled`   | organizer | `{ slotId, from, to }` (the slot's time before and after, ISO or `null`), alongside the `slot.updated` of an edit that moved it                                                                                   | `services/slots.ts` (`updateSlot`, and `updateSlotsBulk` once for each slot it moved; a field change that re-times every slot writes none) |
+| `slot.reordered`     | organizer | `{ slotIds }` (every slot, in the new order; written even when the order did not change)                                                                                                                          | `services/slots.ts` (`reorderSlots`, from a drag in the Build tab and the `reorder_slots` tool)                                            |
+| `slot.deleted`       | organizer | `{ slotId, commitmentsRemoved, places }` (the sign-ups deleted with it, as commitments and as places)                                                                                                             | `services/slots.ts`                                                                                                                        |
+| `commitment.removed` | organizer | `{ commitmentId, participantId, slotId }` (an organizer took the person off their slot on the Responses tab; nobody is emailed)                                                                                   | `services/commitments.ts` (`removeCommitment`)                                                                                             |
+| `field.created`      | organizer | `{ fieldId, ref, fieldType, beforeFieldId?, reminderFromFieldRef? }` (`beforeFieldId` when the field was put in front of another)                                                                                 | `services/slot-fields.ts`                                                                                                                  |
+| `field.updated`      | organizer | `{ fieldId, ref, changes, reminderFromFieldRef?, convertedSlotValues? }` (`changes`: each key sent, to its new value)                                                                                             | `services/slot-fields.ts`                                                                                                                  |
+| `field.reordered`    | organizer | `{ fieldIds, reminderFromFieldRef? }` (every field, in the new order; written even when the order did not change)                                                                                                 | `services/slot-fields.ts` (`reorderFields`, from a drag in the Build tab and the `reorder_fields` tool)                                    |
+| `field.deleted`      | organizer | `{ fieldId, ref, reminderFromFieldRef?, removedFromGroupByFieldRefs? }`                                                                                                                                           | `services/slot-fields.ts`                                                                                                                  |
 
 `reminderFromFieldRef` is present only when the change moved the date field
 reminders are timed from (`null` when none is left).
@@ -246,7 +246,7 @@ view and the draft can't be split by link.
 
 | event                  | actor     | payload                                                                                                                                                                                                                       | fired from                                   |
 | ---------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `auth.magic_link_sent` | system    | `{ emailDomain, expiresInMinutes }`                                                                                                                                                                                           | `auth/config.ts` (`sendVerificationRequest`) |
+| `auth.magic_link_sent` | system    | `{ emailDomain, expiresInMinutes, next }`                                                                                                                                                                                     | `auth/config.ts` (`sendVerificationRequest`) |
 | `auth.signed_in`       | organizer | `{ isNewUser }`                                                                                                                                                                                                               | `auth/config.ts` (`events.signIn`)           |
 | `workspace.created`    | organizer | `{ kind: 'personal' }`, plus `locale` when the new account stored a language: the top language the browser that signed up asked for, on a site with no `DEFAULT_LOCALE`, if it had shipped to participants and wasn't English | `auth/adapter.ts` (first-login tx)           |
 
@@ -254,6 +254,19 @@ view and the draft can't be split by link.
 > `NULL` because magic-link delivery happens before the workspace is known
 > (and after, in the case of the response). Filter by `event_type` alone
 > when computing auth funnels.
+
+`next` on `auth.magic_link_sent` says where the link signs someone in to, from
+a closed set, never the URL: `new_signup` when it is the New signup page (with
+any query), as for a signed-out visitor who chose "Start a signup" on the home
+page; `connect` when it is an app's consent screen (`/oauth/consent/<uid>`), as
+for someone connecting an AI assistant; and `other` for anything else.
+`/login` changes its heading for the first and adds a line for the second
+(`SIGN_IN_DESTINATIONS` in `src/auth/sign-in-destination.ts` decides both,
+from the path the page would go to, so the wording and the count always
+agree). `new_signup` says where someone is headed, not that they are new: an
+organizer whose session ended who chooses Start a signup is counted there too,
+so `new_accounts` below is the count of people who are new. Rows written before
+`next` was added have none.
 
 ### Connected apps (OAuth)
 
@@ -353,6 +366,30 @@ SELECT
 FROM activity
 WHERE occurred_at >= now() - interval '7 days';
 ```
+
+### Sign-in links by where they lead, and new accounts (last 30 days)
+
+```sql
+SELECT
+  count(*) FILTER (WHERE event_type = 'landing.cta_clicked'
+                     AND payload->>'cta' = 'start_signup')   AS start_signup_clicks,
+  count(*) FILTER (WHERE event_type = 'auth.magic_link_sent'
+                     AND payload->>'next' = 'new_signup')     AS links_to_new_signup,
+  count(*) FILTER (WHERE event_type = 'auth.magic_link_sent'
+                     AND payload->>'next' = 'connect')        AS links_to_connect,
+  count(*) FILTER (WHERE event_type = 'auth.magic_link_sent'
+                     AND payload->>'next' = 'other')          AS links_elsewhere,
+  count(*) FILTER (WHERE event_type = 'auth.signed_in'
+                     AND payload->>'isNewUser' = 'true')      AS new_accounts
+FROM activity
+WHERE occurred_at >= now() - interval '30 days';
+```
+
+These are counts of rows, not of people: a link sent again is another
+`auth.magic_link_sent`, and `auth.signed_in` counts every way of signing in,
+a provider such as Google included, which sends no link. Nothing joins a link
+to the sign-in it led to, so compare the counts over the same window rather
+than following one person.
 
 ### Commit-attempt failures broken down by reason
 
