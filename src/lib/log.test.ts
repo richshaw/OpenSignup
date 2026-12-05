@@ -113,3 +113,42 @@ describe('log: query errors', () => {
     expect(line.err).toMatchObject({ message: 'boom', code: 'E_X', type: 'Error' });
   });
 });
+
+describe('log: redacted headers', () => {
+  it('removes authorization, cookie, and set-cookie headers regardless of nesting or casing', () => {
+    const { logger, output } = capture();
+    logger.warn(
+      {
+        headers: {
+          authorization: 'Bearer SECRET_AUTH_BARE',
+          Authorization: 'Bearer SECRET_AUTH_CAP',
+          cookie: 'session=SECRET_COOKIE_BARE',
+          'set-cookie': 'session=SECRET_SET_COOKIE_BARE',
+          'content-type': 'application/json',
+        },
+        init: {
+          headers: {
+            Authorization: 'Bearer SECRET_AUTH_NESTED',
+          },
+        },
+        res: {
+          headers: {
+            cookie: 'session=SECRET_COOKIE_NESTED',
+            'set-cookie': 'session=SECRET_SET_COOKIE_NESTED',
+          },
+        },
+      },
+      'request failed',
+    );
+    const out = output();
+
+    expect(out).not.toContain('SECRET_AUTH_BARE');
+    expect(out).not.toContain('SECRET_AUTH_CAP');
+    expect(out).not.toContain('SECRET_AUTH_NESTED');
+    expect(out).not.toContain('SECRET_COOKIE_BARE');
+    expect(out).not.toContain('SECRET_COOKIE_NESTED');
+    expect(out).not.toContain('SECRET_SET_COOKIE_BARE');
+    expect(out).not.toContain('SECRET_SET_COOKIE_NESTED');
+    expect(out).toContain('application/json');
+  });
+});
