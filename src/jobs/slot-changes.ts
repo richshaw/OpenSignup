@@ -121,15 +121,10 @@ export async function sendSlotChangeJob(payload: SlotChangeSendPayload): Promise
   // the same commitment finds the slot.change_sent row the first one recorded
   // and its time the slot's own. A check, not a lock, so it holds while the
   // instance runs one worker, as for reminders.
-  const due = await loadDueRow(
-    db,
-    payload.commitmentId,
-    slotChangeDueRules,
-    {
-      notFound: 'commitment not found for slot change',
-      notDue: 'slot-change email no longer due; skipping',
-    },
-  );
+  const due = await loadDueRow(db, payload.commitmentId, slotChangeDueRules, {
+    notFound: 'commitment not found for slot change',
+    notDue: 'slot-change email no longer due; skipping',
+  });
   if (!due) return;
   const { row, to, slotAt } = due;
 
