@@ -13,6 +13,7 @@ describe('unseenEmailDueRules', () => {
       'signup deleted',
       'past its closing time',
       'published too recently',
+      'reopened too recently',
       'published too long ago',
       'someone signed up',
       'someone visited',
@@ -25,6 +26,9 @@ describe('unseenEmailDueRules', () => {
 
   it('times the email from the shared constants', () => {
     expect(dialect.sqlToQuery(unseenEmailDueRules['published too recently']).params).toEqual([
+      UNSEEN_EMAIL_DELAY_HOURS,
+    ]);
+    expect(dialect.sqlToQuery(unseenEmailDueRules['reopened too recently']).params).toEqual([
       UNSEEN_EMAIL_DELAY_HOURS,
     ]);
     expect(dialect.sqlToQuery(unseenEmailDueRules['published too long ago']).params).toEqual([

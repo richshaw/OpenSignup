@@ -28,6 +28,7 @@ import {
   deleteSignup,
   getSignupForOrganizer,
   publishSignup,
+  reopenSignup,
 } from '@/services/signups';
 import { deleteSlot, listSlotsForSignup } from '@/services/slots';
 import { selectDueUnseenEmails, sendUnseenEmailJob } from './unseen-emails';
@@ -430,6 +431,25 @@ describe('email about a signup nobody has signed up for (db)', () => {
     const signupId = await makeSignup(fx, 'Too recent', { publishedHoursAgo: 47 });
     expect(await dueIds(fx.db)).not.toContain(signupId);
     await expectNoSend(signupId, ['published too recently']);
+  });
+
+  it('waits two days after a reopen, as after publishing', async () => {
+    // Published 60 hours ago, closed soon after and reopened just now: it
+    // has been open to visitors for minutes, not two days.
+    const signupId = await makeSignup(fx, 'Closed, then reopened', { publishedHoursAgo: 60 });
+    const closed = await closeSignup(fx.db, fx.actor, signupId);
+    if (!closed.ok) throw new Error(closed.error.message);
+    const reopened = await reopenSignup(fx.db, fx.actor, signupId);
+    if (!reopened.ok) throw new Error(reopened.error.message);
+    expect(await dueIds(fx.db)).not.toContain(signupId);
+    await expectNoSend(signupId, ['reopened too recently']);
+
+    // Once the reopen is two days back, the email is due again.
+    await fx.db
+      .update(activity)
+      .set({ occurredAt: sql`now() - interval '49 hours'` })
+      .where(and(eq(activity.signupId, signupId), eq(activity.eventType, 'signup.reopened')));
+    expect(await dueIds(fx.db)).toContain(signupId);
   });
 
   it('sends nothing once it was published more than three days ago', async () => {

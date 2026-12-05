@@ -64,6 +64,16 @@ export const unseenEmailDueRules = {
   // Timed from when it first opened (`opens_at`, set once by
   // `transitionStatus`), so a close and reopen doesn't restart it.
   'published too recently': sql`${signups.opensAt} <= ${hoursAgo(UNSEEN_EMAIL_DELAY_HOURS)}`,
+  // But a signup that was closed for most of those two days hasn't had them
+  // to be seen in: after a reopen, wait as long again before saying nobody
+  // has signed up. Within the 72-hour bound below, a late reopen means no
+  // email at all.
+  'reopened too recently': sql`NOT EXISTS (
+    SELECT 1 FROM ${activity}
+    WHERE ${activity.signupId} = ${signups.id}
+      AND ${activity.eventType} = 'signup.reopened'
+      AND ${activity.occurredAt} > ${hoursAgo(UNSEEN_EMAIL_DELAY_HOURS)}
+  )`,
   // Bounds the scan (see UNSEEN_EMAIL_MAX_AGE_HOURS): the first deploy must
   // not email about every old signup nobody signed up for. NULL (never
   // opened) fails both.
