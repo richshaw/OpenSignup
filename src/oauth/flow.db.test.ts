@@ -163,6 +163,11 @@ afterAll(async () => {
   await db.delete(oauthRecords);
   await db.delete(oauthSigningKeys);
   await db.delete(activity).where(like(activity.eventType, 'oauth.%'));
+  // Like the oauth.* rows, a failed call's row has no signup or workspace to
+  // cascade from.
+  await db
+    .delete(activity)
+    .where(and(eq(activity.eventType, 'mcp.call_failed'), eq(activity.actorId, organizerId)));
   // Signups first: `signups.organizer_id` is ON DELETE restrict, so the
   // organizer below cannot go while a signup a tool created still points at
   // it. Their activity rows cascade from the signup and workspace deletes.
@@ -459,6 +464,64 @@ describe('authorization code flow on Postgres', () => {
       .from(activity)
       .where(and(eq(activity.signupId, signupId), eq(activity.eventType, 'signup.created')));
     expect(createdRow?.payload).toMatchObject({ viaClientId: CLIENT, templateId: 'mcp' });
+  });
+
+  it('records a refused tool call as mcp.call_failed, with nothing the call sent', async () => {
+    const tokens = await mintToken(['signups:read', 'signups:write']);
+    // Only this call's row: start from none.
+    const failedCall = and(
+      eq(activity.eventType, 'mcp.call_failed'),
+      eq(activity.actorId, organizerId),
+    );
+    await db.delete(activity).where(failedCall);
+
+    const refused = await callMcp(tokens.access_token, {
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: {
+        name: 'create_signup',
+        arguments: {
+          title: 'a',
+          fields: [{ ref: 'what', label: 'What to bring', fieldType: 'text' }],
+          slots: [{ values: { what: 'Lemon bars' } }],
+        },
+      },
+    });
+    expect(refused.status).toBe(200);
+    const result = (
+      await readRpc<{
+        result: { isError?: boolean; structuredContent: { error: { code: string } } };
+      }>(refused)
+    )?.result;
+    expect(result?.isError).toBe(true);
+    expect(result?.structuredContent.error.code).toBe('invalid_input');
+
+    expect(
+      await db
+        .select({
+          actorId: activity.actorId,
+          actorType: activity.actorType,
+          signupId: activity.signupId,
+          workspaceId: activity.workspaceId,
+          payload: activity.payload,
+        })
+        .from(activity)
+        .where(failedCall),
+    ).toEqual([
+      {
+        actorId: organizerId,
+        actorType: 'organizer',
+        signupId: null,
+        workspaceId: null,
+        payload: {
+          tool: 'create_signup',
+          code: 'invalid_input',
+          reason: 'title_too_short',
+          viaClientId: CLIENT,
+        },
+      },
+    ]);
   });
 
   it('answers a read-only token with the step-up challenge for a write tool, and still serves reads', async () => {

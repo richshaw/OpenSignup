@@ -7,6 +7,10 @@ import { getSignup, listSignups } from './signups-read';
 import { listWorkspaces } from './workspaces';
 import { CATALOG_LOCALES } from '@/i18n/config';
 
+// runTool records each failed call; the record has its own tests
+// (failed-calls.test.ts), and these calls fail on purpose with no database.
+vi.mock('@/mcp/failed-calls', () => ({ recordFailedCall: async () => {} }));
+
 const READ_TOOLS = [listWorkspaces, listSignups, getSignup];
 
 const listSignupSummariesForWorkspace = vi.fn();
