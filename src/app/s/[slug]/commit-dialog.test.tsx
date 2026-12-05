@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -1549,25 +1549,27 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  function renderOpening(openOnLoad: boolean) {
+  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
     render(
-      <CommitDialog
-        slotId="slot_1"
-        slotTitle="Cookies"
-        actionName="Sat, May 16, Cookies, Vinland Elementary"
-        slotName="Sat, May 16 · Cookies · Vinland Elementary"
-        slotContext="Sat, May 16 · Vinland Elementary"
-        slotAt={null}
-        slotHasTime={false}
-        spotsLeft={null}
-        capacity={null}
-        signupTitle="Snack duty"
-        slug="example"
-        requireEmail
-        sendsReminder={false}
-        invite
-        openOnLoad={openOnLoad}
-      />,
+      around(
+        <CommitDialog
+          slotId="slot_1"
+          slotTitle="Cookies"
+          actionName="Sat, May 16, Cookies, Vinland Elementary"
+          slotName="Sat, May 16 · Cookies · Vinland Elementary"
+          slotContext="Sat, May 16 · Vinland Elementary"
+          slotAt={null}
+          slotHasTime={false}
+          spotsLeft={null}
+          capacity={null}
+          signupTitle="Snack duty"
+          slug="example"
+          requireEmail
+          sendsReminder={false}
+          invite
+          openOnLoad={openOnLoad}
+        />,
+      ),
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
     );
   }
@@ -1581,8 +1583,32 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveFocus(), {
       timeout: 5000,
     });
+    await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
     expect(window.location.pathname).toBe('/s/example');
-    expect(window.location.search).toBe('?utm_source=school');
+  });
+
+  it('takes the slot out where the router hears of it, so its next refresh keeps it out', async () => {
+    // As Next's router does, this one starts watching replaceState in an
+    // effect of its own, which runs after its children's. It never hears of a
+    // change made before then, and writes its older address back at its next
+    // refresh, such as the one after signing up.
+    const heard: string[] = [];
+    const original = window.history.replaceState;
+    function Router({ children }: { children: ReactNode }) {
+      useEffect(() => {
+        window.history.replaceState = (data, unused, url) => {
+          if (url) heard.push(new URL(url, window.location.href).search);
+          original.call(window.history, data, unused, url);
+        };
+        return () => {
+          window.history.replaceState = original;
+        };
+      }, []);
+      return children;
+    }
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true, (dialog) => <Router>{dialog}</Router>);
+    await waitFor(() => expect(heard).toEqual(['?utm_source=school']));
   });
 
   it('fills in the name and email this browser remembers, as a tap on Sign up does', async () => {

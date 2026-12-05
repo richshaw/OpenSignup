@@ -106,6 +106,9 @@ test.describe('a signup’s embed, inside another website', () => {
     await tab.getByRole('button', { name: 'Done' }).click();
     // Remembered there, as on any visit to the signup's page.
     await expect(tab.getByRole('link', { name: 'Edit or cancel' })).toBeVisible();
+    // The page refreshed after the sign-up, and the address is still the
+    // plain link, so copying it doesn't open a form.
+    await expect(tab).toHaveURL(`${BASE_URL}/s/${signup.slug}`);
     // A reload doesn't open the form again.
     await tab.reload();
     await expect(tab.getByRole('heading', { name: 'Bake Sale' })).toBeVisible();

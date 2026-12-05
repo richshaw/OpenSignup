@@ -216,9 +216,14 @@ export default function CommitDialog({
     if (!openOnLoad || openedOnLoad.current) return;
     openedOnLoad.current = true;
     handleOpen();
-    const url = new URL(window.location.href);
-    url.searchParams.delete(SIGN_UP_SLOT_PARAM);
-    window.history.replaceState(null, '', url);
+    // In a task of its own: the router learns of a replaceState only once its
+    // own effect has run, after this one, and a router that missed it puts
+    // the old address back at its next refresh, such as the one after signing up.
+    window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(SIGN_UP_SLOT_PARAM);
+      window.history.replaceState(null, '', url);
+    }, 0);
   }, [openOnLoad, handleOpen]);
 
   // The sheet's body scrolls under an 85vh cap, and the alert renders below the
