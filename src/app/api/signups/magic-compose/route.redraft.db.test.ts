@@ -64,6 +64,20 @@ vi.mock('@/lib/magic-compose/persist', async (importOriginal) => {
   };
 });
 
+// And replacing the first draft can be made to throw, as a dropped connection
+// would.
+const replace = vi.hoisted(() => ({ throws: false }));
+vi.mock('@/services/signups', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/services/signups')>();
+  return {
+    ...real,
+    replaceDraft: async (...args: Parameters<typeof real.replaceDraft>) => {
+      if (replace.throws) throw new Error('connection lost');
+      return real.replaceDraft(...args);
+    },
+  };
+});
+
 const DRAFT = {
   title: 'Bake sale',
   description: 'Saturday morning in the school hall.',
@@ -94,6 +108,7 @@ let colleague: Actor;
 beforeEach(async () => {
   llm.replies = [];
   save.fails = false;
+  replace.throws = false;
   const db = getDb();
   organizerId = makeId('org');
   colleagueId = makeId('org');
@@ -262,6 +277,19 @@ describe('POST /api/signups/magic-compose with replaces (db)', () => {
       "Your earlier draft had been changed, so we kept it. It's still on Your signups.",
     ]);
     expect(await isDeleted(first)).toBe(false);
+    expect(await payloadOf(r.data!.id, 'signup.created')).toMatchObject({ redraftOf: first });
+  });
+
+  it('answers with the new draft, and keeps the first, when replacing it throws', async () => {
+    const first = await firstDraft();
+    replace.throws = true;
+    llm.replies = [ok(DRAFT)];
+    const r = await compose({ prompt: 'Bake sale', replaces: first });
+    expect(r.status).toBe(200);
+    expect(r.data!.replaced).toEqual({ id: first, deleted: false });
+    expect(r.data!.codedWarnings).toEqual([]);
+    expect(await isDeleted(first)).toBe(false);
+    expect(await isDeleted(r.data!.id)).toBe(false);
     expect(await payloadOf(r.data!.id, 'signup.created')).toMatchObject({ redraftOf: first });
   });
 

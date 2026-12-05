@@ -48,6 +48,8 @@ interface ApiBody {
     codedWarnings?: DraftWarning[];
     /** A first call the model answered with questions instead of a draft. */
     questions?: MagicComposeQuestions;
+    /** The draft this call named in `replaces`, and whether the route deleted it. */
+    replaced?: { id: string; deleted: boolean };
   };
   error?: DraftErrorBody;
 }
@@ -191,10 +193,11 @@ export function MagicComposeRoot({
         const id = data.id;
         const draft = data.draft;
         keepAiDraft(id, data.codedWarnings || [], description || trimmed);
-        // The description now goes with the new draft, so the browser's Back
-        // to this page doesn't fill the box for the first one, which the
-        // route has deleted if it hadn't been changed.
-        if (replaces) clearAiDraft(replaces);
+        // The description now goes with the new draft. Once the route says it
+        // deleted the first one, forget what the tab kept for it, so the
+        // browser's Back to this page doesn't fill the box for a draft that's
+        // gone. One it kept, because it had been changed, keeps both.
+        if (data.replaced?.deleted) clearAiDraft(data.replaced.id);
 
         setPhase((p) => (p.kind === 'drafting' ? { ...p, draft, response: { id } } : p));
       } catch (e) {

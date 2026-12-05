@@ -200,21 +200,38 @@ describe('<MagicComposeRoot /> from the draft banner’s link (?redraft=)', () =
   });
 
   // Deleted, it's gone; kept, it's on Your signups, whose links show no banner.
-  it.each([true, false])(
-    'forgets what the tab kept for the first draft once the new one is saved (deleted: %s)',
-    async (deleted) => {
-      keepAiDraft(FIRST, [{ code: 'stray_values', count: 1 }], KEPT);
-      stubCalls(200, { data: { id: 'sig_new', draft: DRAFT, replaced: { id: FIRST, deleted } } });
-      render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
-      await waitFor(() => expect(description()).toHaveValue(KEPT));
-      fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
-      await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(KEPT));
-      expect(
-        window.sessionStorage.getItem(`${AI_DRAFT_DESCRIPTION_KEY_PREFIX}${FIRST}`),
-      ).toBeNull();
-      expect(window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`)).toBeNull();
-    },
-  );
+  it('forgets what the tab kept for the first draft once the reply says it was deleted', async () => {
+    keepAiDraft(FIRST, [{ code: 'stray_values', count: 1 }], KEPT);
+    stubCalls(200, {
+      data: { id: 'sig_new', draft: DRAFT, replaced: { id: FIRST, deleted: true } },
+    });
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    await waitFor(() => expect(description()).toHaveValue(KEPT));
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(KEPT));
+    expect(window.sessionStorage.getItem(`${AI_DRAFT_DESCRIPTION_KEY_PREFIX}${FIRST}`)).toBeNull();
+    expect(window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`)).toBeNull();
+  });
+
+  it('keeps the warnings and description of a first draft the route kept', async () => {
+    keepAiDraft(FIRST, [{ code: 'stray_values', count: 1 }], KEPT);
+    stubCalls(200, {
+      data: {
+        id: 'sig_new',
+        draft: DRAFT,
+        codedWarnings: [{ code: 'earlier_draft_kept' }],
+        replaced: { id: FIRST, deleted: false },
+      },
+    });
+    render(<MagicComposeRoot replaces={FIRST} />, { wrapper });
+    await waitFor(() => expect(description()).toHaveValue(KEPT));
+    fireEvent.click(screen.getByRole('button', { name: /Draft my signup/ }));
+    await waitFor(() => expect(readAiDraftDescription('sig_new')).toBe(KEPT));
+    expect(readAiDraftDescription(FIRST)).toBe(KEPT);
+    expect(
+      JSON.parse(window.sessionStorage.getItem(`${AI_DRAFT_WARNINGS_KEY_PREFIX}${FIRST}`) ?? 'null'),
+    ).toEqual([{ code: 'stray_values', count: 1 }]);
+  });
 
   it('keeps what the tab kept for the first draft when the call fails', async () => {
     keepAiDraft(FIRST, [], KEPT);
