@@ -159,7 +159,12 @@ for (const stored of STORED) {
       await expect(here).toHaveText(crumbs('settings'));
       expect(await languageOf(here)).toBe(locale);
       await page.goto('/app/settings/connected-apps');
-      await expect(trail.getByRole('link', { name: crumbs('settings') })).toBeVisible();
+      // The trail shows from md up: on a phone the header has room only for
+      // the site's name, and the page's own heading says where you are.
+      const phone = (page.viewportSize()?.width ?? 1280) < 768;
+      await expect(trail.getByRole('link', { name: crumbs('settings') })).toBeVisible({
+        visible: !phone,
+      });
       await expect(here).toHaveText(crumbs('connectedApps'));
       await page.goto('/app/signups/new');
       await expect(here).toHaveText(crumbs('newSignup'));
