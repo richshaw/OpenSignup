@@ -965,14 +965,14 @@ over, and the page their links open (`organizer.draftEmail`,
 and these. From #560 and #1243. One switch on that page turns both emails off,
 so it is named for both: "emails about your signups".
 
-| English                                       | Swedish                                     | Notes                                                                                                                                                                                                               |
-| --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| start (a signup you haven't published)        | börja på                                    | "anmälningslistor som du börjar på men inte publicerar". _Skapa_ says the list is finished; _påbörja_ is stiffer                                                                                                    |
-| draft emails; emails about unpublished drafts | mejl om utkast; mejl om opublicerade utkast | The draft email itself, where a sentence names it alone. The switch is "emails about your signups", below                                                                                                           |
-| emails about your signups (the switch)        | mejl om dina anmälningslistor               | "Stäng av mejl om dina anmälningslistor", "Mejlen om dina anmälningslistor är avstängda". The whole word, as everywhere but "Ny lista". Turned off and on with _stäng av_ and _slå på … igen_, as the reminders are |
-| sign-in emails                                | mejl för att logga in                       | The email, not only its link: it carries the code too                                                                                                                                                               |
-| is over (a signup, its title)                 | är över                                     | "{title} är över", "Din anmälningslista är över", "om dem som är över". Of time, as of an event. Not _avslutad_, which can read as the status, while the signup may still be _öppen_                                |
-| with N spots taken                            | med N upptagna platser                      | "med 1 upptagen plats". In the subject, after a colon, "12 platser upptagna": the spots line's words without _är_, which read as still going on                                                                     |
+| English                                       | Swedish                                     | Notes                                                                                                                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| start (a signup you haven't published)        | börja på                                    | "anmälningslistor som du börjar på men inte publicerar". _Skapa_ says the list is finished; _påbörja_ is stiffer                                                                                                                                                    |
+| draft emails; emails about unpublished drafts | mejl om utkast; mejl om opublicerade utkast | The draft email itself, where a sentence names it alone. The switch is "emails about your signups", below                                                                                                                                                           |
+| emails about your signups (the switch)        | mejl om dina anmälningslistor               | "Stäng av mejl om dina anmälningslistor", "Mejlen om dina anmälningslistor är avstängda". The whole word, as everywhere but "Ny lista". Turned off and on with _stäng av_ and _slå på … igen_, as the reminders are                                                 |
+| sign-in emails                                | mejl för att logga in                       | The email, not only its link: it carries the code too                                                                                                                                                                                                               |
+| is over (a signup, its title)                 | är över                                     | "{title} är över", "Din anmälningslista är över", "om anmälningslistor som är över" (the noun again, not _dem_, which would point back at the drafts). Of time, as of an event. Not _avslutad_, which can read as the status, while the signup may still be _öppen_ |
+| with N spots taken                            | med N upptagna platser                      | "med 1 upptagen plats". In the subject, after a colon, "12 platser upptagna": the spots line's words without _är_, which read as still going on                                                                                                                     |
 
 ### Style
 
@@ -1290,7 +1290,7 @@ so it is named for both: "emails about your signups".
 | sign-in emails                                | E-Mails zum Anmelden                                          | The email, not only its _Anmeldelink_: it carries the code too                                                                                                                                                             |
 | signed out (in a sentence)                    | nicht angemeldet                                              | "Falls du nicht angemeldet bist". _Abgemeldet_ beside _abbestellen_ can read as unsubscribed; the button stays _Abmelden_                                                                                                  |
 | is over (a signup, its title)                 | ist vorbei                                                    | "{title} ist vorbei", "Deine Liste ist vorbei", "zu Listen, die vorbei sind". Of time, as of an event. Not _beendet_ or _abgeschlossen_, which can read as the status (_geschlossen_), while the list may still be _offen_ |
-| with N spots taken                            | mit N belegten Plätzen                                        | "mit 1 belegten Platz", the dative after _mit_. In the subject, after a colon, the spots line's own "12 Plätze belegt"                                                                                                     |
+| with N spots taken                            | N Plätze waren belegt                                         | A clause of its own after a colon, not _mit N belegten Plätzen_: "{title} ist vorbei: 1 Platz war belegt". In the subject, the spots line's own "12 Plätze belegt"                                                         |
 
 ### Style
 
@@ -1385,3 +1385,9 @@ lines means changing that list, and the other way round.
    every language, not a German one.
 4. **"Per E-Mail schicken"** wraps to two lines in the share panel's
    half-width button on a phone. Nothing is cut off.
+5. **"für" or "in" with a list.** The catalog signs up _für_ a list ("Für
+   diese Liste kannst du dich nicht mehr eintragen", and the email after a
+   signup is over: "jede Liste, für die sich jemand eingetragen hat"). Its
+   review would write _in_ ("in die sich jemand eingetragen hat"), as one
+   enters a name in a list, and keep _für_ for an Aufgabe. Changing it means
+   every message that signs up for a list, so it waits for a German speaker.

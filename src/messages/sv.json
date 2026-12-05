@@ -946,9 +946,9 @@
       "subject": "{title} är över: {taken, plural, one {{taken, number} plats upptagen} other {{taken, number} platser upptagna}}",
       "heading": "Din anmälningslista är över",
       "intro": "<b>{title}</b> är över, med {taken, plural, one {{taken, number} upptagen plats} other {{taken, number} upptagna platser}}.",
-      "copy": "Vill du köra den igen skapar du en kopia. Kopian får samma pass och fält, och du kan flytta datumen till nästa gång.",
+      "copy": "Vill du köra den igen skapar du en kopia. Kopian får samma pass och fält, och du kan ändra datumen inför nästa gång.",
       "runAgain": "Kör den igen",
-      "why": "Vi skickar det här mejlet en gång för varje anmälningslista som någon har anmält sig till, efter det sista passet. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
+      "why": "Vi skickar det här mejlet en gång för varje anmälningslista där någon har anmält sig, efter det sista passet. Är du utloggad loggar du in först och kommer sedan till din anmälningslista.",
       "stop": "Stäng av mejl om dina anmälningslistor"
     },
     "draftEmailOptOut": {
@@ -963,19 +963,19 @@
       },
       "confirm": {
         "title": "Vill du stänga av mejlen om dina anmälningslistor?",
-        "body": "Då slutar vi skicka mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, och om dem som är över. Det gäller alla dina anmälningslistor, och själva anmälningslistorna påverkas inte."
+        "body": "Då slutar vi skicka mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, och om anmälningslistor som är över. Det gäller alla dina anmälningslistor, och själva anmälningslistorna påverkas inte."
       },
       "stop": "Stäng av mejlen",
       "keep": "Behåll dem",
       "turnOffFailed": "Vi kunde inte stänga av mejlen. Försök igen.",
       "turnedOff": "Du har stängt av mejlen om dina anmälningslistor",
       "areOff": "Mejlen om dina anmälningslistor är avstängda",
-      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, eller om dem som är över. Dina anmälningslistor påverkas inte, och du får fortfarande mejl för att logga in.",
+      "offBody": "Vi skickar inga mejl till <b>{email}</b> om anmälningslistor som du börjar på men inte publicerar, eller om anmälningslistor som är över. Dina anmälningslistor påverkas inte, och du får fortfarande mejl för att logga in.",
       "turnBackOn": "Slå på mejlen igen",
       "turnOnFailed": "Vi kunde inte slå på mejlen igen. Försök en gång till.",
       "turnedOn": {
         "title": "Mejlen om dina anmälningslistor är påslagna igen",
-        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den. När en anmälningslista som någon har anmält sig till är över skickar vi också ett enda mejl till dig, med en länk för att köra den igen."
+        "body": "När du börjar på en anmälningslista men inte publicerar den skickar vi ett enda mejl till <b>{email}</b>, {hours, plural, one {en timme} other {# timmar}} senare, med en länk till den. När en anmälningslista där någon har anmält sig är över skickar vi också ett enda mejl till dig, med en länk för att köra den igen."
       },
       "back": "Gå till dina anmälningslistor"
     }
