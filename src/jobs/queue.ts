@@ -30,3 +30,11 @@ export interface ReminderSendPayload {
 export interface SlotChangeSendPayload {
   commitmentId: string;
 }
+
+export interface DraftNudgeSendPayload {
+  signupId: string;
+}
+
+export interface EndedEmailSendPayload {
+  signupId: string;
+}

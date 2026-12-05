@@ -84,6 +84,8 @@ describe('each email, from the catalogs as the web process gets them', () => {
     const namespaces = [
       ...Object.keys(en.email).map((section) => `email.${section}` as Namespace),
       'auth.email' as const,
+      'organizer.draftEmail' as const,
+      'organizer.endedEmail' as const,
     ];
     for (const locale of CATALOG_LOCALES) {
       for (const namespace of namespaces) {
@@ -95,11 +97,13 @@ describe('each email, from the catalogs as the web process gets them', () => {
     }
   });
 
-  // Every English sample but the sign-in email, which is the organizer's, is
-  // a participant's. Each test language has a sample of each, and of the
-  // sign-in email.
+  // Every English sample but the sign-in email, the email about an
+  // unpublished draft and the one after a signup is over, which are the
+  // organizer's, is a participant's. Each test language has a sample of each,
+  // and of the organizer's three.
+  const organizerEmails = ['magic-link', 'draft-nudge', 'signup-ended'];
   const participantEmails = emailSamples
-    .filter(({ lang, name }) => lang === 'en' && name !== 'magic-link')
+    .filter(({ lang, name }) => lang === 'en' && !organizerEmails.includes(name))
     .map(({ name }) => name);
 
   it.each(TEST_LOCALES.map((locale) => [englishName(locale), locale] as const))(
@@ -113,7 +117,7 @@ describe('each email, from the catalogs as the web process gets them', () => {
       ]);
       expect(emailSamples.filter(({ lang }) => lang === locale).map(({ name }) => name)).toEqual([
         ...participantEmails.map((name) => `${name}-${locale}`),
-        `magic-link-${locale}`,
+        ...organizerEmails.map((name) => `${name}-${locale}`),
       ]);
     },
   );
@@ -147,7 +151,8 @@ function previewText(html: string): string | undefined {
     .replaceAll('&amp;', '&');
 }
 
-describe('each participant email', () => {
+// The sign-in email's preview adds the address, so it's a message of its own.
+describe('each email but the sign-in email', () => {
   it.each(
     emailSamples
       .filter(({ name }) => !name.startsWith('magic-link'))

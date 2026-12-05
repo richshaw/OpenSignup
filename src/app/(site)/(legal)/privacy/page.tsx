@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-04';
+const PAGE_UPDATED = '2026-12-05';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -145,12 +145,15 @@ export default function PrivacyPage() {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold tracking-tight">Emails</h2>
         <p>
-          {sender} sends organizers sign-in emails. It sends people who sign up with an email
-          address a confirmation and, if the organizer has reminders on, a reminder before their
-          slot and an email if the slot moves to a new date or time. Each of these participant
-          emails has a private link to change or cancel, so don&apos;t forward them. Reminders and
-          moved-slot emails also have a link that stops both for that signup. We may also email
-          organizers about changes to our terms or this policy. {sender} sends no marketing email.
+          {sender} sends organizers sign-in emails. It may also email an organizer once about a
+          draft they haven&apos;t published, and once after the last date of a signup people signed
+          up for, to say how it went and offer to run it again. Each has a link that turns both off,
+          and we keep that choice. We may also email organizers about changes to our terms or this
+          policy. {sender} sends people who sign up with an email address a confirmation and, if the
+          organizer has reminders on, a reminder before their slot and an email if the slot moves to
+          a new date or time. Each of these participant emails has a private link to change or
+          cancel, so don&apos;t forward them. Reminders and moved-slot emails also have a link that
+          stops both for that signup. {sender} sends no other marketing email.
           {added ? (
             <>
               {' '}
@@ -219,6 +222,11 @@ export default function PrivacyPage() {
             To send reminders and moved-slot emails, when the organizer has them on, so people turn
             up at the right time. (Our and the organizer&apos;s legitimate interests. Every one of
             these emails has a link that stops them.)
+          </li>
+          <li>
+            To email an organizer once about a draft they haven&apos;t published, and once after
+            their signup is over, offering to run it again. (Our legitimate interest in helping
+            organizers use the service. Both emails have a link that stops them.)
           </li>
           <li>
             To keep the service safe and working: the abuse-prevention records, the activity records

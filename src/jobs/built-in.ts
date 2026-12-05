@@ -1,4 +1,11 @@
-import type { ReminderSendPayload, SlotChangeSendPayload } from './queue';
+import { dispatchDraftNudges, sendDraftNudgeJob } from './draft-nudges';
+import { dispatchEndedEmails, sendEndedEmailJob } from './ended-emails';
+import type {
+  DraftNudgeSendPayload,
+  EndedEmailSendPayload,
+  ReminderSendPayload,
+  SlotChangeSendPayload,
+} from './queue';
 import { QUEUES, REMINDER_DISPATCH_CRON } from './queue-names';
 import type { JobDefinition } from './registry';
 import { dispatchReminders, sendReminderJob } from './reminders';
@@ -37,6 +44,36 @@ export const BUILT_IN_JOBS: JobDefinition[] = [
     schedule: '*/2 * * * *',
     run: () => dispatchSlotChanges(),
     failureMessage: 'slot-change dispatch failed',
+  },
+  {
+    name: QUEUES.draftNudgeSend,
+    run: (data: DraftNudgeSendPayload) => sendDraftNudgeJob(data),
+    failureMessage: 'draft email failed',
+    logFields: (data: DraftNudgeSendPayload) => ({ signupId: data.signupId }),
+  },
+  // The email about an unpublished draft: every 10 minutes, so it goes out
+  // within 10 minutes of DRAFT_NUDGE_DELAY_HOURS.
+  {
+    name: QUEUES.draftNudgeDispatch,
+    schedule: '*/10 * * * *',
+    run: () => dispatchDraftNudges(),
+    failureMessage: 'draft email dispatch failed',
+  },
+  {
+    name: QUEUES.endedEmailSend,
+    run: (data: EndedEmailSendPayload) => sendEndedEmailJob(data),
+    failureMessage: 'ended email failed',
+    logFields: (data: EndedEmailSendPayload) => ({ signupId: data.signupId }),
+  },
+  // The email once a signup is over: hourly, so it goes out within the hour
+  // of OVER_HOURS_AFTER_LAST_SLOT. No hour of its own: nothing stores an
+  // organizer's time zone, so any fixed hour is the middle of the night
+  // somewhere.
+  {
+    name: QUEUES.endedEmailDispatch,
+    schedule: '41 * * * *',
+    run: () => dispatchEndedEmails(),
+    failureMessage: 'ended email dispatch failed',
   },
   // Housekeeping: hourly. Reads already ignore expired rows, so a missed run
   // costs disk, never correctness.

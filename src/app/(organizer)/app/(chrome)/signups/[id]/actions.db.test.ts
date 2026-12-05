@@ -901,13 +901,25 @@ describe('copySignupAction (db)', () => {
   const charged = and(eq(rateLimits.bucket, quota.bucket), eq(rateLimits.subject, organizerId));
   let signupId: string;
 
-  /** The card's form as the browser sends it; a blank New first date sends an empty string. */
-  function copyForm(title: string, firstDate = ''): FormData {
+  /**
+   * The card's form as the browser sends it; a blank New first date sends an
+   * empty string. A card reached by Run it again also sends where it was
+   * chosen, from the tab's address.
+   */
+  function copyForm(title: string, firstDate = '', via?: string): FormData {
     const form = new FormData();
     form.set('title', title);
     form.set('firstDate', firstDate);
+    if (via !== undefined) form.set('via', via);
     return form;
   }
+  const createdPayload = async (id: string) => {
+    const [row] = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(and(eq(activity.signupId, id), eq(activity.eventType, 'signup.created')));
+    return row?.payload as Record<string, unknown> | undefined;
+  };
   const copy = (form: FormData, id = signupId) => redirectOf(() => copySignupAction(id, form));
   const titled = async (title: string) =>
     db
@@ -1017,6 +1029,36 @@ describe('copySignupAction (db)', () => {
   it('comes back with a signup that is gone as not_found', async () => {
     expect(await copy(copyForm('From nowhere'), 'sig_nope')).toBe(
       refusedTo('copyError=not_found&copyTitle=From+nowhere', 'sig_nope'),
+    );
+  });
+
+  it('records where Run it again was chosen on the copy’s signup.created', async () => {
+    await copy(copyForm('Snack duty — From the list', '', 'list'));
+    const [made] = await titled('Snack duty — From the list');
+    expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'list' });
+  });
+
+  // The button in the email the day after a signup's last slot opens the tab
+  // with via=email (runAgainUrl), which the card sends on with the copy.
+  it('records a copy made from the email’s Run it again as via email', async () => {
+    await copy(copyForm('Snack duty — From the email', '', 'email'));
+    const [made] = await titled('Snack duty — From the email');
+    expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'email' });
+  });
+
+  // The tab's address is anyone's to write; only the closed list is recorded.
+  it.each([['mail'], ['HEADER'], ['']])('drops %j, and still makes the copy', async (via) => {
+    const title = `Snack duty — Via ${JSON.stringify(via)}`;
+    const url = await copy(copyForm(title, '', via));
+    const [made] = await titled(title);
+    expect(url).toBe(`/app/signups/${made!.id}/build`);
+    expect(await createdPayload(made!.id)).not.toHaveProperty('via');
+  });
+
+  it('keeps where Run it again was chosen when it comes back refused', async () => {
+    session.actor = viewer;
+    expect(await copy(copyForm('Viewer copy', '', 'header'))).toBe(
+      refusedTo('copyError=forbidden&copyTitle=Viewer+copy&via=header'),
     );
   });
 

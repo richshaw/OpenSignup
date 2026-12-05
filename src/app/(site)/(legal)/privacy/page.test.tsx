@@ -59,7 +59,7 @@ describe("an instance's additions", () => {
   it('changes nothing on a site that adds nothing', async () => {
     const text = await pageText();
     expect(text).toContain(`${INSTANCE_NAME} sends organizers sign-in emails.`);
-    expect(text).toContain(`${INSTANCE_NAME} sends no marketing email.`);
+    expect(text).toContain(`${INSTANCE_NAME} sends no other marketing email.`);
     expect(text).not.toContain('Added on this site');
     expect(text).not.toContain('OpenSignup software');
   });
@@ -100,7 +100,7 @@ describe("an instance's additions", () => {
     );
     expect(text).toContain('On its own, the OpenSignup software sends organizers sign-in emails.');
     expect(text).toContain(
-      'On its own, the OpenSignup software sends no marketing email. Anything else this site sends is described under “Added on this site” below.',
+      'On its own, the OpenSignup software sends no other marketing email. Anything else this site sends is described under “Added on this site” below.',
     );
     expect(text).not.toContain(`${INSTANCE_NAME} sends organizers sign-in emails`);
     // Once in what's kept about organizers, once in what's kept about participants.

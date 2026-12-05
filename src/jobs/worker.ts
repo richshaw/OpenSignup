@@ -3,6 +3,7 @@ config({ path: '.env.local' });
 config({ path: '.env' });
 
 import { warnIfUnshippedLocalesShown } from '@/i18n/unshipped-warning';
+import { getEnv } from '@/lib/env';
 import { log } from '@/lib/log';
 import { BUILT_IN_JOBS } from './built-in';
 import { getBoss } from './queue';
@@ -16,7 +17,9 @@ async function main() {
 
   const { queues } = await startJobs(boss, BUILT_IN_JOBS);
 
-  log.info({ queues }, 'signup worker started');
+  // Which emails about their signups organizers get here (ORGANIZER_EMAILS),
+  // so an operator who changed it can see the restart took it.
+  log.info({ queues, organizerEmails: getEnv().ORGANIZER_EMAILS }, 'signup worker started');
 
   const shutdown = async (signal: string) => {
     log.info({ signal }, 'stopping worker');

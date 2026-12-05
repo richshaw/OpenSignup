@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { OTHER_LOCALE, withRegion } from '@/i18n/testing/locales';
-import { magicComposeEnabled, parseEnv, resetEnvCache } from './env';
+import { magicComposeEnabled, organizerEmailOn, parseEnv, resetEnvCache } from './env';
+import { ORGANIZER_EMAIL_KINDS } from './organizer-emails';
 
 /**
  * Minimal dotenv reader — enough for `.env.example`, which uses only bare
@@ -308,6 +309,89 @@ describe('parseEnv', () => {
     });
   });
 
+  describe('ORGANIZER_EMAILS', () => {
+    const parse = (value?: string) =>
+      parseEnv(value === undefined ? base : { ...base, ORGANIZER_EMAILS: value }).ORGANIZER_EMAILS;
+
+    // On by default: an instance turns an organizer email off by leaving it
+    // out, not on by adding it.
+    it('sends every organizer email when unset', () => {
+      expect(parse()).toEqual([...ORGANIZER_EMAIL_KINDS]);
+    });
+
+    // As for every setting with no default: a bare `ORGANIZER_EMAILS=` is
+    // the placeholder left unfilled, not a list naming nothing.
+    it.each(['', '   ', '\t\n', '​'])('reads a blank value (%j) as unset', (value) => {
+      expect(parse(value)).toEqual([...ORGANIZER_EMAIL_KINDS]);
+    });
+
+    it('sends none for none', () => {
+      expect(parse('none')).toEqual([]);
+      expect(parse(' none ')).toEqual([]);
+    });
+
+    it.each(ORGANIZER_EMAIL_KINDS)('takes %j alone', (kind) => {
+      expect(parse(kind)).toEqual([kind]);
+    });
+
+    it('takes the whole list, with spaces around entries and in any order', () => {
+      const list = [...ORGANIZER_EMAIL_KINDS].reverse().join(' , ');
+      expect(parse(` ${list} `)).toEqual([...ORGANIZER_EMAIL_KINDS]);
+    });
+
+    it('reads an email named twice once', () => {
+      expect(parse('draft,draft')).toEqual(['draft']);
+    });
+
+    // The two emails by name, so a new kind, or one dropped, fails here as
+    // well as in the tests above that read the list.
+    it('sends the draft email and the ended email when unset', () => {
+      expect(parse()).toEqual(['draft', 'ended']);
+    });
+
+    it('takes ended alone', () => {
+      expect(parse('ended')).toEqual(['ended']);
+    });
+
+    it.each(['draft,ended', 'ended,draft', ' ended , draft '])(
+      'reads %j as both, in the order of ORGANIZER_EMAIL_KINDS',
+      (value) => {
+        expect(parse(value)).toEqual(['draft', 'ended']);
+      },
+    );
+
+    // A typo stops the app like any other bad setting, rather than quietly
+    // sending, or not sending, an email nobody chose.
+    it.each(['drafts', 'DRAFT', 'None', 'all', 'draft;none', 'draft nudge'])(
+      'refuses %j',
+      (value) => {
+        expect(() => parse(value)).toThrow(/- ORGANIZER_EMAILS: /);
+      },
+    );
+
+    it('names the emails it takes in the error', () => {
+      expect(() => parse('drafts')).toThrow(
+        `- ORGANIZER_EMAILS: "drafts" isn't an organizer email. ` +
+          `Use none, or one or more of ${ORGANIZER_EMAIL_KINDS.join(', ')}, separated by commas.`,
+      );
+    });
+
+    it('refuses an empty entry between commas', () => {
+      expect(() => parse('draft,')).toThrow(/- ORGANIZER_EMAILS: .*empty entry/);
+      expect(() => parse(',draft')).toThrow(/- ORGANIZER_EMAILS: .*empty entry/);
+      expect(() => parse(',')).toThrow(/- ORGANIZER_EMAILS: .*empty entry/);
+    });
+
+    it('refuses none with another email beside it', () => {
+      expect(() => parse('none,draft')).toThrow(/- ORGANIZER_EMAILS: none can't be listed/);
+    });
+
+    it('reads none named twice as none', () => {
+      expect(parse('none,none')).toEqual([]);
+      expect(parse(' none , none ')).toEqual([]);
+    });
+  });
+
   it('accepts GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET together', () => {
     const env = parseEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
     expect(env.GOOGLE_CLIENT_ID).toBe('id');
@@ -345,5 +429,51 @@ describe('magicComposeEnabled', () => {
     delete process.env.LLM_MODEL;
     resetEnvCache();
     expect(magicComposeEnabled()).toBe(false);
+  });
+});
+
+describe('organizerEmailOn', () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+    resetEnvCache();
+  });
+
+  function withOrganizerEmails(value: string | undefined): void {
+    process.env = { ...originalEnv, ...base };
+    if (value === undefined) delete process.env.ORGANIZER_EMAILS;
+    else process.env.ORGANIZER_EMAILS = value;
+    resetEnvCache();
+  }
+
+  it.each(ORGANIZER_EMAIL_KINDS)('is on for %j when ORGANIZER_EMAILS is unset', (kind) => {
+    withOrganizerEmails(undefined);
+    expect(organizerEmailOn(kind)).toBe(true);
+  });
+
+  it.each(ORGANIZER_EMAIL_KINDS)('is off for %j when ORGANIZER_EMAILS is none', (kind) => {
+    withOrganizerEmails('none');
+    expect(organizerEmailOn(kind)).toBe(false);
+  });
+
+  it.each(ORGANIZER_EMAIL_KINDS)('is on for %j only while the list names it', (kind) => {
+    withOrganizerEmails(kind);
+    for (const other of ORGANIZER_EMAIL_KINDS) {
+      expect(organizerEmailOn(other)).toBe(other === kind);
+    }
+  });
+
+  it('is on for the ended email while unset or named, and off while left out', () => {
+    withOrganizerEmails(undefined);
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('ended');
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('draft,ended');
+    expect(organizerEmailOn('ended')).toBe(true);
+    withOrganizerEmails('draft');
+    expect(organizerEmailOn('ended')).toBe(false);
+    withOrganizerEmails('none');
+    expect(organizerEmailOn('ended')).toBe(false);
   });
 });

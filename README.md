@@ -44,7 +44,7 @@ pnpm dev               # http://localhost:3000
 
 Open `http://localhost:3000` and sign in with any email address. Nothing is sent: with `EMAIL_TRANSPORT=console`, the sign-in email is printed in the `pnpm dev` terminal.
 
-Reminders and the emails about moved slots need the worker. Run it in a second terminal:
+Reminders, the emails about moved slots and the emails to organizers about their drafts and their signups once they're over need the worker. Run it in a second terminal:
 
 ```bash
 pnpm worker
@@ -94,6 +94,8 @@ These are off until you set them:
 - **Sign in with Google**, as well as by email link: set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. `.env.example` says how to get them.
 - **AI drafting**: an organizer describes their signup in their own words and gets a draft to edit. Set `LLM_BASE_URL` and `LLM_MODEL`, and `LLM_API_KEY` if your provider needs one. Any OpenAI-compatible service works, including Ollama.
 
+Two are on until you turn them off: the worker emails an organizer once about a draft they started a few hours ago and haven't published, and once a signup people signed up for is over, the day after its last slot. Each organizer can turn both off from a link in either email. To turn them off for your whole site, set `ORGANIZER_EMAILS`, which lists the emails the worker sends organizers about their own signups, separated by commas. There are two: `draft`, the email about a draft, and `ended`, the email after a signup is over. Left unset or blank, the worker sends all of them; `none` sends none. For example, `ORGANIZER_EMAILS=draft` sends only the email about a draft. A name it doesn't know, an empty entry, or `none` listed with a name stops the worker at startup with an "Invalid environment" error, and every page that needs the database too if the web app has the setting (Docker Compose gives both the same `.env`). Only the worker uses it, so the web app doesn't need it. The worker reads it when it starts, so changing it needs a restart of the worker, not a rebuild. Put it where `DEFAULT_LOCALE` goes, below.
+
 ### If something goes wrong
 
 - To see what happened, read the logs: `docker compose -f docker-compose.prod.yml logs migrate web worker`.
@@ -107,7 +109,7 @@ Then you run three parts:
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
 - The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code. `pnpm start` doesn't read `PORT` from `.env`, so for a port other than 3000 run `PORT=8080 pnpm start`.
-- `pnpm worker` (from the source code, `NODE_ENV=production pnpm worker`), which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
+- `pnpm worker` (from the source code, `NODE_ENV=production pnpm worker`), which sends reminders, the emails about moved slots and the emails to organizers about their drafts and their signups once they're over, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 

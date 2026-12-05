@@ -6,6 +6,8 @@ import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translat
 import { getTranslator, type Translator } from '@/i18n/translator';
 import {
   confirmationSubject,
+  draftNudgeSubject,
+  endedEmailSubject,
   reminderSubject,
   signInSubject,
   slotChangedSubject,
@@ -81,6 +83,82 @@ describe('the sign-in email’s subject', () => {
     expect(signInSubject(getStandInTranslator(locale, 'auth.email'))).toBe(
       `auth.email.subject in ${locale}`,
     );
+  });
+});
+
+describe('the subject of the email about an unpublished draft', () => {
+  it('says the draft is ready to publish, and names it', () => {
+    expect(draftNudgeSubject(getTestTranslator('organizer.draftEmail'), 'Snack duty')).toBe(
+      'Ready to publish: Snack duty',
+    );
+  });
+
+  it('prints the title as it is, whatever characters it holds', () => {
+    expect(
+      draftNudgeSubject(getTestTranslator('organizer.draftEmail'), "Pat's {big} <b>day</b> #1"),
+    ).toBe("Ready to publish: Pat's {big} <b>day</b> #1");
+  });
+
+  it.each(TEST_LOCALES)('comes from the catalog in %s', (locale) => {
+    expect(draftNudgeSubject(getStandInTranslator(locale, 'organizer.draftEmail'), 'x')).toBe(
+      `organizer.draftEmail.subject in ${locale}`,
+    );
+  });
+
+  it.each(CATALOG_LOCALES)('is the same from the precompiled %s catalog', async (locale) => {
+    const raw = getTranslator(locale, 'organizer.draftEmail', {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const precompiled = await getPrecompiledTranslator(locale, 'organizer.draftEmail');
+    for (const title of ['Snack duty', "Pat's {big} <b>day</b> #1", '']) {
+      expect(draftNudgeSubject(precompiled, title)).toBe(draftNudgeSubject(raw, title));
+    }
+  });
+});
+
+describe('the subject of the email after a signup is over', () => {
+  const t = getTestTranslator('organizer.endedEmail');
+
+  // Counted and worded as the signup's header counts them.
+  it('says the signup is over and how many spots were taken', () => {
+    expect(endedEmailSubject(t, 'Snack duty', 12)).toBe('Snack duty is over: 12 spots taken');
+    expect(endedEmailSubject(t, 'Snack duty', 1)).toBe('Snack duty is over: 1 spot taken');
+  });
+
+  it('writes a large count without a separator, as the header does', () => {
+    expect(endedEmailSubject(t, 'Snack duty', 1200)).toBe('Snack duty is over: 1200 spots taken');
+  });
+
+  it('prints the title as it is, whatever characters it holds', () => {
+    expect(endedEmailSubject(t, "Pat's {big} <b>day</b> #1", 2)).toBe(
+      "Pat's {big} <b>day</b> #1 is over: 2 spots taken",
+    );
+  });
+
+  it.each(TEST_LOCALES)('comes from the catalog in %s', (locale) => {
+    expect(endedEmailSubject(getStandInTranslator(locale, 'organizer.endedEmail'), 'x', 3)).toBe(
+      `organizer.endedEmail.subject in ${locale}`,
+    );
+  });
+
+  it.each(CATALOG_LOCALES)('is the same from the precompiled %s catalog', async (locale) => {
+    const raw = getTranslator(locale, 'organizer.endedEmail', {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const precompiled = await getPrecompiledTranslator(locale, 'organizer.endedEmail');
+    for (const [title, taken] of [
+      ['Snack duty', 1],
+      ["Pat's {big} <b>day</b> #1", 1200],
+      ['', 0],
+    ] as const) {
+      expect(endedEmailSubject(precompiled, title, taken)).toBe(
+        endedEmailSubject(raw, title, taken),
+      );
+    }
   });
 });
 

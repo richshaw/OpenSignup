@@ -9,6 +9,7 @@ import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/
 import { refusalFromQuery } from '@/lib/organizer-errors';
 import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
@@ -23,12 +24,12 @@ import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string } & CopyRefusalQuery>;
+  searchParams: Promise<{ error?: string; saved?: string; via?: string } & CopyRefusalQuery>;
 };
 
 export default async function SettingsTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { error, saved, ...copyQuery } = await searchParams;
+  const { error, saved, via: viaQuery, ...copyQuery } = await searchParams;
   const session = await requireOrganizerSession();
   const result = await loadSignupForOrganizer(toActor(session), id);
   if (!result.ok) return null;
@@ -37,13 +38,6 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   // The field reminders count from, or null when the slots have no date.
   const { dateField } = findReminderFields(sig.settings, sig.fields);
   const reminders = dateField ? { on: sendsReminders(sig.settings), label: dateField.label } : null;
-  await trackOrganizerView({
-    actor: toActor(session),
-    signupId: sig.id,
-    workspaceId: sig.workspaceId,
-    eventType: 'signup.editor_opened',
-    payload: { section: 'settings' },
-  });
 
   // The tab is in the organizer's language. A refused save or delete comes
   // back as its code, worded here.
@@ -52,6 +46,19 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   const savedText = getServerTranslator(locale, 'organizer.saveNotice')('saved');
   const errors = getServerTranslator(locale, 'organizer.errors');
   const refusal = refusalFromQuery(errors, error);
+  const copyRefused = copyRefusal(errors, copyQuery);
+  // Where Run it again was chosen, on a finished signup (`runAgainPath`), if
+  // the organizer came that way: the card sends it with the copy. The view
+  // records it too, so the visits it brings can be set against the copies
+  // made, but not again on the way back from a refused copy.
+  const via = runAgainEntryPoint(viaQuery);
+  await trackOrganizerView({
+    actor: toActor(session),
+    signupId: sig.id,
+    workspaceId: sig.workspaceId,
+    eventType: 'signup.editor_opened',
+    payload: { section: 'settings', ...(via && !copyRefused ? { via } : {}) },
+  });
 
   // Reminders are configured on the date field itself, in the Build tab's
   // field editor, so there's one switch (#200). This tab only says whether
@@ -162,8 +169,9 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
         signupId={id}
         title={sig.title}
         dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
-        refusal={copyRefusal(errors, copyQuery)}
+        refusal={copyRefused}
         typed={copyTyped(copyQuery)}
+        via={via}
         t={t}
       />
       <section
@@ -265,6 +273,11 @@ const BOX =
  *
  * A viewer sees it as they see the rest of the tab, and is refused on
  * pressing it, with the line every screen gives a viewer.
+ *
+ * Reached by Run it again (`via`), the New title box takes the focus, since
+ * the organizer came here to make a copy, and the form sends `via` with it.
+ * Back from a refused copy, the refusal line takes the focus instead
+ * (`RefusalInView`), so it is read first.
  */
 function CopySignupCard({
   signupId,
@@ -272,6 +285,7 @@ function CopySignupCard({
   dates,
   refusal,
   typed,
+  via,
   t,
 }: {
   signupId: string;
@@ -279,6 +293,7 @@ function CopySignupCard({
   dates: CopyDates | null;
   refusal: string | null;
   typed: CopyTyped;
+  via: RunAgainEntryPoint | undefined;
   t: Translator<'organizer.signupSettings'>;
 }) {
   return (
@@ -303,14 +318,26 @@ function CopySignupCard({
         action={copySignupAction.bind(null, signupId)}
         className="flex flex-col gap-4"
       >
+        {via ? <input type="hidden" name="via" value={via} /> : null}
         <label className="block">
           <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
+          {/* React focuses it as it mounts it in the browser, which it does
+              on the way in from another page or tab, as every Run it again
+              is a link within the app. Keyed on `via`, so choosing Run it
+              again on this tab mounts it again too. Best effort: on a full
+              page load (a new tab, a reload) the browser scrolls to the card
+              but leaves the focus where it was, since it skips autofocus on
+              an address with a #fragment and React doesn't focus while
+              hydrating; and the same Run it again chosen twice in a row
+              mounts nothing new. */}
           <input
+            key={via ?? ''}
             name="title"
             required
             minLength={TITLE_MIN_LENGTH}
             maxLength={TITLE_MAX_LENGTH}
             defaultValue={typed.title ?? title}
+            autoFocus={via !== undefined && refusal === null}
             className={BOX}
           />
         </label>

@@ -120,6 +120,13 @@
       "when": 1795237172332,
       "tag": "0016_commitment_name",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796455847723,
+      "tag": "0017_organizer_email_optout",
+      "breakpoints": true
     }
   ]
 }
