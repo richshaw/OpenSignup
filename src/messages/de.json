@@ -951,6 +951,17 @@
       "why": "Diese E-Mail schicken wir einmal für jede Liste, für die sich jemand eingetragen hat, wenn ihre letzte Aufgabe vorbei ist. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
       "stop": "E-Mails zu deinen Listen abbestellen"
     },
+    "unseenEmail": {
+      "subject": "Noch hat sich niemand für {title} eingetragen",
+      "heading": "Noch hat sich niemand eingetragen",
+      "intro": "Noch hat sich niemand für <b>{title}</b> eingetragen. Eine Liste findet man nur über ihren Link. Falls du ihn noch nicht verschickt hast, hier ist er.",
+      "messageLead": "Ein Text zum Mitschicken:",
+      "printLead": "Fürs Schwarze Brett gibt es einen Aushang zum Ausdrucken, mit dem Link als QR-Code:",
+      "open": "Deine Liste öffnen",
+      "share": "Bei deiner Liste findest du unter <b>{share}</b> den QR-Code und weitere Möglichkeiten, den Link zu verschicken.",
+      "why": "Diese E-Mail schicken wir einmal für jede Liste, für die sich {days, plural, one {einen Tag} other {# Tage}} nach dem Veröffentlichen noch niemand eingetragen hat. Falls du nicht angemeldet bist, meldest du dich zuerst an und landest dann bei deiner Liste.",
+      "stop": "E-Mails zu deinen Listen abbestellen"
+    },
     "emailOptOut": {
       "title": "E-Mails zu deinen Listen",
       "incomplete": {
@@ -963,19 +974,19 @@
       },
       "confirm": {
         "title": "E-Mails zu deinen Listen abbestellen?",
-        "body": "Wir schicken dann keine E-Mails mehr an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst, und zu Listen, die vorbei sind. Das gilt für alle deine Listen, und die Listen selbst bleiben, wie sie sind."
+        "body": "Wir schicken dann keine E-Mails mehr an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst, zu Listen, für die sich noch niemand eingetragen hat, und zu Listen, die vorbei sind. Das gilt für alle deine Listen, und die Listen selbst bleiben, wie sie sind."
       },
       "stop": "Abbestellen",
       "keep": "Behalten",
       "turnOffFailed": "Wir konnten diese E-Mails nicht abstellen. Bitte versuch es noch einmal.",
       "turnedOff": "E-Mails zu deinen Listen abgestellt",
       "areOff": "E-Mails zu deinen Listen sind abgestellt",
-      "offBody": "Wir schicken keine E-Mails an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst, oder zu Listen, die vorbei sind. Deine Listen bleiben unverändert, und E-Mails zum Anmelden bekommst du weiterhin.",
+      "offBody": "Wir schicken keine E-Mails an <b>{email}</b> zu Listen, die du anlegst und nicht veröffentlichst, zu Listen, für die sich noch niemand eingetragen hat, oder zu Listen, die vorbei sind. Deine Listen bleiben unverändert, und E-Mails zum Anmelden bekommst du weiterhin.",
       "turnBackOn": "Wieder einschalten",
       "turnOnFailed": "Wir konnten diese E-Mails nicht wieder einschalten. Bitte versuch es noch einmal.",
       "turnedOn": {
         "title": "E-Mails zu deinen Listen wieder eingeschaltet",
-        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später einmal eine E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste. Wenn eine Liste, für die sich jemand eingetragen hat, vorbei ist, schicken wir dir außerdem eine einzige E-Mail mit einem Link, über den du sie noch einmal durchführen kannst."
+        "body": "Wenn du eine Liste anlegst und nicht veröffentlichst, schicken wir {hours, plural, one {eine Stunde} other {# Stunden}} später eine einzige E-Mail an <b>{email}</b>, mit einem Link zurück zur Liste. Wenn sich {days, plural, one {einen Tag} other {# Tage}} nach dem Veröffentlichen einer Liste noch niemand eingetragen hat, schicken wir dir außerdem ihren Link, ein einziges Mal. Wenn eine Liste, für die sich jemand eingetragen hat, vorbei ist, schicken wir dir auch dann eine einzige E-Mail, mit einem Link, über den du sie noch einmal durchführen kannst."
       },
       "back": "Zu deinen Listen"
     }

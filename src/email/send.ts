@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { getEmailTransport } from './index';
 import { sendScrubbed } from './send-error';
 import { getServerTranslator } from '@/i18n/server';
-import { draftNudgeSubject, endedEmailSubject, subjectOf } from './subjects';
+import { draftNudgeSubject, endedEmailSubject, subjectOf, unseenEmailSubject } from './subjects';
 import {
   CommitmentConfirmationEmail,
   type CommitmentConfirmationEmailProps,
@@ -10,6 +10,7 @@ import {
 import { DraftNudgeEmail, type DraftNudgeEmailProps } from './templates/draft-nudge';
 import { ReminderEmail, type ReminderEmailProps } from './templates/reminder';
 import { SignupEndedEmail, type SignupEndedEmailProps } from './templates/signup-ended';
+import { SignupUnseenEmail, type SignupUnseenEmailProps } from './templates/signup-unseen';
 import { SlotChangedEmail, type SlotChangedEmailProps } from './templates/slot-changed';
 import { renderEmail } from './render';
 import type { EmailMessage, EmailResult } from './transport';
@@ -116,6 +117,29 @@ export async function sendSignupEnded(
       getServerTranslator(props.locale, 'organizer.endedEmail'),
       props.signupTitle,
       props.taken,
+    ),
+    html,
+    text,
+    headers: unsubscribeHeaders(opts.unsubscribePostUrl),
+  });
+}
+
+/**
+ * The email to an organizer whose signup nobody has signed up for two days
+ * after it was published, with one-click unsubscribe to the same route as the
+ * draft email's: one switch turns all three off.
+ */
+export async function sendSignupUnseen(
+  to: string,
+  props: SignupUnseenEmailProps,
+  opts: { unsubscribePostUrl: string },
+) {
+  const { html, text } = await renderEmail(createElement(SignupUnseenEmail, props));
+  return send({
+    to,
+    subject: unseenEmailSubject(
+      getServerTranslator(props.locale, 'organizer.unseenEmail'),
+      props.signupTitle,
     ),
     html,
     text,

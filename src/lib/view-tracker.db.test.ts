@@ -87,6 +87,7 @@ describe('view-tracker (db)', () => {
         workspaceId,
         signupStatus: 'open',
         isReturning: false,
+        isOrganizer: false,
         signals: browserSignals({ referer: 'https://news.ycombinator.com/' }),
       });
       const rows = await db
@@ -102,7 +103,29 @@ describe('view-tracker (db)', () => {
       expect(payload.uaClass).toBe('browser');
       expect(payload.refererHost).toBe('news.ycombinator.com');
       expect(payload.isReturning).toBe(false);
+      expect(payload.isOrganizer).toBe(false);
       expect(payload.signupStatus).toBe('open');
+    });
+
+    // So the email about a signup nobody has signed up for can tell the
+    // signup's own organizers looking from anyone else.
+    it('records that the visitor is one of its organizers, on a system row with no id', async () => {
+      await recordPublicView({
+        signupId,
+        workspaceId,
+        signupStatus: 'open',
+        isReturning: false,
+        isOrganizer: true,
+        signals: browserSignals(),
+      });
+      const rows = await db
+        .select()
+        .from(activity)
+        .where(and(eq(activity.signupId, signupId), eq(activity.eventType, 'signup.viewed')));
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.actorType).toBe('system');
+      expect(rows[0]!.actorId).toBeNull();
+      expect((rows[0]!.payload as Record<string, unknown>).isOrganizer).toBe(true);
     });
 
     it('records isReturning=true when passed', async () => {
@@ -111,6 +134,7 @@ describe('view-tracker (db)', () => {
         workspaceId,
         signupStatus: 'open',
         isReturning: true,
+        isOrganizer: false,
         signals: browserSignals(),
       });
       const rows = await db
@@ -127,6 +151,7 @@ describe('view-tracker (db)', () => {
         workspaceId,
         signupStatus: 'open',
         isReturning: false,
+        isOrganizer: false,
         signals: browserSignals({ dnt: true }),
       });
       const rows = await db.select().from(activity).where(eq(activity.signupId, signupId));
@@ -139,6 +164,7 @@ describe('view-tracker (db)', () => {
         workspaceId,
         signupStatus: 'open',
         isReturning: false,
+        isOrganizer: false,
         signals: browserSignals({
           userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
         }),
@@ -153,6 +179,7 @@ describe('view-tracker (db)', () => {
         workspaceId,
         signupStatus: 'closed',
         isReturning: false,
+        isOrganizer: false,
         signals: { userAgent: null, referer: null, dnt: false },
       });
       const rows = await db

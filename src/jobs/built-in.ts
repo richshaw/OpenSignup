@@ -1,10 +1,12 @@
 import { dispatchDraftNudges, sendDraftNudgeJob } from './draft-nudges';
 import { dispatchEndedEmails, sendEndedEmailJob } from './ended-emails';
+import { dispatchUnseenEmails, sendUnseenEmailJob } from './unseen-emails';
 import type {
   DraftNudgeSendPayload,
   EndedEmailSendPayload,
   ReminderSendPayload,
   SlotChangeSendPayload,
+  UnseenEmailSendPayload,
 } from './queue';
 import { QUEUES, REMINDER_DISPATCH_CRON } from './queue-names';
 import type { JobDefinition } from './registry';
@@ -74,6 +76,21 @@ export const BUILT_IN_JOBS: JobDefinition[] = [
     schedule: '41 * * * *',
     run: () => dispatchEndedEmails(),
     failureMessage: 'ended email dispatch failed',
+  },
+  {
+    name: QUEUES.unseenEmailSend,
+    run: (data: UnseenEmailSendPayload) => sendUnseenEmailJob(data),
+    failureMessage: 'unseen email failed',
+    logFields: (data: UnseenEmailSendPayload) => ({ signupId: data.signupId }),
+  },
+  // The email when nobody has signed up two days after publishing: hourly, so
+  // it goes out within the hour of UNSEEN_EMAIL_DELAY_HOURS, near the hour of
+  // day the organizer published, with no time zone to guess.
+  {
+    name: QUEUES.unseenEmailDispatch,
+    schedule: '29 * * * *',
+    run: () => dispatchUnseenEmails(),
+    failureMessage: 'unseen email dispatch failed',
   },
   // Housekeeping: hourly. Reads already ignore expired rows, so a missed run
   // costs disk, never correctness.

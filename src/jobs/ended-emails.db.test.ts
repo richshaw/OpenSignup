@@ -581,7 +581,7 @@ describe('ended email while the instance turns it off (db)', () => {
     expect(enqueued).toBe(queue.send.mock.calls.length);
   });
 
-  it.each(['draft', 'none'])(
+  it.each(['draft', 'unseen', 'draft,unseen', 'none'])(
     'scans and queues nothing while ORGANIZER_EMAILS is %s',
     async (value) => {
       organizerEmails(value);
@@ -593,7 +593,7 @@ describe('ended email while the instance turns it off (db)', () => {
     },
   );
 
-  it.each(['draft', 'none'])(
+  it.each(['draft', 'unseen', 'draft,unseen', 'none'])(
     'sends nothing for a job queued before the worker restarted with ORGANIZER_EMAILS %s',
     async (value) => {
       const signupId = await makeSignup(fx, 'Queued before the restart');

@@ -12,7 +12,6 @@
 import { and, eq, sql, isNull, type SQL } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
-import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
@@ -23,10 +22,14 @@ import { DRAFT_NUDGE_DELAY_HOURS, DRAFT_NUDGE_MAX_AGE_HOURS } from '@/lib/draft-
 import { organizerEmailOn } from '@/lib/env';
 import { buildPageUrl } from '@/lib/links';
 import { log } from '@/lib/log';
-import { allOf, failedRuleNames } from './notify-rules';
+import { allOf } from './notify-rules';
 import {
+  hoursAgo,
+  joinOwner,
+  organizerEmailSkipReasons,
   organizerOptOutLinks,
   ownerCanEdit,
+  ownerColumns,
   ownerHasEmailsOn,
   sendOrRefuse,
 } from './organizer-email';
@@ -45,10 +48,10 @@ import { QUEUES } from './queue-names';
 export const draftNudgeDueRules = {
   'not a draft': eq(signups.status, 'draft'),
   'signup deleted': isNull(signups.deletedAt),
-  'created too recently': sql`${signups.createdAt} <= now() - make_interval(hours => ${DRAFT_NUDGE_DELAY_HOURS})`,
+  'created too recently': sql`${signups.createdAt} <= ${hoursAgo(DRAFT_NUDGE_DELAY_HOURS)}`,
   // Bounds the scan (see DRAFT_NUDGE_MAX_AGE_HOURS): the first deploy must
   // not email every old draft in the table.
-  'created too long ago': sql`${signups.createdAt} > now() - make_interval(hours => ${DRAFT_NUDGE_MAX_AGE_HOURS})`,
+  'created too long ago': sql`${signups.createdAt} > ${hoursAgo(DRAFT_NUDGE_MAX_AGE_HOURS)}`,
   // A slot with something other than whitespace under one of the signup's
   // own fields. `->>` gives NULL for a missing key and for JSON null, which
   // fail the match. Values under a ref no field has don't count, as they
@@ -92,27 +95,11 @@ export const draftNudgeDueRules = {
 
 const draftNudgeDueCondition = allOf(draftNudgeDueRules);
 
-/**
- * The names of the rules a draft fails right now, or null when there is no
- * such signup. Only for the log line of a skipped send.
- */
-async function draftNudgeSkipReasons(db: Db, signupId: string): Promise<string[] | null> {
-  const [row] = await db
-    .select({ reasons: failedRuleNames(draftNudgeDueRules) })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
-    .where(eq(signups.id, signupId))
-    .limit(1);
-  return row ? row.reasons : null;
-}
-
 /** The drafts whose email is due now. */
 export async function selectDueDraftNudges(db: Db): Promise<{ signupId: string }[]> {
-  return db
-    .select({ signupId: signups.id })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
-    .where(draftNudgeDueCondition);
+  return joinOwner(db.select({ signupId: signups.id }).from(signups).$dynamic()).where(
+    draftNudgeDueCondition,
+  );
 }
 
 /**
@@ -146,22 +133,22 @@ export async function sendDraftNudgeJob(payload: DraftNudgeSendPayload): Promise
     return;
   }
   const db = getDb();
-  const [row] = await db
-    .select({
-      id: signups.id,
-      title: signups.title,
-      workspaceId: signups.workspaceId,
-      organizerId: signups.organizerId,
-      email: organizers.email,
-      locale: organizers.locale,
-    })
-    .from(signups)
-    .innerJoin(organizers, eq(organizers.id, signups.organizerId))
+  const [row] = await joinOwner(
+    db
+      .select({
+        id: signups.id,
+        title: signups.title,
+        workspaceId: signups.workspaceId,
+        ...ownerColumns,
+      })
+      .from(signups)
+      .$dynamic(),
+  )
     .where(and(eq(signups.id, payload.signupId), draftNudgeDueCondition))
     .limit(1);
 
   if (!row) {
-    const reasons = await draftNudgeSkipReasons(db, payload.signupId);
+    const reasons = await organizerEmailSkipReasons(db, payload.signupId, draftNudgeDueRules);
     if (reasons === null) {
       log.warn({ signupId: payload.signupId }, 'signup not found for draft email');
     } else {

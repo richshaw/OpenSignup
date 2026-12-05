@@ -53,7 +53,7 @@ by `clientDomain` instead.
 | `signup.draft_started`   | organizer | `{ mode: 'magic' \| 'manual', device, ref? }` (`mode` is the form the page showed: Magic Compose, or the manual title-and-description form; `ref`, when the page was opened from the home page's Start a signup after one of the site's own links, says which: see "Invitations" below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | RSC at `/app/signups/new`                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `signup.editor_opened`   | organizer | `{ section: 'settings' \| 'responses', device }`, plus `via` (`header`, `menu`, `list` or `email`, as on `signup.created`) on a Settings tab opened by Run it again; coming back to it after a refused copy has none                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | RSC at `/app/signups/[id]/settings` and `/app/signups/[id]/responses`                                                                                                                                                                                                                                                                                                                                                           |
 | `signup.previewed`       | organizer | `{ device }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | RSC at `/app/signups/[id]/preview`                                                                                                                                                                                                                                                                                                                                                                                              |
-| `signup.viewed`          | system    | `{ uaClass, refererHost, isReturning, signupStatus }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | RSC at `/s/[slug]`                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `signup.viewed`          | system    | `{ uaClass, refererHost, isReturning, signupStatus, isOrganizer }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | RSC at `/s/[slug]`                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `signup.viewed`          | organizer | `{ device }` (the organizer opening the Build tab, not a participant view; filter on `actor_type = 'system'` to leave these out)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | RSC at `/app/signups/[id]/build`                                                                                                                                                                                                                                                                                                                                                                                                |
 | `signup.publish_refused` | organizer | `{ code: 'conflict', reason }`: `no_slots`, `no_fields` (slots but no fields) or `all_blank` (no slot has a value in any field), or `not_draft` with `status`, the status it had by then (`closed` or `archived` in another tab). Rows written before Publish stopped warning about slots that say TBD, TBC or TBA can also be `{ reason: 'placeholder', warning: true }`, a warning that stopped nobody, so count real refusals as the rows whose payload has `code`. New rows are all refusals. A publish of a signup that's already open (a second click, or a retry after one that worked) isn't recorded                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | the header's Publish and share: `recordPublishCheck` (`services/signups.ts`), from the publish action, for what its check stops (`no_slots`, `no_fields`, `all_blank`) before the service sees it. The MCP tool and the REST API publish through the service alone: `publishSignup` writes `no_slots` and `not_draft` after its transaction. A viewer's publish is refused by the policy guard before either and writes nothing |
 | `signup.link_copied`     | organizer | `{ surface, status }`: where the link was copied from, `header` (the public link chip), `share_panel` (the share panel's Copy link, or the chip it shows when its code couldn't load) or `share_message` (the share panel's Copy message, which copies the message with the link), and the signup's status then. A draft shows no link to copy, so only rows written before drafts lost theirs can carry `draft`. Recorded once the clipboard has taken it; a refused copy writes nothing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | client beacon from the organizer's pages, via `POST /api/signups/[id]/link-events?event=copied&surface=…`, metered per organizer (60 an hour, copies and shares together; past that, they go uncounted)                                                                                                                                                                                                                         |
@@ -202,12 +202,12 @@ unsubscribe adds nothing.
 
 ### Draft email
 
-| event                       | actor     | payload                | fired from                                                                                                                                                                    |
-| --------------------------- | --------- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `draft.nudge_sent`          | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                        |
-| `draft.nudge_refused`       | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                        |
-| `organizer_email.opted_out` | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the link in an organizer email (the draft email, or the email after a signup is over) or the mail provider's one-click unsubscribe |
-| `organizer_email.opted_in`  | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the page that link opens, turning the emails back on                                                                               |
+| event                       | actor     | payload                | fired from                                                                                                                                                                                                         |
+| --------------------------- | --------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `draft.nudge_sent`          | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                                                             |
+| `draft.nudge_refused`       | system    | `{ channel: 'email' }` | `jobs/draft-nudges.ts`                                                                                                                                                                                             |
+| `organizer_email.opted_out` | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the link in an organizer email (the draft email, the email when nobody has signed up, or the email after a signup is over) or the mail provider's one-click unsubscribe |
+| `organizer_email.opted_in`  | organizer | `{}`                   | `services/organizer-email-optout.ts`, from the page that link opens, turning the emails back on                                                                                                                    |
 
 `draft.nudge_sent` is the one email an organizer gets about a draft they
 haven't published, a few hours after they created it (see
@@ -217,9 +217,10 @@ records that the mail server refused the address for good, as
 Both carry the draft's `signup_id` and `workspace_id`.
 
 The opt-out rows have neither: the setting is the organizer's, for every
-email the worker sends them about their signups (this one, and the email
-after a signup is over, below), and `actor_id` names them. Like the reminder
-opt-out rows, they are written only when the setting changes.
+email the worker sends them about their signups (this one, and the emails
+after a signup is over and when nobody has signed up, below), and `actor_id`
+names them. Like the reminder opt-out rows, they are written only when the
+setting changes.
 
 ### Email after a signup is over
 
@@ -241,7 +242,30 @@ signup, ever. Both carry the signup's `signup_id` and `workspace_id`. Its
 button opens the Settings tab with `via=email`, so the visits and copies it
 brings show as `email` in "Run it again: ways in" below. The opt-out rows
 under "Draft email" (`organizer_email.opted_out`, `organizer_email.opted_in`)
-turn this email off and on too: one switch serves both.
+turn this email off and on too: one switch serves all three organizer emails.
+
+### Email when nobody has signed up
+
+| event                         | actor  | payload                        | fired from              |
+| ----------------------------- | ------ | ------------------------------ | ----------------------- |
+| `signup.unseen_email_sent`    | system | `{ organizerId, publishedAt }` | `jobs/unseen-emails.ts` |
+| `signup.unseen_email_refused` | system | `{ organizerId, publishedAt }` | `jobs/unseen-emails.ts` |
+
+`signup.unseen_email_sent` is the one email an organizer gets when nobody has
+signed up for an open signup: the first hourly scan more than
+`UNSEEN_EMAIL_DELAY_HOURS` (48) hours after it first opened, and never once it
+opened `UNSEEN_EMAIL_MAX_AGE_HOURS` (72) hours ago (`src/lib/unseen-email.ts`).
+It goes only while the signup is taking sign-ups, has a slot people can still
+take, has never had a `commitment.created`, and has no public-page
+`signup.viewed` whose `isOrganizer` isn't `true` (a row from before that key
+counts as a visit). `organizerId` is who it went to and `publishedAt` the
+signup's `opens_at`, when it first opened. `signup.unseen_email_refused`
+records that the mail server refused the address for good, as
+`reminder.refused` does. Either row stops any other such email about that
+signup, ever, even after a close and reopen. Both carry the signup's
+`signup_id` and `workspace_id`. The opt-out rows under "Draft email"
+(`organizer_email.opted_out`, `organizer_email.opted_in`) turn this email off
+and on too.
 
 ### Marketing / acquisition
 
@@ -346,6 +370,11 @@ The `landing.viewed`, `landing.cta_clicked`, public-page `signup.viewed`, and
   or absent: a value not on the list is dropped, never stored.
 - `DNT: 1` and `Sec-GPC: 1` short-circuit the insert before any DB write.
 - Bots are skipped via a User-Agent regex.
+- `isOrganizer`, on the public page's `signup.viewed`, is whether the visitor
+  was signed in as an organizer of that signup's workspace (the same check
+  that shows them the organizer bar), never who they are. Rows written before
+  it was added have no `isOrganizer`; the email when nobody has signed up
+  counts them as visits by someone else.
 
 `auth.magic_link_sent` records only the email **domain**, not the local-part.
 Aggregate anti-abuse questions ("what fraction of magic-link sends go to
@@ -536,6 +565,36 @@ GROUP BY 1
 ORDER BY 3 DESC;
 ```
 
+### Email when nobody has signed up: what followed (last 90 days)
+
+Of the signups that got the email, how many had a visit to their public page
+by someone other than their organizers, and how many had a sign-up, in the
+week after it was sent. A visit without `isOrganizer` can't be one of theirs
+here: every row written since the email shipped carries the key.
+
+```sql
+SELECT
+  count(*)                                                        AS emailed,
+  count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM activity v
+    WHERE v.signup_id = e.signup_id
+      AND v.event_type = 'signup.viewed'
+      AND v.actor_type = 'system'
+      AND v.payload->>'isOrganizer' = 'false'
+      AND v.occurred_at >  e.occurred_at
+      AND v.occurred_at <= e.occurred_at + interval '7 days'))    AS visited_within_week,
+  count(*) FILTER (WHERE EXISTS (
+    SELECT 1 FROM activity c
+    WHERE c.signup_id = e.signup_id
+      AND c.event_type = 'commitment.created'
+      AND c.occurred_at >  e.occurred_at
+      AND c.occurred_at <= e.occurred_at + interval '7 days'))    AS signed_up_within_week
+FROM activity e
+WHERE e.workspace_id = $1
+  AND e.event_type = 'signup.unseen_email_sent'
+  AND e.occurred_at >= now() - interval '90 days';
+```
+
 ### Organizer engagement: editor pageviews per section
 
 ```sql
@@ -691,11 +750,12 @@ The public page's `signup.viewed` is system-actor and does not advance
 - Email delivery, bounce, or complaint events — would require a Resend
   webhook handler. Not implemented. What is recorded is that the mail
   transport accepted a message: `auth.magic_link_sent`,
-  `commitment.confirmation_sent`, `reminder.sent`, `draft.nudge_sent` and
-  `signup.ended_email_sent`. A send that fails
+  `commitment.confirmation_sent`, `reminder.sent`, `draft.nudge_sent`,
+  `signup.ended_email_sent` and `signup.unseen_email_sent`. A send that fails
   writes no row and shows up only in the server or worker log, except a
-  reminder, moved-slot, draft or ended email the mail server refuses for good
-  at the time of sending (`reminder.refused`, `slot.change_refused`,
-  `draft.nudge_refused`, `signup.ended_email_refused`).
+  reminder, moved-slot, draft, ended or unseen email the mail server refuses
+  for good at the time of sending (`reminder.refused`, `slot.change_refused`,
+  `draft.nudge_refused`, `signup.ended_email_refused`,
+  `signup.unseen_email_refused`).
 - HTTP errors and Web Vitals — these belong in the pino logs, not the
   activity log. No error tracker is wired up.

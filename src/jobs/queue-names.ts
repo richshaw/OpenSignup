@@ -21,6 +21,13 @@ export const QUEUES = {
    */
   endedEmailDispatch: 'ended-emails.dispatch',
   endedEmailSend: 'ended-emails.send',
+  /**
+   * Finds signups published two days ago that nobody has signed up for or
+   * visited, whose one email to their organizer has come due
+   * (src/jobs/unseen-emails.ts), and queues a send for each.
+   */
+  unseenEmailDispatch: 'unseen-emails.dispatch',
+  unseenEmailSend: 'unseen-emails.send',
   /** Hourly deletion of expired OAuth records and closed rate-limit windows. */
   housekeeping: 'housekeeping.sweep',
 } as const;

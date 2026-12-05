@@ -27,8 +27,9 @@ export const organizers = pgTable(
     // When the organizer turned off the emails the worker sends them about
     // their own signups (src/services/organizer-email-optout.ts), or null while
     // they're on. One switch for all of them, about any signup in any
-    // workspace: the email about a draft they haven't published and the one
-    // after a signup is over, whose scans read it (`ownerHasEmailsOn` in
+    // workspace: the email about a draft they haven't published, the one when
+    // nobody has signed up for one they published, and the one after a signup
+    // is over, whose scans read it (`ownerHasEmailsOn` in
     // src/jobs/organizer-email.ts).
     organizerEmailsOptedOutAt: timestamp('organizer_emails_opted_out_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

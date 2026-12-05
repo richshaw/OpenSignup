@@ -54,9 +54,10 @@ describe('email templates under the worker toolchain', () => {
       { cwd: repoRoot },
     );
     // Each participant email, the sign-in email, the email about an
-    // unpublished draft and the one after a signup is over, in English and in every test language, from the
-    // catalogs the worker loads: a catalog missing from its path fails the
-    // run. A message missing from a test language's
+    // unpublished draft, the one after a signup is over and the one about a
+    // signup nobody has signed up for, in English and in every test language,
+    // from the catalogs the worker loads: a catalog missing from its path
+    // fails the run. A message missing from a test language's
     // catalog comes out in English, in the email and in what it must say
     // alike, as it would be sent; the catalog check (src/i18n/catalogs.test.ts)
     // requires every message once the language ships.
@@ -71,11 +72,13 @@ describe('email templates under the worker toolchain', () => {
       ...participantEmails.map((name) => `ok ${name}`),
       'ok draft-nudge',
       'ok signup-ended',
+      'ok signup-unseen',
       ...TEST_LOCALES.flatMap((locale) => [
         ...participantEmails.map((name) => `ok ${name}-${locale}`),
         `ok magic-link-${locale}`,
         `ok draft-nudge-${locale}`,
         `ok signup-ended-${locale}`,
+        `ok signup-unseen-${locale}`,
       ]),
     ]);
   }, 60_000);

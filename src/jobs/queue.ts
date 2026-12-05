@@ -38,3 +38,7 @@ export interface DraftNudgeSendPayload {
 export interface EndedEmailSendPayload {
   signupId: string;
 }
+
+export interface UnseenEmailSendPayload {
+  signupId: string;
+}

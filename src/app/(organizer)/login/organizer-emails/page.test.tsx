@@ -63,7 +63,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Stop emails about your signups?',
         sentence:
-          "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
+          "We'll stop emailing pat@example.com about signups you start and don't publish, signups nobody has signed up for yet, and signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: null,
         controls: 'Stop these emails | Keep them',
       },
@@ -75,7 +75,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Stop emails about your signups?',
         sentence:
-          "We'll stop emailing pat@example.com about signups you start and don't publish, and about signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
+          "We'll stop emailing pat@example.com about signups you start and don't publish, signups nobody has signed up for yet, and signups once they're over. This covers all your signups, and the signups themselves stay as they are.",
         alert: "We couldn't turn off these emails. Please try again.",
         controls: 'Stop these emails | Keep them',
       },
@@ -87,7 +87,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Emails about your signups turned back on',
         sentence:
-          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. Once a signup people signed up for is over, we'll also email you once, with a link to run it again.",
+          "When you start a signup and don't publish it, we'll email pat@example.com once, 3 hours later, with a link back to it. If nobody has signed up 2 days after you publish a signup, we'll also email you its link, once. Once a signup people signed up for is over, we'll also email you once, with a link to run it again.",
         alert: null,
         controls: 'Go to your signups',
       },
@@ -99,7 +99,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Emails about your signups turned off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, signups nobody has signed up for yet, or signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
         controls: 'Turn them back on | Go to your signups',
       },
@@ -111,7 +111,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Emails about your signups are off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, signups nobody has signed up for yet, or signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: null,
         controls: 'Turn them back on | Go to your signups',
       },
@@ -123,7 +123,7 @@ describe('the organizer emails page, in English', () => {
       {
         heading: 'Emails about your signups are off',
         sentence:
-          "We won't email pat@example.com about signups you start and don't publish, or about signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
+          "We won't email pat@example.com about signups you start and don't publish, signups nobody has signed up for yet, or signups once they're over. Your signups are unchanged, and you'll still get sign-in emails.",
         alert: "We couldn't turn these emails back on. Please try again.",
         controls: 'Turn them back on | Go to your signups',
       },

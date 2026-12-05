@@ -6,6 +6,7 @@ import { getDb } from '@/db/client';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, signInLocale } from '@/i18n/locale';
 import { DRAFT_NUDGE_DELAY_HOURS } from '@/lib/draft-nudge';
+import { UNSEEN_EMAIL_DELAY_HOURS } from '@/lib/unseen-email';
 import { previewOrganizerEmailOptOut } from '@/services/organizer-email-optout';
 
 /**
@@ -27,7 +28,8 @@ const OPT_OUT_ROUTE = '/api/public/organizer-email-optout';
 
 /**
  * Where the link in an email to an organizer about their signups lands (the
- * email about an unpublished draft, and the one after a signup is over), which
+ * email about an unpublished draft, the one when nobody has signed up, and the
+ * one after a signup is over), which
  * turns all of those emails off or back on: it asks first, and the form POSTs
  * to the opt-out route, so a link scanner opening the URL turns nothing off.
  * No sign-in: the token in the link stands in for it, as on a participant's
@@ -103,7 +105,11 @@ export default async function OrganizerEmailUnsubscribePage({ searchParams }: Pa
     return (
       <UnsubscribeCard locale={locale} title={t('turnedOn.title')}>
         <p className="text-sm text-ink-muted">
-          {t.rich('turnedOn.body', { ...email, hours: DRAFT_NUDGE_DELAY_HOURS })}
+          {t.rich('turnedOn.body', {
+            ...email,
+            hours: DRAFT_NUDGE_DELAY_HOURS,
+            days: UNSEEN_EMAIL_DELAY_HOURS / 24,
+          })}
         </p>
         <a href="/app" className="block w-fit text-sm text-brand underline">
           {t('back')}

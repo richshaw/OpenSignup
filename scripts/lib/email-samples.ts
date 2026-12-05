@@ -3,8 +3,8 @@
  * scripts/render-email-templates.ts checks renders, and what `pnpm email:dev`
  * shows. Add a case here whenever a new template gains a `send*` function.
  * The participant emails, the sign-in email, the email about an unpublished
- * draft and the one after a signup is over are here in English and in every
- * test language (`TEST_LOCALES`: each language with a catalog), so
+ * draft, the one after a signup is over and the one about a signup nobody has
+ * signed up for are here in English and in every test language (`TEST_LOCALES`: each language with a catalog), so
  * each renders under the worker's toolchain and can be looked at. A language
  * needs nothing written here: its samples and what they must say come from
  * its catalog.
@@ -12,8 +12,14 @@
 import { createElement, type ReactElement } from 'react';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
-import { TEST_LOCALES, type TestLocale } from '@/i18n/testing/locales';
-import { draftNudgeSubject, endedEmailSubject, signInSubject, subjectOf } from '@/email/subjects';
+import { OTHER_LOCALE, TEST_LOCALES, type TestLocale } from '@/i18n/testing/locales';
+import {
+  draftNudgeSubject,
+  endedEmailSubject,
+  signInSubject,
+  subjectOf,
+  unseenEmailSubject,
+} from '@/email/subjects';
 import {
   CommitmentConfirmationEmail,
   type CommitmentConfirmationEmailProps,
@@ -22,9 +28,11 @@ import { DraftNudgeEmail } from '@/email/templates/draft-nudge';
 import { MagicLinkEmail } from '@/email/templates/magic-link';
 import { ReminderEmail, type ReminderEmailProps } from '@/email/templates/reminder';
 import { SignupEndedEmail } from '@/email/templates/signup-ended';
+import { SignupUnseenEmail } from '@/email/templates/signup-unseen';
 import { SlotChangedEmail, type SlotChangedEmailProps } from '@/email/templates/slot-changed';
 import { formatDuration } from '@/lib/format-duration';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { shareMessage } from '@/lib/share-message';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 
 interface EmailSample {
@@ -151,6 +159,66 @@ function signupEnded(locale: CatalogLocale, signupTitle: string): EmailSample {
       ...printed((tags) => t.markup('intro', { title: signupTitle, taken, ...tags })),
       t('copy'),
       t('runAgain'),
+      t('stop'),
+    ],
+    lang: locale,
+  };
+}
+
+/**
+ * The email about a signup nobody has signed up for, in `locale`, as
+ * src/jobs/unseen-emails.ts sends it to an organizer whose account is in that
+ * language: `signup-unseen` in English, and named with the language after it
+ * in any other (`signup-unseen-sv`). Its words come from the catalog, so a
+ * language needs nothing written here. The signup's title and its message are
+ * the signup's own, in `signupLocale`, which the English sample sets to
+ * another language, so its marks are checked; the message is the one the
+ * share panel builds (`shareMessage`), for a signup with one slot of five
+ * spots.
+ */
+function signupUnseen(
+  locale: CatalogLocale,
+  signupLocale: CatalogLocale,
+  signupTitle: string,
+): EmailSample {
+  const t = getServerTranslator(locale, 'organizer.unseenEmail');
+  const publicUrl = 'https://example.test/s/snack-k3x';
+  const printUrl = `${publicUrl}/print`;
+  const buildUrl = 'https://example.test/app/signups/sig_1/build';
+  const message = shareMessage(
+    {
+      title: signupTitle,
+      settings: {},
+      fields: [],
+      slots: [{ id: 'slot_1', values: {}, capacity: 5, status: 'open' }],
+    },
+    publicUrl,
+    { locale: signupLocale, t: getServerTranslator(signupLocale, 'participant.share') },
+  );
+  const share = getServerTranslator(locale, 'organizer.share')('button');
+  return {
+    name: locale === 'en' ? 'signup-unseen' : `signup-unseen-${locale}`,
+    element: createElement(SignupUnseenEmail, {
+      locale,
+      signupTitle,
+      signupLocale,
+      publicUrl,
+      message,
+      printUrl,
+      buildUrl,
+      unsubscribeUrl: 'https://example.test/login/organizer-emails?o=org_1&token=abc',
+    }),
+    subject: unseenEmailSubject(t, signupTitle),
+    expect: [
+      publicUrl,
+      printUrl,
+      buildUrl,
+      ...printed((tags) => t.markup('intro', { title: signupTitle, ...tags })),
+      t('messageLead'),
+      ...message.split('\n'),
+      t('printLead'),
+      t('open'),
+      ...printed((tags) => t.markup('share', { share, ...tags })),
       t('stop'),
     ],
     lang: locale,
@@ -431,10 +499,13 @@ export const emailSamples: readonly EmailSample[] = [
   },
   draftNudge('en', 'Saturday Snack Rotation'),
   signupEnded('en', 'Saturday Snack Rotation'),
+  // An organizer whose screens are in English, with a signup in another language.
+  signupUnseen('en', OTHER_LOCALE, (SAMPLE_TEXT[OTHER_LOCALE] ?? ANY_LANGUAGE).signupTitle),
   ...TEST_LOCALES.flatMap((locale) => [
     ...participantSamples(locale),
     signIn(locale),
     draftNudge(locale, (SAMPLE_TEXT[locale] ?? ANY_LANGUAGE).signupTitle),
     signupEnded(locale, (SAMPLE_TEXT[locale] ?? ANY_LANGUAGE).signupTitle),
+    signupUnseen(locale, locale, (SAMPLE_TEXT[locale] ?? ANY_LANGUAGE).signupTitle),
   ]),
 ];

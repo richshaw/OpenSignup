@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OAUTH_TTL } from '@/oauth/config';
 import { INSTANCE_NAME } from '@/lib/site-config';
+import { UNSEEN_EMAIL_DELAY_HOURS } from '@/lib/unseen-email';
 import type { PrivacyAdditions } from '@/lib/privacy-additions';
 
 const DAY_SECONDS = 24 * 60 * 60;
@@ -37,6 +38,15 @@ describe('privacy page', () => {
     expect(await pageText()).toContain(
       `it can keep access for up to ${OAUTH_TTL.ACCESS_TOKEN / 60} minutes after that, and no approval lasts longer than ${OAUTH_TTL.GRANT_MAX / DAY_SECONDS} days`,
     );
+  });
+
+  it('says when the email about a signup nobody has signed up for comes, and that one link stops it', async () => {
+    const text = await pageText();
+    expect(text).toContain(
+      `once when nobody has signed up ${UNSEEN_EMAIL_DELAY_HOURS / 24} days after they publish a signup, with its link to send;`,
+    );
+    expect(text).toContain('Each has a link that turns all three off');
+    expect(text).toContain("whether you're signed in as one of its organizers");
   });
 });
 

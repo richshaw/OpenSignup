@@ -11,6 +11,7 @@ import {
   reminderSubject,
   signInSubject,
   slotChangedSubject,
+  unseenEmailSubject,
 } from './subjects';
 
 const en = getTestTranslator('email.subject');
@@ -158,6 +159,40 @@ describe('the subject of the email after a signup is over', () => {
       expect(endedEmailSubject(precompiled, title, taken)).toBe(
         endedEmailSubject(raw, title, taken),
       );
+    }
+  });
+});
+
+describe('the subject of the email about a signup nobody has signed up for', () => {
+  const t = getTestTranslator('organizer.unseenEmail');
+
+  // The Responses tab's words, never that nobody opened it: a visit can go
+  // uncounted, a sign-up can't.
+  it('says nobody has signed up yet, and names the signup', () => {
+    expect(unseenEmailSubject(t, 'Snack duty')).toBe('Nobody has signed up for Snack duty yet');
+  });
+
+  it('prints the title as it is, whatever characters it holds', () => {
+    expect(unseenEmailSubject(t, "Pat's {big} <b>day</b> #1")).toBe(
+      "Nobody has signed up for Pat's {big} <b>day</b> #1 yet",
+    );
+  });
+
+  it.each(TEST_LOCALES)('comes from the catalog in %s', (locale) => {
+    expect(unseenEmailSubject(getStandInTranslator(locale, 'organizer.unseenEmail'), 'x')).toBe(
+      `organizer.unseenEmail.subject in ${locale}`,
+    );
+  });
+
+  it.each(CATALOG_LOCALES)('is the same from the precompiled %s catalog', async (locale) => {
+    const raw = getTranslator(locale, 'organizer.unseenEmail', {
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const precompiled = await getPrecompiledTranslator(locale, 'organizer.unseenEmail');
+    for (const title of ['Snack duty', "Pat's {big} <b>day</b> #1", '']) {
+      expect(unseenEmailSubject(precompiled, title)).toBe(unseenEmailSubject(raw, title));
     }
   });
 });

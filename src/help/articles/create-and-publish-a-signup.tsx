@@ -1,6 +1,6 @@
 import { languageName, SHIPPED } from '@/i18n/config';
 import { DRAFT_NUDGE_DELAY_HOURS } from '@/lib/draft-nudge';
-import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
+import { SLOT_CHANGE_DELAY, UNSEEN_EMAIL_AFTER } from '@/lib/lifetimes';
 import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
@@ -258,6 +258,12 @@ export function CreateAndPublishASignup() {
             Each person who gives an email address gets an email saying they&apos;re signed up. It
             has a link they can use to change or cancel. Everyone sees the link on screen after
             signing up, and people who gave no email address need to save it.
+          </li>
+          <li>
+            If nobody has signed up {UNSEEN_EMAIL_AFTER} after you publish, and nobody else seems to
+            have opened your signup, you get one email about it. It has your signup&apos;s link, a
+            message to send with it and a sheet to print. It also has a link to stop these emails.
+            Your site can also turn these emails off for everyone.
           </li>
           <li>
             Search engines are asked not to list signup pages. Anyone with the link can open yours,

@@ -98,11 +98,21 @@ async function trackVisitor(
   await recordActivityBestEffort(getDb(), toRow(uaClass, refererHost(signals.referer)));
 }
 
+/**
+ * A visit to a signup's public page. `isOrganizer` says the visitor is signed
+ * in as a member of the signup's workspace, any role (`organizerBarSignupId`),
+ * so their own looks at it can be told from anyone else's: the email about a
+ * signup nobody has signed up for (src/jobs/unseen-emails.ts) counts only the
+ * others. The row stays a system row with no organizer id: it says one of the
+ * signup's organizers looked, not who, and isn't the organizer being active.
+ * Rows from before it was recorded have no `isOrganizer`.
+ */
 export async function recordPublicView(args: {
   signupId: string;
   workspaceId: string | null;
   signupStatus: string;
   isReturning: boolean;
+  isOrganizer: boolean;
   signals: RequestSignals;
 }): Promise<void> {
   await trackVisitor(args.signals, (uaClass, refererHost) => ({
@@ -114,6 +124,7 @@ export async function recordPublicView(args: {
       uaClass,
       refererHost,
       isReturning: args.isReturning,
+      isOrganizer: args.isOrganizer,
       signupStatus: args.signupStatus,
     },
   }));

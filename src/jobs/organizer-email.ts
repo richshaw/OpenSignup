@@ -1,13 +1,17 @@
 /**
  * What the worker's emails to an organizer about one of their signups share:
- * the email about a draft they haven't published (./draft-nudges.ts) and the
- * one after a signup is over (./ended-emails.ts). Both go to the signup's
- * creator, in the language stored on their account, both are turned off by
- * the one switch on their account (`organizers.organizer_emails_opted_out_at`,
- * src/services/organizer-email-optout.ts), and both record a sent or refused
+ * the email about a draft they haven't published (./draft-nudges.ts), the
+ * one about a signup nobody has signed up for (./unseen-emails.ts) and the
+ * one after a signup is over (./ended-emails.ts). Each goes to the signup's
+ * creator, in the language stored on their account (read with
+ * `ownerColumns`, over `joinOwner`), each is turned off by the one switch on
+ * their account (`organizers.organizer_emails_opted_out_at`,
+ * src/services/organizer-email-optout.ts), and each records a sent or refused
  * row that stops a second email.
  */
-import { isNull, sql, type SQL } from 'drizzle-orm';
+import { eq, isNull, sql, type SQL } from 'drizzle-orm';
+import type { PgSelect } from 'drizzle-orm/pg-core';
+import type { Db } from '@/db/client';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
@@ -15,11 +19,58 @@ import { isPermanentSendFailure } from '@/email/send-error';
 import { organizerEmailUnsubscribePostUrl, organizerEmailUnsubscribeUrl } from '@/lib/links';
 import { log } from '@/lib/log';
 import { organizerEmailOptOutTokenFor } from '@/services/organizer-email-optout';
+import { failedRuleNames } from './notify-rules';
+
+/** `hours` before now, as SQL: the edges of each organizer email's window. */
+export const hoursAgo = (hours: number): SQL => sql`now() - make_interval(hours => ${hours})`;
+
+/**
+ * Joins a select from signups to the signup's creator: the query shape every
+ * rule below, and each email's own rules, are written over. Each email's
+ * scan, its send job and the reasons a skipped send logs all go through it.
+ * Pass `db.select(…).from(signups).$dynamic()`.
+ */
+export function joinOwner<T extends PgSelect>(query: T) {
+  return query.innerJoin(organizers, eq(organizers.id, signups.organizerId));
+}
+
+/**
+ * Whom a send job emails, read in the same statement as the signup and its
+ * rules, over `joinOwner`: the signup's creator, their address, and the
+ * language stored on their account, for `localeOfOrganizer`, as their
+ * screens and the sign-in email (`signInEmailLocale`) take it.
+ */
+export const ownerColumns = {
+  organizerId: signups.organizerId,
+  email: organizers.email,
+  locale: organizers.locale,
+};
+
+/**
+ * The names of the rules in `rules` the signup fails right now, or null when
+ * there is no such signup (see `failedRuleNames`). Only for the log line of a
+ * skipped send.
+ */
+export async function organizerEmailSkipReasons(
+  db: Db,
+  signupId: string,
+  rules: Record<string, SQL>,
+): Promise<string[] | null> {
+  const [row] = await joinOwner(
+    db
+      .select({ reasons: failedRuleNames(rules) })
+      .from(signups)
+      .$dynamic(),
+  )
+    .where(eq(signups.id, signupId))
+    .limit(1);
+  return row ? row.reasons : null;
+}
 
 /**
  * The signup's creator can still change it: an active member of its
- * workspace, and not a viewer. Both emails' buttons open a page to act from
- * (publish, make a copy), which someone since made a viewer of the
+ * workspace, and not a viewer. Each email's button opens a page to act from
+ * (publish, share, make a copy), which someone since made a viewer of the
  * workspace, or taken out of it, can't. Active members only, as the session
  * counts them (src/auth/organizer-session.ts). SQL over a query on signups.
  */

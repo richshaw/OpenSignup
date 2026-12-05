@@ -152,7 +152,8 @@ export const RateLimits = {
   // an HMAC, nothing more.
   reminderOptOutPerIp: { bucket: 'reminder.optout.ip', max: 300, windowSeconds: 3600 },
   // The organizer's switch for the emails about their signups (about a draft
-  // they haven't published, and after a signup is over), from the link in them:
+  // they haven't published, when nobody has signed up, and after a signup is
+  // over), from the link in them:
   // unauthenticated and token-guarded like the reminder opt-out above, and
   // generous for the same reason (one-click POSTs arrive from a mail
   // provider's few egress IPs).
