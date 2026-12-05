@@ -37,3 +37,13 @@ export function makeId<P extends IdPrefix>(prefix: P): `${P}_${string}` {
   const body = toBase62(uuidToBigInt(uuid), 22);
   return `${prefix}_${body}` as `${P}_${string}`;
 }
+
+const SIGNUP_ID = /^sig_[0-9A-Za-z]{1,40}$/;
+
+/**
+ * Whether `value` is shaped like a signup id, for one read from an address or
+ * a request body. Says nothing about whether the signup exists.
+ */
+export function isSignupId(value: unknown): value is string {
+  return typeof value === 'string' && SIGNUP_ID.test(value);
+}

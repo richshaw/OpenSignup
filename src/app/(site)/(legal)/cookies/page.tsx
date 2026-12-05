@@ -12,7 +12,7 @@ import {
 import { LegalHeader } from '../legal-header';
 
 /** When this page's text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-03';
+const PAGE_UPDATED = '2026-12-05';
 
 export const metadata: Metadata = pageMetadata({
   path: '/cookies',
@@ -88,7 +88,8 @@ export default function CookiesPage() {
         </p>
         <p>
           While an organizer reviews an AI-drafted signup, the browser tab also keeps that
-          draft&apos;s warnings until the tab is closed.
+          draft&apos;s warnings, and the description it was drafted from so it can be changed and
+          drafted again, until the tab is closed.
         </p>
       </section>
 

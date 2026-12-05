@@ -44,7 +44,9 @@ export function CreateAndPublishASignup() {
               <p>
                 Some sites can fill in a signup for you. If you see <Ui>{UI.composeHeading}</Ui>,
                 say what people sign up for, when, and how many of each. Then choose{' '}
-                <Ui>{UI.draftCompose}</Ui>, and check every slot before you publish.
+                <Ui>{UI.draftCompose}</Ui>, and check every slot before you publish. If it
+                isn&apos;t what you wanted, choose <Ui>{UI.redraft}</Ui> above it and try again.
+                Your new draft replaces the first one, unless you&apos;ve changed that one.
               </p>
               <p>
                 If you see <Ui>{UI.questionsHeading}</Ui>, your site is asking a few questions

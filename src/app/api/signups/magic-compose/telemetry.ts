@@ -37,6 +37,14 @@ export function answeredPayload(followUp: FollowUp, outcome: FollowUpOutcome) {
 }
 
 /**
+ * What the `magic_compose.*` rows add for a request that named a draft to
+ * replace (a second try from a draft's banner): `redraft: true`, else nothing.
+ */
+export function redraftPayload(replaces: string | undefined): { redraft?: true } {
+  return replaces ? { redraft: true } : {};
+}
+
+/**
  * Telemetry for a first call the model answered with questions, so "asked,
  * then left at the questions screen" can be counted (an `asked` with no
  * `answered` after it). The topics and how many options, never the options.
@@ -47,12 +55,17 @@ export async function recordAsked(
   actor: Actor,
   workspaceId: string,
   questions: MagicComposeQuestions,
+  replaces?: string,
 ): Promise<void> {
   await recordActivityBestEffort(db, {
     workspaceId,
     actor: activityActor(actor),
     eventType: 'magic_compose.asked',
-    payload: { topics: questions.topics, options: questions.whatOptions.length },
+    payload: {
+      topics: questions.topics,
+      options: questions.whatOptions.length,
+      ...redraftPayload(replaces),
+    },
   });
 }
 
@@ -66,11 +79,12 @@ export async function recordAnswered(
   workspaceId: string,
   followUp: FollowUp,
   outcome: FollowUpOutcome,
+  replaces?: string,
 ): Promise<void> {
   await recordActivityBestEffort(db, {
     workspaceId,
     actor: activityActor(actor),
     eventType: 'magic_compose.answered',
-    payload: answeredPayload(followUp, outcome),
+    payload: { ...answeredPayload(followUp, outcome), ...redraftPayload(replaces) },
   });
 }

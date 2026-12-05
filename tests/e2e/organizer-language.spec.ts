@@ -3,7 +3,10 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { formatGrantDate } from '@/app/(organizer)/app/(chrome)/settings/connected-apps/grant-date';
 import { copyDates } from '@/app/(organizer)/app/(chrome)/signups/[id]/settings/copy-dates';
-import { AI_DRAFT_WARNINGS_KEY_PREFIX } from '@/components/magic-compose/ai-draft-warnings';
+import {
+  AI_DRAFT_DESCRIPTION_KEY_PREFIX,
+  AI_DRAFT_WARNINGS_KEY_PREFIX,
+} from '@/components/magic-compose/ai-draft-storage';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { accessTokenLifetime } from '@/lib/lifetimes';
@@ -1056,6 +1059,100 @@ for (const stored of STORED) {
       await banner.getByRole('button', { name: aiDraft('dismiss') }).click();
       await expect(box).toBeHidden();
       await expect(page).toHaveURL(new RegExp(`${escaped(build)}$`));
+      expect(hydration).toEqual([]);
+    });
+
+    test(`drafts again from a draft’s banner, and is told the first was kept, in ${locale}`, async ({
+      page,
+    }) => {
+      const aiDraft = messagesIn(locale, 'organizer.aiDraft');
+      const warnings = messagesIn(locale, 'organizer.aiDraft.warnings');
+      const compose = messagesIn(locale, 'organizer.compose');
+      const hydration = watchForHydrationErrors(page);
+      const { id } = organizer.draft;
+      const build = `/app/signups/${id}/build`;
+      const description = 'Bake sale on Saturday, 2 people per table';
+
+      // The description the draft was made from, as the tab keeps it.
+      await page.goto(build);
+      await page.evaluate(([key, text]) => window.sessionStorage.setItem(key, text), [
+        `${AI_DRAFT_DESCRIPTION_KEY_PREFIX}${id}`,
+        description,
+      ] as const);
+      await page.goto(`${build}?aiDraft=1`);
+      const banner = page.getByRole('status').filter({ hasText: aiDraft('body') });
+      await expect(banner).toBeVisible();
+      const redraft = banner.getByRole('link', { name: aiDraft('redraft') });
+      test.skip(
+        (await redraft.count()) === 0,
+        'Magic Compose is off on this server (no LLM_BASE_URL)',
+      );
+      expect(await languageOf(redraft), unshippedHint).toBe(locale);
+      expect(await axeViolations(page)).toEqual([]);
+
+      // New signup, with the description back in its box, and what will happen.
+      await redraft.click();
+      await expect(page).toHaveURL(new RegExp(`/app/signups/new\\?redraft=${escaped(id)}$`));
+      const box = page.getByRole('textbox', { name: compose('describe') });
+      await expect(box).toHaveValue(description);
+      // The description arrives after hydration, which turns Draft on, and the
+      // button fades up from its disabled look. Axe would measure it half-faded.
+      const draft = page.getByRole('button', { name: compose('draft') });
+      await expect(draft).toBeEnabled();
+      await expect(draft).toHaveCSS('opacity', '1');
+      const replaces = page.getByText(compose('replaces'));
+      await expect(replaces).toBeVisible();
+      expect(await languageOf(replaces)).toBe(locale);
+      await expect(box).toHaveAccessibleDescription(new RegExp(escaped(compose('replaces'))));
+      expect(await axeViolations(page)).toEqual([]);
+      await shot(page, 'new-signup-redraft');
+
+      // The route kept the first draft, since it had been changed. The new
+      // draft it "made" is one made here, as the route would.
+      const created = await page.request.post('/api/signups', {
+        data: {
+          title: 'Bake sale',
+          description: '',
+          tags: [],
+          visibility: 'unlisted',
+          settings: {},
+        },
+      });
+      expect(created.ok()).toBe(true);
+      const made = (await created.json()) as { data: { id: string; slug: string } };
+      const sent: unknown[] = [];
+      await page.route('**/api/signups/magic-compose', (route) => {
+        sent.push(route.request().postDataJSON());
+        return route.fulfill({
+          json: {
+            data: {
+              id: made.data.id,
+              slug: made.data.slug,
+              draft: {
+                title: 'Bake sale',
+                description: '',
+                fields: [{ ref: 'what', label: 'What', fieldType: 'text' }],
+                slots: [{ values: { what: 'Staff the table' }, capacity: 2 }],
+              },
+              warnings: [
+                "Your earlier draft had been changed, so we kept it. It's still on Your signups.",
+              ],
+              codedWarnings: [{ code: 'earlier_draft_kept' }],
+              replaced: { id, deleted: false },
+            },
+          },
+        });
+      });
+      await page.getByRole('button', { name: compose('draft') }).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/app/signups/${escaped(made.data.id)}/build\\?aiDraft=1$`),
+        { timeout: 30_000 },
+      );
+      expect(sent).toEqual([{ prompt: description, replaces: id }]);
+      const kept = page.getByRole('status').filter({ hasText: warnings('heading') });
+      await expect(kept.getByRole('listitem')).toHaveText([warnings('earlierDraftKept')]);
+      expect(await languageOf(kept)).toBe(locale);
+      await shot(page, 'build-ai-draft-kept');
       expect(hydration).toEqual([]);
     });
   });

@@ -5,7 +5,7 @@ import { Banner } from '@/components/banner';
 import { useDismissibleQueryFlag } from '@/hooks/useDismissibleQueryFlag';
 import type { CatalogLocale } from '@/i18n/config';
 import type { messagesFor } from '@/i18n/translator';
-import { clearAiDraftWarnings, readAiDraftWarnings } from './ai-draft-warnings';
+import { AI_DRAFT_WARNINGS_KEY_PREFIX, clearAiDraft, withStorage } from './ai-draft-storage';
 
 // Worded in the browser, from codes kept in the tab's storage, so they need
 // the messages provider. Only a draft with warnings loads it. If its code
@@ -20,14 +20,17 @@ const AiDraftWarnings = lazy(() =>
 
 /**
  * The banner on a draft Magic Compose just made (`?aiDraft=1`), with what it
- * changed in the AI's draft, if anything. Its text is worded by the signup's
- * layout, and the warnings in the browser from `warningMessages`, both in the
- * organizer's language (`locale`).
+ * changed in the AI's draft, if anything, and a link to try again from the
+ * description. Its text is worded by the signup's layout, and the warnings in
+ * the browser from `warningMessages`, both in the organizer's language
+ * (`locale`). Once it's dismissed, or the signup isn't a draft, the tab
+ * forgets what it kept for the draft.
  */
 export function AiDraftBanner({
   signupId,
   signupStatus,
   text,
+  redraft,
   locale,
   warningMessages,
 }: {
@@ -35,6 +38,8 @@ export function AiDraftBanner({
   signupStatus: string;
   /** The banner's title (with the draft's counts), body and ✕'s name. */
   text: { title: string; body: string; dismiss: string };
+  /** "Change your description", to New signup with `?redraft=`; none while Magic Compose is off. */
+  redraft?: { href: string; label: string };
   locale: CatalogLocale;
   /** `organizer.aiDraft.warnings`, for `AiDraftWarnings`; none for a signup that isn't a draft. */
   warningMessages: ReturnType<typeof messagesFor> | null;
@@ -44,7 +49,7 @@ export function AiDraftBanner({
 
   useEffect(() => {
     if (signupStatus !== 'draft') {
-      clearAiDraftWarnings(signupId);
+      clearAiDraft(signupId);
       return;
     }
     if (!shown) return;
@@ -54,7 +59,7 @@ export function AiDraftBanner({
   if (signupStatus !== 'draft' || !shown) return null;
 
   const onDismiss = () => {
-    clearAiDraftWarnings(signupId);
+    clearAiDraft(signupId);
     dismiss();
   };
 
@@ -64,6 +69,7 @@ export function AiDraftBanner({
         kind="aiDraft"
         title={text.title}
         body={text.body}
+        link={redraft}
         onDismiss={onDismiss}
         dismissLabel={text.dismiss}
       />
@@ -74,4 +80,19 @@ export function AiDraftBanner({
       )}
     </div>
   );
+}
+
+/**
+ * What the tab kept for a draft, unchecked: the warnings box shows only the
+ * entries that are warnings it knows (`isDraftWarning`), so an English
+ * sentence kept by a tab opened before warnings had codes is left out there.
+ * Checked there rather than here, so the check loads only with the box.
+ */
+export function readAiDraftWarnings(signupId: string): unknown[] {
+  return withStorage([], (s) => {
+    const raw = s.getItem(AI_DRAFT_WARNINGS_KEY_PREFIX + signupId);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed : [];
+  });
 }

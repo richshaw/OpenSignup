@@ -599,6 +599,7 @@ declare const messages: {
       "heading": "What are you organizing?",
       "intro": "<strong>Say what people sign up for, when, and how many of each.</strong> We'll turn it into a title, blurb, and slots for you to edit.",
       "describe": "Describe your signup",
+      "replaces": "Your new draft will replace the one you came from, unless you've changed it.",
       "placeholder": "e.g. Snack duty for our U9 soccer team. 6 Saturday games starting April 25, two families per game, no nuts please.",
       "count": "{count, number} / {max, number} characters",
       "countOver": "{count, number} / {max, number} characters. Shorten it by {over, number} to draft.",
@@ -768,6 +769,7 @@ declare const messages: {
       "title": "Here's your draft, {fields, plural, one {{fields, number, ::group-off} field} other {{fields, number, ::group-off} fields}} and {slots, plural, one {{slots, number, ::group-off} slot} other {{slots, number, ::group-off} slots}}",
       "body": "Edit anything below, then publish when you're ready.",
       "dismiss": "Dismiss",
+      "redraft": "Not what you wanted? Change your description",
       "warnings": {
         "heading": "A few things to double-check",
         "valuesBlanked": "{count, plural, one {{count, number, ::group-off} value was left blank because it didn't fit its field. Fill it in below.} other {{count, number, ::group-off} values were left blank because they didn't fit their fields. Fill them in below.}}",
@@ -775,7 +777,8 @@ declare const messages: {
         "duplicateFields": "Removed {count, plural, one {{count, number, ::group-off} duplicate field} other {{count, number, ::group-off} duplicate fields}} the AI tried to add twice.",
         "strayValues": "Ignored {count, plural, one {{count, number, ::group-off} stray value} other {{count, number, ::group-off} stray values}} that didn't match any field.",
         "titleCut": "The AI's title was longer than {max, number} characters, so the end was cut off. Check it below.",
-        "descriptionCut": "The AI's description was longer than {max, number} characters, so the end was cut off. Check it below."
+        "descriptionCut": "The AI's description was longer than {max, number} characters, so the end was cut off. Check it below.",
+        "earlierDraftKept": "Your earlier draft had been changed, so we kept it. It's still on Your signups."
       }
     },
     "status": {

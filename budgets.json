@@ -12,7 +12,7 @@
     "/": 131.5,
     "/login": 110,
     "/help/[slug]": 113,
-    "/app/signups/new": 119.9,
+    "/app/signups/new": 120,
     "/app/signups/[id]": 130,
     "/app/signups/[id]/build": 153.2,
     "/app/signups/[id]/edit": 130,

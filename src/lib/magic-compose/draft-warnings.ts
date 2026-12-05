@@ -1,6 +1,8 @@
 /**
- * What Magic Compose changed in the AI's draft to make it a signup, as codes
- * with arguments, so the screen can word each one in the organizer's language
+ * What Magic Compose wants the organizer to know about a new draft: mostly
+ * what it changed in the AI's draft to make it a signup, and, for a redraft,
+ * that the draft it was to replace was kept. As codes with arguments, so the
+ * screen can word each one in the organizer's language
  * (`organizer.aiDraft.warnings`). The route also words them in English for
  * API callers (`warningSentence`). No imports, so the browser can read a
  * stored warning without pulling the server's modules in.
@@ -15,7 +17,9 @@ export type DraftWarning =
   /** Slot values under a ref no field has, dropped. */
   | { code: 'stray_values'; count: number }
   /** The title or description, over its limit of `max` characters, cut down. */
-  | { code: 'text_cut'; field: 'title' | 'description'; max: number };
+  | { code: 'text_cut'; field: 'title' | 'description'; max: number }
+  /** The draft this one was to replace had been changed since it was made, so it was kept. */
+  | { code: 'earlier_draft_kept' };
 
 const isCount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value > 0;
@@ -42,6 +46,8 @@ export function isDraftWarning(value: unknown): value is DraftWarning {
       );
     case 'text_cut':
       return (w.field === 'title' || w.field === 'description') && isCount(w.max);
+    case 'earlier_draft_kept':
+      return true;
     default:
       return false;
   }
@@ -69,5 +75,7 @@ export function warningSentence(warning: DraftWarning): string {
       return `Ignored ${warning.count} stray ${plural(warning.count, 'value', 'values')} that didn't match any field.`;
     case 'text_cut':
       return `The AI's ${warning.field} was longer than ${new Intl.NumberFormat('en').format(warning.max)} characters, so the end was cut off. Check it below.`;
+    case 'earlier_draft_kept':
+      return "Your earlier draft had been changed, so we kept it. It's still on Your signups.";
   }
 }

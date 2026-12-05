@@ -17,6 +17,10 @@ export const UI = {
   // without an AI), so create-and-publish-a-signup.test.tsx renders that screen
   // and checks both names instead.
   questionsHeading: 'A few details first',
+  // The link on the banner over a draft the site filled in, to try again from
+  // the description. The walkthrough can't reach it either, so the same test
+  // renders the banner.
+  redraft: 'Not what you wanted? Change your description',
   title: 'Title',
   description: 'Description (optional)',
   createSignup: 'Create signup',
@@ -115,6 +119,7 @@ export const FROM_CATALOG: {
   skipCompose: 'organizer.compose.skip',
   draftCompose: 'organizer.compose.draft',
   questionsHeading: 'organizer.compose.questions.heading',
+  redraft: 'organizer.aiDraft.redraft',
   title: 'organizer.newSignup.titleLabel',
   description: 'organizer.newSignup.descriptionLabel',
   createSignup: 'organizer.newSignup.create',

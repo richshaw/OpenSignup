@@ -4,6 +4,7 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
+import { isSignupId } from '@/lib/ids';
 import { inviteRef } from '@/lib/landing-cta';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
@@ -24,6 +25,8 @@ type PageProps = {
     description?: string;
     /** Which of this site's own links led to the home page's Start a signup. */
     ref?: string | string[];
+    /** The draft whose banner's "Change your description" link opened this page. */
+    redraft?: string | string[];
   }>;
 };
 
@@ -36,8 +39,11 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
   const session = await requireOrganizerSession();
 
   const locale = localeOfOrganizer(session);
-  const { manual, title, description, ref: rawRef } = await searchParams;
+  const { manual, title, description, ref: rawRef, redraft } = await searchParams;
   const useMagic = magicComposeEnabled() && manual !== '1';
+  // A second try at that draft, to replace it: only a well-formed id, and only
+  // for Magic Compose, which the form ignores it for.
+  const replaces = useMagic && isSignupId(redraft) ? redraft : undefined;
 
   if (session.defaultWorkspaceId) {
     const workspaceId = session.defaultWorkspaceId;
@@ -49,7 +55,11 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
       signupId: null,
       workspaceId,
       eventType: 'signup.draft_started',
-      payload: { mode: useMagic ? 'magic' : 'manual', ...(ref ? { ref } : {}) },
+      payload: {
+        mode: useMagic ? 'magic' : 'manual',
+        ...(ref ? { ref } : {}),
+        ...(replaces ? { redraft: true } : {}),
+      },
     });
   }
 
@@ -58,7 +68,10 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
   if (useMagic) {
     return (
       <ClientMessages locale={locale} messages={messagesFor(locale, MAGIC_COMPOSE_NAMESPACES)}>
-        <MagicComposeRoot llmTimeoutMs={getEnv().LLM_TIMEOUT_MS} />
+        <MagicComposeRoot
+          llmTimeoutMs={getEnv().LLM_TIMEOUT_MS}
+          {...(replaces ? { replaces } : {})}
+        />
       </ClientMessages>
     );
   }

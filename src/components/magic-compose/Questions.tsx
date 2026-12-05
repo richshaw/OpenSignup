@@ -97,7 +97,8 @@ export function Questions({
   error: ReactNode;
   /** Back to compose, with the description and the answers so far as one text. */
   onBack: (description: string) => void;
-  onSend: (followUp: FollowUp) => void;
+  /** Draft from the answers; `description` is the description with them written in, as Back writes it. */
+  onSend: (followUp: FollowUp, description: string) => void;
   /** The answers can't go as they are; `message` says why. */
   onInvalid: (message: string) => void;
 }) {
@@ -132,7 +133,10 @@ export function Questions({
     const problem = answersProblem(questions, done, problems);
     if (!problem) {
       setAnswers(done);
-      onSend(buildFollowUp(questions, done));
+      onSend(
+        buildFollowUp(questions, done),
+        appendAnswers(prompt, questions, done, locale, answersText),
+      );
       return;
     }
     flushSync(() => {

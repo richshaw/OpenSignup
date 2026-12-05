@@ -20,7 +20,8 @@ import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import type { SignupStatus } from '@/schemas/signups';
 import { closeAction, closeQuestionAction, publishAction, reopenAction } from './actions';
-import { signupTabPath } from '@/lib/organizer-paths';
+import { magicComposeEnabled } from '@/lib/env';
+import { NEW_SIGNUP_PATH, signupTabPath } from '@/lib/organizer-paths';
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -136,6 +137,16 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             body: aiDraft('body'),
             dismiss: aiDraft('dismiss'),
           }}
+          // A second try, from the description. Only while Magic Compose is
+          // on: with it off, New signup is the form, which ignores the id.
+          redraft={
+            magicComposeEnabled()
+              ? {
+                  href: `${NEW_SIGNUP_PATH}?redraft=${encodeURIComponent(id)}`,
+                  label: aiDraft('redraft'),
+                }
+              : undefined
+          }
           locale={locale}
           // Only a draft shows the banner, so only a draft's pages carry these.
           warningMessages={
