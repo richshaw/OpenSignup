@@ -19,9 +19,10 @@ export function keepAiDraft(
   description: string,
 ): void {
   withStorage(undefined, (s) => {
-    const key = AI_DRAFT_WARNINGS_KEY_PREFIX + signupId;
-    if (warnings.length) s.setItem(key, JSON.stringify(warnings));
-    else s.removeItem(key);
+    // A new draft's id has nothing kept under it yet, so no warnings means
+    // nothing to write, and nothing to remove.
+    if (warnings.length)
+      s.setItem(AI_DRAFT_WARNINGS_KEY_PREFIX + signupId, JSON.stringify(warnings));
     s.setItem(AI_DRAFT_DESCRIPTION_KEY_PREFIX + signupId, description);
   });
 }

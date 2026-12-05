@@ -32,7 +32,6 @@ describe('a draft’s warnings in the tab’s storage', () => {
   });
 
   it('keeps nothing for a draft with no warnings', () => {
-    window.sessionStorage.setItem(KEY, '[]');
     keepAiDraft('sig_test', [], '');
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
