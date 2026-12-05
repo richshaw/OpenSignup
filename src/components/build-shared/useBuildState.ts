@@ -394,6 +394,9 @@ export function useBuildState(
   const [savedValues] = useState(
     () => new Map(initialSlots.map((s) => [s.id, toStringValues(s.values)])),
   );
+  // Each row's capacity as the server last accepted it, which a refused Spots
+  // change is put back to (#1177). Kept current the same way as savedValues.
+  const [savedCapacity] = useState(() => new Map(initialSlots.map((s) => [s.id, s.capacity])));
   // Each slot's values as the page loaded them, which `slotMoved` compares
   // the saved ones with.
   const [loadedValues] = useState(
@@ -650,6 +653,7 @@ export function useBuildState(
       });
       const row = toBuildRow(slot);
       savedValues.set(row.id, row.values);
+      savedCapacity.set(row.id, row.capacity);
       dispatch({ type: 'OPTIMISTIC_ADD_ROW', row });
       added = row.id;
     });
@@ -685,6 +689,7 @@ export function useBuildState(
       if (!slot) return;
       const row = toBuildRow(slot);
       savedValues.set(row.id, row.values);
+      savedCapacity.set(row.id, row.capacity);
       dispatch({ type: 'INSERT_ROW_AFTER', afterRowId: rowId, row });
       copyId = row.id;
     });
@@ -733,7 +738,10 @@ export function useBuildState(
       },
       async () => {
         const rows = (await sendForData<BuildSlot[]>('GET', slotsUrl)).map(toBuildRow);
-        for (const r of rows) savedValues.set(r.id, r.values);
+        for (const r of rows) {
+          savedValues.set(r.id, r.values);
+          savedCapacity.set(r.id, r.capacity);
+        }
         return rows;
       },
     );
@@ -850,11 +858,31 @@ export function useBuildState(
     return true;
   };
 
+  /**
+   * Shows the new number at once and saves it after the debounce. A number
+   * the server refuses (below the spots already taken) goes back to the last
+   * one that saved, unless the organizer has changed Spots again since; the
+   * rail still shows why.
+   */
   const setCapacity = (rowId: string, capacity: number | null): void => {
+    const key = `${rowId}:capacity`;
     dispatch({ type: 'OPTIMISTIC_SET_CAPACITY', rowId, capacity });
-    flushTimer(`${rowId}:capacity`, () =>
+    flushTimer(key, () =>
       withSave(async () => {
-        await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+        try {
+          await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+          savedCapacity.set(rowId, capacity);
+        } catch (e) {
+          const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
+          if (shown === capacity && !timersRef.current.has(key)) {
+            dispatch({
+              type: 'OPTIMISTIC_SET_CAPACITY',
+              rowId,
+              capacity: savedCapacity.get(rowId) ?? null,
+            });
+          }
+          throw e;
+        }
       }),
     );
   };
