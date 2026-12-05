@@ -171,9 +171,9 @@ export function CreateAndPublishASignup() {
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code and Print sheet."
+              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code, code for a website with Copy code, and Print sheet."
               width={420}
-              height={527}
+              height={745}
             />
           </Step>
           <Step>
@@ -199,6 +199,11 @@ export function CreateAndPublishASignup() {
                 <Ui>{UI.qrOnPhone}</Ui> to show the code, then <Ui>{UI.saveImage}</Ui>. Most phones
                 then open their share menu, where you can save the picture or send it. Choose{' '}
                 <Ui>{UI.hideQrCode}</Ui> to put the code away.
+              </li>
+              <li>
+                To show your slots on your own website, find <Ui>{UI.putOnWebsite}</Ui> and choose{' '}
+                <Ui>{UI.copyCode}</Ui>. Paste the code into a page on your website. People see the
+                slots there, and sign up on your signup&apos;s own page.
               </li>
               <li>
                 To put up a notice, choose <Ui>{UI.printSheet}</Ui>. It opens a page to print, in a
