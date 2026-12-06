@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 import { DrizzleQueryError } from 'drizzle-orm';
 import pino from 'pino';
 import { describe, expect, it } from 'vitest';
-import { logOptions } from './log';
+import { logOptions, SECRET_FIELD_NAMES } from './log';
 
 const QUERY = 'select "id", "payload" from "oauth_records" where "oauth_records"."id" = $1';
 
@@ -42,41 +42,37 @@ function keyInsertError() {
   );
 }
 
-const SECRET_NAMES = [
-  'password',
-  'token',
-  'editToken',
-  'idempotencyKey',
-  'apiKey',
-  'RESEND_API_KEY',
-  'SMTP_PASSWORD',
-  'LLM_API_KEY',
-  'AUTH_SECRET',
-  'GOOGLE_CLIENT_SECRET',
-  'OAUTH_STATIC_CLIENTS',
-  'refreshToken',
-  'accessToken',
-  'callbackUrl',
-  'refresh_token',
-  'access_token',
-  'id_token',
-  'DATABASE_URL',
-  'sessionToken',
-];
+const VALUE = 'SECRET-VALUE-3f9a';
 
-describe('the redact list covers every secret name, top level and one level down', () => {
-  const VALUE = 'SECRET-VALUE-3f9a';
-
-  it('drops each name in both positions and keeps a plain field', () => {
+describe('log: secret fields', () => {
+  it.each(SECRET_FIELD_NAMES)('removes %s wherever it sits', (name) => {
     const { logger, output } = capture();
-    for (const name of SECRET_NAMES) {
-      logger.warn({ [name]: VALUE }, `top level ${name}`);
-      logger.warn({ signup: { [name]: VALUE } }, `one level down ${name}`);
-    }
-    logger.warn({ signupId: 'sig_0123456789' }, 'a plain field');
+    logger.warn({ [name]: VALUE }, 'top level');
+    logger.warn({ signup: { [name]: VALUE } }, 'one level down');
+    logger.warn({ a: { b: { c: { [name]: VALUE } } } }, 'three levels down');
+    logger.warn({ items: [{ [name]: VALUE }] }, 'inside an array');
+    logger.warn({ items: [[{ deep: { [name]: VALUE } }]] }, 'inside nested arrays');
+    const attached = () =>
+      Object.assign(new Error('request failed'), { response: { [name]: VALUE } });
+    logger.warn({ err: attached() }, 'on an object attached to an error');
+    logger.error(attached());
+    logger.warn({ err: new Error('wrapped', { cause: attached() }) }, 'on a cause');
+    logger.child({ [name]: VALUE }).warn('bound at the top level');
+    logger.child({ signup: { [name]: VALUE } }).warn('bound one level down');
+    logger.child({ err: attached() }).warn('an error bound to a child');
+    const text = output();
+    expect(text).not.toContain(VALUE);
+    expect(text.trim().split('\n')).toHaveLength(11);
+  });
+
+  it('keeps a plain field beside a removed secret', () => {
+    const { logger, output } = capture();
+    logger.warn({ a: { b: { token: VALUE, signupId: 'sig_0123456789' } } }, 'nested');
+    logger.warn({ items: [{ token: VALUE, slotId: 'slot_0123456789' }] }, 'in an array');
     const text = output();
     expect(text).not.toContain(VALUE);
     expect(text).toContain('sig_0123456789');
+    expect(text).toContain('slot_0123456789');
   });
 
   it('keeps an error code, which is not a secret', () => {
@@ -86,6 +82,65 @@ describe('the redact list covers every secret name, top level and one level down
     const text = output();
     expect(text).toContain('E_SIGNUP_FULL');
     expect(text).toContain('23505');
+  });
+
+  it("leaves the caller's objects as they were", () => {
+    const { logger } = capture();
+    const logged = { a: { b: { token: VALUE } }, items: [{ password: VALUE }] };
+    const err = Object.assign(new Error('boom'), { response: { token: VALUE } });
+    logger.warn(logged, 'object');
+    logger.warn({ err }, 'error');
+    logger.error(err);
+    expect(logged).toEqual({ a: { b: { token: VALUE } }, items: [{ password: VALUE }] });
+    expect(err.response.token).toBe(VALUE);
+  });
+
+  it('logs an error as an error after removing a secret from it', () => {
+    const { logger, output } = capture();
+    const err = Object.assign(new TypeError('bad response'), {
+      status: 502,
+      response: { token: VALUE },
+    });
+    logger.error({ err }, 'upstream failed');
+    const line = JSON.parse(output()) as {
+      err: { type: string; message: string; stack: string; status: number; response: object };
+    };
+    expect(line.err).toMatchObject({
+      type: 'TypeError',
+      message: 'bad response',
+      status: 502,
+      response: {},
+    });
+    expect(line.err.stack).toContain('log.test.ts');
+  });
+
+  it('leaves dates and other class instances as they are', () => {
+    const { logger, output } = capture();
+    const at = new Date('2026-01-02T03:04:05.000Z');
+    logger.warn({ at, nested: { at } }, 'a date');
+    expect(output()).toContain('"at":"2026-01-02T03:04:05.000Z"');
+  });
+
+  it('logs an object that refers to itself without hanging', () => {
+    const { logger, output } = capture();
+    const loop: Record<string, unknown> = { token: VALUE, name: 'loop' };
+    loop.self = loop;
+    loop.list = [loop];
+    const err = Object.assign(new Error('loop'), { token: VALUE }) as Error & { again?: Error };
+    err.again = err;
+    logger.warn({ loop }, 'a cycle');
+    logger.warn({ err }, 'an error cycle');
+    const text = output();
+    expect(text).not.toContain(VALUE);
+    expect(text).toContain('"name":"loop"');
+  });
+
+  it('drops what lies past the depth cap rather than print it', () => {
+    const { logger, output } = capture();
+    let deep: Record<string, unknown> = { note: 'BOTTOM' };
+    for (let i = 0; i < 20; i++) deep = { next: deep };
+    logger.warn({ deep }, 'very deep');
+    expect(output()).not.toContain('BOTTOM');
   });
 });
 
