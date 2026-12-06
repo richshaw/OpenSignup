@@ -4,10 +4,7 @@
  */
 export const MAX_JSON_BODY_BYTES = 1_000_000;
 
-/**
- * The most a form body may be. Our own forms (the unsubscribe and OAuth
- * consent pages) post a few short fields; anything bigger is not from them.
- */
+/** The most a form body may be. Our forms post a few short fields; anything bigger is not from them. */
 const MAX_FORM_BODY_BYTES = 16 * 1024;
 
 /** What `readRequestBody` throws once a body passes its limit. */
@@ -60,16 +57,12 @@ export async function readRequestBody(request: Request, limit: number): Promise<
 }
 
 /**
- * A form body read under a cap (`MAX_FORM_BODY_BYTES` unless given), or null
- * when it is too large, missing or not a form. `request.formData()` itself
- * would buffer any amount.
+ * A form body read under `MAX_FORM_BODY_BYTES`, or null when it is too large,
+ * missing or not a form. `request.formData()` itself would buffer any amount.
  */
-export async function readFormData(
-  request: Request,
-  limit = MAX_FORM_BODY_BYTES,
-): Promise<FormData | null> {
+export async function readFormData(request: Request): Promise<FormData | null> {
   try {
-    const raw = await readRequestBody(request, limit);
+    const raw = await readRequestBody(request, MAX_FORM_BODY_BYTES);
     const contentType = request.headers.get('content-type') ?? '';
     return await new Response(new Uint8Array(raw), {
       headers: { 'content-type': contentType },
