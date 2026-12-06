@@ -1,6 +1,7 @@
 import { formatDuration } from '@/lib/format-duration';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { DAYS_AFTER_SLOT, MAX_DAYS, MIN_DAYS } from '@/lib/returning-participant';
+import { OVER_HOURS_AFTER_LAST_SLOT } from '@/lib/run-again';
 import { OAUTH_TTL } from '@/oauth/config';
 
 /**
@@ -22,6 +23,10 @@ export const COMMIT_COOKIE_MAX = days(MAX_DAYS);
 /** How long after the organizer's last move a moved-slot email goes out. */
 export const SLOT_CHANGE_DELAY = formatDuration(SLOT_CHANGE_SETTLE_MINUTES);
 
+/** How long after its last slot an open signup is offered Run it again. */
+export const RUN_AGAIN_AFTER_LAST_SLOT =
+  OVER_HOURS_AFTER_LAST_SLOT === 24 ? 'a day' : formatDuration(OVER_HOURS_AFTER_LAST_SLOT * 60);
+
 /**
  * How long an access token outlives a disconnect (it can't be cut short; it
  * runs out on its own), and the longest an approval lasts, counted from the
@@ -40,6 +45,13 @@ export function accessTokenLifetime(locale: string): string {
 
 /** A connection nobody uses for this long has to be approved again. */
 export const CONNECTION_IDLE_LIMIT = fromSeconds(OAUTH_TTL.REFRESH_TOKEN);
+
+/**
+ * How long a connection request waits for Allow, counted from when the app
+ * asked, sign-in included: after that the approval page says the request has
+ * expired.
+ */
+export const CONNECTION_REQUEST_LIFETIME = fromSeconds(OAUTH_TTL.INTERACTION);
 
 /**
  * The longest a cookie set while connecting an app lasts (`os_oauth_session`;

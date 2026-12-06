@@ -40,7 +40,9 @@ declare const messages: {
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
-      "closed": "Closed"
+      "closed": "Closed",
+      "opensInNewTab": "Opens in a new tab",
+      "embedHint": "Pick a slot to sign up for it in a new tab."
     },
     "slot": {
       "noValue": "(no {label})",
@@ -116,6 +118,12 @@ declare const messages: {
         "message": "You're already signed up for this slot.",
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
+      },
+      "limit": {
+        "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
+        "giveBack": "To take this one, free up a spot using the link in your confirmation email.",
+        "more": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can take {remaining, number, ::group-off} more.",
+        "atMost": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can have at most {remaining, number, ::group-off} here."
       },
       "gone": {
         "message": "Sorry, this is no longer available.",
@@ -240,6 +248,11 @@ declare const messages: {
       "dayRange": "{first} to {last}",
       "twoDays": "{first} and {second}",
       "threeDays": "{first}, {second} and {third}"
+    },
+    "print": {
+      "print": "Print",
+      "scan": "Scan to sign up, or to see what's still open",
+      "asOf": "Spots left on <day>{date}</day>. Made with {instance}."
     }
   },
   "email": {
@@ -380,6 +393,15 @@ declare const messages: {
         "off": "Reminders are off. To turn them on, open Fields on the Build tab and choose {label}.",
         "none": "No reminders: your slots have no date field."
       },
+      "copy": {
+        "title": "Run it again",
+        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+        "titleLabel": "New title",
+        "firstDate": "New first date",
+        "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
+        "submit": "Make a copy",
+        "submitting": "Copying…"
+      },
       "save": "Save",
       "saving": "Saving…",
       "delete": {
@@ -433,6 +455,11 @@ declare const messages: {
       },
       "editor": {
         "title": "Editing slot",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "movedTo": "Moved to {position, number, ::group-off} of {count, number, ::group-off}",
+        "atTop": "Already at the top",
+        "atBottom": "Already at the bottom",
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
@@ -820,6 +847,7 @@ declare const messages: {
         "action": "Reopen signup",
         "reopening": "Reopening…"
       },
+      "runAgain": "Run it again",
       "announce": {
         "closed": "Closed. People can't sign up now.",
         "reopened": "Reopened. People can sign up again."
@@ -879,6 +907,10 @@ declare const messages: {
         "saved": "Saved",
         "savedNotice": "QR code saved"
       },
+      "print": {
+        "lead": "A sheet to print and put up, with the QR code and the spots left.",
+        "open": "Print sheet"
+      },
       "chip": {
         "label": "Public link",
         "copy": "Copy public link",
@@ -928,7 +960,14 @@ declare const messages: {
       "linkInvalid": "That sign-in link is no longer valid. It may have been used already or it may have expired. Request a new one below.",
       "failed": "Something went wrong. Try again.",
       "continueWith": "Continue with {provider}",
-      "or": "or"
+      "or": "or",
+      "connect": "An app wants to connect to your {instance} account. New here? Signing in also sets up your account.",
+      "start": {
+        "tabTitle": "Make your signup",
+        "heading": "Make your signup",
+        "intro": "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+        "introWithProviders": "Continue with a provider below, or get a link by email to get started. There's no password, and the first time, this sets up your account."
+      }
     },
     "form": {
       "email": "Email",
@@ -1019,6 +1058,41 @@ declare const messages: {
       "noDescription": "The request could not be completed.",
       "nothingConnected": "Nothing was connected to your account. Close this window and try again from the application, or <home>go to the home page</home>.",
       "tooManyRequests": "Too many requests. Wait {wait} and try again."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} — free, ad-free sign-up sheets",
+      "description": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Ad-free, open-source, and no accounts for participants — just share a link.",
+      "languages": "Languages",
+      "signIn": "Organizer sign in",
+      "badge": "Ad-free · No accounts for participants",
+      "headline": {
+        "first": "Sign-up sheets,",
+        "second": "redone."
+      },
+      "lead": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for school parents, coaches, and community organizers.",
+      "start": "Start a signup",
+      "watchDemo": "Watch demo",
+      "demoVideo": "Product demo video",
+      "closeVideo": "Close video",
+      "smallPrint": "Free · publish in minutes · no credit card.",
+      "example": {
+        "badge": "Example",
+        "runBy": "Ad-free · Run by {instance}",
+        "title": "U9 Soccer Snack Duty",
+        "description": "Two families per game to bring snacks and drinks. Please ensure all snacks are nut-free.",
+        "date": "Date",
+        "team": "Team",
+        "teams": {
+          "hawks": "Hawks",
+          "foxes": "Foxes",
+          "bears": "Bears",
+          "otters": "Otters",
+          "wolves": "Wolves",
+          "lions": "Lions"
+        }
+      }
     }
   }
 };

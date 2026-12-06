@@ -21,7 +21,7 @@ const SENTINEL_ORIGIN = 'https://callback.invalid';
  * starts with a single slash here and arrives as the protocol-relative
  * `//evil.example` there. Node passes a tab through in a `Location` header
  * verbatim, so `redirect()` on such a path was an open redirect, and
- * `router.replace()` on one is the same.
+ * `location.replace()` on one is the same.
  *
  * The origin check only says the input stayed put; what the browser gets is
  * the path the parser wrote back, and the parse rewrites it (dot segments go,
@@ -52,7 +52,8 @@ export function safeCallbackUrl(raw: string | string[] | undefined | null): stri
  * The sign-in page, coming back to `callbackUrl` afterwards. `callbackUrl` is
  * encoded as one query value exactly as given; validating it is the caller's
  * job (`safeCallbackUrl` for request headers, the consent paths carry it
- * already).
+ * already). Where it goes also chooses the page's heading and intro
+ * (`SIGN_IN_DESTINATIONS` in `./sign-in-destination.ts`).
  */
 export function loginUrl(callbackUrl: string): string {
   return `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;

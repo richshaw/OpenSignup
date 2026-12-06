@@ -5,6 +5,8 @@ import {
   buildLandingJsonLd,
   buildRobots,
   buildSitemap,
+  homeAlternates,
+  homePathIn,
   INDEXABLE_ROUTES,
   pageMetadata,
   serializeJsonLd,
@@ -25,6 +27,7 @@ describe('buildSitemap', () => {
       'https://example.test/help/create-and-publish-a-signup',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
+      'https://example.test/help/run-a-signup-again',
       'https://example.test/help/connect-an-ai-assistant',
     ]);
     expect(urls.length).toBe(INDEXABLE_ROUTES.length);
@@ -41,6 +44,39 @@ describe('buildSitemap', () => {
     const home = buildSitemap(ORIGIN)[0];
     expect(home?.url).toBe('https://example.test/');
     expect(home?.priority).toBe(1);
+  });
+
+  it('lists the home page in each language shipped to site, after English’s, at top priority', () => {
+    const entries = buildSitemap(ORIGIN, ['en', 'sv', 'de']);
+    expect(entries.slice(0, 4).map((e) => [e.url, e.priority])).toEqual([
+      ['https://example.test/', 1],
+      ['https://example.test/sv', 1],
+      ['https://example.test/de', 1],
+      ['https://example.test/privacy', 0.5],
+    ]);
+    expect(entries.length).toBe(INDEXABLE_ROUTES.length + 2);
+  });
+
+  it('lists no other home page while only English has shipped to site', () => {
+    expect(buildSitemap(ORIGIN, ['en'])).toHaveLength(INDEXABLE_ROUTES.length);
+  });
+});
+
+describe('homePathIn', () => {
+  it('keeps English at / and gives every other language its code', () => {
+    expect(homePathIn('en')).toBe('/');
+    expect(homePathIn('sv')).toBe('/sv');
+    expect(homePathIn('de')).toBe('/de');
+  });
+});
+
+describe('homeAlternates', () => {
+  it('names the home page in each language, with / for any other', () => {
+    expect(homeAlternates(['en', 'sv'])).toEqual({ en: '/', sv: '/sv', 'x-default': '/' });
+  });
+
+  it('names none for one language', () => {
+    expect(homeAlternates(['en'])).toBeUndefined();
   });
 });
 
@@ -136,6 +172,27 @@ describe('pageMetadata', () => {
     expect(absolute.title).toEqual({ absolute: 'Acme Signups' });
     expect(absolute.openGraph?.title).toBe('Acme Signups');
     expect(absolute.twitter?.title).toBe('Acme Signups');
+  });
+
+  it('is English with no alternates unless told otherwise', () => {
+    expect(meta.openGraph).toMatchObject({ locale: 'en_US' });
+    expect(meta.alternates).toEqual({ canonical: '/help' });
+  });
+
+  it('tells previews the page’s language, and names its alternates', () => {
+    const swedish = pageMetadata({
+      path: '/sv',
+      title: 'Acme',
+      description: 'Kort.',
+      siteName: 'Acme',
+      locale: 'sv',
+      languages: { en: '/', sv: '/sv', 'x-default': '/' },
+    });
+    expect(swedish.openGraph).toMatchObject({ locale: 'sv_SE', url: '/sv' });
+    expect(swedish.alternates).toEqual({
+      canonical: '/sv',
+      languages: { en: '/', sv: '/sv', 'x-default': '/' },
+    });
   });
 
   it('keeps the share image, which a page-level openGraph would drop', () => {

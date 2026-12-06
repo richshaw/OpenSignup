@@ -51,6 +51,10 @@ describe('shareText', () => {
           saved: 'Saved',
           savedNotice: 'QR code saved',
         },
+        print: {
+          lead: 'A sheet to print and put up, with the QR code and the spots left.',
+          open: 'Print sheet',
+        },
       },
     });
   });

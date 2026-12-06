@@ -695,6 +695,36 @@ export function validateSlotValues(
   return ok(cleaned);
 }
 
+/**
+ * The values of `values` that `validateSlotValues` would take, without the
+ * rest: a value keyed by a ref that isn't one of `fields`, a blank one, or one
+ * its field refuses. `dropped` counts the refused and unknown ones. For values
+ * already stored, which a copy of a signup carries over: a row can hold one
+ * that a newer rule refuses (a date before `MIN_DATE_YEAR`), and one such cell
+ * shouldn't stop the whole copy.
+ *
+ * A List's value is trimmed first. Its choices are stored trimmed now
+ * (`sanitizeEnumChoices`), and a row saved before that rule can hold a value
+ * chosen from a padded one (" PM "), which is still that choice ("PM").
+ */
+export function validSlotValues(
+  fields: SlotFieldDefinition[],
+  values: Record<string, unknown>,
+): { values: Record<string, unknown>; dropped: number } {
+  const byRef = new Map(fields.map((field) => [field.ref, field]));
+  const kept: Record<string, unknown> = {};
+  let dropped = 0;
+  for (const [ref, stored] of Object.entries(values)) {
+    if (isBlankSlotValue(stored)) continue;
+    const field = byRef.get(ref);
+    const value =
+      field?.fieldType === 'enum' && typeof stored === 'string' ? stored.trim() : stored;
+    if (field && validateOneValue(field, value).ok) kept[ref] = value;
+    else dropped += 1;
+  }
+  return { values: kept, dropped };
+}
+
 // The date and time fields in `byOrder`, the order the anchor and slot_at are
 // read in, as one string. Two lists that give different strings pair a
 // different time with the date, or anchor on a different date, so a tie the

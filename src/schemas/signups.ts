@@ -24,7 +24,12 @@ export const SignupSettingsSchema = z
     requireEmail: z.boolean().default(true),
     allowNotes: z.boolean().default(true),
     showWhoSignedUp: z.boolean().default(true),
-    maxCommitmentsPerParticipant: z.number().int().positive().optional(),
+    /**
+     * The most spots one participant (one email address on this signup) may
+     * hold at once, across every slot: read it with
+     * `spotsPerParticipantLimit`. Absent means no limit.
+     */
+    maxSpotsPerParticipant: z.number().int().positive().optional(),
     lockoutHoursBeforeSlot: z.number().int().nonnegative().default(0),
     /** The only reminder off switch. Timing is fixed: see `@/lib/reminder-lead`. */
     sendReminders: z.boolean().default(true),
@@ -84,6 +89,19 @@ export function sendsReminders(settings: unknown): boolean {
 }
 
 /**
+ * The most spots one participant may hold on a signup, summed over every
+ * sign-up of theirs that holds a place, or null when it sets no limit. Settings
+ * that fail to parse also mean null, so a bad row never refuses anyone. A
+ * value saved under the setting's old name, `maxCommitmentsPerParticipant`,
+ * limits nothing: it was never enforced, and an organizer who set it weeks
+ * ago shouldn't find people refused by it now.
+ */
+export function spotsPerParticipantLimit(settings: unknown): number | null {
+  const parsed = SignupSettingsSchema.safeParse(settings ?? {});
+  return parsed.success ? (parsed.data.maxSpotsPerParticipant ?? null) : null;
+}
+
+/**
  * Trimmed before the min check, like NameSchema, so a title of only spaces is
  * refused rather than saved blank. max is on the raw string, as Magic
  * Compose's fitDraftText measures it. Zod runs the checks in this order.
@@ -127,6 +145,19 @@ export const SignupCreateInputSchema = z.object({
     .optional(),
   settings: SignupSettingsSchema,
 });
+
+/**
+ * What a copy of a signup takes (`copySignup`): a title for the copy, else the
+ * original's, and a day to move its dates to, as YYYY-MM-DD, so that the
+ * earliest date in its slots falls on it. `copySignup` checks the day is a
+ * real one. Strict, so a misspelt key is refused rather than ignored.
+ */
+export const SignupCopyInputSchema = z
+  .object({
+    title: TitleSchema.optional(),
+    firstDate: z.string().optional(),
+  })
+  .strict();
 
 export const SignupUpdateInputSchema = SignupCreateInputSchema.partial().extend({
   /** `null` clears the closing time; omitted leaves it alone. */

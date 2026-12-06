@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { signupTabPath } from '@/lib/organizer-paths';
@@ -28,19 +27,23 @@ export function OrganizerStrip({ signupId, locale }: { signupId: string; locale:
             b: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
           })}
         </p>
+        {/* Plain links, not next/link: both tabs are under another root layout
+          (/app), and a next/link click there can have Next render the tab for
+          the client router, then load the whole page and render it again,
+          recording its view twice. */}
         <div className="flex shrink-0 gap-4">
-          <Link
+          <a
             href={signupTabPath(signupId, 'responses')}
             className="font-medium text-ink hover:underline"
           >
             {t('responses')}
-          </Link>
-          <Link
+          </a>
+          <a
             href={signupTabPath(signupId, 'build')}
             className="font-medium text-ink hover:underline"
           >
             {t('edit')}
-          </Link>
+          </a>
         </div>
       </div>
     </nav>

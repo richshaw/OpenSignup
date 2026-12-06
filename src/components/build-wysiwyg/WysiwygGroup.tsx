@@ -6,6 +6,7 @@ import { Editable } from './Editable';
 import { EnumPicker } from './EnumPicker';
 import { WysiwygSlot } from './WysiwygSlot';
 import { prettyHeader, emptyHeaderCopy } from './prettyHeader';
+import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeSelect } from '../build-shared/TimeSelect';
@@ -46,6 +47,11 @@ type WysiwygGroupProps = {
   onSetCapacity: (rowId: string, capacity: number | null) => void;
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /**
+   * Move up or Move down in a slot's editor: put the slot in `neighborId`'s
+   * place, the slot before or after it in this group.
+   */
+  onMoveRow: (rowId: string, neighborId: string) => void;
   onDuplicateRow: (rowId: string) => void;
   /** Deletes a slot, forced or not (`deleteRow` in useBuildState). */
   onDeleteRow: (rowId: string, force: boolean) => Promise<DeleteOutcome>;
@@ -72,6 +78,7 @@ export function WysiwygGroup({
   onEditCell,
   onSetCapacity,
   onAddEnumOption,
+  onMoveRow,
   onDuplicateRow,
   onDeleteRow,
   onAddSlot,
@@ -114,7 +121,7 @@ export function WysiwygGroup({
           the button below round their own corners instead, at 13px:
           rounded-lg (14px) less the 1px border. */}
       <div className="flex flex-col gap-0 rounded-lg border border-surface-sunk bg-white">
-        {group.rows.map((row) => (
+        {group.rows.map((row, i) => (
           <WysiwygSlot
             key={row.id}
             row={row}
@@ -131,6 +138,12 @@ export function WysiwygGroup({
             onEditCell={(ref, v) => onEditCell(row.id, ref, v)}
             onSetCapacity={(c) => onSetCapacity(row.id, c)}
             onAddEnumOption={onAddEnumOption}
+            position={i + 1}
+            groupSize={group.rows.length}
+            onMove={(direction) => {
+              const neighborId = neighborInGroup(group.rows, row.id, direction);
+              if (neighborId) onMoveRow(row.id, neighborId);
+            }}
             onDuplicate={() => onDuplicateRow(row.id)}
             onDelete={(force) => onDeleteRow(row.id, force)}
             {...(reorder ? { reorder } : {})}

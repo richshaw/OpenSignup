@@ -15,12 +15,12 @@ const utf8Downloads = {
 /**
  * `pnpm translation:screenshots` sets TRANSLATION_SCREENSHOTS=1, and these
  * specs then save a screenshot of each participant and organizer screen they
- * check, in every language other than English (`translationShot`), for a
- * translation's review (docs/translating.md). With the flag they also run at
- * a phone's width, in Chromium, so the screenshots show where longer words
- * wrap.
+ * check, and of the home page, in every language other than English
+ * (`translationShot`), for a translation's review (docs/translating.md).
+ * With the flag they also run at a phone's width, in Chromium, so the
+ * screenshots show where longer words wrap.
  */
-const TRANSLATION_SPECS = /(translated-(signup|organizer)|organizer-language)\.spec\.ts$/;
+const TRANSLATION_SPECS = /(translated-(signup|organizer|home)|organizer-language)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -75,7 +75,8 @@ export default defineConfig({
       // two projects running it at once would revoke each other's tokens.
       // The response-header checks send requests, not taps, so a second
       // device adds nothing but calls against the shared per-IP token limit.
-      testIgnore: /(oauth-consent|response-headers)\.spec\.ts/,
+      // Printing a page to PDF (`page.pdf`) is Chromium's alone.
+      testIgnore: /(oauth-consent|response-headers|print-sheet-pages)\.spec\.ts/,
     },
     ...(process.env.TRANSLATION_SCREENSHOTS === '1'
       ? [

@@ -46,6 +46,10 @@ type WysiwygSlotProps = {
   onSetCapacity: (capacity: number | null) => void;
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /** The slot's place in its group, from 1, and the group's size, for the editor's Move up and Move down. */
+  position: number;
+  groupSize: number;
+  onMove: (direction: 'up' | 'down') => void;
   onDuplicate: () => void;
   /** Asks first, beside the Delete pressed, when the server says people have signed up. */
   onDelete: DeleteSlot;
@@ -74,6 +78,9 @@ export function WysiwygSlot({
   onEditCell,
   onSetCapacity,
   onAddEnumOption,
+  position,
+  groupSize,
+  onMove,
   onDuplicate,
   onDelete,
   reorder,
@@ -144,6 +151,9 @@ export function WysiwygSlot({
           onCellChange={onEditCell}
           onCapacity={onSetCapacity}
           onAddEnumOption={onAddEnumOption}
+          position={position}
+          groupSize={groupSize}
+          onMove={onMove}
           onDuplicate={onDuplicate}
           onDelete={onDelete}
           onClose={onCollapse}
