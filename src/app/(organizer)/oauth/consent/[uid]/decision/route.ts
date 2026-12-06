@@ -43,8 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ uid
   const locale = localeOfOrganizer(session);
   const t = getServerTranslator(locale, 'auth.consent.decision');
 
-  // The consent page posts one field; a bigger body is not from it.
-  const form = await readFormData(request, 16 * 1024);
+  const form = await readFormData(request);
   const raw = form?.get('decision');
   const decision: Decision = raw === 'approve' ? 'approve' : 'deny';
 

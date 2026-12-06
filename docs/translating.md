@@ -3,8 +3,10 @@
 OpenSignup can show a signup, its sign-up sheet, the pages for changing or
 cancelling a spot and its emails in the signup's own language, and the
 organizer app, the sign-in pages and the sign-in email in the organizer's.
-People can choose English or Swedish. The home, help and legal pages are in
-English only.
+People can choose English or Swedish. The home page's text is in the
+catalogs too, and each other language gets its own address for it (`/sv`)
+once that language ships to `site`; until then it's English, at `/`. The help
+and legal pages are in English only.
 
 This guide is for anyone who changes English text people read, adds a
 language, or fixes a translation, including an AI assistant doing any of
@@ -32,9 +34,9 @@ own, as `AUDIENCE_NAMESPACES` in `src/i18n/config.ts` lists them:
 | ----------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | participant | `participant`, `email`, `common` | The signup's page, the sign-up sheet, the edit, cancelled and unsubscribe pages, both not-found pages, the participant emails, and the footer's links                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | organizer   | `organizer`, `auth`, `common`    | Organizer text: on a participant page, the bar across the top, the Preview banner and the note on your own draft; in the organizer app, the header, the crumbs, Your signups, the card for a signup that can't be loaded, account Settings and Connected apps, on a signup's own pages its header, status, tabs, publish, close and reopen, and the share panel, a signup's Settings, Build and Responses tabs and the column names and statuses in its CSV, New signup, every Magic Compose screen and the banner on a draft it made, and what New signup, the Settings pages and Connected apps say when a save is refused; and, in `auth`, the sign-in pages, the sign-in email, and the screen that connects an AI assistant with its permissions and error pages |
-| site        | `site`, `common`                 | Nothing yet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| site        | `site`, `common`                 | The home page, at `/` and at `/<code>` in each other language (`homeLocaleAt` in `src/i18n/locale.ts`): its text, its metadata, the example signup's own words, and the footer's links                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
-`site` has no messages yet. `participant.defaults` holds the names
+`participant.defaults` holds the names
 a new signup's first fields get ("What", "Date") and a new field's ("Untitled",
 "Option 1"). Organizers see them on the Build tab, but they become the
 signup's own text, which participants read, so they're in the signup's
@@ -52,7 +54,7 @@ on Your signups, in its header and as the last crumb, and the message the
 share panel offers to send. On Preview, the tip of a disabled Sign up button
 is the organizer's: a `title` can't carry a language of its own, so screen
 readers get the tip from hidden text marked with the organizer's language
-(`aria-describedby`), while the title still shows it to a mouse. The landing, help and legal pages,
+(`aria-describedby`), while the title still shows it to a mouse. The help and legal pages,
 and API error text and AI connector tool descriptions aren't in the catalogs
 at all. API errors and tool descriptions stay English on purpose:
 developers and models read them. A screen never shows an API error's `message`
@@ -476,8 +478,9 @@ Two lists in `src/i18n/config.ts` decide it:
 
 Today `CATALOG_LOCALES` is `en`, `sv` and `de`. `SHIPPED` holds `en` and
 `sv` for participants and organizers (German has a catalog but hasn't
-shipped), and only `en` for `site`, the pages outside the app, which have no
-messages yet.
+shipped), and only `en` for `site`, the pages outside the app: so far the
+home page, which shows at `/sv` once Swedish ships to `site`, and is the
+site's 404 there until then.
 
 A language launches for participants and organizers together: its launch
 adds it to `SHIPPED.participant` and `SHIPPED.organizer` in one change, and
@@ -492,29 +495,33 @@ request that adds it says so.
 
 `E2E_UNSHIPPED_LOCALES` is for tests only. `playwright.config.ts` sets it for
 the server it starts, to every language with a catalog that hasn't shipped
-(`UNSHIPPED_LOCALES` in `tests/e2e/helpers/unshipped-locales.ts`), so each
-seeded test signup shows in its language before that language ships, and an
-organizer whose account stores a listed language sees the organizer app in it
+to every audience (`UNSHIPPED_LOCALES` in
+`tests/e2e/helpers/unshipped-locales.ts`), so each seeded test signup shows
+in its language before that language ships, an organizer whose account
+stores a listed language sees the organizer app in it
 (`tests/e2e/organizer-language.spec.ts`, and the whole story, from account
-Settings to a participant's email, in `organizer-language-story.spec.ts`).
-It keeps a language already saved in a signup's or an account's row, and
-does nothing else: nothing in the app can save a language that hasn't
+Settings to a participant's email, in `organizer-language-story.spec.ts`),
+and the home page shows at the language's own address
+(`tests/e2e/translated-home.spec.ts`). It keeps a language already saved in a
+signup's or an account's row, and shows those home pages, and does nothing
+else: nothing in the app can save a language that hasn't
 shipped, and it never makes one the site's default, a new signup's, or a
-choice. It's read in one place, `shown` in `src/i18n/locale.ts`, which
-`localeOfSignup` and `localeOfOrganizer` go through, so it only ever changes
+choice. It's read in one place, `keptForTests` in `src/i18n/locale.ts`, which
+`localeOfSignup`, `localeOfOrganizer` and `homeLocaleAt` go through, so it only ever changes
 what's shown, never what's stored; `src/i18n/locale.test.ts` fails if any
 other module reads it. The web
 server and the worker log a warning when they start with it set. Never set it
 on a real site.
 
-German has a catalog and hasn't shipped, so the list is `de`, and CI runs
+German has a catalog and hasn't shipped, and Swedish hasn't shipped to
+`site`, so the list is `sv,de`, and CI runs
 the e2e specs' path for a language that hasn't: where
 `translated-organizer.spec.ts` and `organizer-language-story.spec.ts` write
 the language into a new signup's row (`storeSignupLanguage` in
 `tests/e2e/helpers/organizer-language.ts`), and the story writes it into the
 account's, because the app won't store one that hasn't shipped. Swedish took
 that path until its launch, and German takes it until its own. A reused
-`pnpm dev` needs the variable too (`E2E_UNSHIPPED_LOCALES=de pnpm dev`): a
+`pnpm dev` needs the variable too (`E2E_UNSHIPPED_LOCALES=sv,de pnpm dev`): a
 spec that finds a seeded signup in English says so.
 
 ### An organizer's language
@@ -597,12 +604,19 @@ row of this table against it.
    Give the language an entry in `LANGUAGE_RULES`
    (`src/i18n/testing/language-rules.ts`) for the words the glossary rules
    out that a pattern can catch.
-3. **Translate** with the `translate` skill, namespace by namespace, for both
-   audiences: participant text (`participant`, `email` and `common`) and
-   organizer text (`to-translate.mjs <code> --audience organizer`). Do at
+3. **Give it a home page address.** Copy `src/app/(home)/sv/` to
+   `src/app/(home)/<code>/` and change the code in its three files, and give
+   `/<code>` a line in `budgets.json` beside `/`'s. The page shows only once
+   the language ships to `site` (`SHIPPED.site`), and is the site's 404 until
+   then; `src/app/(home)/localized-home.test.ts` fails while a language with
+   a catalog has no folder.
+4. **Translate** with the `translate` skill, namespace by namespace, for all
+   three audiences: participant text (`participant`, `email` and `common`),
+   organizer text (`to-translate.mjs <code> --audience organizer`), and the
+   home page (`--audience site`). Do at
    least the participant text in the same pull request as the catalog, since
    the tests below fail on English left on its pages.
-4. **Review it in context** with the `translate` skill, from the screenshots
+5. **Review it in context** with the `translate` skill, from the screenshots
    and emails `pnpm translation:screenshots` makes (see "How translations are
    made and checked").
 
@@ -797,6 +811,8 @@ undo it by accident.
 | open: a signup taking sign-ups                               | öppen                         | No participant message says it yet                                                                                                               |
 | ask for (a number of spots)                                  | välja                         | "Välj 5 eller färre", "du valde 6"                                                                                                               |
 | up to, at most (a number)                                    | högst                         | "Du kan ha högst 3 platser." Not _upp till_                                                                                                      |
+| limit (on the spots one person can take)                     | gräns                         | "Du har nått gränsen på 2 platser per person.", "Gränsen är 3 platser per person"                                                                |
+| free up (a spot)                                             | frigöra                       | "Frigör en plats via länken i bekräftelsemejlet." Covers both lowering the number and cancelling                                                 |
 | email (the address, the box)                                 | e-post                        | "E-post (valfritt)"                                                                                                                              |
 | an email (a message); to email                               | mejl; mejla                   | "bekräftelsemejl", "påminnelsemejl", "Vi mejlar dig"                                                                                             |
 | reminder                                                     | påminnelse                    | "Stäng av påminnelser om {title}", "Slå på påminnelserna igen"                                                                                   |
@@ -848,6 +864,7 @@ the words only organizers see. From #953's batches.
 | Duplicate                                                                         | Duplicera                                                               | Not _kopiera_, Copy link's verb                                                                                                                                                                                                                       |
 | Run it again; Make a copy (a Settings card)                                       | Kör den igen; Skapa kopia                                               | "Vi kör igen", as people say of doing an event again. No article on the button, like Skapa utkast. A whole signup's copy is a _kopia_; a slot is duplicated (_Duplicera_)                                                                             |
 | New first date (the card's date box)                                              | Nytt startdatum; "Startdatumet är {first}"                              | _Startdatum_ is how Swedish names the day something starts; "Nytt första datum" reads as a translation                                                                                                                                                |
+| Run it again (beside a finished signup)                                           | Kör den igen                                                            | "Vi kör igen", as people say of doing an event again, and the same words as the card it leads to. Not _Upprepa_, which reads as a calendar's repeat setting                                                                                           |
 | delete (a signup, a slot, a field); remove (a person from a slot, a field)        | radera; ta bort                                                         | By the English word: "Radera anmälningslistan", "Ta bort {name} från {slot}", "Ta bort fält"                                                                                                                                                          |
 | Delete this signup (the Settings tab's last card)                                 | Radera den här anmälningslistan                                         | As the English, "this", so the heading isn't word for word its button, "Radera anmälningslistan". It was "Danger zone", developer slang in English too; _Farozon_ copied it                                                                           |
 | field (a column the organizer defines)                                            | fält                                                                    |                                                                                                                                                                                                                                                       |
@@ -1151,6 +1168,8 @@ end, says what was chosen and why.
 | open: a signup taking sign-ups                               | offen                                                       |                                                                                                                                                               |
 | ask for (a number of spots)                                  | wählen                                                      | "Wähl 5 oder weniger.", "du hast 6 gewählt"                                                                                                                   |
 | up to, at most (a number)                                    | höchstens                                                   | "Du kannst höchstens 3 Plätze haben." Not _bis zu_                                                                                                            |
+| limit (on the spots one person can take)                     | Grenze                                                      | "Du hast die Grenze von 2 Plätzen pro Person erreicht.", "Die Grenze liegt bei 3 Plätzen pro Person", with the dative after _von_ and _bei_                   |
+| free up (a spot)                                             | freigeben                                                   | "gib … einen Platz frei". Covers both lowering the number and leaving (_austragen_)                                                                           |
 | email (the address, the box)                                 | E-Mail                                                      | "E-Mail (optional)"                                                                                                                                           |
 | an email (a message); to email                               | E-Mail; per E-Mail schicken                                 | "Bestätigungs-E-Mail", "Wir schicken dir per E-Mail …". Not _mailen_                                                                                          |
 | reminder                                                     | Erinnerung                                                  | "Erinnerungen wieder einschalten"                                                                                                                             |
@@ -1198,6 +1217,7 @@ _Aufgabe_, _Platz_, _Eintrag_), and these for the words only organizers see.
 | Duplicate                                                     | Duplizieren                                                                           | Not _kopieren_, Copy link's verb                                                                                                                                          |
 | Run it again; Make a copy (a Settings card)                   | Noch einmal durchführen; Kopie erstellen                                              | Like _Entwurf erstellen_. Not _Wiederholen_, which also reads as retrying something that failed. A whole signup's copy is a _Kopie_; a slot is duplicated (_Duplizieren_) |
 | New first date (the card's date box)                          | Neues Startdatum; "Das Startdatum ist {first}"                                        | "Neues erstes Datum" reads as a translation. "einen {weekday}": every weekday is masculine                                                                                |
+| Run it again (beside a finished signup)                       | Noch einmal durchführen                                                               | Like _Noch einmal senden_, and the same words as the card it leads to. Not _Wiederholen_, which also reads as retrying something that failed                              |
 | delete (a signup, a slot, a field); remove (a person)         | löschen; entfernen                                                                    | "Liste löschen", "{name} aus {slot} entfernen"                                                                                                                            |
 | Delete this signup (the Settings tab's last card)             | Diese Liste löschen                                                                   |                                                                                                                                                                           |
 | field (a column the organizer defines)                        | Feld                                                                                  |                                                                                                                                                                           |

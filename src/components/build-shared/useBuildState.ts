@@ -696,9 +696,12 @@ export function useBuildState(
     return copyId;
   };
 
+  // Forces: the server refuses a slot people hold without it, but here the
+  // open slot's note has said what deleting does, and a closed row's trash
+  // icon is disabled while anyone holds a spot (WysiwygSlot).
   const deleteRow = (rowId: string): Promise<void> =>
     withSave(async () => {
-      await send('DELETE', `/api/slots/${rowId}`);
+      await send('DELETE', `/api/slots/${rowId}?force=true`);
       dispatch({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
     });
 
@@ -939,13 +942,11 @@ export function useBuildState(
   // ---------------------------------------------------------------------------
 
   const touchedMetaRef = useRef<Set<'title' | 'description'>>(new Set());
-  // Last server-accepted meta values. Used to revert the optimistic state when
-  // a user edit would fail server validation (e.g. clearing the title), so the
-  // input doesn't strand on an invalid value the server never accepted.
-  const lastCommittedMetaRef = useRef<{ title: string; description: string }>({
-    title: initialMeta.title,
-    description: initialMeta.description,
-  });
+  // The last title the server accepted. Used to revert the optimistic state
+  // when an edit would fail server validation (clearing the title), so the
+  // input doesn't strand on a value the server never accepted. A description
+  // can't fail: it has no minimum and is cut to its maximum before sending.
+  const lastCommittedTitleRef = useRef(initialMeta.title);
 
   const updateSignupMeta = (patch: { title?: string; description?: string }): void => {
     // Track which keys have been touched across consecutive calls so the
@@ -964,7 +965,7 @@ export function useBuildState(
       const touched = Array.from(touchedMetaRef.current);
       touchedMetaRef.current = new Set();
       const body: Record<string, string> = {};
-      const revert: { title?: string; description?: string } = {};
+      const revert: { title?: string } = {};
       let titleTooShort = false;
       for (const key of touched) {
         const raw = stateRef.current[key];
@@ -975,7 +976,7 @@ export function useBuildState(
             // value and surface the validation error so the user knows why
             // their edit didn't stick — otherwise the title just snaps back
             // with no explanation.
-            revert.title = lastCommittedMetaRef.current.title;
+            revert.title = lastCommittedTitleRef.current;
             titleTooShort = true;
             continue;
           }
@@ -994,9 +995,7 @@ export function useBuildState(
       }
       await withSave(async () => {
         await send('PATCH', `/api/signups/${signupId}`, body, { keepalive: true });
-        if (body['title'] !== undefined) lastCommittedMetaRef.current.title = body['title'];
-        if (body['description'] !== undefined)
-          lastCommittedMetaRef.current.description = body['description'];
+        if (body['title'] !== undefined) lastCommittedTitleRef.current = body['title'];
         // Description saved but title was rejected client-side — surface
         // the validation message anyway so the user gets the feedback.
         if (titleTooShort) throw TITLE_TOO_SHORT;

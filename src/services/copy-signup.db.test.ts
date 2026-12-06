@@ -16,6 +16,7 @@ import { ServiceException } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
+import { RUN_AGAIN_ENTRY_POINTS } from '@/lib/run-again';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { commitToSlot } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
@@ -333,6 +334,24 @@ describe('copySignup (db)', () => {
       copiedFrom: source.id,
       shiftedDays: 364,
     });
+  });
+
+  // The entry points on a finished signup carry where they were (`via`), from
+  // a closed list the caller has already checked (`runAgainEntryPoint`).
+  it('records where Run it again was chosen, and nothing when it wasn’t', async () => {
+    const source = await lastSeason();
+    for (const via of RUN_AGAIN_ENTRY_POINTS) {
+      const r = await copySignup(fx.db, fx.actor, source.id, {}, { via });
+      if (!r.ok) throw new Error(r.error.message);
+      expect(await createdPayload(fx.db, r.value.id)).toMatchObject({
+        templateId: 'copy',
+        copiedFrom: source.id,
+        via,
+      });
+    }
+    const plain = await copySignup(fx.db, fx.actor, source.id, {});
+    if (!plain.ok) throw new Error(plain.error.message);
+    expect(await createdPayload(fx.db, plain.value.id)).not.toHaveProperty('via');
   });
 
   it('records 0 days for a first date on a signup with no dates', async () => {

@@ -71,7 +71,7 @@ function Phone({
               }}
             />
           }
-          previewItem={<PhonePreviewItem href={PREVIEW} label="Preview" />}
+          linkItems={<PhonePreviewItem href={PREVIEW} label="Preview" />}
           text={TEXT}
           spotsTaken={spotsTaken}
           closeQuestion={QUESTION}
@@ -220,9 +220,14 @@ describe('MobileSignupHeader: the More actions sheet', () => {
     expect(within(closed).queryByRole('button', { name: 'Close signup' })).toBeNull();
   });
 
-  it('isn’t there for an archived signup', () => {
+  // Preview, as a computer has beside the title, and Run it again when the
+  // layout offers it (SignupHeader.test.tsx).
+  it('holds Preview for an archived signup', () => {
     render(<Phone status="archived" action={async () => null} />);
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    const sheet = openMore();
+    expect(within(sheet).getByRole('link', { name: 'Preview' })).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Reopen signup' })).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: 'Close signup' })).toBeNull();
   });
 });
 
