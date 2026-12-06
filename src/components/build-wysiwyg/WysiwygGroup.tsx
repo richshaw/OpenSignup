@@ -152,7 +152,8 @@ export function WysiwygGroup({
   );
 }
 
-const HEADER_CLASSES = 'rounded px-1.5 py-0.5 break-words text-base font-semibold text-ink';
+const HEADER_CLASSES =
+  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;

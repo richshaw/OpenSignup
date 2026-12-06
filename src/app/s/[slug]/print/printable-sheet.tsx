@@ -148,7 +148,7 @@ export function PrintableSheet({
     return (
       <section key={group.key} className={`space-y-2 ${whole ? 'break-inside-avoid' : ''}`}>
         {groupField ? (
-          <h2 className="break-after-avoid break-words text-base font-semibold text-ink print:text-black">
+          <h2 className="break-after-avoid break-words pt-2 text-lg font-bold tracking-tight text-ink print:text-black">
             {group.label}
           </h2>
         ) : null}
