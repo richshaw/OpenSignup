@@ -15,12 +15,12 @@ const utf8Downloads = {
 /**
  * `pnpm translation:screenshots` sets TRANSLATION_SCREENSHOTS=1, and these
  * specs then save a screenshot of each participant and organizer screen they
- * check, and of the home page, in every language other than English
+ * check, and of the home and help pages, in every language other than English
  * (`translationShot`), for a translation's review (docs/translating.md).
  * With the flag they also run at a phone's width, in Chromium, so the
  * screenshots show where longer words wrap.
  */
-const TRANSLATION_SPECS = /(translated-(signup|organizer|home)|organizer-language)\.spec\.ts$/;
+const TRANSLATION_SPECS = /(translated-(signup|organizer|home|help)|organizer-language)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: './tests/e2e',

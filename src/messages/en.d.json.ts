@@ -1088,6 +1088,57 @@ declare const messages: {
           "lions": "Lions"
         }
       }
+    },
+    "help": {
+      "title": "Help",
+      "intro": "Short guides for people who make signups. If someone sent you a link to sign up, you don't need an account. Open the link and choose a slot.",
+      "description": "Step-by-step guides for people who make signups: create, publish, close, reopen and copy one, take someone off a slot, and let an AI assistant help.",
+      "contact": "Can't find what you need? Email <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Create and publish your first signup",
+          "summary": "Create a signup, add the slots people can take, then publish it and share the link.",
+          "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Take someone off a slot",
+          "summary": "Remove one person from a slot, so their spot opens up for someone else.",
+          "description": "Remove one person from a slot on your signup, so their spot opens up for someone else. Everyone else stays signed up, and the person you remove gets no email.",
+          "intro": "You can take one person off a slot, such as someone who can't come and hasn't cancelled. Their spot opens up, and everyone else stays signed up.",
+          "remove": {
+            "heading": "Remove someone from a slot",
+            "lead": "Removing someone can't be undone, so check the name and the slot first. They don't get an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseResponses": "Under your signup's title, choose the <ui>{responses}</ui> tab. It lists everyone who has signed up.",
+            "chooseRemove": "Find the person, and choose <ui>{remove}</ui> at the end of their row. On a phone, each person has a card, and <ui>{remove}</ui> is next to their email.",
+            "onlySignedUp": "Only people who are still signed up have this button. Someone signed up for more than one slot shows up once for each, so check the slot.",
+            "confirm": "You'll see a question naming them and their slot. Choose <ui>{yesRemove}</ui>. To leave them on the slot, choose <ui>{keep}</ui> instead.",
+            "confirmAlt": "The question Remove Sam Example from Fruit and water · Sat, Apr 6, with two buttons under it: {keep}, and {yesRemove}."
+          },
+          "next": {
+            "heading": "What happens next",
+            "spotOpens": "Their spot opens up. While the signup is open, someone else can sign up for it. If they took more than one spot, all of them open up.",
+            "staysListed": "They stay on the <ui>{responses}</ui> tab, marked <ui>{removed}</ui>. The number on the tab goes down by one.",
+            "noEmail": "They get no email about it. They get no reminder either, unless it went out before you removed them.",
+            "theirLink": "If they open their link to change or cancel, it says <ui>{removedPage}</ui>, and names the slot."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Close or reopen a signup",
+          "summary": "Pause or stop sign-ups, and let people sign up again at the same link when you're ready.",
+          "description": "Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link."
+        },
+        "runASignupAgain": {
+          "title": "Run a signup again",
+          "summary": "Copy a signup you've run before, with its slots and fields, and move its dates to the next time.",
+          "description": "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet."
+        },
+        "connectAnAiAssistant": {
+          "title": "Connect an AI assistant",
+          "summary": "Let Claude, ChatGPT or another AI assistant make and change signups for you, and disconnect it when you want.",
+          "description": "Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it."
+        }
+      }
     }
   }
 };

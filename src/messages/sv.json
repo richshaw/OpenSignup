@@ -1085,6 +1085,57 @@
           "lions": "Lejonen"
         }
       }
+    },
+    "help": {
+      "title": "Hjälp",
+      "intro": "Korta guider för dig som skapar anmälningslistor. Har någon skickat en länk till dig för att anmäla dig, behöver du inget konto. Öppna länken och välj vad du vill anmäla dig till.",
+      "description": "Steg-för-steg-guider för dig som skapar anmälningslistor: skapa, publicera, stäng, öppna igen, kopiera, ta bort någon från ett pass och ta hjälp av AI.",
+      "contact": "Hittar du inte det du söker? Mejla <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Skapa och publicera din första anmälningslista",
+          "summary": "Skapa en anmälningslista, lägg till passen som folk kan anmäla sig till, publicera den och dela länken.",
+          "description": "Skapa din första anmälningslista steg för steg: ge den en titel, lägg till passen, publicera den och dela länken. Ingen behöver något konto."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Ta bort någon från ett pass",
+          "summary": "Ta bort en person från ett pass, så att platsen blir ledig för någon annan.",
+          "description": "Ta bort en person från ett pass på din anmälningslista, så att platsen blir ledig för någon annan. Alla andra är kvar, och personen du tar bort får inget mejl.",
+          "intro": "Du kan ta bort en person från ett pass, till exempel någon som inte kan komma men inte har avbokat. Platsen blir ledig, och alla andra är fortfarande anmälda.",
+          "remove": {
+            "heading": "Så tar du bort någon",
+            "lead": "Det går inte att ångra, så kontrollera namnet och passet först. Personen får inget mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseResponses": "Välj fliken <ui>{responses}</ui> under anmälningslistans titel. Där finns alla som har anmält sig.",
+            "chooseRemove": "Leta upp personen och välj <ui>{remove}</ui> i slutet av raden. På en telefon har varje person ett kort, och <ui>{remove}</ui> finns bredvid personens e-postadress.",
+            "onlySignedUp": "Bara de som fortfarande är anmälda har den knappen. Den som är anmäld till flera pass visas en gång för varje, så kontrollera passet.",
+            "confirm": "En fråga visas med personens namn och pass. Välj <ui>{yesRemove}</ui>. Ska personen vara kvar, väljer du <ui>{keep}</ui> i stället.",
+            "confirmAlt": "Frågan Ta bort Sam Example från Frukt och vatten · lör 6 apr., med två knappar under: {keep} och {yesRemove}."
+          },
+          "next": {
+            "heading": "Vad som händer sedan",
+            "spotOpens": "Platsen blir ledig. Så länge anmälningslistan är öppen kan någon annan anmäla sig till platsen. Hade personen flera platser, blir alla lediga.",
+            "staysListed": "Personen finns kvar på fliken <ui>{responses}</ui>, markerad som <ui>{removed}</ui>. Antalet på fliken minskar med ett.",
+            "noEmail": "Personen får inget mejl om det. Ingen påminnelse heller, utom om den redan hade skickats när du tog bort personen.",
+            "theirLink": "Öppnar personen sin länk för att ändra eller avboka, står det <ui>{removedPage}</ui>, med passets namn."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Stäng eller öppna en anmälningslista igen",
+          "summary": "Pausa eller stoppa anmälningar, och låt folk anmäla sig igen via samma länk när du är redo.",
+          "description": "Pausa eller stäng din anmälningslista så att ingen ny kan anmäla sig. Alla som redan är anmälda behåller sin plats. Öppna den igen senare, via samma länk."
+        },
+        "runASignupAgain": {
+          "title": "Kör en anmälningslista igen",
+          "summary": "Kopiera en anmälningslista du har kört förut, med pass och fält, och flytta datumen till nästa gång.",
+          "description": "Kopiera en anmälningslista du har kört förut till ett nytt utkast med samma pass, fält och inställningar. Flytta datumen till nästa gång – ingen är anmäld än."
+        },
+        "connectAnAiAssistant": {
+          "title": "Anslut en AI-assistent",
+          "summary": "Låt Claude, ChatGPT eller en annan AI-assistent skapa och ändra anmälningslistor åt dig, och koppla från den när du vill.",
+          "description": "Anslut Claude, ChatGPT eller en annan AI-assistent till ditt konto så att den kan skapa och ändra anmälningslistor åt dig. Se vad den kan, och koppla från den."
+        }
+      }
     }
   }
 }

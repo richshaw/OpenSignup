@@ -1,76 +1,67 @@
+import type { CatalogLocale } from '@/i18n/config';
+import { getServerTranslator } from '@/i18n/server';
 import { Bullets, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
-import { UI } from './take-someone-off-a-slot.ui';
+import { helpImagePath } from '../screenshots';
+import { uiNamesIn } from '../ui-names';
+import { FROM_CATALOG, UI } from './take-someone-off-a-slot.ui';
 
 export { UI };
 
-export function TakeSomeoneOffASlot() {
+/**
+ * The size of the confirmation's screenshot in each language, in CSS pixels:
+ * half the file's, which `pnpm help:screenshots` takes at 2x.
+ */
+const CONFIRM_SIZE: Record<CatalogLocale, { width: number; height: number }> = {
+  en: { width: 416, height: 184 },
+  sv: { width: 416, height: 184 },
+  de: { width: 416, height: 184 },
+};
+
+/** "Take someone off a slot", in `locale`: its text is `site.help.articles.takeSomeoneOffASlot`. */
+export function TakeSomeoneOffASlot({ locale }: { locale: CatalogLocale }) {
+  const t = getServerTranslator(locale, 'site.help.articles.takeSomeoneOffASlot');
+  const names = uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator);
+  const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
   return (
     <>
-      <p>
-        You can take one person off a slot, such as someone who can&apos;t come and hasn&apos;t
-        cancelled. Their spot opens up, and everyone else stays signed up.
-      </p>
+      <p>{t('intro')}</p>
 
-      <HelpSection title="Remove someone from a slot">
-        <p>
-          Removing someone can&apos;t be undone, so check the name and the slot first. They
-          don&apos;t get an email about it.
-        </p>
+      <HelpSection title={t('remove.heading')}>
+        <p>{t('remove.lead')}</p>
         <Steps>
           <Step>
-            <p>
-              On the <Ui>{UI.yourSignups}</Ui> page, choose your signup.
-            </p>
+            <p>{t.rich('remove.chooseSignup', { ui, yourSignups: names.yourSignups })}</p>
           </Step>
           <Step>
-            <p>
-              Under your signup&apos;s title, choose the <Ui>{UI.responses}</Ui> tab. It lists
-              everyone who has signed up.
-            </p>
+            <p>{t.rich('remove.chooseResponses', { ui, responses: names.responses })}</p>
           </Step>
           <Step>
-            <p>
-              Find the person, and choose <Ui>{UI.remove}</Ui> at the end of their row. On a phone,
-              each person has a card, and <Ui>{UI.remove}</Ui> is next to their email.
-            </p>
-            <p>
-              Only people who are still signed up have this button. Someone signed up for more than
-              one slot shows up once for each, so check the slot.
-            </p>
+            <p>{t.rich('remove.chooseRemove', { ui, remove: names.remove })}</p>
+            <p>{t('remove.onlySignedUp')}</p>
           </Step>
           <Step>
-            <p>
-              You&apos;ll see a question naming them and their slot. Choose <Ui>{UI.yesRemove}</Ui>.
-              To leave them on the slot, choose <Ui>{UI.keep}</Ui> instead.
-            </p>
+            <p>{t.rich('remove.confirm', { ui, yesRemove: names.yesRemove, keep: names.keep })}</p>
             <Screenshot
-              src="/help/take-someone-off-a-slot/confirm.png"
-              alt="The question Remove Sam Example from Fruit and water · Sat, Apr 6, with two buttons under it: Keep, and Yes, remove."
-              width={416}
-              height={184}
+              src={helpImagePath(locale, 'take-someone-off-a-slot', 'confirm')}
+              alt={t('remove.confirmAlt', { keep: names.keep, yesRemove: names.yesRemove })}
+              {...CONFIRM_SIZE[locale]}
             />
           </Step>
         </Steps>
       </HelpSection>
 
-      <HelpSection title="What happens next">
+      <HelpSection title={t('next.heading')}>
         <Bullets>
+          <li>{t('next.spotOpens')}</li>
           <li>
-            Their spot opens up. While the signup is open, someone else can sign up for it. If they
-            took more than one spot, all of them open up.
+            {t.rich('next.staysListed', {
+              ui,
+              responses: names.responses,
+              removed: names.removed,
+            })}
           </li>
-          <li>
-            They stay on the <Ui>{UI.responses}</Ui> tab, marked <Ui>{UI.removed}</Ui>. The number
-            on the tab goes down by one.
-          </li>
-          <li>
-            They get no email about it. They get no reminder either, unless it went out before you
-            removed them.
-          </li>
-          <li>
-            If they open their link to change or cancel, it says <Ui>{UI.removedPage}</Ui>, and
-            names the slot.
-          </li>
+          <li>{t('next.noEmail')}</li>
+          <li>{t.rich('next.theirLink', { ui, removedPage: names.removedPage })}</li>
         </Bullets>
       </HelpSection>
     </>
