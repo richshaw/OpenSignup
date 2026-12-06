@@ -228,7 +228,7 @@ export function SignupViewBody(props: SignupViewProps) {
         {groups.map((group) => (
           <section key={group.key} className="flex flex-col gap-2.5">
             {groupField ? (
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <h2 className="break-words text-lg font-semibold tracking-tight text-ink">
                 {group.label}
               </h2>
             ) : null}
