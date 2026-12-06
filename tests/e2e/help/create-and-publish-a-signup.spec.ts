@@ -191,6 +191,10 @@ test.describe('help: create and publish your first signup', () => {
           const box = el as HTMLTextAreaElement;
           box.value = box.value.replace(/\S+$/, url);
         }, standIn);
+      await panel.getByRole('textbox', { name: UI.putOnWebsite }).evaluate((el, url) => {
+        const box = el as HTMLTextAreaElement;
+        box.value = box.value.replace(/src="[^"]*"/, `src="${url}/embed"`);
+      }, standIn);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await expect(
         panel.getByRole('img', {
@@ -217,6 +221,14 @@ test.describe('help: create and publish your first signup', () => {
     await expect(qr).toHaveAttribute('download', /^snack-duty-spring-season[-\w]*-qr\.png$/);
     const [download] = await Promise.all([page.waitForEvent('download'), qr.click()]);
     expect(download.suggestedFilename()).toMatch(/^snack-duty-spring-season[-\w]*-qr\.png$/);
+    // Put it on your website: code that frames the signup's embed, named by
+    // its title, and Copy code copies it.
+    const websiteCode = panel.getByRole('textbox', { name: UI.putOnWebsite });
+    await expect(websiteCode).toHaveValue(
+      /^<iframe src="http[^"]*\/s\/snack-duty-spring-season[-\w]*\/embed" title="Snack duty — Spring season" /,
+    );
+    await panel.getByRole('button', { name: UI.copyCode }).click();
+    await expect.poll(clipboard).toMatch(/^<iframe src="[^"]*\/embed" .*><\/iframe>$/);
     // Print sheet opens a page to print in a new tab: the signup's title, its
     // slots with the spots left in each, the code, and Print.
     const [printed] = await Promise.all([
@@ -520,6 +532,11 @@ test.describe('help: create and publish your first signup', () => {
       await expect(code).toBeHidden();
       await expect(qr).toHaveAttribute('aria-expanded', 'false');
       await expect(sheet.getByRole('link', { name: UI.emailIt })).toBeInViewport();
+      // The code for a website is there on a phone too.
+      await expect(sheet.getByRole('textbox', { name: UI.putOnWebsite })).toHaveValue(
+        /^<iframe src="[^"]*\/s\/phone-publish-\d+[-\w]*\/embed" /,
+      );
+      await expect(sheet.getByRole('button', { name: UI.copyCode })).toBeVisible();
       // Print sheet is there on a phone too, last, opening the page to print.
       const printSheet = sheet.getByRole('link', { name: UI.printSheet });
       await expect(printSheet).toHaveAttribute('href', /\/s\/phone-publish-\d+[-\w]*\/print$/);
