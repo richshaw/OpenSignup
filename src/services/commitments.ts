@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import {
@@ -69,6 +69,29 @@ export const PLACE_HOLDING_STATUSES: readonly CommitmentStatus[] = ['confirmed',
 export const holdsPlace = inArray(commitments.status, [...PLACE_HOLDING_STATUSES]);
 
 /**
+ * The sum of `quantity` over the commitments that hold a place (`holdsPlace`)
+ * and match `scope`, leaving out `exceptCommitmentId` when given. The one query
+ * behind `placesTaken` (a slot) and `spotsHeldBy` (a person on a signup).
+ */
+async function sumHeldQuantity(
+  q: Queryable,
+  scope: SQL[],
+  exceptCommitmentId: string | undefined,
+): Promise<number> {
+  const [row] = await q
+    .select({ sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int` })
+    .from(commitments)
+    .where(
+      and(
+        ...scope,
+        ...(exceptCommitmentId === undefined ? [] : [ne(commitments.id, exceptCommitmentId)]),
+        holdsPlace,
+      ),
+    );
+  return row?.sum ?? 0;
+}
+
+/**
  * How many places a slot has taken (the sum of `quantity` over commitments
  * that hold one), leaving out `exceptCommitmentId` when given: an edit checks
  * a new quantity against everyone else's. Guard-free: the caller has checked
@@ -80,17 +103,7 @@ export async function placesTaken(
   slotId: string,
   exceptCommitmentId?: string,
 ): Promise<number> {
-  const [row] = await q
-    .select({ sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int` })
-    .from(commitments)
-    .where(
-      and(
-        eq(commitments.slotId, slotId),
-        ...(exceptCommitmentId === undefined ? [] : [ne(commitments.id, exceptCommitmentId)]),
-        holdsPlace,
-      ),
-    );
-  return row?.sum ?? 0;
+  return sumHeldQuantity(q, [eq(commitments.slotId, slotId)], exceptCommitmentId);
 }
 
 /**
@@ -148,18 +161,11 @@ async function spotsHeldBy(
   signupId: string,
   exceptCommitmentId?: string,
 ): Promise<number> {
-  const [row] = await q
-    .select({ sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int` })
-    .from(commitments)
-    .where(
-      and(
-        eq(commitments.participantId, participantId),
-        eq(commitments.signupId, signupId),
-        ...(exceptCommitmentId === undefined ? [] : [ne(commitments.id, exceptCommitmentId)]),
-        holdsPlace,
-      ),
-    );
-  return row?.sum ?? 0;
+  return sumHeldQuantity(
+    q,
+    [eq(commitments.participantId, participantId), eq(commitments.signupId, signupId)],
+    exceptCommitmentId,
+  );
 }
 
 /**
@@ -559,7 +565,7 @@ async function commitParticipantToSlot(
     const overLimit = async (heldBy: string | undefined) => {
       if (limit === null) return null;
       const held = heldBy === undefined ? 0 : await spotsHeldBy(tx, heldBy, slot.signupId);
-      const remaining = Math.max(0, limit - held);
+      const remaining = spotsLeft(limit, held);
       if (data.quantity <= remaining) return null;
       await refused({
         slotId,
@@ -986,7 +992,7 @@ export async function updateOwnCommitment(
           locked.signupId,
           commitmentId,
         );
-        const remaining = Math.max(0, limit - othersHeld);
+        const remaining = spotsLeft(limit, othersHeld);
         if (data.quantity > remaining) {
           await refused(tx, {
             slotId: current.slotId,
@@ -1280,6 +1286,15 @@ async function readSlotAndSignup(db: Db, slotId: string) {
 type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
 
 /**
+ * A slot's values in a line, read in `locale`, for the edit pages to say which
+ * slot a commitment is (or was) for: what `editLimitsForCommitment` and
+ * `cancelledCommitmentState` both give as `slotName`.
+ */
+async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Promise<string> {
+  return summarizeSlotValues(await listFieldsForSignup(db, row.signupId), row.values, locale);
+}
+
+/**
  * What the edit page may offer a commitment. `closed` is true when its slot
  * takes no more places (`whyNotTakingPlaces`: the signup or the slot is
  * closed, the signup is archived or past `closesAt`, or the slot is inside its
@@ -1307,11 +1322,7 @@ export async function editLimitsForCommitment(
 ): Promise<{ maxQuantity: number | null; closed: boolean; slotName: string }> {
   const row = await readSlotAndSignup(db, commitment.slotId);
   if (!row) return { maxQuantity: null, closed: false, slotName: '' };
-  const slotName = summarizeSlotValues(
-    await listFieldsForSignup(db, row.signupId),
-    row.values,
-    locale,
-  );
+  const slotName = await slotNameOf(db, row, locale);
 
   if (whyNotTakingPlaces(row.signup, row)) {
     // Read here rather than taken from the caller, whose copy may be older.
@@ -1409,9 +1420,7 @@ export async function cancelledCommitmentState(
   // last one can have been.
   const removed = await alreadyRecorded(db, 'commitment.removed', commitment.signupId, lastId);
   const row = await readSlotAndSignup(db, slotId);
-  const name = row
-    ? summarizeSlotValues(await listFieldsForSignup(db, row.signupId), row.values, locale)
-    : '';
+  const name = row ? await slotNameOf(db, row, locale) : '';
   if (removed) return { movedTo: null, removed: true, slotName: name };
   return {
     movedTo: null,
