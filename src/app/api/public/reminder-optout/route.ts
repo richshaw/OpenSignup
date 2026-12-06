@@ -15,9 +15,6 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-/** The confirm page posts a slug and a choice; anything bigger is not from it. */
-const MAX_FORM_BYTES = 16 * 1024;
-
 /**
  * Sends a person to the confirm page for a link that was opened rather than
  * POSTed.
@@ -60,7 +57,7 @@ export async function GET(request: Request) {
  */
 export async function POST(request: Request) {
   const url = new URL(request.url);
-  const form = await readFormData(request, MAX_FORM_BYTES);
+  const form = await readFormData(request);
 
   /**
    * Whether a person submitted the confirm page, as opposed to a mail
