@@ -74,4 +74,11 @@ describe('readFormData', () => {
     });
     expect(await readFormData(json, 100)).toBeNull();
   });
+
+  it('caps a form at 16 KB unless given a limit', async () => {
+    expect(
+      (await readFormData(formRequest(`slug=${'x'.repeat(16_000)}`)))?.get('slug'),
+    ).toHaveLength(16_000);
+    expect(await readFormData(formRequest(`slug=${'x'.repeat(16 * 1024)}`))).toBeNull();
+  });
 });
