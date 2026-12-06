@@ -8,8 +8,9 @@ export const PATCH = organizerRoute<{ id: string }>(async ({ req, db, actor, par
 
 // A slot people have signed up for is refused (`slot_has_signups`, with the
 // spots they hold) unless the request says `?force=true`, as the AI
-// connector's `delete_slot` is: the Build tab asks the organizer on that
-// refusal, from the count as it is now, then sends again with it.
+// connector's `delete_slot` is. The Build tab always sends it: the open
+// slot's note says what deleting does, and a closed row's trash icon is
+// disabled while anyone holds a spot.
 export const DELETE = organizerRoute<{ id: string }>(({ req, db, actor, params }) =>
   deleteSlot(db, actor, params.id, {
     force: req.nextUrl.searchParams.get('force') === 'true',

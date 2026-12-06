@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { render as renderUi, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as renderUi, screen, fireEvent } from '@testing-library/react';
 import { WysiwygSlot } from './WysiwygSlot';
-import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
@@ -45,7 +45,7 @@ type RenderProps = {
   onSetCapacity?: Mock<(capacity: number | null) => void>;
   onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
   onDuplicate?: Mock<() => void>;
-  onDelete?: Mock<(force: boolean) => Promise<DeleteOutcome>>;
+  onDelete?: Mock<() => void>;
 };
 
 function renderSlot(overrides: RenderProps = {}) {
@@ -56,9 +56,7 @@ function renderSlot(overrides: RenderProps = {}) {
   const onAddEnumOption =
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
-  const onDelete =
-    overrides.onDelete ??
-    vi.fn<(force: boolean) => Promise<DeleteOutcome>>().mockResolvedValue('deleted');
+  const onDelete = overrides.onDelete ?? vi.fn<() => void>();
   const defaultDisplayFields: BuildField[] = [
     makeField({ ref: 'shift', name: 'Shift' }),
     makeField({
@@ -153,47 +151,33 @@ describe('WysiwygSlot — collapsed', () => {
     expect(onExpand).not.toHaveBeenCalled();
   });
 
-  it('toolbar Delete deletes an empty slot at once, and stops propagation', async () => {
+  it('toolbar Delete calls onDelete and stops propagation', () => {
     const { onExpand, onDelete } = renderSlot();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' }));
-    expect(onDelete).toHaveBeenCalledWith(false);
+    const del = screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' });
+    expect(del.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(del);
+    expect(onDelete).toHaveBeenCalled();
     expect(onExpand).not.toHaveBeenCalled();
-    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  describe('toolbar Delete on a slot people have signed up for', () => {
-    // The page counted nobody; the server's refusal counts the spots held now.
-    const refusedThenDeleted = () =>
-      vi
-        .fn<(force: boolean) => Promise<DeleteOutcome>>()
-        .mockImplementation(async (force) => (force ? 'deleted' : { signedUp: 2 }));
+  it('disables toolbar Delete while people hold spots, saying why, so the slot is deleted from its editor', () => {
+    const { onExpand, onDelete } = renderSlot({ row: makeRow({ capacity: 3 }), taken: 2 });
+    const del = screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' });
+    expect(del.getAttribute('aria-disabled')).toBe('true');
+    // Still focusable, so a keyboard or screen reader gets the reason.
+    expect(del.hasAttribute('disabled')).toBe(false);
+    expect(del.getAttribute('title')).toBe('2 people are signed up. Open the slot to delete it.');
+    expect(screen.getByRole('button', { description: /Open the slot to delete it/ })).toBe(del);
+    fireEvent.click(del);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onExpand).not.toHaveBeenCalled();
+  });
 
-    it('asks first, with the server’s count, and Keep it leaves the slot', async () => {
-      const onDelete = refusedThenDeleted();
-      renderSlot({ taken: 0, onDelete });
-      const trigger = screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' });
-      fireEvent.click(trigger);
-      const dialog = await screen.findByRole('dialog', {
-        name: '2 spots are taken on this slot. Deleting the slot removes everyone who signed up for it.',
-      });
-      expect(trigger.getAttribute('aria-expanded')).toBe('true');
-      const keep = screen.getByRole('button', { name: 'Keep it' });
-      expect(keep).toHaveFocus();
-      fireEvent.click(keep);
-      expect(dialog.isConnected).toBe(false);
-      expect(onDelete).toHaveBeenCalledTimes(1);
-      expect(trigger).toHaveFocus();
-    });
-
-    it('Delete slot sends it again, forced', async () => {
-      const onDelete = refusedThenDeleted();
-      renderSlot({ onDelete });
-      fireEvent.click(screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Delete slot' }));
-      await waitFor(() => expect(onDelete).toHaveBeenLastCalledWith(true));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    });
+  it('says "1 person" on the disabled Delete of a slot one person holds', () => {
+    renderSlot({ row: makeRow({ capacity: 3 }), taken: 1 });
+    expect(
+      screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' }).getAttribute('title'),
+    ).toBe('1 person is signed up. Open the slot to delete it.');
   });
 
   describe('anchor = first field by order', () => {

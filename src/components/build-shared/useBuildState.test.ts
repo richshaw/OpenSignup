@@ -1544,6 +1544,28 @@ describe('useBuildState rail while an edit waits', () => {
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
 
+  it('deletes a slot with ?force=true, since the slot editor has said what deleting does', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [field],
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { name: 'A' } }],
+        defaultSettings,
+      ),
+    );
+    await act(async () => {
+      await result.current.deleteRow('r1');
+    });
+    const deletes = fetchMock.mock.calls.filter(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+    );
+    expect(deletes.map(([url]) => String(url))).toEqual(['/api/slots/r1?force=true']);
+    expect(result.current.state.rows).toEqual([]);
+  });
+
   it('does not stay on "Saving…" when the edited slot was deleted before its save', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
@@ -1571,96 +1593,6 @@ describe('useBuildState rail while an edit waits', () => {
     expect(
       fetchMock.mock.calls.filter(([, init]) => (init as RequestInit)?.method === 'PATCH'),
     ).toHaveLength(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// deleteRow: asks first about a slot people have signed up for
-// ---------------------------------------------------------------------------
-
-describe('useBuildState deleteRow', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  const twoRows = () =>
-    renderHook(() =>
-      useBuildState(
-        'sig_test',
-        [],
-        [
-          { id: 'r1', capacity: 2, sortOrder: 0, values: {} },
-          { id: 'r2', capacity: 2, sortOrder: 1, values: {} },
-        ],
-        defaultSettings,
-      ),
-    );
-  const ids = (hook: ReturnType<typeof twoRows>) => hook.result.current.state.rows.map((r) => r.id);
-
-  it('deletes a slot nobody has signed up for, without forcing', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: { deleted: true } }));
-    vi.stubGlobal('fetch', fetchMock);
-    const hook = twoRows();
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await hook.result.current.deleteRow('r1');
-    });
-    expect(outcome).toBe('deleted');
-    expect(fetchMock).toHaveBeenCalledWith('/api/slots/r1', { method: 'DELETE' });
-    expect(ids(hook)).toEqual(['r2']);
-    expect(hook.result.current.state.saveStatus.kind).toBe('saved');
-  });
-
-  it('hands back the spots a slot_has_signups refusal counts, keeping the row and the rail quiet', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(
-        jsonResponse(
-          {
-            error: {
-              code: 'conflict',
-              message: 'Server English',
-              details: { reason: 'slot_has_signups', filled: 3, commitments: 2 },
-            },
-          },
-          { status: 409 },
-        ),
-      ),
-    );
-    const hook = twoRows();
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await hook.result.current.deleteRow('r1');
-    });
-    expect(outcome).toEqual({ signedUp: 3 });
-    expect(ids(hook)).toEqual(['r1', 'r2']);
-    expect(hook.result.current.state.saveStatus.kind).toBe('idle');
-  });
-
-  it('forces when asked to', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: { deleted: true } }));
-    vi.stubGlobal('fetch', fetchMock);
-    const hook = twoRows();
-    await act(async () => {
-      await hook.result.current.deleteRow('r1', true);
-    });
-    expect(fetchMock).toHaveBeenCalledWith('/api/slots/r1?force=true', { method: 'DELETE' });
-    expect(ids(hook)).toEqual(['r2']);
-  });
-
-  it('shows any other refusal on the rail and keeps the row', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ error: { code: 'forbidden' } }, { status: 403 })),
-    );
-    const hook = twoRows();
-    let outcome: unknown;
-    await act(async () => {
-      outcome = await hook.result.current.deleteRow('r1');
-    });
-    expect(outcome).toBe('failed');
-    expect(ids(hook)).toEqual(['r1', 'r2']);
-    expect(hook.result.current.state.saveStatus).toEqual({ kind: 'error', code: 'forbidden' });
   });
 });
 

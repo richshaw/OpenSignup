@@ -7,7 +7,6 @@ import type { ServiceError } from '@/lib/errors';
 import { resolveAnchorRef } from '@/lib/reminder-fields';
 import { slotInstantOf } from '@/lib/slot-instant';
 import { usePageLeave } from '@/hooks/usePageLeave';
-import { signedUpOn } from './save-error-message';
 
 // ---------------------------------------------------------------------------
 // State types
@@ -338,13 +337,6 @@ async function sendForData<T>(method: string, url: string, body?: unknown): Prom
   const res = await send(method, url, body);
   return ((await res.json()) as { data: T }).data;
 }
-
-/**
- * What deleting a slot came to: deleted; refused for another reason, which
- * the rail shows; or refused because people have signed up for it, with the
- * spots they hold, for the organizer to be asked about.
- */
-export type DeleteOutcome = 'deleted' | 'failed' | { signedUp: number };
 
 function asErr(e: unknown): SaveError {
   return e && typeof e === 'object' && 'code' in e
@@ -699,43 +691,14 @@ export function useBuildState(
     return copyId;
   };
 
-  /**
-   * Deletes a slot, but one people have signed up for only with `force`:
-   * without it the server refuses such a slot (`slot_has_signups`), and that
-   * refusal comes back as the spots they hold, now, for the tab to ask the
-   * organizer about, rather than as an error on the rail. The row goes once
-   * the server has deleted it, so a refusal leaves it in place.
-   */
-  const deleteRow = async (rowId: string, force = false): Promise<DeleteOutcome> => {
-    // The spots people hold if the server asks first, else null once it has
-    // deleted the slot. Any other refusal throws, so it counts as a failed
-    // save (`track`).
-    const request = async (): Promise<number | null> => {
-      const url = `/api/slots/${rowId}${force ? '?force=true' : ''}`;
-      const res = await fetch(url, { method: 'DELETE' });
-      if (res.ok) return null;
-      const refusal = await parseErrorEnvelope(res);
-      const signedUp = signedUpOn(refusal);
-      if (signedUp === null) throw refusal;
-      return signedUp;
-    };
-    markSaving();
-    try {
-      const signedUp = await track(request());
-      if (signedUp !== null) {
-        // Nothing was saved or lost: the rail goes back to rest, unless an
-        // edit still waits out its debounce, which shows "Saving…" until sent.
-        if (timersRef.current.size === 0) dispatch({ type: 'SET_SAVE_STATUS', status: IDLE });
-        return { signedUp };
-      }
+  // Forces: the server refuses a slot people hold without it, but here the
+  // open slot's note has said what deleting does, and a closed row's trash
+  // icon is disabled while anyone holds a spot (WysiwygSlot).
+  const deleteRow = (rowId: string): Promise<void> =>
+    withSave(async () => {
+      await send('DELETE', `/api/slots/${rowId}?force=true`);
       dispatch({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
-      markSaved();
-      return 'deleted';
-    } catch (e) {
-      markError(asErr(e));
-      return 'failed';
-    }
-  };
+    });
 
   /**
    * Moves the row at `fromIdx` to `toIdx` and, for a drop into another group,

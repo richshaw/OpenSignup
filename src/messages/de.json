@@ -448,7 +448,8 @@
         "delete": "{kind, select, time {Aufgabe um {name} Uhr} named {Aufgabe „{name}“} other {Aufgabe}} löschen",
         "editing": "Du bearbeitest {kind, select, time {die Aufgabe um {name} Uhr} named {die Aufgabe „{name}“} other {die Aufgabe}}",
         "taken": "{taken, number} belegt",
-        "takenOf": "{taken, number} von {capacity, number} belegt"
+        "takenOf": "{taken, number} von {capacity, number} belegt",
+        "deleteDisabled": "{taken, plural, one {{taken, number} Person ist eingetragen.} other {{taken, number} Personen sind eingetragen.}} Öffne die Aufgabe, um sie zu löschen."
       },
       "editor": {
         "title": "Aufgabe",
@@ -460,18 +461,13 @@
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
-        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail, wenn du Datum oder Uhrzeit änderst.}}",
-        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben.",
+        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
         "spotsHelp": "Wie viele Plätze die Aufgabe hat. Lass das Feld leer, wenn es keine Grenze geben soll.",
         "noTime": "Keine Uhrzeit"
-      },
-      "deleteSlot": {
-        "question": "{count, plural, one {In dieser Aufgabe ist {count, number} Platz belegt.} other {In dieser Aufgabe sind {count, number} Plätze belegt.}} Wenn du die Aufgabe löschst, werden alle entfernt, die sich dafür eingetragen haben.",
-        "keep": "Behalten",
-        "delete": "Aufgabe löschen"
       },
       "placeholder": {
         "text": "z. B. Servietten mitbringen",

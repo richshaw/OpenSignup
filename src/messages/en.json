@@ -448,7 +448,8 @@
         "delete": "Delete {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "editing": "Editing {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "taken": "{taken, number, ::group-off} taken",
-        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken"
+        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken",
+        "deleteDisabled": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. Open the slot to delete it."
       },
       "editor": {
         "title": "Editing slot",
@@ -460,18 +461,13 @@
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
-        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up for this slot. {reminders, select, on {If you change its date or time, we'll email them to let them know.} other {Reminders are off, so we won't email them if you change it.}}",
-        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details.",
+        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.} other {Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.}}",
+        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
         "spotsHelp": "How many spots this slot has. Leave blank for no limit.",
         "noTime": "No time"
-      },
-      "deleteSlot": {
-        "question": "{count, plural, one {{count, number, ::group-off} spot is} other {{count, number, ::group-off} spots are}} taken on this slot. Deleting the slot removes everyone who signed up for it.",
-        "keep": "Keep it",
-        "delete": "Delete slot"
       },
       "placeholder": {
         "text": "e.g. Bring napkins",

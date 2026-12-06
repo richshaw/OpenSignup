@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { render as renderUi, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render as renderUi, screen, fireEvent, within } from '@testing-library/react';
 import { SlotEditor } from './SlotEditor';
-import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
@@ -46,7 +46,7 @@ function renderEditor(
     groupSize?: number;
     onMove?: Mock<(direction: 'up' | 'down') => void>;
     onDuplicate?: Mock<() => void>;
-    onDelete?: Mock<(force: boolean) => Promise<DeleteOutcome>>;
+    onDelete?: Mock<() => void>;
     onClose?: Mock<() => void>;
     focusOnOpen?: boolean;
     onFocused?: Mock<() => void>;
@@ -58,9 +58,7 @@ function renderEditor(
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
   const onMove = overrides.onMove ?? vi.fn<(direction: 'up' | 'down') => void>();
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
-  const onDelete =
-    overrides.onDelete ??
-    vi.fn<(force: boolean) => Promise<DeleteOutcome>>().mockResolvedValue('deleted');
+  const onDelete = overrides.onDelete ?? vi.fn<() => void>();
   const onClose = overrides.onClose ?? vi.fn<() => void>();
   const utils = render(
     <SlotEditor
@@ -113,24 +111,24 @@ describe('SlotEditor', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
-  it('warns that the people holding the slot will be emailed about a move', () => {
+  it('warns that a move emails the people holding the slot, and deleting it tells nobody', () => {
     renderEditor({ taken: 2, remindersOn: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
+      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
     );
   });
 
-  it('warns that nobody is told when reminders are off', () => {
+  it('warns that nobody is told when reminders are off, and that deleting removes them', () => {
     renderEditor({ taken: 1, remindersOn: false });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
   });
 
   it('says who will be emailed, and when, once a save has moved the slot', () => {
     renderEditor({ taken: 2, remindersOn: true, moved: true });
     const moved =
-      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details.";
+      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.";
     expect(screen.getByRole('note').textContent).toBe(moved);
     // Announced through a status, since a note's new text isn't.
     expect(announced()).toBe(moved);
@@ -139,7 +137,7 @@ describe('SlotEditor', () => {
   it('says "the person" when one person holds the moved slot', () => {
     renderEditor({ taken: 1, remindersOn: true, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details.",
+      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
     );
   });
 
@@ -160,12 +158,12 @@ describe('SlotEditor', () => {
         groupSize={1}
         onMove={vi.fn()}
         onDuplicate={vi.fn()}
-        onDelete={vi.fn<(force: boolean) => Promise<DeleteOutcome>>()}
+        onDelete={vi.fn()}
         onClose={vi.fn()}
       />,
     );
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
+      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
     );
     expect(announced()).toBe('');
   });
@@ -173,7 +171,7 @@ describe('SlotEditor', () => {
   it('keeps the reminders-off note after a move, since nobody is emailed', () => {
     renderEditor({ taken: 1, remindersOn: false, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
     expect(announced()).toBe('');
   });
@@ -318,44 +316,10 @@ describe('SlotEditor', () => {
     });
   });
 
-  it('Delete deletes a slot nobody has signed up for at once', async () => {
+  it('Delete button calls onDelete', () => {
     const { onDelete } = renderEditor();
     fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
-    expect(onDelete).toHaveBeenCalledWith(false);
-    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  describe('Delete on a slot people have signed up for', () => {
-    const refusedThenDeleted = () =>
-      vi
-        .fn<(force: boolean) => Promise<DeleteOutcome>>()
-        .mockImplementation(async (force) => (force ? 'deleted' : { signedUp: 1 }));
-
-    it('asks first, beside Delete, and Delete slot sends it again, forced', async () => {
-      const onDelete = refusedThenDeleted();
-      renderEditor({ onDelete });
-      fireEvent.click(screen.getByRole('button', { name: /Delete/ }));
-      await screen.findByRole('dialog', {
-        name: '1 spot is taken on this slot. Deleting the slot removes everyone who signed up for it.',
-      });
-      fireEvent.click(screen.getByRole('button', { name: 'Delete slot' }));
-      await waitFor(() => expect(onDelete).toHaveBeenLastCalledWith(true));
-    });
-
-    it('Escape keeps the slot and leaves the editor open', async () => {
-      const onDelete = refusedThenDeleted();
-      const { onClose } = renderEditor({ onDelete });
-      const trigger = screen.getByRole('button', { name: /Delete/ });
-      fireEvent.click(trigger);
-      fireEvent.keyDown(await screen.findByRole('button', { name: 'Keep it' }), {
-        key: 'Escape',
-      });
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(onClose).not.toHaveBeenCalled();
-      expect(onDelete).toHaveBeenCalledTimes(1);
-      expect(trigger).toHaveFocus();
-    });
+    expect(onDelete).toHaveBeenCalled();
   });
 
   it('Duplicate button calls onDuplicate', () => {

@@ -11,7 +11,7 @@ import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeSelect } from '../build-shared/TimeSelect';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
-import type { BuildField, BuildRow, DeleteOutcome } from '../build-shared/useBuildState';
+import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 export type SlotGroup = {
   /** Stable key — group field value, or `'__empty__'` for the no-value bucket. */
@@ -53,8 +53,7 @@ type WysiwygGroupProps = {
    */
   onMoveRow: (rowId: string, neighborId: string) => void;
   onDuplicateRow: (rowId: string) => void;
-  /** Deletes a slot, forced or not (`deleteRow` in useBuildState). */
-  onDeleteRow: (rowId: string, force: boolean) => Promise<DeleteOutcome>;
+  onDeleteRow: (rowId: string) => void;
   onAddSlot: (groupKey: string) => void;
   onRenameGroup: (oldKey: string, newKey: string) => void;
   /** The last change to this header didn't save, and it is back to its saved value. */
@@ -145,7 +144,7 @@ export function WysiwygGroup({
               if (neighborId) onMoveRow(row.id, neighborId);
             }}
             onDuplicate={() => onDuplicateRow(row.id)}
-            onDelete={(force) => onDeleteRow(row.id, force)}
+            onDelete={() => onDeleteRow(row.id)}
             {...(reorder ? { reorder } : {})}
           />
         ))}

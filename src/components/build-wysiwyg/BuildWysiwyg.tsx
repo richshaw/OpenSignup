@@ -454,15 +454,9 @@ function BuildSheet({
                     setFocusRowId(copyId);
                   });
                 }}
-                onDeleteRow={async (rowId, force) => {
-                  // The editor stays open until the slot is gone: its Delete
-                  // may ask first, beside itself.
-                  const outcome = await deleteRow(rowId, force);
-                  if (outcome === 'deleted') {
-                    if (fixRow.current === rowId) fixRow.current = null;
-                    setExpandedRowId((open) => (open === rowId ? null : open));
-                  }
-                  return outcome;
+                onDeleteRow={(rowId) => {
+                  if (expandedRowId === rowId) expandRow(null);
+                  void deleteRow(rowId);
                 }}
                 onAddSlot={handleAddSlot}
                 onRenameGroup={handleRenameGroup}
