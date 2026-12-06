@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getTestServerTranslator } from '@/i18n/testing/translator';
 import type { SpotCounts } from '@/lib/spot-counts';
 import type { SignupStatus } from '@/schemas/signups';
@@ -30,6 +30,7 @@ function renderHeader(
   reopenAction: StatusChangeAction = async () => null,
   locale: CatalogLocale = 'en',
   contentLocale: CatalogLocale = locale,
+  runAgain = false,
 ) {
   const { container } = render(
     <SignupHeader
@@ -46,6 +47,7 @@ function renderHeader(
       publishAction={async () => null}
       closeAction={async () => null}
       reopenAction={reopenAction}
+      runAgain={runAgain}
     />,
   );
   const [phone, computer] = Array.from(container.querySelectorAll('header'));
@@ -53,6 +55,10 @@ function renderHeader(
   const bar = container.querySelector<HTMLElement>('[data-phone-bar]');
   return { computer: within(computer), phone: within(phone), bar, computerHeader: computer };
 }
+
+/** Both headers on a signup that has run its course, for an organizer who can copy it. */
+const renderFinished = (status: SignupStatus, locale: CatalogLocale = 'en') =>
+  renderHeader(status, SPOTS, undefined, locale, locale, true);
 
 /**
  * The buttons and links by the title on a computer, in order, by what a screen
@@ -151,6 +157,42 @@ describe('SignupHeader on a computer', () => {
     ]);
     expect(archived.computer.getByText('Archived · 3 of 21 spots taken')).toBeInTheDocument();
   });
+  // The layout offers it on a finished signup, to anyone who can copy it.
+  // Before Preview, so Reopen signup stays next to Preview, as help says.
+  it('puts Run it again before Preview on a finished signup, to the Run it again card', () => {
+    const closed = renderFinished('closed');
+    expect(computerActions(closed.computer)).toEqual([
+      'Copy public link',
+      'Open public page',
+      'Run it again',
+      'Preview',
+      'Reopen signup',
+    ]);
+    expect(closed.computer.getByRole('link', { name: 'Run it again' })).toHaveAttribute(
+      'href',
+      '/app/signups/sig_1/settings?via=header#use-again',
+    );
+    cleanup();
+
+    expect(computerActions(renderFinished('archived').computer)).toEqual([
+      'Copy public link',
+      'Open public page',
+      'Run it again',
+      'Preview',
+    ]);
+    cleanup();
+
+    // Open, with every slot past.
+    expect(computerActions(renderFinished('open').computer)).toEqual([
+      'Copy public link',
+      'Open public page',
+      'Run it again',
+      'Preview',
+      'Share',
+      'More actions',
+    ]);
+  });
+
   it('says why Reopen signup was refused on a line under the header, not by the buttons', async () => {
     const { computer, computerHeader } = renderHeader('closed', SPOTS, async () => ({
       error: 'You don’t have edit access.',
@@ -201,12 +243,47 @@ describe('SignupHeader on a phone', () => {
     expect(phone.getByText('Closed · 3 of 21 spots taken')).toBeInTheDocument();
   });
 
-  it('has no bar and no ⋯ once the signup is archived', () => {
+  it('has no bar once the signup is archived, and keeps ⋯ for Preview', () => {
     const { phone, bar } = renderHeader('archived');
     expect(bar).toBeNull();
-    expect(phone.queryByRole('button', { name: 'More actions' })).toBeNull();
+    fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
+    const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
+    expect(sheetItems(sheet)).toEqual(['Preview']);
+  });
+
+  it('puts Run it again in ⋯ on a finished signup, before Preview', () => {
+    const items = (status: SignupStatus) => {
+      const { phone } = renderFinished(status);
+      expect(phone.queryByRole('link', { name: 'Run it again' })).toBeNull();
+      fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
+      const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
+      const read = sheetItems(sheet);
+      expect(within(sheet).getByRole('link', { name: 'Run it again' })).toHaveAttribute(
+        'href',
+        '/app/signups/sig_1/settings?via=menu#use-again',
+      );
+      cleanup();
+      return read;
+    };
+    expect(items('closed')).toEqual(['Run it again', 'Preview', 'Reopen signup']);
+    expect(items('archived')).toEqual(['Run it again', 'Preview']);
+    expect(items('open')).toEqual(['Run it again', 'Preview', 'Close signup']);
+  });
+
+  it('has no Run it again in ⋯ when the layout doesn’t offer it', () => {
+    const { phone } = renderHeader('closed');
+    fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
+    const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
+    expect(sheetItems(sheet)).toEqual(['Preview', 'Reopen signup']);
   });
 });
+
+/** The links and buttons in a More actions sheet, by their text, past its ✕. */
+function sheetItems(sheet: HTMLElement) {
+  return Array.from(sheet.querySelectorAll('a, button'))
+    .map((item) => item.textContent?.trim() ?? '')
+    .filter((text) => text !== '');
+}
 
 describe('SignupHeader’s status', () => {
   it.each(['draft', 'open', 'closed', 'archived'] as const)(
@@ -250,11 +327,10 @@ describe('SignupHeader’s title', () => {
   );
 
   it('is marked in the phone’s More actions sheet too', () => {
-    const other = CATALOG_LOCALES.find((locale) => locale !== 'en') ?? 'en';
-    const { phone } = renderHeader('open', SPOTS, undefined, 'en', other);
+    const { phone } = renderHeader('open', SPOTS, undefined, 'en', OTHER_LOCALE);
     fireEvent.click(phone.getByRole('button', { name: 'More actions' }));
     const sheet = within(document.body).getByRole('dialog', { name: 'Bake sale helpers' });
-    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', other);
+    expect(within(sheet).getByText('Bake sale helpers')).toHaveAttribute('lang', OTHER_LOCALE);
   });
 
   it('isn’t marked in the sheet in the organizer’s language', () => {
@@ -298,6 +374,14 @@ describe.each(TEST_LOCALES)('SignupHeader in %s', (locale) => {
     expect(
       closed.computer.getByRole('button', { name: words('signup.reopen.action') }),
     ).toBeInTheDocument();
+  });
+
+  it('takes Run it again’s words from the catalog in that language', () => {
+    const { computer, phone } = renderFinished('closed', locale);
+    expect(computer.getByRole('link', { name: words('signup.runAgain') })).toBeInTheDocument();
+    fireEvent.click(phone.getByRole('button', { name: words('signup.moreActions') }));
+    const sheet = within(document.body).getByRole('dialog');
+    expect(within(sheet).getByRole('link', { name: words('signup.runAgain') })).toBeInTheDocument();
   });
 
   it('takes Share’s and the public link’s words from the catalog in that language', () => {

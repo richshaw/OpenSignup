@@ -20,6 +20,8 @@ import { FROM_CATALOG as createAndPublishFromCatalog } from './articles/create-a
 import { FROM_CATALOG as connectAnAiAssistantFromCatalog } from './articles/connect-an-ai-assistant.ui';
 import { FROM_CATALOG as takeSomeoneOffASlotFromCatalog } from './articles/take-someone-off-a-slot.ui';
 import { FROM_CATALOG as closeOrReopenASignupFromCatalog } from './articles/close-or-reopen-a-signup.ui';
+import { RunASignupAgain, UI as runASignupAgainUi } from './articles/run-a-signup-again';
+import { FROM_CATALOG as runASignupAgainFromCatalog } from './articles/run-a-signup-again.ui';
 
 export interface HelpBody {
   Body: ComponentType;
@@ -52,5 +54,10 @@ export const HELP_BODIES: Record<HelpSlug, HelpBody> = {
     Body: CloseOrReopenASignup,
     ui: closeOrReopenASignupUi,
     fromCatalog: closeOrReopenASignupFromCatalog,
+  },
+  'run-a-signup-again': {
+    Body: RunASignupAgain,
+    ui: runASignupAgainUi,
+    fromCatalog: runASignupAgainFromCatalog,
   },
 };

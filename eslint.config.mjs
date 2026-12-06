@@ -69,6 +69,11 @@ const TRANSLATED = [
   // The screen that connects an AI assistant, its buttons, and the replies
   // when the organizer chooses.
   'src/app/(organizer)/oauth',
+  // The home page, at `/` and at each other language's `/<code>`, and its
+  // parts, the example signup and the demo video's button included.
+  'src/app/(site)/page.tsx',
+  'src/app/(site)/_components',
+  'src/app/(home)',
 ];
 
 /**

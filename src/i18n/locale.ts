@@ -19,6 +19,7 @@ import {
   type CatalogLocale,
   CATALOG_LOCALES,
   SHIPPED,
+  isShipped,
   resolveLocale,
 } from './config';
 import { instanceDefaultLocale } from './server';
@@ -75,6 +76,21 @@ export function signInLocale(): CatalogLocale {
 }
 
 /**
+ * The language of the home page at `/<code>`, or null when there is none
+ * there: English's is `/`, and a language gets an address once it has
+ * shipped to `site`. The e2e run alone also shows a language with a catalog
+ * that hasn't (`keptForTests`), so its specs can read the page before it
+ * ships. Only the address decides, never the instance's `DEFAULT_LOCALE`, a
+ * cookie or the browser: `/` stays English, and the page's language links
+ * are the way to another.
+ */
+export function homeLocaleAt(code: string): CatalogLocale | null {
+  if (code === 'en') return null;
+  if (isShipped('site', code) || keptForTests(code)) return code;
+  return null;
+}
+
+/**
  * The language a new signup stores when its creator sent none, and which
  * step chose it: the organizer's stored language, else the instance's
  * `DEFAULT_LOCALE`, else English, each only once it has shipped to
@@ -92,6 +108,23 @@ export function signInLocale(): CatalogLocale {
 export function newSignupLocale(session: Pick<OrganizerSession, 'locale'>) {
   if (!offersLanguageChoice()) return null;
   return resolveLocale('participant', session.locale, instanceDefaultLocale());
+}
+
+/**
+ * The language a copy of a signup stores (`copySignup`), given the one
+ * stored on the original: the language the original's participants get
+ * (`localeOfSignup`), so the copy reads as the original does, whoever makes
+ * it and whatever their account's language. An original that stores none,
+ * or one that has since left the list, reads in the instance's, else
+ * English, and its copy stores that. Null while only one language has
+ * shipped to participants, as for `newSignupLocale`.
+ *
+ * Unlike `localeOfSignup`, it never keeps the e2e run's unshipped languages:
+ * those may be shown, never stored, and `createSignup` would refuse one.
+ */
+export function copiedSignupLocale(stored: unknown): CatalogLocale | null {
+  if (!offersLanguageChoice()) return null;
+  return resolveLocale('participant', stored, instanceDefaultLocale()).locale;
 }
 
 /**

@@ -1,3 +1,5 @@
+import { NEW_SIGNUP_PATH } from './organizer-paths';
+
 export const LANDING_CTAS = ['start_signup', 'demo_video'] as const;
 
 export type LandingCta = (typeof LANDING_CTAS)[number];
@@ -15,8 +17,8 @@ export type LandingCta = (typeof LANDING_CTAS)[number];
  *
  * A closed list, as `LANDING_CTAS` is: a value not on it is dropped, so
  * nothing typed into an address is ever stored. The values are stored, so
- * don't rename them. No imports: the sign-up sheet, a client component, links
- * with `homePath`.
+ * don't rename them. Imports only `organizer-paths`, which has none of its
+ * own: the sign-up sheet, a client component, links with `homePath`.
  */
 export const INVITE_REFS = ['signup_brand', 'dialog_done'] as const;
 
@@ -38,5 +40,5 @@ export function homePath(ref: InviteRef): string {
 
 /** New signup, carrying on the ref the home page was opened with, if any. */
 export function newSignupPath(ref: InviteRef | undefined): string {
-  return ref ? `/app/signups/new?ref=${ref}` : '/app/signups/new';
+  return ref ? `${NEW_SIGNUP_PATH}?ref=${ref}` : NEW_SIGNUP_PATH;
 }

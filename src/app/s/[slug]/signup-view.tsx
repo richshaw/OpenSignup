@@ -1,14 +1,17 @@
+import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
   buildMetaSegments,
@@ -50,10 +53,24 @@ interface SignupViewCommonProps {
  * - 'showcase': marketing/example use (homepage); Sign-up button is rendered
  *   as an inert solid-blue span so the card matches a published signup
  *   visually. The wrapping context must convey that it's not real.
+ * - 'embed': shown inside another website's page (`/s/[slug]/embed`), for
+ *   looking only. Each Sign up is a link that opens the signup's own page in
+ *   a new tab, with that slot's form open (`signUpForSlotPath`), so nobody
+ *   signs up inside the frame and nothing in it changes anything.
  */
 type SignupViewProps = SignupViewCommonProps &
   (
-    | { mode: 'live' | 'showcase' }
+    | {
+        mode: 'live';
+        /**
+         * The slot whose sign-up form opens as the page loads, from the
+         * page's address (`SIGN_UP_SLOT_PARAM`). Ignored unless that slot
+         * can be signed up for: open, with a place left, and not already
+         * this browser's.
+         */
+        openSlotId?: string | null;
+      }
+    | { mode: 'showcase' | 'embed' }
     | {
         mode: 'preview';
         /**
@@ -92,6 +109,7 @@ export function SignupViewBody(props: SignupViewProps) {
   // the Preview's disabled button and the showcase's stand-in say the same.
   const tDialog = getServerTranslator(locale, 'participant.dialog');
   const isPreview = mode === 'preview';
+  const openSlotId = props.mode === 'live' ? (props.openSlotId ?? null) : null;
   // The Preview banner and the disabled button's tip are the organizer's, not
   // the participants': in the organizer app's language, and marked so where
   // the element allows, since a preview is otherwise in the signup's.
@@ -126,6 +144,12 @@ export function SignupViewBody(props: SignupViewProps) {
   // than in the sheet, so the list of languages stays out of the browser's
   // JavaScript.
   const invite = isShipped('site', locale);
+  // Whether an embed's rows link out to sign up: the line above the list says
+  // where those links go, so it shows only when there's one to follow.
+  const embedLinksOut =
+    mode === 'embed' &&
+    effectiveStatus === 'open' &&
+    slots.some((s) => s.status === 'open' && spotsLeft(s.capacity, s.committed) !== 0);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -189,6 +213,17 @@ export function SignupViewBody(props: SignupViewProps) {
         ) : null}
       </header>
 
+      {embedLinksOut ? (
+        // Said once above the list, where everyone sees it before choosing, as
+        // GOV.UK advises for a list of links that open a new tab; each link
+        // also says it to screen readers (NEW_TAB).
+        <p className="flex items-start gap-1.5 text-sm text-ink-muted">
+          {/* On the first line's middle, should the sentence wrap. */}
+          <ArrowUpRight aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {t('embedHint')}
+        </p>
+      ) : null}
+
       <div className="flex flex-col gap-7">
         {groups.map((group) => (
           <section key={group.key} className="flex flex-col gap-2.5">
@@ -213,12 +248,15 @@ export function SignupViewBody(props: SignupViewProps) {
                   : capacityLabel(slot.committed, slot.capacity, tSlot);
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
+                const linksOut = mode === 'embed' && !closed && !isOwn;
                 return (
                   <li
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''}`}
+                    } ${isOwn ? 'bg-success/5' : ''} ${
+                      linksOut ? 'group relative transition hover:bg-surface-raised' : ''
+                    }`}
                   >
                     <div className="min-w-0 flex-1">
                       {/* Two lines, not `truncate`: the part a long name cut
@@ -286,6 +324,24 @@ export function SignupViewBody(props: SignupViewProps) {
                           <span className={`${ACTION_SIZING} bg-brand font-medium text-white`}>
                             {tDialog('signUp')}
                           </span>
+                        ) : mode === 'embed' ? (
+                          // A plain link, not next/link: prefetching the
+                          // signup's page from every website it's shown on
+                          // would render it for nobody. A link's look, not
+                          // the sheet's solid button, and the whole row is it
+                          // (`after:`): it goes to the signup's page rather
+                          // than signing anyone up here. ACTION_SIZING's
+                          // height, but a minimum width, so the arrow fits
+                          // beside a longer word.
+                          <a
+                            href={signUpForSlotPath(slug, slot.id)}
+                            aria-label={tDialog('signUpFor', { slot: actionName })}
+                            className="inline-flex min-h-11 min-w-20 items-center justify-center gap-1 whitespace-nowrap rounded-lg text-sm font-medium text-brand after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-brand group-hover:underline sm:min-h-9 sm:min-w-24"
+                            {...NEW_TAB}
+                          >
+                            {tDialog('signUp')}
+                            <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                          </a>
                         ) : (
                           <CommitDialog
                             slotId={slot.id}
@@ -305,6 +361,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
                             invite={invite}
+                            openOnLoad={slot.id === openSlotId}
                           />
                         )}
                       </div>
@@ -316,6 +373,12 @@ export function SignupViewBody(props: SignupViewProps) {
           </section>
         ))}
       </div>
+      {mode === 'embed' ? (
+        // What every link out of an embed is described by (NEW_TAB).
+        <p id={NEW_TAB_NOTE_ID} hidden>
+          {t('opensInNewTab')}
+        </p>
+      ) : null}
       {preview ? (
         // The disabled Sign up buttons' tip, as their description: in the
         // organizer's language and marked with it, which their `title`

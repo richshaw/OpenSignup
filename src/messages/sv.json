@@ -37,7 +37,9 @@
       "edit": "Ändra",
       "editFor": "Ändra din anmälan till {slot}",
       "full": "Fullt",
-      "closed": "Stängt"
+      "closed": "Stängt",
+      "opensInNewTab": "Öppnas i en ny flik",
+      "embedHint": "Välj ett pass så öppnas anmälan i en ny flik."
     },
     "slot": {
       "noValue": "(utan {label})",
@@ -113,6 +115,12 @@
         "message": "Du är redan anmäld till det här.",
         "suggestion": "Använd länken i bekräftelsemejlet för att ändra eller avboka.",
         "change": "Din anmälan går inte att ändra längre."
+      },
+      "limit": {
+        "reached": "Du har nått gränsen på {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person.",
+        "giveBack": "Vill du ha det här? Frigör en plats via länken i bekräftelsemejlet.",
+        "more": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha {remaining, number} till.",
+        "atMost": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha högst {remaining, number} här."
       },
       "gone": {
         "message": "Tyvärr, det här finns inte längre.",
@@ -321,6 +329,15 @@
         "off": "Påminnelserna är avstängda. Om du vill slå på dem öppnar du Fält på fliken Bygg och väljer {label}.",
         "none": "Inga påminnelser: passen har inget datumfält."
       },
+      "copy": {
+        "title": "Kör den igen",
+        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "titleLabel": "Ny titel",
+        "firstDate": "Nytt startdatum",
+        "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
+        "submit": "Skapa kopia",
+        "submitting": "Kopierar…"
+      },
       "save": "Spara",
       "saving": "Sparar…",
       "delete": {
@@ -370,15 +387,21 @@
         "delete": "Radera {kind, select, time {passet kl. {name}} named {passet – {name}} other {passet}}",
         "editing": "Du ändrar {kind, select, time {passet kl. {name}} named {passet – {name}} other {passet}}",
         "taken": "{taken, plural, one {{taken, number} upptagen} other {{taken, number} upptagna}}",
-        "takenOf": "{taken, plural, one {{taken, number} av {capacity, number} upptagen} other {{taken, number} av {capacity, number} upptagna}}"
+        "takenOf": "{taken, plural, one {{taken, number} av {capacity, number} upptagen} other {{taken, number} av {capacity, number} upptagna}}",
+        "deleteDisabled": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} Öppna passet för att radera det."
       },
       "editor": {
         "title": "Ändra pass",
+        "moveUp": "Flytta upp",
+        "moveDown": "Flytta ner",
+        "movedTo": "Flyttat till position {position, number} av {count, number}",
+        "atTop": "Redan överst",
+        "atBottom": "Redan underst",
         "duplicate": "Duplicera",
         "delete": "Radera",
         "done": "Klart",
-        "signedUp": "{taken, plural, one {{taken, number} person är anmäld till det här passet.} other {{taken, number} personer är anmälda till det här passet.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om du ändrar datum eller tid.}}",
-        "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}.",
+        "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats.}}",
+        "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}. Om du raderar det i stället förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.",
         "value": "Värde för {field}",
         "spots": "Platser",
         "noLimit": "Obegränsat",
@@ -817,6 +840,7 @@
         "action": "Öppna anmälan igen",
         "reopening": "Öppnar igen…"
       },
+      "runAgain": "Kör den igen",
       "announce": {
         "closed": "Stängd. Det går inte att anmäla sig nu.",
         "reopened": "Öppen igen. Nu går det att anmäla sig."
@@ -929,7 +953,14 @@
       "linkInvalid": "Inloggningslänken gäller inte längre. Den kan redan ha använts eller ha gått ut. Begär en ny nedan.",
       "failed": "Något gick fel. Försök igen.",
       "continueWith": "Fortsätt med {provider}",
-      "or": "eller"
+      "or": "eller",
+      "connect": "En app vill ansluta till ditt konto på {instance}. Är du ny här? Då skapas ditt konto när du loggar in.",
+      "start": {
+        "tabTitle": "Skapa din anmälningslista",
+        "heading": "Skapa din anmälningslista",
+        "intro": "Ange din e-postadress så mejlar vi dig en länk för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt.",
+        "introWithProviders": "Fortsätt med en av tjänsterna nedan, eller få en länk via mejl för att komma igång. Inget lösenord behövs, och första gången skapas ditt konto samtidigt."
+      }
     },
     "form": {
       "email": "E-post",
@@ -1020,6 +1051,41 @@
       "noDescription": "Begäran kunde inte slutföras.",
       "nothingConnected": "Inget har anslutits till ditt konto. Stäng det här fönstret och försök igen från appen, eller <home>gå till startsidan</home>.",
       "tooManyRequests": "För många försök. Vänta {wait} och försök igen."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – gratis anmälningslistor utan reklam",
+      "description": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Utan reklam, med öppen källkod och utan konton för deltagare – dela bara en länk.",
+      "languages": "Språk",
+      "signIn": "Logga in som arrangör",
+      "badge": "Utan reklam · Inga konton för deltagare",
+      "headline": {
+        "first": "Anmälningslistor,",
+        "second": "i ny tappning."
+      },
+      "lead": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Gjort för skolföräldrar, tränare och eldsjälar i föreningslivet.",
+      "start": "Skapa en anmälningslista",
+      "watchDemo": "Se demo",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Stäng videon",
+      "smallPrint": "Gratis · publicera på några minuter · inget kreditkort.",
+      "example": {
+        "badge": "Exempel",
+        "runBy": "Utan reklam · Drivs av {instance}",
+        "title": "Frukt och dricka – U9 fotboll",
+        "description": "Två familjer per match tar med frukt och dricka. Se till att allt är nötfritt.",
+        "date": "Datum",
+        "team": "Lag",
+        "teams": {
+          "hawks": "Hökarna",
+          "foxes": "Rävarna",
+          "bears": "Björnarna",
+          "otters": "Uttrarna",
+          "wolves": "Vargarna",
+          "lions": "Lejonen"
+        }
+      }
     }
   }
 }

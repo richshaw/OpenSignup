@@ -2,8 +2,8 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useEffect, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -11,6 +11,7 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getTranslator, messagesFor } from '@/i18n/translator';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
+import { PREFILL_KEY } from './prefill-key';
 import { ACTION_SIZING } from './slot-format';
 import { QUANTITY_MAX } from '@/lib/participant-limits';
 import { urlBreakSegments } from './url-breaks';
@@ -713,6 +714,7 @@ describe('<CommitDialog /> sheet', () => {
     }
 
     afterEach(() => {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
       delete (navigator as { clipboard?: unknown }).clipboard;
     });
@@ -759,6 +761,93 @@ describe('<CommitDialog /> sheet', () => {
       // The status stays for screen readers but is hidden on screen.
       expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
       expect(status).toHaveClass('sr-only');
+    });
+
+    // For use under fake timers, where waitFor can't wait: act lets the
+    // clipboard's promise, and the state it sets, land before it returns.
+    const press = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole('button', { name }));
+      });
+
+    // The two buttons used to keep a timer each and clear neither, so a second
+    // copy 1.2 s after the first went back to the button's own name 0.8 s
+    // later. Save your link copies only where there's no share sheet, as here.
+    it.each([
+      ['Copy link', ''],
+      ['Save your link', 'jordan@example.test'],
+    ])('keeps %s on Link copied for 2 seconds after a second copy', async (button, email) => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail(email);
+      vi.useFakeTimers();
+
+      await press(button);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1200));
+      await press('Link copied');
+
+      // Well past the first copy's 2 seconds, not yet the second's.
+      act(() => vi.advanceTimersByTime(1999));
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
+    });
+
+    // The hook still says copied for 2 seconds after the first press, so it's
+    // the failure that has to win while it lasts, and the next copy that
+    // clears the failure.
+    it('lets a failed copy replace Link copied, and a later copy replace the failure', async () => {
+      const writeText = vi
+        .fn<(text: string) => Promise<void>>()
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('not allowed'))
+        .mockResolvedValueOnce(undefined);
+      stubClipboard(writeText);
+      await signUpWithEmail('');
+      const status = screen.getByRole('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Link copied' }));
+      await waitFor(
+        () =>
+          expect(status).toHaveTextContent(
+            "Couldn't copy it. Select the link above and copy it yourself.",
+          ),
+        settle,
+      );
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(status).not.toHaveClass('sr-only');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() => expect(status).toHaveTextContent('Link copied.'), settle);
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+      expect(status).toHaveClass('sr-only');
+    });
+
+    // The sheet stays mounted after Done, so Link copied used to be waiting on
+    // the next sign-up's panel when that came within 2 seconds.
+    it('starts the next sign-up on Copy link, not Link copied', async () => {
+      stubClipboard(vi.fn(async () => {}));
+      await signUpWithEmail('');
+      // Fake timers for the copy alone: its 2 seconds then never run out by
+      // themselves, so only closing the sheet can clear Link copied.
+      vi.useFakeTimers();
+      await press('Copy link');
+      vi.useRealTimers();
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), settle);
+      fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
+      await screen.findByLabelText('Your name', {}, settle);
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jordan Fields' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      await screen.findByRole('heading', { name: "You're in." }, settle);
+
+      expect(screen.getByRole('button', { name: 'Copy link' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toBeEmptyDOMElement();
     });
 
     it('says to copy the link by hand when the browser will not', async () => {
@@ -931,6 +1020,46 @@ describe('<CommitDialog /> sheet', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), settle);
       fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
       expect(await screen.findByText('3 of 4 spots left', {}, settle)).toBeInTheDocument();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // A person's limit on spots says nothing about the slot, so its
+  // `details.remaining` (the spots the person has left) must not become the
+  // slot's spots left, as a capacity error's does.
+  it('words a refusal for the limit on one person’s spots and leaves the slot’s count alone', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: {
+            code: 'conflict',
+            message: 'one person can take up to 2 spots on this signup',
+            suggestion: 'cancel or lower one of your other sign-ups first',
+            details: { reason: 'spots_per_participant', limit: 2, remaining: 0 },
+          },
+        }),
+      })),
+    );
+    Element.prototype.scrollIntoView = vi.fn();
+
+    try {
+      openSheet({ spotsLeft: 3, capacity: 4 });
+      await screen.findByLabelText('Your name', {}, settle);
+      fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Pat Example' } });
+      fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'pat@example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+      const alert = await screen.findByRole('alert', {}, settle);
+      expect(alert).toHaveTextContent("You've reached the limit of 2 spots per person.");
+      expect(alert).not.toHaveTextContent("You're already signed up for this slot.");
+      expect(alert).not.toHaveTextContent('one person can take up to 2 spots');
+      expect(within(alert).queryByRole('link', { name: 'See alternatives' })).toBeNull();
+      expect(screen.getByText('3 of 4 spots left')).toBeInTheDocument();
     } finally {
       delete (Element.prototype as Partial<Element>).scrollIntoView;
       vi.unstubAllGlobals();
@@ -1537,5 +1666,95 @@ describe('<CommitDialog /> sheet', () => {
       expect(text).toContain(slotName);
       expect(text).toContain(words);
     });
+  });
+});
+
+describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
+    render(
+      around(
+        <CommitDialog
+          slotId="slot_1"
+          slotTitle="Cookies"
+          actionName="Sat, May 16, Cookies, Vinland Elementary"
+          slotName="Sat, May 16 · Cookies · Vinland Elementary"
+          slotContext="Sat, May 16 · Vinland Elementary"
+          slotAt={null}
+          slotHasTime={false}
+          spotsLeft={null}
+          capacity={null}
+          signupTitle="Snack duty"
+          slug="example"
+          requireEmail
+          sendsReminder={false}
+          invite
+          openOnLoad={openOnLoad}
+        />,
+      ),
+      { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
+    );
+  }
+
+  it('opens as the page loads, on the name box, and takes the slot out of the address', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true);
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toHaveAccessibleName(
+      'Sign up for Sat, May 16, Cookies, Vinland Elementary',
+    );
+    await waitFor(() => expect(screen.getByLabelText('Your name')).toHaveFocus(), {
+      timeout: 5000,
+    });
+    await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
+    expect(window.location.pathname).toBe('/s/example');
+  });
+
+  it('takes the slot out where the router hears of it, so its next refresh keeps it out', async () => {
+    // As Next's router does, this one starts watching replaceState in an
+    // effect of its own, which runs after its children's. It never hears of a
+    // change made before then, and writes its older address back at its next
+    // refresh, such as the one after signing up.
+    const heard: string[] = [];
+    const original = window.history.replaceState;
+    function Router({ children }: { children: ReactNode }) {
+      useEffect(() => {
+        window.history.replaceState = (data, unused, url) => {
+          if (url) heard.push(new URL(url, window.location.href).search);
+          original.call(window.history, data, unused, url);
+        };
+        return () => {
+          window.history.replaceState = original;
+        };
+      }, []);
+      return children;
+    }
+    window.history.replaceState(null, '', '/s/example?slot=slot_1&utm_source=school');
+    renderOpening(true, (dialog) => <Router>{dialog}</Router>);
+    await waitFor(() => expect(heard).toEqual(['?utm_source=school']));
+  });
+
+  it('fills in the name and email this browser remembers, as a tap on Sign up does', async () => {
+    window.localStorage.setItem(
+      PREFILL_KEY,
+      JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+    );
+    renderOpening(true);
+    expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+      'Sam Example',
+    );
+  });
+
+  it('stays shut otherwise, leaving the address alone', async () => {
+    window.history.replaceState(null, '', '/s/example?slot=slot_1');
+    renderOpening(false);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(window.location.search).toBe('?slot=slot_1');
   });
 });
