@@ -11,6 +11,7 @@ import {
   moveOfThisSlot,
   notifiableRules,
   slotSettled,
+  slotTimeAsLogged,
   slotTimeFromMove,
   toldDifferentTime,
 } from './notify-rules';
@@ -59,7 +60,7 @@ const slotChangeDueRules = {
     WHERE r.event_type = 'slot.change_refused'
       AND r.signup_id = ${commitments.signupId}
       AND (r.payload->>'commitmentId') = ${commitments.id}
-      AND (r.payload->>'slotAt')::timestamptz = date_trunc('milliseconds', ${slots.slotAt})
+      AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged()}
   )`,
 } satisfies Record<string, SQL>;
 
