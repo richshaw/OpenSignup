@@ -15,6 +15,28 @@ import {
 import type { ReactNode } from 'react';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
+import type { SlotDetail } from '@/lib/slot-label';
+
+/** The participant props every participant email shares. */
+export interface ParticipantEmailProps {
+  /** The email's language: its signup's (`localeOfSignup`). */
+  locale: CatalogLocale;
+  participantName: string;
+  signupTitle: string;
+  /**
+   * The participant's own token-bearing link. Participants have no account to
+   * sign in to, so this is the only way they can reach their commitment from a
+   * device that has lost the returning-participant cookie.
+   */
+  manageUrl: string;
+  /** Every field value for the slot, from `slotDetails()`. */
+  slotDetails: readonly SlotDetail[];
+  /** The same values on one line, from `summarizeSlotValues()`, for the preview text. */
+  slotSummary: string;
+  notes?: string | null;
+  /** How many spots the participant took; the email says so when it's more than one. */
+  quantity?: number;
+}
 
 /**
  * Every email's frame. `locale` is the email's language, which its `<html
