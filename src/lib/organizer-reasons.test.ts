@@ -50,8 +50,8 @@ const PARTICIPANT_CONFLICT_REASONS = [
 /**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
- * Build tab's Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` meets it.
+ * Build tab's Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
+ * only API callers and the AI connector's `delete_slot` meet it.
  */
 const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorReason[];
 /**

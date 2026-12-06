@@ -1544,6 +1544,28 @@ describe('useBuildState rail while an edit waits', () => {
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
 
+  it('deletes a slot with ?force=true, since the slot editor has said what deleting does', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [field],
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { name: 'A' } }],
+        defaultSettings,
+      ),
+    );
+    await act(async () => {
+      await result.current.deleteRow('r1');
+    });
+    const deletes = fetchMock.mock.calls.filter(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+    );
+    expect(deletes.map(([url]) => String(url))).toEqual(['/api/slots/r1?force=true']);
+    expect(result.current.state.rows).toEqual([]);
+  });
+
   it('does not stay on "Saving…" when the edited slot was deleted before its save', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
