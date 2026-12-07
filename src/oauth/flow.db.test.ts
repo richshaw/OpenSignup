@@ -1,6 +1,6 @@
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, inArray, like } from 'drizzle-orm';
 import { decodeJwt } from 'jose';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The seam derives issuer and resource from AUTH_URL; point it at this
 // test's provider rather than the local dev origin. Everything else
@@ -19,8 +19,10 @@ import { oauthRecords, oauthSigningKeys } from '@/db/schema/oauth';
 import { signups } from '@/db/schema/signups';
 import { workspaceMembers } from '@/db/schema/members';
 import { workspaces } from '@/db/schema/workspaces';
+import { rateLimits } from '@/db/schema/rate-limits';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
+import { RateLimits, chargeRateLimit } from '@/lib/rate-limit';
 import { POST as mcpRoute } from '@/app/api/mcp/route';
 import { createVerifier, resolveBearerActor } from '@/auth/bearer';
 import { TOOLS } from '@/mcp/tools';
@@ -37,8 +39,9 @@ import {
   revokeConnectedApp,
   touchGrantUsed,
 } from './grants';
+import { allowCimdFetch } from './instance';
 import { loadOrCreateSigningKeys } from './keys';
-import { buildProvider } from './provider';
+import { buildProvider, type ProviderDeps } from './provider';
 import {
   codeFromRedirect,
   createDriver,
@@ -64,12 +67,16 @@ const RESOURCE = `${ISSUER}/api/mcp`;
 const CLIENT = 'https://client.example/oauth/metadata.json';
 /** Serves CLIENT's document, so the `client_id` inside it does not match. */
 const MISMATCHED_CLIENT = 'https://client.example/other.json';
+/** A client on a host of its own, so its origin's fetch budget is its test's alone. */
+const CONNECTED_CLIENT = 'https://connected.example/oauth/client.json';
 const REDIRECT = 'http://localhost/callback';
 /** The `dispatcher` oidc-provider handed the fetch stub, by URL. */
 const fetchDispatchers = new Map<string, unknown>();
 
 const db = getDb();
 let d: Driver;
+/** What `d`'s provider was built from, for a second provider with a fresh CIMD cache. */
+let providerDeps: ProviderDeps;
 let organizerId: string;
 let workspaceId: string;
 let organizerActor: Actor;
@@ -121,7 +128,7 @@ beforeAll(async () => {
   organizerActor = toActor(await loadOrganizerSessionById(db, organizerId));
 
   const keys = await loadOrCreateSigningKeys(db);
-  const provider = buildProvider({
+  providerDeps = {
     issuer: ISSUER,
     resource: RESOURCE,
     jwks: { keys: keys.privateKeys },
@@ -147,6 +154,12 @@ beforeAll(async () => {
           headers: { 'content-type': 'application/json' },
         });
       }
+      if (String(url) === CONNECTED_CLIENT) {
+        return new Response(JSON.stringify({ ...cimdDocument, client_id: CONNECTED_CLIENT }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }
       if (String(url) === CHATGPT) {
         return new Response(JSON.stringify(chatgptDocument), {
           status: 200,
@@ -155,8 +168,8 @@ beforeAll(async () => {
       }
       return new Response('not found', { status: 404 });
     },
-  });
-  d = createDriver(provider, ISSUER);
+  };
+  d = createDriver(buildProvider(providerDeps), ISSUER);
 });
 
 afterAll(async () => {
@@ -179,10 +192,11 @@ afterAll(async () => {
 /** Run a full authorization for `scopes` and return the token response. */
 async function mintToken(
   scopes: string[],
+  clientId = CLIENT,
 ): Promise<{ access_token: string; refresh_token?: string }> {
   const { verifier, challenge } = pkcePair();
   const started = await startAuthorization(d, {
-    clientId: CLIENT,
+    clientId,
     redirectUri: REDIRECT,
     scope: scopes.join(' '),
     resource: RESOURCE,
@@ -191,7 +205,7 @@ async function mintToken(
   await approve(started.uid, scopes);
   const { code } = codeFromRedirect(await resume(d, started.uid));
   const res = await exchangeCode(d, {
-    clientId: CLIENT,
+    clientId,
     redirectUri: REDIRECT,
     code,
     verifier,
@@ -633,6 +647,81 @@ describe('authorization code flow on Postgres', () => {
     expect(body).toContain('invalid_client');
     expect(body).toContain('client_id metadata document fetch failed');
     expect(fetchDispatchers.get(loopbackId)).toBeDefined();
+  });
+});
+
+describe("a connected client's metadata document", () => {
+  const origin = new URL(CONNECTED_CLIENT).origin;
+  const clearOriginBudget = () =>
+    db
+      .delete(rateLimits)
+      .where(
+        and(
+          inArray(rateLimits.bucket, [
+            RateLimits.oauthCimdPerOrigin.bucket,
+            RateLimits.oauthCimdConnectedPerOrigin.bucket,
+          ]),
+          eq(rateLimits.subject, origin),
+        ),
+      );
+  beforeEach(clearOriginBudget);
+  afterEach(clearOriginBudget);
+
+  /**
+   * A provider behind the real fetch gate whose cache holds no client's
+   * document yet, as on another machine, after a restart, or once a cached
+   * copy has expired.
+   */
+  function freshProvider(): Driver {
+    return createDriver(
+      buildProvider({ ...providerDeps, allowCimdFetch: (id) => allowCimdFetch(db, id) }),
+      ISSUER,
+    );
+  }
+
+  it("isn't refused while the client has a live grant, when its origin's budget is spent", async () => {
+    const tokens = await mintToken(['signups:read'], CONNECTED_CLIENT);
+    const grantId = await findGrantIdFor(db, organizerId, CONNECTED_CLIENT);
+    expect(grantId).toBeDefined();
+    // Every fetch from the client's host for this hour is used up.
+    await chargeRateLimit(
+      db,
+      RateLimits.oauthCimdPerOrigin,
+      origin,
+      RateLimits.oauthCimdPerOrigin.max,
+    );
+
+    // The token still renews where the document has to be fetched again.
+    const renewed = await refresh(freshProvider(), {
+      clientId: CONNECTED_CLIENT,
+      refreshToken: tokens.refresh_token!,
+    });
+    expect(renewed.status, await renewed.clone().text()).toBe(200);
+
+    // A client on the same host that nobody has approved is still refused…
+    const unapproved = await startAuthorization(freshProvider(), {
+      clientId: `${origin}/oauth/unapproved.json`,
+      redirectUri: REDIRECT,
+      scope: 'signups:read',
+      challenge: pkcePair().challenge,
+    });
+    expect(unapproved.response.status).toBe(400);
+    expect(await unapproved.response.text()).toContain(
+      'client_id metadata document fetch not allowed',
+    );
+
+    // …and so is this one once the organizer disconnects it.
+    await revokeConnectedApp(db, d.provider, organizerActor, grantId!);
+    const disconnected = await startAuthorization(freshProvider(), {
+      clientId: CONNECTED_CLIENT,
+      redirectUri: REDIRECT,
+      scope: 'signups:read',
+      challenge: pkcePair().challenge,
+    });
+    expect(disconnected.response.status).toBe(400);
+    expect(await disconnected.response.text()).toContain(
+      'client_id metadata document fetch not allowed',
+    );
   });
 });
 
