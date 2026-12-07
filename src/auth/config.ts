@@ -21,6 +21,7 @@ import { getCurrentRequestIp } from './request-context';
 import { issueLoginCode } from './login-code';
 import { sendMagicLinkEmail } from './magic-link-send';
 import { signInEmailLocale } from './sign-in-email-locale';
+import { magicLinkDestination } from './sign-in-destination';
 import { SESSION_MAX_AGE_SECONDS } from './session-lifetime';
 
 // Built lazily on first request: SignupAdapter() touches getDb() → getEnv(),
@@ -89,7 +90,12 @@ function buildConfig(): NextAuthConfig {
           await recordActivityBestEffort(getDb(), {
             actor: { actorId: null, actorType: 'system' },
             eventType: 'auth.magic_link_sent',
-            payload: { emailDomain: extractEmailDomain(identifier), expiresInMinutes },
+            payload: {
+              emailDomain: extractEmailDomain(identifier),
+              expiresInMinutes,
+              // Where signing in goes next, from a closed set, never the URL.
+              next: magicLinkDestination(url),
+            },
           });
         },
       }),

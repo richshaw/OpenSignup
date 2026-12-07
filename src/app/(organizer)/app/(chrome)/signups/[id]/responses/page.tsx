@@ -12,7 +12,6 @@ import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { commitmentStatusLabel } from '@/lib/commitment-status-label';
-import type { SignupStatus } from '@/schemas/signups';
 import { summarizeSlotValues } from '@/lib/slot-summary';
 import { shownSignupStatus } from '@/lib/signup-closing';
 import { RemoveCommitmentForm, type RemoveText } from './remove-commitment-form';
@@ -88,7 +87,7 @@ export default async function ResponsesTab({ params }: PageParams) {
       ) : null}
       {commitments.length === 0 ? (
         <p className="rounded-lg border border-dashed border-surface-sunk p-6 text-center text-sm text-ink-muted">
-          {noResponsesLine(shownSignupStatus(sig) as SignupStatus, t)}
+          {noResponsesLine(shownSignupStatus(sig), t)}
         </p>
       ) : (
         // A table from md up. Narrower, it would be wider than the screen (an

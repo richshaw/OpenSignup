@@ -2,7 +2,9 @@ import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ServiceError } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
+import { RateLimits } from '@/lib/rate-limit';
 import { isCalendarDate } from '@/lib/reminder-fields';
+import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 
 /** What the organizer typed into the card's boxes, as the form sent it. */
@@ -19,15 +21,22 @@ export interface CopyTyped {
  * to wait (`copyWait`), never the service's English message. What was typed
  * in the boxes comes back too (`copyTitle`, `copyFirstDate`), so the card
  * shows it again rather than the original's title and no date, which a quick
- * retry would copy. An earlier refusal's are replaced. The Settings tab's
- * Make a copy comes back to its Run it again card (`#use-again`), and New
- * signup's Make my copy, for a site's example, to the example's card, the
- * first thing on that page. The `#use-again` reaches the browser only on a
- * full page load (before any script has loaded, or with none); after the
- * redirect in the browser Next drops it, and the card's refusal line brings
- * the card into view itself (`RefusalInView`).
+ * retry would copy. An earlier refusal's are replaced. Where they chose Run
+ * it again, if they came that way (`via`), goes back too, so the card sends
+ * it with the next try. The Settings tab's Make a copy comes back to its Run
+ * it again card (`#use-again`), and New signup's Make my copy, for a site's
+ * example, to the example's card, the first thing on that page. The
+ * `#use-again` reaches the browser only on a full page load (before any
+ * script has loaded, or with none); after the redirect in the browser Next
+ * drops it, and the card's refusal line brings the card into view itself
+ * (`RefusalInView`).
  */
-export function copyRefusalPath(back: string, error: ServiceError, typed: CopyTyped = {}): string {
+export function copyRefusalPath(
+  back: string,
+  error: ServiceError,
+  typed: CopyTyped = {},
+  via?: RunAgainEntryPoint,
+): string {
   const url = new URL(back, 'https://refusal.invalid');
   const query = url.searchParams;
   for (const key of REFUSAL_KEYS) query.delete(key);
@@ -39,6 +48,7 @@ export function copyRefusalPath(back: string, error: ServiceError, typed: CopyTy
   }
   if (typed.title !== undefined) query.set('copyTitle', typed.title);
   if (typed.firstDate !== undefined) query.set('copyFirstDate', typed.firstDate);
+  if (via) query.set('via', via);
   return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
@@ -79,7 +89,7 @@ export function copyTyped({ copyError, copyTitle, copyFirstDate }: CopyRefusalQu
 }
 
 /** The create quota's window, in minutes: no wait it reports is longer. */
-const MAX_WAIT_MINUTES = 60;
+const MAX_WAIT_MINUTES = RateLimits.signupCreatePerOrganizer.windowSeconds / 60;
 
 /**
  * What the Settings tab's Run it again card, or New signup's card for a

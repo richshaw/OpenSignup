@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { serviceError } from '@/lib/errors';
+import { RateLimits } from '@/lib/rate-limit';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 import { copyRefusal, copyRefusalPath, copyTyped } from './copy-refusal';
+
+const windowMinutes = RateLimits.signupCreatePerOrganizer.windowSeconds / 60;
 
 const t = getTestTranslator('organizer.errors');
 const SETTINGS = '/app/signups/sig_1/settings';
@@ -46,6 +49,16 @@ describe('copyRefusalPath', () => {
     expect(copyRefusalPath(back, serviceError('internal', 'boom'))).toBe(
       '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=internal',
     );
+  });
+
+  // So a copy made after the refusal still says where Run it again was chosen.
+  it('keeps where the organizer came from', () => {
+    expect(copyRefusalPath(CARD, serviceError('forbidden', 'no'), {}, 'list')).toBe(
+      `${SETTINGS}?copyError=forbidden&via=list#use-again`,
+    );
+    expect(
+      copyRefusalPath(CARD, serviceError('forbidden', 'no'), { title: 'Spring' }, 'list'),
+    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=list#use-again`);
   });
 });
 
@@ -131,11 +144,17 @@ describe('copyRefusal', () => {
     );
   });
 
+  it('gives the wait for any whole number of minutes up to the create window', () => {
+    expect(copyRefusal(t, { copyError: 'rate_limited', copyWait: String(windowMinutes) })).toBe(
+      `You've created a lot of signups in the last hour. Try again in about ${windowMinutes} minutes.`,
+    );
+  });
+
   it('ignores anything a link could put there that the action doesn’t', () => {
     for (const copyError of ['Your account is locked.', 'toString', '']) {
       expect(copyRefusal(t, { copyError })).toBeNull();
     }
-    for (const copyWait of ['0', '61', '2.5', 'soon', '']) {
+    for (const copyWait of ['0', String(windowMinutes + 1), '2.5', 'soon', '']) {
       expect(copyRefusal(t, { copyError: 'rate_limited', copyWait })).toBe(
         'Slow down — try again in a moment.',
       );

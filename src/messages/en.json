@@ -37,7 +37,9 @@
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
-      "closed": "Closed"
+      "closed": "Closed",
+      "opensInNewTab": "Opens in a new tab",
+      "embedHint": "Pick a slot to sign up for it in a new tab."
     },
     "slot": {
       "noValue": "(no {label})",
@@ -113,6 +115,12 @@
         "message": "You're already signed up for this slot.",
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
+      },
+      "limit": {
+        "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
+        "giveBack": "To take this one, free up a spot using the link in your confirmation email.",
+        "more": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can take {remaining, number, ::group-off} more.",
+        "atMost": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can have at most {remaining, number, ::group-off} here."
       },
       "gone": {
         "message": "Sorry, this is no longer available.",
@@ -440,15 +448,21 @@
         "delete": "Delete {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "editing": "Editing {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "taken": "{taken, number, ::group-off} taken",
-        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken"
+        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken",
+        "deleteDisabled": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. Open the slot to delete it."
       },
       "editor": {
         "title": "Editing slot",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "movedTo": "Moved to {position, number, ::group-off} of {count, number, ::group-off}",
+        "atTop": "Already at the top",
+        "atBottom": "Already at the bottom",
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
-        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up for this slot. {reminders, select, on {If you change its date or time, we'll email them to let them know.} other {Reminders are off, so we won't email them if you change it.}}",
-        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details.",
+        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.} other {Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.}}",
+        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
@@ -841,6 +855,7 @@
         "action": "Reopen signup",
         "reopening": "Reopening…"
       },
+      "runAgain": "Run it again",
       "announce": {
         "closed": "Closed. People can't sign up now.",
         "reopened": "Reopened. People can sign up again."
@@ -882,6 +897,8 @@
       "messageCopied": "Message copied",
       "linkRefused": "Couldn't copy. Select the link and copy it.",
       "messageRefused": "Couldn't copy. Select the message and copy it.",
+      "codeCopied": "Code copied",
+      "codeRefused": "Couldn't copy. Select the code and copy it.",
       "messageLabel": "A message to send with it",
       "copyMessage": "Copy message",
       "emailIt": "Email it",
@@ -899,6 +916,11 @@
         "save": "Save image",
         "saved": "Saved",
         "savedNotice": "QR code saved"
+      },
+      "website": {
+        "heading": "Put it on your website",
+        "lead": "Paste this code into a page on your website to show the slots there. People sign up on the signup's own page.",
+        "copy": "Copy code"
       },
       "print": {
         "lead": "A sheet to print and put up, with the QR code and the spots left.",
@@ -953,7 +975,14 @@
       "linkInvalid": "That sign-in link is no longer valid. It may have been used already or it may have expired. Request a new one below.",
       "failed": "Something went wrong. Try again.",
       "continueWith": "Continue with {provider}",
-      "or": "or"
+      "or": "or",
+      "connect": "An app wants to connect to your {instance} account. New here? Signing in also sets up your account.",
+      "start": {
+        "tabTitle": "Make your signup",
+        "heading": "Make your signup",
+        "intro": "Enter your email and we'll send you a link to get started. There's no password, and the first time, this sets up your account.",
+        "introWithProviders": "Continue with a provider below, or get a link by email to get started. There's no password, and the first time, this sets up your account."
+      }
     },
     "form": {
       "email": "Email",
@@ -1044,6 +1073,92 @@
       "noDescription": "The request could not be completed.",
       "nothingConnected": "Nothing was connected to your account. Close this window and try again from the application, or <home>go to the home page</home>.",
       "tooManyRequests": "Too many requests. Wait {wait} and try again."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} — free, ad-free sign-up sheets",
+      "description": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Ad-free, open-source, and no accounts for participants — just share a link.",
+      "languages": "Languages",
+      "signIn": "Organizer sign in",
+      "badge": "Ad-free · No accounts for participants",
+      "headline": {
+        "first": "Sign-up sheets,",
+        "second": "redone."
+      },
+      "lead": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for school parents, coaches, and community organizers.",
+      "start": "Start a signup",
+      "watchDemo": "Watch demo",
+      "demoVideo": "Product demo video",
+      "closeVideo": "Close video",
+      "smallPrint": "Free · publish in minutes · no credit card.",
+      "example": {
+        "badge": "Example",
+        "runBy": "Ad-free · Run by {instance}",
+        "title": "U9 Soccer Snack Duty",
+        "description": "Two families per game to bring snacks and drinks. Please ensure all snacks are nut-free.",
+        "date": "Date",
+        "team": "Team",
+        "teams": {
+          "hawks": "Hawks",
+          "foxes": "Foxes",
+          "bears": "Bears",
+          "otters": "Otters",
+          "wolves": "Wolves",
+          "lions": "Lions"
+        }
+      }
+    },
+    "help": {
+      "title": "Help",
+      "intro": "Short guides for people who make signups. If someone sent you a link to sign up, you don't need an account. Open the link and choose a slot.",
+      "description": "Step-by-step guides for people who make signups: create, publish, close, reopen and copy one, take someone off a slot, and let an AI assistant help.",
+      "contact": "Can't find what you need? Email <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Create and publish your first signup",
+          "summary": "Create a signup, add the slots people can take, then publish it and share the link.",
+          "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Take someone off a slot",
+          "summary": "Remove one person from a slot, so their spot opens up for someone else.",
+          "description": "Remove one person from a slot on your signup, so their spot opens up for someone else. Everyone else stays signed up, and the person you remove gets no email.",
+          "intro": "You can take one person off a slot, such as someone who can't come and hasn't cancelled. Their spot opens up, and everyone else stays signed up.",
+          "remove": {
+            "heading": "Remove someone from a slot",
+            "lead": "Removing someone can't be undone, so check the name and the slot first. They don't get an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseResponses": "Under your signup's title, choose the <ui>{responses}</ui> tab. It lists everyone who has signed up.",
+            "chooseRemove": "Find the person, and choose <ui>{remove}</ui> at the end of their row. On a phone, each person has a card, and <ui>{remove}</ui> is next to their email.",
+            "onlySignedUp": "Only people who are still signed up have this button. Someone signed up for more than one slot shows up once for each, so check the slot.",
+            "confirm": "You'll see a question naming them and their slot. Choose <ui>{yesRemove}</ui>. To leave them on the slot, choose <ui>{keep}</ui> instead.",
+            "confirmAlt": "The question Remove Sam Example from Fruit and water · Sat, Apr 6, with two buttons under it: {keep}, and {yesRemove}."
+          },
+          "next": {
+            "heading": "What happens next",
+            "spotOpens": "Their spot opens up. While the signup is open, someone else can sign up for it. If they took more than one spot, all of them open up.",
+            "staysListed": "They stay on the <ui>{responses}</ui> tab, marked <ui>{removed}</ui>. The number on the tab goes down by one.",
+            "noEmail": "They get no email about it. They get no reminder either, unless it went out before you removed them.",
+            "theirLink": "If they open their link to change or cancel, it says <ui>{removedPage}</ui>, and names the slot."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Close or reopen a signup",
+          "summary": "Pause or stop sign-ups, and let people sign up again at the same link when you're ready.",
+          "description": "Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link."
+        },
+        "runASignupAgain": {
+          "title": "Run a signup again",
+          "summary": "Copy a signup you've run before, with its slots and fields, and move its dates to the next time.",
+          "description": "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet."
+        },
+        "connectAnAiAssistant": {
+          "title": "Connect an AI assistant",
+          "summary": "Let Claude, ChatGPT or another AI assistant make and change signups for you, and disconnect it when you want.",
+          "description": "Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it."
+        }
+      }
     }
   }
 }

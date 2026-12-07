@@ -19,6 +19,7 @@ import {
   type CatalogLocale,
   CATALOG_LOCALES,
   SHIPPED,
+  isShipped,
   resolveLocale,
 } from './config';
 import { instanceDefaultLocale } from './server';
@@ -72,6 +73,21 @@ export function localeOfOrganizer(session: Pick<OrganizerSession, 'locale'> | nu
  */
 export function signInLocale(): CatalogLocale {
   return localeOfOrganizer(null);
+}
+
+/**
+ * The language of the home page at `/<code>`, and of help at `/<code>/help`,
+ * or null when there is none there: English's are `/` and `/help`, and a
+ * language gets its addresses once it has shipped to `site`. The e2e run alone also shows a language with a catalog
+ * that hasn't (`keptForTests`), so its specs can read the page before it
+ * ships. Only the address decides, never the instance's `DEFAULT_LOCALE`, a
+ * cookie or the browser: `/` stays English, and the page's language links
+ * are the way to another.
+ */
+export function homeLocaleAt(code: string): CatalogLocale | null {
+  if (code === 'en') return null;
+  if (isShipped('site', code) || keptForTests(code)) return code;
+  return null;
 }
 
 /**

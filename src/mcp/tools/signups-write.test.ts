@@ -19,6 +19,10 @@ import {
   updateSignupTool,
 } from './signups-write';
 
+// runTool records each failed call; the record has its own tests
+// (failed-calls.test.ts), and these calls fail on purpose with no database.
+vi.mock('@/mcp/failed-calls', () => ({ recordFailedCall: async () => {} }));
+
 /**
  * The languages signups take, as the tool descriptions list them. The tools
  * build their descriptions once, when they load, so this is read then too:
@@ -533,7 +537,7 @@ describe('update_signup', () => {
 
   // Nothing reads these, so accepting one would report a change participants never see.
   it.each([
-    ['maxCommitmentsPerParticipant', 2],
+    ['maxSpotsPerParticipant', 2],
     ['allowNotes', false],
     ['showWhoSignedUp', false],
     ['confirmationMessage', 'See you there'],

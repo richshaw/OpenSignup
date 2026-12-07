@@ -187,7 +187,7 @@ describe('New signup: Magic Compose', () => {
 
   it('stays English for a stored language that hasn’t shipped to organizers', async () => {
     shipOnlyEnglish();
-    stored.locale = TEST_LOCALES[0] ?? 'en';
+    stored.locale = OTHER_LOCALE;
     stored.magic = true;
     await open();
     expect(compose.messages?.locale).toBe('en');

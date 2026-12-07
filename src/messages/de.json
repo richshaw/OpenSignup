@@ -37,7 +37,9 @@
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
-      "closed": "Gesperrt"
+      "closed": "Gesperrt",
+      "opensInNewTab": "Öffnet sich in einem neuen Tab",
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
     },
     "slot": {
       "noValue": "(ohne {label})",
@@ -113,6 +115,12 @@
         "message": "Du bist hier schon eingetragen.",
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
+      },
+      "limit": {
+        "reached": "Du hast die Grenze von {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person erreicht.",
+        "giveBack": "Um dich hier einzutragen, gib über den Link in deiner Bestätigungs-E-Mail einen Platz frei.",
+        "more": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst also noch {remaining, number} dazunehmen.",
+        "atMost": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst hier also höchstens {remaining, number} haben."
       },
       "gone": {
         "message": "Leider ist das nicht mehr verfügbar.",
@@ -440,15 +448,21 @@
         "delete": "{kind, select, time {Aufgabe um {name} Uhr} named {Aufgabe „{name}“} other {Aufgabe}} löschen",
         "editing": "Du bearbeitest {kind, select, time {die Aufgabe um {name} Uhr} named {die Aufgabe „{name}“} other {die Aufgabe}}",
         "taken": "{taken, number} belegt",
-        "takenOf": "{taken, number} von {capacity, number} belegt"
+        "takenOf": "{taken, number} von {capacity, number} belegt",
+        "deleteDisabled": "{taken, plural, one {{taken, number} Person ist eingetragen.} other {{taken, number} Personen sind eingetragen.}} Öffne die Aufgabe, um sie zu löschen."
       },
       "editor": {
         "title": "Aufgabe",
+        "moveUp": "Nach oben",
+        "moveDown": "Nach unten",
+        "movedTo": "Auf Position {position, number} von {count, number} verschoben",
+        "atTop": "Schon ganz oben",
+        "atBottom": "Schon ganz unten",
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
-        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail, wenn du Datum oder Uhrzeit änderst.}}",
-        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben.",
+        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -841,6 +855,7 @@
         "action": "Liste wieder öffnen",
         "reopening": "Wird wieder geöffnet…"
       },
+      "runAgain": "Noch einmal durchführen",
       "announce": {
         "closed": "Geschlossen. Zurzeit kann sich niemand eintragen.",
         "reopened": "Wieder geöffnet. Man kann sich wieder eintragen."
@@ -882,6 +897,8 @@
       "messageCopied": "Text kopiert",
       "linkRefused": "Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
       "messageRefused": "Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn selbst.",
+      "codeCopied": "Code kopiert",
+      "codeRefused": "Kopieren hat nicht geklappt. Markiere den Code und kopiere ihn selbst.",
       "messageLabel": "Ein Text zum Mitschicken",
       "copyMessage": "Text kopieren",
       "emailIt": "Per E-Mail schicken",
@@ -899,6 +916,11 @@
         "save": "Bild speichern",
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
+      },
+      "website": {
+        "heading": "Auf deiner Website zeigen",
+        "lead": "Füge diesen Code in eine Seite deiner Website ein, um die Aufgaben dort zu zeigen. Eingetragen wird auf der eigenen Seite der Liste.",
+        "copy": "Code kopieren"
       },
       "print": {
         "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
@@ -953,7 +975,14 @@
       "linkInvalid": "Dieser Anmeldelink gilt nicht mehr. Vielleicht wurde er schon verwendet, oder er ist abgelaufen. Fordere unten einen neuen an.",
       "failed": "Etwas ist schiefgelaufen. Versuch es noch einmal.",
       "continueWith": "Weiter mit {provider}",
-      "or": "oder"
+      "or": "oder",
+      "connect": "Eine App möchte sich mit deinem Konto bei {instance} verbinden. Neu hier? Beim Anmelden wird auch dein Konto eingerichtet.",
+      "start": {
+        "tabTitle": "Erstell deine Liste",
+        "heading": "Erstell deine Liste",
+        "intro": "Gib deine E-Mail-Adresse ein, dann schicken wir dir einen Link, mit dem du loslegen kannst. Du brauchst kein Passwort, und beim ersten Mal wird damit dein Konto eingerichtet.",
+        "introWithProviders": "Wähl unten einen Anbieter, oder lass dir einen Link per E-Mail schicken, um loszulegen. Du brauchst kein Passwort, und beim ersten Mal wird dabei dein Konto eingerichtet."
+      }
     },
     "form": {
       "email": "E-Mail",
@@ -1044,6 +1073,92 @@
       "noDescription": "Die Anfrage konnte nicht abgeschlossen werden.",
       "nothingConnected": "Mit deinem Konto wurde nichts verbunden. Schließ dieses Fenster und versuch es in der App noch einmal, oder <home>geh zur Startseite</home>.",
       "tooManyRequests": "Zu viele Versuche. Warte {wait} und versuch es dann noch einmal."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – kostenlose Listen zum Eintragen, ohne Werbung",
+      "description": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Werbefrei, Open Source, kein Konto für Teilnehmende – nur ein Link.",
+      "languages": "Sprachen",
+      "signIn": "Zum Organisieren anmelden",
+      "badge": "Ohne Werbung · Kein Konto für Teilnehmende",
+      "headline": {
+        "first": "Listen zum Eintragen,",
+        "second": "neu gedacht."
+      },
+      "lead": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Für Schuleltern, Trainerinnen und Trainer und alle, die im Verein oder in der Nachbarschaft etwas organisieren.",
+      "start": "Liste erstellen",
+      "watchDemo": "Demo ansehen",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Video schließen",
+      "smallPrint": "Kostenlos · in Minuten online · keine Kreditkarte.",
+      "example": {
+        "badge": "Beispiel",
+        "runBy": "Ohne Werbung · Betrieben von {instance}",
+        "title": "Snack-Dienst U9-Fußball",
+        "description": "Zwei Familien pro Spiel bringen Snacks und Getränke mit. Bitte nur nussfreie Snacks.",
+        "date": "Datum",
+        "team": "Mannschaft",
+        "teams": {
+          "hawks": "Habichte",
+          "foxes": "Füchse",
+          "bears": "Bären",
+          "otters": "Fischotter",
+          "wolves": "Wölfe",
+          "lions": "Löwen"
+        }
+      }
+    },
+    "help": {
+      "title": "Hilfe",
+      "intro": "Kurze Anleitungen für alle, die Listen erstellen. Wenn dir jemand einen Link zum Eintragen geschickt hat, brauchst du kein Konto. Öffne den Link und wähl aus, wofür du dich eintragen möchtest.",
+      "description": "Anleitungen für alle, die Listen erstellen: veröffentlichen, schließen, wieder öffnen, kopieren, jemanden entfernen und einen KI-Assistenten verbinden.",
+      "contact": "Nicht gefunden, was du suchst? Schreib eine E-Mail an <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Deine erste Liste erstellen und veröffentlichen",
+          "summary": "Erstell eine Liste, füg Aufgaben zum Eintragen hinzu, veröffentliche sie und teil den Link.",
+          "description": "Erstell deine erste Liste Schritt für Schritt: Gib ihr einen Titel, füg die Aufgaben hinzu, veröffentliche sie und teil den Link. Niemand braucht ein Konto."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Jemanden aus einer Aufgabe entfernen",
+          "summary": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird.",
+          "description": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird. Alle anderen bleiben eingetragen, und die Person bekommt keine E-Mail.",
+          "intro": "Du kannst eine Person aus einer Aufgabe entfernen, etwa wenn jemand nicht kommen kann und sich nicht ausgetragen hat. Der Platz wird frei, und alle anderen bleiben eingetragen.",
+          "remove": {
+            "heading": "So entfernst du jemanden",
+            "lead": "Entfernen lässt sich nicht rückgängig machen, also prüf zuerst den Namen und die Aufgabe. Die Person bekommt keine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseResponses": "Wähl unter dem Titel deiner Liste den Tab <ui>{responses}</ui>. Dort stehen alle, die sich eingetragen haben.",
+            "chooseRemove": "Such die Person und wähl am Ende ihrer Zeile <ui>{remove}</ui>. Auf dem Handy hat jede Person eine Karte, und <ui>{remove}</ui> steht neben ihrer E-Mail-Adresse.",
+            "onlySignedUp": "Diese Schaltfläche gibt es nur bei Personen, die noch eingetragen sind. Wer für mehrere Aufgaben eingetragen ist, taucht für jede einmal auf, also prüf die Aufgabe.",
+            "confirm": "Du siehst eine Frage mit dem Namen der Person und ihrer Aufgabe. Wähl <ui>{yesRemove}</ui>. Soll die Person eingetragen bleiben, wähl stattdessen <ui>{keep}</ui>.",
+            "confirmAlt": "Die Frage „Sam Example aus Obst und Wasser · Sa., 6. Apr. entfernen“, darunter zwei Schaltflächen: {keep} und {yesRemove}."
+          },
+          "next": {
+            "heading": "Was danach passiert",
+            "spotOpens": "Der Platz wird frei. Solange die Liste offen ist, kann sich jemand anderes dafür eintragen. Hatte die Person mehrere Plätze, werden alle frei.",
+            "staysListed": "Die Person bleibt im Tab <ui>{responses}</ui>, markiert als <ui>{removed}</ui>. Die Zahl am Tab sinkt um eins.",
+            "noEmail": "Die Person bekommt keine E-Mail dazu. Auch keine Erinnerung, es sei denn, diese wurde schon vor dem Entfernen verschickt.",
+            "theirLink": "Öffnet die Person ihren Link zum Ändern oder Austragen, steht dort <ui>{removedPage}</ui>, mit dem Namen der Aufgabe."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Eine Liste schließen oder wieder öffnen",
+          "summary": "Pausier oder beende das Eintragen, und lass Leute sich wieder über denselben Link eintragen, wenn du so weit bist.",
+          "description": "Pausier oder schließ deine Liste, damit sich niemand Neues eintragen kann. Wer eingetragen ist, behält den Platz. Öffne sie später wieder, unter demselben Link."
+        },
+        "runASignupAgain": {
+          "title": "Eine Liste noch einmal durchführen",
+          "summary": "Kopier eine Liste, die du schon einmal durchgeführt hast, mit ihren Aufgaben und Feldern, und verschieb die Datumsangaben auf das nächste Mal.",
+          "description": "Kopier eine frühere Liste in einen neuen Entwurf mit denselben Aufgaben, Feldern und Einstellungen. Verschieb die Datumsangaben; noch ist niemand eingetragen."
+        },
+        "connectAnAiAssistant": {
+          "title": "Einen KI-Assistenten verbinden",
+          "summary": "Lass Claude, ChatGPT oder einen anderen KI-Assistenten Listen für dich erstellen und ändern, und trenn ihn, wann du willst.",
+          "description": "Verbinde Claude, ChatGPT oder einen anderen KI-Assistenten mit deinem Konto, damit er Listen für dich erstellt und ändert. Sieh, was er kann, und trenn ihn."
+        }
+      }
     }
   }
 }

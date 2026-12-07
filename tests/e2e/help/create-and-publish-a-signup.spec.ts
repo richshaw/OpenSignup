@@ -124,6 +124,21 @@ test.describe('help: create and publish your first signup', () => {
     await page.reload();
     await expect(rows.nth(0)).toContainText('Apr 6');
     await expect(rows.nth(1)).toContainText('Apr 13');
+    // "open a slot and choose Move up or Move down"
+    await page
+      .getByRole('button', { name: /^Edit slot — Fruit and water, / })
+      .nth(1)
+      .click();
+    // The open slot shows its date in a box, so it's found by its editor.
+    await slotEditor.getByRole('button', { name: UI.moveUp }).click();
+    await expect(rows.nth(0).locator(slotEditor)).toBeVisible();
+    await expect(rows.nth(1)).toContainText('Apr 6');
+    await slotEditor.getByRole('button', { name: UI.moveDown }).click();
+    await expect(rows.nth(0)).toContainText('Apr 6');
+    await expect(rows.nth(1).locator(slotEditor)).toBeVisible();
+    await slotEditor.getByRole('button', { name: UI.done }).click();
+    await expect(rows.nth(1)).toContainText('Apr 13');
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
     await page.getByText(UI.emptySlot, { exact: true }).click();
     await slotEditor.getByRole('button', { name: UI.delete }).click();
     await expect(page.getByRole('button', { name: /^Edit slot.*taken$/ })).toHaveCount(2);
@@ -176,6 +191,10 @@ test.describe('help: create and publish your first signup', () => {
           const box = el as HTMLTextAreaElement;
           box.value = box.value.replace(/\S+$/, url);
         }, standIn);
+      await panel.getByRole('textbox', { name: UI.putOnWebsite }).evaluate((el, url) => {
+        const box = el as HTMLTextAreaElement;
+        box.value = box.value.replace(/src="[^"]*"/, `src="${url}/embed"`);
+      }, standIn);
       await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
       await expect(
         panel.getByRole('img', {
@@ -202,6 +221,14 @@ test.describe('help: create and publish your first signup', () => {
     await expect(qr).toHaveAttribute('download', /^snack-duty-spring-season[-\w]*-qr\.png$/);
     const [download] = await Promise.all([page.waitForEvent('download'), qr.click()]);
     expect(download.suggestedFilename()).toMatch(/^snack-duty-spring-season[-\w]*-qr\.png$/);
+    // Put it on your website: code that frames the signup's embed, named by
+    // its title, and Copy code copies it.
+    const websiteCode = panel.getByRole('textbox', { name: UI.putOnWebsite });
+    await expect(websiteCode).toHaveValue(
+      /^<iframe src="http[^"]*\/s\/snack-duty-spring-season[-\w]*\/embed" title="Snack duty — Spring season" /,
+    );
+    await panel.getByRole('button', { name: UI.copyCode }).click();
+    await expect.poll(clipboard).toMatch(/^<iframe src="[^"]*\/embed" .*><\/iframe>$/);
     // Print sheet opens a page to print in a new tab: the signup's title, its
     // slots with the spots left in each, the code, and Print.
     const [printed] = await Promise.all([
@@ -505,6 +532,11 @@ test.describe('help: create and publish your first signup', () => {
       await expect(code).toBeHidden();
       await expect(qr).toHaveAttribute('aria-expanded', 'false');
       await expect(sheet.getByRole('link', { name: UI.emailIt })).toBeInViewport();
+      // The code for a website is there on a phone too.
+      await expect(sheet.getByRole('textbox', { name: UI.putOnWebsite })).toHaveValue(
+        /^<iframe src="[^"]*\/s\/phone-publish-\d+[-\w]*\/embed" /,
+      );
+      await expect(sheet.getByRole('button', { name: UI.copyCode })).toBeVisible();
       // Print sheet is there on a phone too, last, opening the page to print.
       const printSheet = sheet.getByRole('link', { name: UI.printSheet });
       await expect(printSheet).toHaveAttribute('href', /\/s\/phone-publish-\d+[-\w]*\/print$/);

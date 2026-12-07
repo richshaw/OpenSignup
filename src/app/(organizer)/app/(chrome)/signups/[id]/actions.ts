@@ -16,6 +16,7 @@ import {
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { runAgainEntryPoint } from '@/lib/run-again';
 import { closeSignupQuestion, spotCounts } from '@/lib/spot-counts';
 import { removeCommitment } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
@@ -201,22 +202,27 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
  * to the card with the refusal's code, which the card words, and with what
  * was typed, which the card shows again (`copyRefusalPath`). A plain form, so
  * it works before the page's script has loaded.
+ *
+ * A card reached by Run it again sends where it was chosen (`via`, from the
+ * tab's address), which the copy's `signup.created` records; anything off the
+ * closed list is dropped (`runAgainEntryPoint`).
  */
 export async function copySignupAction(signupId: string, formData: FormData) {
   const session = await requireOrganizerSession();
   const title = formData.get('title');
   const firstDate = formData.get('firstDate');
+  const via = runAgainEntryPoint(formData.get('via'));
   const typed = {
     ...(typeof title === 'string' ? { title } : {}),
     // A date box left blank sends an empty string: keep the dates.
     ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
   };
   const result = await refusalAsResult(() =>
-    copySignup(getDb(), toActor(session), signupId, typed),
+    copySignup(getDb(), toActor(session), signupId, typed, { via }),
   );
   if (!result.ok) {
     redirect(
-      copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error, typed),
+      copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error, typed, via),
     );
   }
   redirect(signupTabPath(result.value.id, 'build'));

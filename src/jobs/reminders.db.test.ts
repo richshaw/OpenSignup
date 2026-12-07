@@ -423,13 +423,16 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).toContain(commitmentId);
   });
 
-  it.each(['draft', 'archived'])('does not select a commitment on a %s signup', async (status) => {
-    const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
-      slotInHours: 20,
-    });
-    await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
-    expect(await dueIds()).not.toContain(commitmentId);
-  });
+  it.each(['draft', 'archived'] as const)(
+    'does not select a commitment on a %s signup',
+    async (status) => {
+      const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
+        slotInHours: 20,
+      });
+      await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
+      expect(await dueIds()).not.toContain(commitmentId);
+    },
+  );
 
   it('skips the send when the participant opted out after being enqueued', async () => {
     // The dispatcher filter can't cover this: the opt-out link lives in the
@@ -712,6 +715,33 @@ describe('selectDueReminders (db)', () => {
       const [forSeveral, forOne] = send.mock.calls.map(([mail]) => mail);
       expect(forSeveral?.text).toContain('Spots: 3');
       expect(forOne?.text).not.toContain('Spots:');
+    } finally {
+      send.mockRestore();
+    }
+  });
+
+  it('greets the name the reminded sign-up was made under', async () => {
+    const first = await makeScenario(fx, 'Two names, one email', { slotInHours: 20 });
+    const [p] = await fx.db
+      .select({ email: participants.email })
+      .from(participants)
+      .where(eq(participants.id, first.participantId));
+    const second = await addSlot(fx.db, fx.actor, first.signupId, { values: {}, capacity: 5 });
+    if (!second.ok) throw new Error(`addSlot failed: ${second.error.message}`);
+    const later = await commitToSlot(fx.db, second.value.id, {
+      name: 'Sam Example',
+      email: p!.email!,
+      quantity: 1,
+    });
+    if (!later.ok) throw new Error(`commitToSlot failed: ${later.error.message}`);
+    expect(later.value.commitment.participantId).toBe(first.participantId);
+
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await sendReminderJob({ commitmentId: first.commitmentId });
+      const [mail] = send.mock.calls.map(([m]) => m);
+      expect(mail?.text).toContain('Reminder Tester');
+      expect(mail?.text).not.toContain('Sam Example');
     } finally {
       send.mockRestore();
     }

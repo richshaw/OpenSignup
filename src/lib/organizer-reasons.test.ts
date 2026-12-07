@@ -3,6 +3,7 @@ import { connectedAppsLines } from '@/app/(organizer)/app/(chrome)/settings/conn
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { statusRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/status-refusal';
 import { inputMessage } from '@/app/s/[slug]/input-message';
+import { limitMessage } from '@/app/s/[slug]/limit-message';
 import { saveErrorMessage } from '@/components/build-shared/save-error-message';
 import { explainDraftFailure } from '@/components/magic-compose/draft-errors';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
@@ -42,11 +43,15 @@ const PARTICIPANT_REASONS = [
   'quantity_too_large',
   'quantity_not_whole',
 ] as const satisfies readonly ErrorReason[];
+/** The one participant reason on a `conflict`: a person's limit on spots. */
+const PARTICIPANT_CONFLICT_REASONS = [
+  'spots_per_participant',
+] as const satisfies readonly ErrorReason[];
 /**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
- * Build tab's Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` meets it.
+ * Build tab's Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
+ * only API callers and the AI connector's `delete_slot` meet it.
  */
 const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorReason[];
 /**
@@ -56,7 +61,10 @@ const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorR
 type SignInReason = Extract<ErrorReason, 'code_malformed' | 'code_invalid' | 'code_expired'>;
 type OrganizerReason = Exclude<
   ErrorReason,
-  (typeof PARTICIPANT_REASONS)[number] | (typeof API_ONLY_REASONS)[number] | SignInReason
+  | (typeof PARTICIPANT_REASONS)[number]
+  | (typeof PARTICIPANT_CONFLICT_REASONS)[number]
+  | (typeof API_ONLY_REASONS)[number]
+  | SignInReason
 >;
 
 const t = getTestTranslator('organizer.errors');
@@ -194,6 +202,10 @@ describe('every reason an organizer screen can receive', () => {
     for (const reason of PARTICIPANT_REASONS) {
       const said = inputMessage({ code: 'invalid_input', details: { reason } }, participant);
       expect(said, reason).not.toEqual(general);
+    }
+    for (const reason of PARTICIPANT_CONFLICT_REASONS) {
+      const error = { code: 'conflict', details: { reason, limit: 2, remaining: 0 } };
+      expect(limitMessage(error, 'join', participant), reason).not.toBeNull();
     }
   });
 });

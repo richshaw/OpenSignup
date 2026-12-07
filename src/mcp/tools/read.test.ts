@@ -7,6 +7,10 @@ import { getSignup, listSignups } from './signups-read';
 import { listWorkspaces } from './workspaces';
 import { CATALOG_LOCALES } from '@/i18n/config';
 
+// runTool records each failed call; the record has its own tests
+// (failed-calls.test.ts), and these calls fail on purpose with no database.
+vi.mock('@/mcp/failed-calls', () => ({ recordFailedCall: async () => {} }));
+
 const READ_TOOLS = [listWorkspaces, listSignups, getSignup];
 
 const listSignupSummariesForWorkspace = vi.fn();
@@ -177,6 +181,8 @@ describe('read tools', () => {
         settings: {
           groupByFieldRefs: [],
           sendReminders: true,
+          maxSpotsPerParticipant: 2,
+          // The limit's old name, still on rows saved before the rename.
           maxCommitmentsPerParticipant: 2,
           requireEmail: false,
           allowNotes: false,

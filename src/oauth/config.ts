@@ -56,6 +56,12 @@ export function isInteractionUid(uid: string): boolean {
   return /^[A-Za-z0-9_-]{1,128}$/.test(uid);
 }
 
+/** Whether `pathname` (no query) is a consent page's, as `consentPath` writes it. */
+export function isConsentPath(pathname: string): boolean {
+  const prefix = `${CONSENT_PATH_PREFIX}/`;
+  return pathname.startsWith(prefix) && isInteractionUid(pathname.slice(prefix.length));
+}
+
 /**
  * Cookie names. Prefixed so they are recognisably ours in the browser's
  * cookie list and on the cookies legal page.

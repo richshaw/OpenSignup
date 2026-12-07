@@ -5,7 +5,9 @@ import { formatDuration } from './format-duration';
 import {
   ACCESS_TOKEN_LIFETIME,
   CONNECTION_IDLE_LIMIT,
+  CONNECTION_REQUEST_LIFETIME,
   GRANT_LIFETIME,
+  RUN_AGAIN_AFTER_LAST_SLOT,
   SLOT_CHANGE_DELAY,
   accessTokenLifetime,
 } from './lifetimes';
@@ -31,8 +33,16 @@ describe('shared lifetimes', () => {
     expect(SLOT_CHANGE_DELAY).toBe('10 minutes');
   });
 
+  it('says how long after its last slot a signup is offered Run it again', () => {
+    expect(RUN_AGAIN_AFTER_LAST_SLOT).toBe('a day');
+  });
+
   it('says how long a connection lasts, and how long it can sit unused', () => {
     expect(GRANT_LIFETIME).toBe('90 days');
     expect(CONNECTION_IDLE_LIMIT).toBe('30 days');
+  });
+
+  it('says how long a connection request waits for Allow', () => {
+    expect(CONNECTION_REQUEST_LIFETIME).toBe('15 minutes');
   });
 });

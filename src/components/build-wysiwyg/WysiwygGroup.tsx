@@ -6,6 +6,7 @@ import { Editable } from './Editable';
 import { EnumPicker } from './EnumPicker';
 import { WysiwygSlot } from './WysiwygSlot';
 import { prettyHeader, emptyHeaderCopy } from './prettyHeader';
+import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeSelect } from '../build-shared/TimeSelect';
@@ -46,6 +47,11 @@ type WysiwygGroupProps = {
   onSetCapacity: (rowId: string, capacity: number | null) => void;
   /** Threaded through to EnumPicker. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /**
+   * Move up or Move down in a slot's editor: put the slot in `neighborId`'s
+   * place, the slot before or after it in this group.
+   */
+  onMoveRow: (rowId: string, neighborId: string) => void;
   onDuplicateRow: (rowId: string) => void;
   onDeleteRow: (rowId: string) => void;
   onAddSlot: (groupKey: string) => void;
@@ -71,6 +77,7 @@ export function WysiwygGroup({
   onEditCell,
   onSetCapacity,
   onAddEnumOption,
+  onMoveRow,
   onDuplicateRow,
   onDeleteRow,
   onAddSlot,
@@ -113,7 +120,7 @@ export function WysiwygGroup({
           the button below round their own corners instead, at 13px:
           rounded-lg (14px) less the 1px border. */}
       <div className="flex flex-col gap-0 rounded-lg border border-surface-sunk bg-white">
-        {group.rows.map((row) => (
+        {group.rows.map((row, i) => (
           <WysiwygSlot
             key={row.id}
             row={row}
@@ -130,6 +137,12 @@ export function WysiwygGroup({
             onEditCell={(ref, v) => onEditCell(row.id, ref, v)}
             onSetCapacity={(c) => onSetCapacity(row.id, c)}
             onAddEnumOption={onAddEnumOption}
+            position={i + 1}
+            groupSize={group.rows.length}
+            onMove={(direction) => {
+              const neighborId = neighborInGroup(group.rows, row.id, direction);
+              if (neighborId) onMoveRow(row.id, neighborId);
+            }}
             onDuplicate={() => onDuplicateRow(row.id)}
             onDelete={() => onDeleteRow(row.id)}
             {...(reorder ? { reorder } : {})}
@@ -153,7 +166,7 @@ export function WysiwygGroup({
 }
 
 const HEADER_CLASSES =
-  'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft';
+  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
@@ -215,7 +228,7 @@ function GroupHeader({
     );
   }
 
-  // Plain text keeps the header's own small-caps box; a typed value is edited
+  // Plain text keeps the header's own box; a typed value is edited
   // in the slot editor's input for its type.
   const typed = control.fieldType !== 'text';
   return (

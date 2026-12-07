@@ -5,8 +5,12 @@
 //
 // Creates src/help/articles/<slug>.ui.ts, src/help/articles/<slug>.tsx and
 // tests/e2e/help/<slug>.spec.ts, and adds the article to HELP_ARTICLES
-// (src/help/articles.ts), HELP_BODIES (src/help/bodies.tsx) and the sitemap
-// test's list of addresses (src/lib/seo.test.ts). The files hold
+// (src/help/articles.ts), its title, summary and description to the English
+// catalog (site.help.articles in src/messages/en.json), HELP_BODIES
+// (src/help/bodies.tsx) and the sitemap test's list of addresses
+// (src/lib/seo.test.ts). The article starts English only (`translated:
+// false`); docs/writing-help.md says how to move its body into the catalog.
+// The files hold
 // TODO markers on purpose: the style checks fail on "TODO" and the walkthrough
 // throws, so an unfinished page can't pass CI.
 import { execFileSync } from 'node:child_process';
@@ -31,6 +35,8 @@ if (readFileSync('src/help/articles.ts', 'utf8').includes(`slug: '${slug}'`)) {
 }
 
 const component = slug.replace(/(^|-)([a-z0-9])/g, (_, __, c) => c.toUpperCase());
+// The article's section of the catalog, site.help.articles.<key>.
+const key = `${component[0].toLowerCase()}${component.slice(1)}`;
 const uiAlias = `${component[0].toLowerCase()}${component.slice(1)}Ui`;
 const fromCatalogAlias = `${component[0].toLowerCase()}${component.slice(1)}FromCatalog`;
 const quote = (s) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
@@ -71,7 +77,7 @@ export const FROM_CATALOG: {
 
 writes.set(
   files.body,
-  `import { Step, Steps, Ui } from '../components';
+  `import { HelpSection, Step, Steps, Ui } from '../components';
 import { UI } from './${slug}.ui';
 
 export { UI };
@@ -81,8 +87,7 @@ export function ${component}() {
     <>
       <p>TODO: what the reader will have when they finish, in one or two short sentences.</p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">TODO first part of the task</h2>
+      <HelpSection title="TODO first part of the task">
         <Steps>
           <Step>
             <p>
@@ -90,7 +95,7 @@ export function ${component}() {
             </p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
     </>
   );
 }
@@ -139,9 +144,23 @@ writes.set(
   articlesPath,
   articles.replace(
     close,
-    `  {\n    slug: ${quote(slug)},\n    title: ${quote(title)},\n    summary: ${quote(summary)},\n    description: 'TODO: 110 to 160 characters for search results',\n  },\n${close}`,
+    `  { slug: ${quote(slug)}, key: ${quote(key)}, translated: false },\n${close}`,
   ),
 );
+
+// Its words, in the English catalog. Other languages get them from the
+// translate skill.
+const enPath = 'src/messages/en.json';
+const en = JSON.parse(readFileSync(enPath, 'utf8'));
+const helpArticles = en.site?.help?.articles;
+if (!helpArticles) throw new Error(`can't find site.help.articles in ${enPath}`);
+if (key in helpArticles) throw new Error(`site.help.articles.${key} is already in ${enPath}`);
+helpArticles[key] = {
+  title,
+  summary,
+  description: 'TODO: 110 to 160 characters for search results',
+};
+writes.set(enPath, `${JSON.stringify(en, null, 2)}\n`);
 
 const bodiesPath = 'src/help/bodies.tsx';
 let bodies = readFileSync(bodiesPath, 'utf8');
@@ -173,12 +192,26 @@ for (const [f, contents] of writes) writeFileSync(f, contents);
 
 execFileSync(
   'pnpm',
-  ['exec', 'prettier', '--write', ...Object.values(files), articlesPath, bodiesPath, seoTestPath],
+  [
+    'exec',
+    'prettier',
+    '--write',
+    ...Object.values(files),
+    articlesPath,
+    enPath,
+    bodiesPath,
+    seoTestPath,
+  ],
   {
     stdio: 'ignore',
   },
 );
 
 console.log(`Created ${Object.values(files).join(', ')}`);
-console.log(`Registered in ${articlesPath}, ${bodiesPath} and the sitemap test (${seoTestPath}).`);
+console.log(
+  `Registered in ${articlesPath}, ${enPath} (site.help.articles.${key}), ${bodiesPath} and the sitemap test (${seoTestPath}).`,
+);
+console.log(
+  'Run pnpm dev or pnpm build once to rewrite src/messages/en.d.json.ts, then the translate skill for each shipped language.',
+);
 console.log(`Page: /help/${slug}. Fill in every TODO; \`pnpm test src/help\` fails until you do.`);
