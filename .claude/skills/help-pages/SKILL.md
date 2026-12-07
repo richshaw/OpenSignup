@@ -9,13 +9,15 @@ Organizer help lives in the app at `/help` and ships with the code, so every
 OpenSignup site has it. Each article is a small bundle that has to stay in step
 with the product:
 
-| file                                          | what it is                                                              |
-| --------------------------------------------- | ----------------------------------------------------------------------- |
-| `src/help/articles/<slug>.tsx`                | the article                                                             |
-| `src/help/articles/<slug>.ui.ts`              | every on-screen name the article prints, and its key in `en.json`       |
-| `tests/e2e/help/<slug>.spec.ts`               | the walkthrough: clicks through the article's steps by those same names |
-| `public/help/<slug>/*.png`                    | screenshots, taken by the walkthrough                                   |
-| `src/help/articles.ts`, `src/help/bodies.tsx` | where it's registered                                                   |
+| file                                          | what it is                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `src/help/articles/<slug>.tsx`                | the article                                                                               |
+| `src/help/articles/<slug>.ui.ts`              | every on-screen name the article prints, and its key in `en.json`                         |
+| `tests/e2e/help/<slug>.spec.ts`               | the walkthrough: clicks through the article's steps by those same names                   |
+| `public/help/<slug>/*.png`                    | screenshots, taken by the walkthrough                                                     |
+| `public/help/<code>/<slug>/*.png`             | a translated article's screenshots in each other language                                 |
+| `src/help/articles.ts`, `src/help/bodies.tsx` | where it's registered                                                                     |
+| `site.help` in `src/messages/en.json`         | the index, each article's title, summary and description, and a translated article's text |
 
 Three things keep an article true, and your job is to keep all three working:
 facts the code decides are **imported**, not typed (`REMINDER_LEAD_HOURS`);
@@ -147,6 +149,37 @@ get wrong in code:
 - **Sections and bullet lists through `<HelpSection>` and `<Bullets>`.** Write
   `<HelpSection title="…">` and `<Bullets>` (`<Bullets loose>` for the wider
   spacing), not a hand-written `<section>`, `<h2>` or `<ul>` with its classes.
+
+## Translated articles
+
+Help is translated like the rest of the app: its words are messages in the
+catalog, never a copy of an article per language. Every article's title,
+summary and description are in `site.help.articles.<key>` (the `key` beside
+its slug in `articles.ts`), and so is the body of each article marked
+`translated: true`. A translated article reads in every language with a
+catalog at `/<code>/help/<slug>` (once the language ships to `site`); one
+that isn't has only its English page, and the other languages' help index
+leaves it out. `take-someone-off-a-slot.tsx` is the model:
+
+- Each sentence is a message, with `<ui>` tags around the on-screen names,
+  which come in as values: `t.rich('remove.confirm', { ui, keep: names.keep })`.
+  `names` is `uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator)`,
+  English's `UI` and every other language's from the message each
+  `FROM_CATALOG` key points at, so the article says exactly what that
+  screen says. A name with no key needs one before the article is translated.
+- Facts the code decides go in as values too, never typed into a message.
+- Screenshots come from `helpImagePath(locale, slug, name)`, with each
+  language's own width and height, and alt text from the catalog.
+- The walkthrough runs once per language with a catalog, as an organizer who
+  stores that language (`createOrganizerIn`), finding controls by the same
+  `uiNamesIn` names, and passes `locale` to `helpShot`.
+- Changing an article's English means changing `en.json` and running the
+  `translate` skill with `--audience site` for every language, as for any
+  other English text, then re-taking each language's screenshots.
+
+To translate one of the others, move its text into the catalog the same way,
+set `translated: true`, add it to `TRANSLATED` in `eslint.config.mjs`, run the
+`translate` skill, and give its walkthrough the loop over languages.
 
 ## Writing the walkthrough
 

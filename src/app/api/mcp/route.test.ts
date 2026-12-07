@@ -3,6 +3,10 @@ import type { ToolContext } from '@/mcp/context';
 import { readRpc } from '@/mcp/testing/rpc';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 
+// runTool records each failed call; the record has its own tests
+// (failed-calls.test.ts), and this file's database is an empty object.
+vi.mock('@/mcp/failed-calls', () => ({ recordFailedCall: async () => {} }));
+
 const resolve = vi.fn();
 vi.mock('@/auth/bearer', () => ({ resolveBearerActor: (...a: unknown[]) => resolve(...a) }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) as unknown }));

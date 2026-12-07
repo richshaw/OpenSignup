@@ -41,6 +41,7 @@ function renderHeader(
       title="Bake sale helpers"
       status={status}
       publicUrl={LINK}
+      embedUrl={null}
       spots={status === 'draft' ? null : spots}
       closeQuestionAction={async () => ({ question: '' })}
       shareMessage={`Bake sale helpers\n${LINK}`}

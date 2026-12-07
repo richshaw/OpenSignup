@@ -61,6 +61,7 @@ describe('create-and-publish-a-signup: a phone’s share menu', () => {
         signupId="sig_1"
         title="Snack duty — Spring season"
         url="https://your-site.example/s/snack-duty-spring-season"
+        embedUrl="https://your-site.example/s/snack-duty-spring-season/embed"
         message="Snack duty — Spring season"
         onMessageChange={() => {}}
         text={shareText(getTestTranslator('organizer.share'), 'Snack duty — Spring season').panel}
@@ -70,6 +71,9 @@ describe('create-and-publish-a-signup: a phone’s share menu', () => {
     expect(screen.getByRole('button', { name: UI.copyLink })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: UI.copyMessage })).toBeNull();
     expect(screen.queryByRole('link', { name: UI.emailIt })).toBeNull();
+    // The code for a website stays.
+    expect(screen.getByRole('textbox', { name: UI.putOnWebsite })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: UI.copyCode })).toBeInTheDocument();
   });
 });
 
