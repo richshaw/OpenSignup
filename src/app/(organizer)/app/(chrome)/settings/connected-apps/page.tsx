@@ -22,7 +22,6 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = localeOfOrganizer(await getOrganizerSession());
   return { title: getServerTranslator(locale, 'organizer.connectedApps')('title') };
 }
-
 export const dynamic = 'force-dynamic';
 
 /** Between an app's domain and the name it gives itself: a mark, the same in every language. */
