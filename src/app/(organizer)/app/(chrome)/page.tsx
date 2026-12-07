@@ -13,7 +13,6 @@ import { shownSignupStatus } from '@/lib/signup-closing';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';
-import type { SignupStatus } from '@/schemas/signups';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { DashboardPager } from './dashboard-pager';
 import { newerSignupsHref, olderSignupsHref, parseCursor, signupRange } from './dashboard-paging';
@@ -103,6 +102,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
               // the rest of it still goes to Build.
               const runAgain = canCopy && signupFinished(r, now);
               const titleId = `signup-title-${r.id}`;
+              const status = shownSignupStatus(r);
               return (
                 <li
                   key={r.id}
@@ -137,10 +137,7 @@ export default async function DashboardPage({ searchParams }: PageProps) {
                         )}
                       </div>
                       {/* Closed once its closing time has passed, as its page says. */}
-                      <StatusPill
-                        status={shownSignupStatus(r)}
-                        label={signupStatusLabel(shownSignupStatus(r) as SignupStatus, tStatus)}
-                      />
+                      <StatusPill status={status} label={signupStatusLabel(status, tStatus)} />
                     </div>
                   </Link>
                   {runAgain ? (

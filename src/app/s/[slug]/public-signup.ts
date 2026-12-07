@@ -37,7 +37,7 @@ export function toSignupViewSignup(
   signup: {
     title: string;
     description: string;
-    status: string;
+    status: SignupStatus;
     closesAt: Date | null;
     settings: unknown;
   },
@@ -46,7 +46,7 @@ export function toSignupViewSignup(
   return {
     title: signup.title,
     description: signup.description.trim(),
-    status: shownSignupStatus(signup, now) as SignupStatus,
+    status: shownSignupStatus(signup, now),
     requireEmail: requiresEmail(signup.settings),
     sendReminders: sendsReminders(signup.settings),
   };
@@ -128,7 +128,7 @@ export function toPublicSignup(
     slug: string;
     title: string;
     description: string;
-    status: string;
+    status: SignupStatus;
     opensAt: Date | null;
     closesAt: Date | null;
     committedBySlot: Record<string, number>;

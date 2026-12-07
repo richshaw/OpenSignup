@@ -10,7 +10,7 @@ const ROW = {
   slug: 'snack-duty-abc123',
   title: 'Snack duty',
   description: 'Bring something to share',
-  status: 'open',
+  status: 'open' as const,
   visibility: 'unlisted',
   tags: ['internal-tag'],
   opensAt: null,
