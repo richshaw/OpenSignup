@@ -15,7 +15,7 @@ import {
   publishCheckTarget,
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
-import { signupTabPath } from '@/lib/organizer-paths';
+import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
 import { runAgainEntryPoint } from '@/lib/run-again';
 import { closeSignupQuestion, spotCounts } from '@/lib/spot-counts';
 import { removeCommitment } from '@/services/commitments';
@@ -266,6 +266,6 @@ export async function deleteSignupAction(signupId: string) {
   // Bust any open tab on the deleted signup so the next interaction shows the
   // organizer "signup not found" state instead of a stale cached layout.
   revalidatePath(`/app/signups/${signupId}`, 'layout');
-  revalidatePath('/app');
-  redirect('/app');
+  revalidatePath(DASHBOARD_PATH);
+  redirect(DASHBOARD_PATH);
 }
