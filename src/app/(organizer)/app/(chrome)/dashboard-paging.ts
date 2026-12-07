@@ -1,5 +1,5 @@
 import { DASHBOARD_PATH } from '@/lib/organizer-paths';
-mport { WORKSPACE_LIST_LIMIT } from '@/schemas/signups';
+import { WORKSPACE_LIST_LIMIT } from '@/schemas/signups';
 
 /**
  * The dashboard pages with two search params, each naming a signup: `before`
