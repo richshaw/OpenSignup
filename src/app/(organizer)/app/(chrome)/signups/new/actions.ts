@@ -11,7 +11,7 @@ import { requireWorkspaceWrite } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { createSignup } from '@/services/signups';
 import { lfLineBreaks } from './line-breaks';
-import { signupTabPath } from '@/lib/organizer-paths';
+import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
 
 /**
  * Why the form was refused, in the organizer's language, with what was typed
@@ -37,7 +37,7 @@ export async function createSignupAction(
   formData: FormData,
 ): Promise<NewSignupFormState> {
   const s = await requireOrganizerSession();
-  if (!s.defaultWorkspaceId) redirect('/app');
+  if (!s.defaultWorkspaceId) redirect(DASHBOARD_PATH);
   const title = String(formData.get('title') ?? '');
   const description = lfLineBreaks(String(formData.get('description') ?? ''));
   const db = getDb();

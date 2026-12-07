@@ -9,6 +9,7 @@ import { CenteredPageFrame } from '@/components/centered-page-frame';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { CONNECTED_APPS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { consentPath, isInteractionUid } from '@/oauth/config';
 import { ConsentUnavailable, loadConsentContext, type ConsentContext } from '@/oauth/consent';
@@ -126,7 +127,7 @@ export default async function ConsentPage({ params }: { params: Promise<{ uid: s
       <div className="text-sm text-ink-soft">
         {t.rich('disconnect', {
           link: (chunks) => (
-            <Link href="/app/settings/connected-apps" className="underline">
+            <Link href={CONNECTED_APPS_PATH} className="underline">
               {chunks}
             </Link>
           ),
@@ -150,7 +151,7 @@ function Unavailable({ locale }: { locale: CatalogLocale }) {
         <h1 className="text-3xl font-semibold tracking-tight">{t('heading')}</h1>
         <p className="text-ink-muted">{t('body')}</p>
       </div>
-      <Link href="/app" className="text-sm text-ink-muted underline">
+      <Link href={DASHBOARD_PATH} className="text-sm text-ink-muted underline">
         {t('dashboard')}
       </Link>
     </CenteredPageFrame>

@@ -1,3 +1,12 @@
+/** The organizer's Your signups dashboard. */
+export const DASHBOARD_PATH = '/app';
+
+/** The organizer's Account Settings hub. */
+export const ACCOUNT_SETTINGS_PATH = '/app/settings';
+
+/** The Connected apps page under Account Settings. */
+export const CONNECTED_APPS_PATH = `${ACCOUNT_SETTINGS_PATH}/connected-apps`;
+
 /**
  * The New signup page. Every link to it is built from this, and so is the
  * sign-in page's wording for someone headed there (`SIGN_IN_DESTINATIONS` in
