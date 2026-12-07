@@ -76,7 +76,8 @@ const TRANSLATED = [
   'src/app/(home)',
   // Help: its index and article pages, at `/help` and each other language's
   // `/<code>/help`, and each article whose text is in the catalog
-  // (`translated` in src/help/articles.ts). The last two follow.
+  // (`translated` in src/help/articles.ts): Take someone off a slot, Close or
+  // reopen a signup and Run a signup again.
   'src/app/(site)/(help)',
   'src/help/index-page.tsx',
   'src/help/article-page.tsx',

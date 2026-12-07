@@ -306,7 +306,7 @@ for (const locale of CATALOG_LOCALES) {
         page,
         context,
       }) => {
-        await signInIn(context, locale, 'help-close-phone');
+        await signInIn(context, locale, `help-close-phone-${test.info().project.name}`);
         const signup = await snackDuty(page.request, locale);
 
         // Close your signup
