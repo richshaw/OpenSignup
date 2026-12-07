@@ -153,9 +153,31 @@ describe('WysiwygSlot — collapsed', () => {
 
   it('toolbar Delete calls onDelete and stops propagation', () => {
     const { onExpand, onDelete } = renderSlot();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' }));
+    const del = screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' });
+    expect(del.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(del);
     expect(onDelete).toHaveBeenCalled();
     expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('disables toolbar Delete while people hold spots, saying why, so the slot is deleted from its editor', () => {
+    const { onExpand, onDelete } = renderSlot({ row: makeRow({ capacity: 3 }), taken: 2 });
+    const del = screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' });
+    expect(del.getAttribute('aria-disabled')).toBe('true');
+    // Still focusable, so a keyboard or screen reader gets the reason.
+    expect(del.hasAttribute('disabled')).toBe(false);
+    expect(del.getAttribute('title')).toBe('2 people are signed up. Open the slot to delete it.');
+    expect(screen.getByRole('button', { description: /Open the slot to delete it/ })).toBe(del);
+    fireEvent.click(del);
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(onExpand).not.toHaveBeenCalled();
+  });
+
+  it('says "1 person" on the disabled Delete of a slot one person holds', () => {
+    renderSlot({ row: makeRow({ capacity: 3 }), taken: 1 });
+    expect(
+      screen.getByRole('button', { name: 'Delete slot at 9:00\u00a0AM' }).getAttribute('title'),
+    ).toBe('1 person is signed up. Open the slot to delete it.');
   });
 
   describe('anchor = first field by order', () => {

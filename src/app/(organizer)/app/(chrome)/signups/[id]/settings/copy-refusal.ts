@@ -2,6 +2,7 @@ import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ServiceError } from '@/lib/errors';
 import { waitMinutes } from '@/lib/format-duration';
 import { refusalText } from '@/lib/organizer-errors';
+import { RateLimits } from '@/lib/rate-limit';
 import { isCalendarDate } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
@@ -73,7 +74,7 @@ export function copyTyped({ copyError, copyTitle, copyFirstDate }: CopyRefusalQu
 }
 
 /** The create quota's window, in minutes: no wait it reports is longer. */
-const MAX_WAIT_MINUTES = 60;
+const MAX_WAIT_MINUTES = RateLimits.signupCreatePerOrganizer.windowSeconds / 60;
 
 /**
  * What the Run it again card says for a refused copy, in the translator's

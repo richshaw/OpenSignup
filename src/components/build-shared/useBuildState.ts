@@ -394,6 +394,9 @@ export function useBuildState(
   const [savedValues] = useState(
     () => new Map(initialSlots.map((s) => [s.id, toStringValues(s.values)])),
   );
+  // Each row's capacity as the server last accepted it, which a refused Spots
+  // change is put back to (#1177). Kept current the same way as savedValues.
+  const [savedCapacity] = useState(() => new Map(initialSlots.map((s) => [s.id, s.capacity])));
   // Each slot's values as the page loaded them, which `slotMoved` compares
   // the saved ones with.
   const [loadedValues] = useState(
@@ -650,6 +653,7 @@ export function useBuildState(
       });
       const row = toBuildRow(slot);
       savedValues.set(row.id, row.values);
+      savedCapacity.set(row.id, row.capacity);
       dispatch({ type: 'OPTIMISTIC_ADD_ROW', row });
       added = row.id;
     });
@@ -685,15 +689,19 @@ export function useBuildState(
       if (!slot) return;
       const row = toBuildRow(slot);
       savedValues.set(row.id, row.values);
+      savedCapacity.set(row.id, row.capacity);
       dispatch({ type: 'INSERT_ROW_AFTER', afterRowId: rowId, row });
       copyId = row.id;
     });
     return copyId;
   };
 
+  // Forces: the server refuses a slot people hold without it, but here the
+  // open slot's note has said what deleting does, and a closed row's trash
+  // icon is disabled while anyone holds a spot (WysiwygSlot).
   const deleteRow = (rowId: string): Promise<void> =>
     withSave(async () => {
-      await send('DELETE', `/api/slots/${rowId}`);
+      await send('DELETE', `/api/slots/${rowId}?force=true`);
       dispatch({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
     });
 
@@ -733,7 +741,10 @@ export function useBuildState(
       },
       async () => {
         const rows = (await sendForData<BuildSlot[]>('GET', slotsUrl)).map(toBuildRow);
-        for (const r of rows) savedValues.set(r.id, r.values);
+        for (const r of rows) {
+          savedValues.set(r.id, r.values);
+          savedCapacity.set(r.id, r.capacity);
+        }
         return rows;
       },
     );
@@ -850,11 +861,31 @@ export function useBuildState(
     return true;
   };
 
+  /**
+   * Shows the new number at once and saves it after the debounce. A number
+   * the server refuses (below the spots already taken) goes back to the last
+   * one that saved, unless the organizer has changed Spots again since; the
+   * rail still shows why.
+   */
   const setCapacity = (rowId: string, capacity: number | null): void => {
+    const key = `${rowId}:capacity`;
     dispatch({ type: 'OPTIMISTIC_SET_CAPACITY', rowId, capacity });
-    flushTimer(`${rowId}:capacity`, () =>
+    flushTimer(key, () =>
       withSave(async () => {
-        await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+        try {
+          await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+          savedCapacity.set(rowId, capacity);
+        } catch (e) {
+          const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
+          if (shown === capacity && !timersRef.current.has(key)) {
+            dispatch({
+              type: 'OPTIMISTIC_SET_CAPACITY',
+              rowId,
+              capacity: savedCapacity.get(rowId) ?? null,
+            });
+          }
+          throw e;
+        }
       }),
     );
   };
@@ -911,13 +942,11 @@ export function useBuildState(
   // ---------------------------------------------------------------------------
 
   const touchedMetaRef = useRef<Set<'title' | 'description'>>(new Set());
-  // Last server-accepted meta values. Used to revert the optimistic state when
-  // a user edit would fail server validation (e.g. clearing the title), so the
-  // input doesn't strand on an invalid value the server never accepted.
-  const lastCommittedMetaRef = useRef<{ title: string; description: string }>({
-    title: initialMeta.title,
-    description: initialMeta.description,
-  });
+  // The last title the server accepted. Used to revert the optimistic state
+  // when an edit would fail server validation (clearing the title), so the
+  // input doesn't strand on a value the server never accepted. A description
+  // can't fail: it has no minimum and is cut to its maximum before sending.
+  const lastCommittedTitleRef = useRef(initialMeta.title);
 
   const updateSignupMeta = (patch: { title?: string; description?: string }): void => {
     // Track which keys have been touched across consecutive calls so the
@@ -936,7 +965,7 @@ export function useBuildState(
       const touched = Array.from(touchedMetaRef.current);
       touchedMetaRef.current = new Set();
       const body: Record<string, string> = {};
-      const revert: { title?: string; description?: string } = {};
+      const revert: { title?: string } = {};
       let titleTooShort = false;
       for (const key of touched) {
         const raw = stateRef.current[key];
@@ -947,7 +976,7 @@ export function useBuildState(
             // value and surface the validation error so the user knows why
             // their edit didn't stick — otherwise the title just snaps back
             // with no explanation.
-            revert.title = lastCommittedMetaRef.current.title;
+            revert.title = lastCommittedTitleRef.current;
             titleTooShort = true;
             continue;
           }
@@ -966,9 +995,7 @@ export function useBuildState(
       }
       await withSave(async () => {
         await send('PATCH', `/api/signups/${signupId}`, body, { keepalive: true });
-        if (body['title'] !== undefined) lastCommittedMetaRef.current.title = body['title'];
-        if (body['description'] !== undefined)
-          lastCommittedMetaRef.current.description = body['description'];
+        if (body['title'] !== undefined) lastCommittedTitleRef.current = body['title'];
         // Description saved but title was rejected client-side — surface
         // the validation message anyway so the user gets the feedback.
         if (titleTooShort) throw TITLE_TOO_SHORT;

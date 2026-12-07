@@ -139,7 +139,8 @@ export function CreateAndPublishASignup() {
         </p>
         <p>
           You can&apos;t undo deleting a slot. To remove one you don&apos;t need, open it and choose{' '}
-          <Ui>{UI.delete}</Ui>. Don&apos;t leave a slot empty: people see it as{' '}
+          <Ui>{UI.delete}</Ui>. If people have signed up for it, they lose their spot, and we
+          don&apos;t email them about it. Don&apos;t leave a slot empty: people see it as{' '}
           <Ui>{UI.untitledSlot}</Ui>.
         </p>
       </HelpSection>

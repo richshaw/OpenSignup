@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import {
   buildLandingJsonLd,
   buildRobots,
   buildSitemap,
+  helpAlternates,
+  helpLinkFor,
+  helpPathIn,
   homeAlternates,
   homePathIn,
   INDEXABLE_ROUTES,
@@ -54,7 +58,21 @@ describe('buildSitemap', () => {
       ['https://example.test/de', 1],
       ['https://example.test/privacy', 0.5],
     ]);
-    expect(entries.length).toBe(INDEXABLE_ROUTES.length + 2);
+  });
+
+  it('lists help in each language shipped to site, after English’s: the index and each translated article', () => {
+    const urls = buildSitemap(ORIGIN, ['en', 'sv']).map((e) => e.url);
+    const after = (url: string) => urls[urls.indexOf(url) + 1];
+    expect(urls.filter((u) => u.startsWith('https://example.test/sv'))).toEqual([
+      'https://example.test/sv',
+      'https://example.test/sv/help',
+      'https://example.test/sv/help/take-someone-off-a-slot',
+    ]);
+    // Built from ORIGIN, so new-article.mjs, which adds each new article's
+    // address after the last one written out, adds it to the list above.
+    expect(after(`${ORIGIN}/help`)).toBe(`${ORIGIN}/sv/help`);
+    const article = `${ORIGIN}/help/take-someone-off-a-slot`;
+    expect(after(article)).toBe(`${ORIGIN}/sv/help/take-someone-off-a-slot`);
   });
 
   it('lists no other home page while only English has shipped to site', () => {
@@ -67,6 +85,49 @@ describe('homePathIn', () => {
     expect(homePathIn('en')).toBe('/');
     expect(homePathIn('sv')).toBe('/sv');
     expect(homePathIn('de')).toBe('/de');
+  });
+});
+
+describe('helpPathIn', () => {
+  it('keeps English help at /help and puts every other language’s under its code', () => {
+    expect(helpPathIn('en')).toBe('/help');
+    expect(helpPathIn('en', 'take-someone-off-a-slot')).toBe('/help/take-someone-off-a-slot');
+    expect(helpPathIn('sv')).toBe('/sv/help');
+    expect(helpPathIn('de', 'take-someone-off-a-slot')).toBe('/de/help/take-someone-off-a-slot');
+  });
+});
+
+describe('helpLinkFor', () => {
+  beforeEach(shipOnlyEnglish);
+
+  it('sends a Swedish reader to English help until Swedish ships to site', () => {
+    ship('organizer', ['en', 'sv']);
+    expect(helpLinkFor('sv')).toBe('/help');
+  });
+
+  it('sends a Swedish reader to Swedish help once it has', () => {
+    ship('site', ['en', 'sv']);
+    expect(helpLinkFor('sv')).toBe('/sv/help');
+    expect(helpLinkFor('en')).toBe('/help');
+  });
+});
+
+describe('helpAlternates', () => {
+  it('names a help page in each language, with English’s for any other', () => {
+    expect(helpAlternates(['en', 'sv'], 'take-someone-off-a-slot')).toEqual({
+      en: '/help/take-someone-off-a-slot',
+      sv: '/sv/help/take-someone-off-a-slot',
+      'x-default': '/help/take-someone-off-a-slot',
+    });
+    expect(helpAlternates(['en', 'sv'])).toEqual({
+      en: '/help',
+      sv: '/sv/help',
+      'x-default': '/help',
+    });
+  });
+
+  it('names none for one language', () => {
+    expect(helpAlternates(['en'])).toBeUndefined();
   });
 });
 

@@ -56,6 +56,13 @@ export const LANGUAGE_RULES: Readonly<Record<string, LanguageRules>> = {
         glossary: 'Style: Punctuation',
         reason: 'an ellipsis is one character, …',
       },
+      {
+        // Help says choose, as the English does, for a mouse and a finger alike.
+        pattern: /(?<!\p{L})(klick|tryck)\p{L}*/iu,
+        namespaces: ['site'],
+        glossary: 'Help pages',
+        reason: 'help says välj, which works for a mouse and a finger',
+      },
     ],
   },
   de: {
@@ -98,6 +105,15 @@ export const LANGUAGE_RULES: Readonly<Record<string, LanguageRules>> = {
         pattern: /\.\.\./,
         glossary: 'Style',
         reason: 'an ellipsis is one character, …',
+      },
+      {
+        // Help says choose, as the English does, for a mouse and a finger alike.
+        // The noun Tipp (a tip) keeps its capital, so only a lower-case tipp, or
+        // a form of the verb, is the verb.
+        pattern: /(?<!\p{L})([Kk]lick\p{L}*|tipp(e|en|st|t)?(?!\p{L})|Tipp(e|en|st|t)(?!\p{L}))/u,
+        namespaces: ['site'],
+        glossary: 'Help pages',
+        reason: 'help says wählen, which works for a mouse and a finger',
       },
     ],
   },

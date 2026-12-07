@@ -4,14 +4,10 @@
  */
 export const MAX_JSON_BODY_BYTES = 1_000_000;
 
-/**
- * Read a request body into memory with a hard byte cap. The declared
- * `content-length` is checked first (free), then the stream is read chunk
- * by chunk and abandoned the moment it passes the limit, so a chunked or
- * lying request can never make the process buffer more than `limit` bytes.
- * Shared by the OAuth shim and the MCP endpoint, which both have to
- * materialise a body before an unauthenticated caller has proven anything.
- */
+/** The most a form body may be. Our forms post a few short fields; anything bigger is not from them. */
+const MAX_FORM_BODY_BYTES = 16 * 1024;
+
+/** What `readRequestBody` throws once a body passes its limit. */
 export class BodyTooLarge extends Error {
   constructor() {
     super('request body too large');
@@ -19,6 +15,14 @@ export class BodyTooLarge extends Error {
   }
 }
 
+/**
+ * Read a request body into memory with a hard byte cap. The declared
+ * `content-length` is checked first (free), then the stream is read chunk
+ * by chunk and abandoned the moment it passes the limit, so a chunked or
+ * lying request can never make the process buffer more than `limit` bytes.
+ * Every body read before its caller has proven anything goes through here:
+ * JSON (`readJson`), forms, MCP and the OAuth shim.
+ */
 export async function readRequestBody(request: Request, limit: number): Promise<Buffer> {
   if (request.method === 'GET' || request.method === 'HEAD') return Buffer.alloc(0);
   const declared = Number(request.headers.get('content-length'));
@@ -53,12 +57,12 @@ export async function readRequestBody(request: Request, limit: number): Promise<
 }
 
 /**
- * A form body read under the same kind of cap, or null when it is too large,
+ * A form body read under `MAX_FORM_BODY_BYTES`, or null when it is too large,
  * missing or not a form. `request.formData()` itself would buffer any amount.
  */
-export async function readFormData(request: Request, limit: number): Promise<FormData | null> {
+export async function readFormData(request: Request): Promise<FormData | null> {
   try {
-    const raw = await readRequestBody(request, limit);
+    const raw = await readRequestBody(request, MAX_FORM_BODY_BYTES);
     const contentType = request.headers.get('content-type') ?? '';
     return await new Response(new Uint8Array(raw), {
       headers: { 'content-type': contentType },

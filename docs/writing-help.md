@@ -25,7 +25,9 @@ learn the product.
 
 - The title is the task, in the reader's words: "Let more than one person take
   a slot", not "Capacity". Start it with a verb.
-- In `src/help/articles.ts`, the `summary` is one short sentence for the list
+- The page's words are in the catalog, `site.help.articles.<key>` in
+  `src/messages/en.json` (its `key` is beside its slug in
+  `src/help/articles.ts`). The `summary` is one short sentence for the list
   on `/help`. The `description` is what search results and link previews show:
   110 to 160 characters, saying what the page helps with.
 - The first paragraph says what the reader will have when they finish.
@@ -125,6 +127,25 @@ Any number or list that the code decides is imported, not typed. "Reminders go
 out 24 hours before" reads `REMINDER_LEAD_HOURS`; a button name reads the
 page's `UI` list. Then the page changes when the code does.
 
+## Other languages
+
+Help is translated like the rest of OpenSignup: by the `translate` skill,
+from messages in the catalog, never from a copy of the page per language. An
+article marked `translated` in `src/help/articles.ts` keeps its whole text in
+the catalog, one message per sentence, and reads in each language at
+`/<code>/help/<slug>` once that language ships to the site's pages. The others
+are English only until they're moved over the same way.
+
+- Write the English in `src/messages/en.json`, and in the same pull request
+  run the `translate` skill for every language (`--audience site`). The
+  catalog check fails a translation whose English changed.
+- On-screen names go into a message as values inside `<ui>` tags, never typed:
+  each language's page prints its own screen's names (`uiNamesIn`).
+- The style checks below read English. Other languages follow their glossary
+  in `docs/translating.md` (its "Help pages" lines), and its review.
+- Each language has its own screenshots, taken by the same walkthrough in
+  that language, under `public/help/<code>/<slug>/`.
+
 ## Screenshots
 
 - Only from the walkthrough test, which uses made-up data. Never from a real
@@ -181,9 +202,11 @@ whole process, reviews included.
    is reworded and the name isn't.
 2. Write the page in `src/help/articles/<slug>.tsx`, following the existing
    one.
-3. Add it to `HELP_ARTICLES` in `src/help/articles.ts` and to `HELP_BODIES` in
-   `src/help/bodies.tsx`, and add its address to the sitemap test in
-   `src/lib/seo.test.ts`.
+3. Add it to `HELP_ARTICLES` in `src/help/articles.ts`, its title, summary
+   and description to `site.help.articles` in `src/messages/en.json`, and the
+   page to `HELP_BODIES` in `src/help/bodies.tsx`, and add its address to the
+   sitemap test in `src/lib/seo.test.ts`. Run the `translate` skill for the
+   new messages.
 4. Write its walkthrough in `tests/e2e/help/`, clicking through the same steps
    by the names in the `UI` list.
 5. If the page has pictures, run `pnpm help:screenshots` (it needs the same

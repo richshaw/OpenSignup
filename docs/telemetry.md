@@ -31,13 +31,15 @@ shape or add an event, update both the `ACTIVITY_EVENTS` tuple and this table.
 
 Rows that an organizer's change writes through `activityActor` may also carry
 `viaClientId`: those from the signup, slot, and field services (`signup.*`,
-`slot.*`, `field.*`), and `commitment.removed`. It is the connected app's
+`slot.*`, `field.*`), `commitment.removed`, and `mcp.call_failed`, which
+always has it. It is the connected app's
 client id (usually a URL) when the change came through the MCP server rather
 than the browser. `recordActivity` adds it whenever that actor is a
 bearer-token actor, and it is not listed per event. The key is reserved:
 `recordActivity` drops a `viaClientId` passed in a caller's payload, so the
 only way to set it is through the actor. The `oauth.*` events identify the app
-by `clientDomain` instead.
+by `clientDomain` instead; `mcp.call_failed` names it by `viaClientId`, like a
+change row, so join the two on the client id's host if you need both.
 
 ### Signup lifecycle
 
@@ -287,6 +289,37 @@ the configured client id instead, since there is no fetched document.
 approval extended an existing grant rather than creating a new one (the
 organizer re-approving the same app). No event carries a token, an
 authorization code, or an email address.
+
+| event             | actor     | payload                                | fired from                                          |
+| ----------------- | --------- | -------------------------------------- | --------------------------------------------------- |
+| `mcp.call_failed` | organizer | `{ tool, code, reason?, viaClientId }` | `runTool` (`mcp/results.ts`, `mcp/failed-calls.ts`) |
+
+A connected app's tool call that failed, for any tool: the scope check, the
+input parse, a refused `Result`, a thrown `ServiceException`, or an unexpected
+throw (`internal`). `tool` is the tool's name, `code` the error's code, and
+`reason` its `details.reason` when it has one (`title_too_short`,
+`no_slots`, ...). It holds codes only: never the error's `message`,
+`suggestion`, `field` or `received`, nor any title, slot value, email or id
+the call sent. `signup_id` and `workspace_id` are `NULL`, as on the `oauth.*`
+rows, because the ids in a refused call are the assistant's input and can
+name a signup that doesn't exist or isn't the organizer's. A call that
+succeeds writes no row here (a change writes its own, with `viaClientId`; a
+read writes none). Written outside any transaction, best effort, and capped at
+`mcpFailedCallsPerOrganizer` (60 an organizer an hour, `src/lib/rate-limit.ts`):
+past the cap a failed call is still in the log line `runTool` writes for every
+call (`mcp tool call`), but gets no row until the next hour starts.
+
+A `publish_signup` refused for `no_slots` or `not_draft` writes two rows: the
+service's own `signup.publish_refused` (with its `signup_id`) and this one.
+Count either, not both, when counting refused publishes.
+
+What it can't see: a refusal the MCP route answers before the SDK runs leaves
+no row, and at the default log level no log line either (a rejected token is
+logged only at `debug`). That is a bad or expired token (401), the step-up
+for a missing scope (403, answered before any organizer is known), the
+per-IP and per-organizer limits (429), an oversized body, malformed JSON and
+an oversized batch. So is a call to a tool name the server doesn't have: only
+the tools `registerAll` (`src/mcp/registry.ts`) registered reach `runTool`.
 
 ## Privacy guarantees
 
@@ -654,7 +687,9 @@ edits, `auth.signed_in`, **and** the organizer-side RSC pageview events
 (`signup.editor_opened`, `signup.previewed`, `signup.draft_started`, and the
 Build tab's `signup.viewed`) which are written with the organizer as actor,
 and the organizer's telemetry rows (`signup.publish_refused`,
-`signup.link_copied`, `signup.link_shared`, `magic_compose.failed`).
+`signup.link_copied`, `signup.link_shared`, `magic_compose.failed`,
+`mcp.call_failed`). So a connected assistant's failed tool calls count as the
+organizer being active.
 The public page's `signup.viewed` is system-actor and does not advance
 `last_active_at`.
 
@@ -671,4 +706,7 @@ The public page's `signup.viewed` is system-actor and does not advance
   reminder or moved-slot email the mail server refuses for good at the
   time of sending (`reminder.refused`, `slot.change_refused`).
 - HTTP errors and Web Vitals — these belong in the pino logs, not the
-  activity log. No error tracker is wired up.
+  activity log. No error tracker is wired up. A connected app's failed tool
+  call is not an HTTP error: MCP answers it with a 200 whose result has
+  `isError`, and it is recorded as `mcp.call_failed` (see Connected apps).
+  The MCP route's own 401, 403 and 429 are HTTP errors and are not.
