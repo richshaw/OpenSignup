@@ -9,7 +9,7 @@ import { CenteredPageFrame } from '@/components/centered-page-frame';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
-   import { CONNECTED_APPS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
+import { CONNECTED_APPS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { consentPath, isInteractionUid } from '@/oauth/config';
 import { ConsentUnavailable, loadConsentContext, type ConsentContext } from '@/oauth/consent';
