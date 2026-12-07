@@ -10,6 +10,7 @@ import { ServiceException } from '@/lib/errors';
 import { accessTokenLifetime } from '@/lib/lifetimes';
 import { log } from '@/lib/log';
 import { refusalFromQuery } from '@/lib/organizer-errors';
+import { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
 import { listConnectedApps, revokeConnectedApp } from '@/oauth/grants';
 import { getProvider } from '@/oauth/instance';
 import { SCOPE_MESSAGES } from '@/oauth/scopes';
@@ -21,9 +22,8 @@ export async function generateMetadata(): Promise<Metadata> {
   const locale = localeOfOrganizer(await getOrganizerSession());
   return { title: getServerTranslator(locale, 'organizer.connectedApps')('title') };
 }
-export const dynamic = 'force-dynamic';
 
-const PATH = '/app/settings/connected-apps';
+export const dynamic = 'force-dynamic';
 
 /** Between an app's domain and the name it gives itself: a mark, the same in every language. */
 const NAME_SEPARATOR = ' · ';
@@ -43,7 +43,6 @@ export default async function ConnectedAppsPage({
   const lifetime = accessTokenLifetime(locale);
   const errors = getServerTranslator(locale, 'organizer.errors');
   const refusal = refusalFromQuery(errors, error, connectedAppsLines(errors));
-
   async function disconnect(formData: FormData) {
     'use server';
     const grantId = String(formData.get('grantId') ?? '');
@@ -52,12 +51,13 @@ export default async function ConnectedAppsPage({
       await revokeConnectedApp(getDb(), await getProvider(), toActor(current), grantId);
     } catch (err) {
       // The refusal's code, or `internal` for anything else, which the page words.
-      if (err instanceof ServiceException) redirect(`${PATH}?error=${err.serviceError.code}`);
+      if (err instanceof ServiceException)
+        redirect(`${CONNECTED_APPS_PATH}?error=${err.serviceError.code}`);
       log.error({ err }, 'connected-apps: disconnect failed');
-      redirect(`${PATH}?error=internal`);
+      redirect(`${CONNECTED_APPS_PATH}?error=internal`);
     }
-    revalidatePath(PATH);
-    redirect(`${PATH}?disconnected=1`);
+    revalidatePath(CONNECTED_APPS_PATH);
+    redirect(`${CONNECTED_APPS_PATH}?disconnected=1`);
   }
 
   return (
@@ -107,6 +107,7 @@ export default async function ConnectedAppsPage({
                   })}
                 </p>
               </div>
+
               <form action={disconnect} className="shrink-0">
                 <input type="hidden" name="grantId" value={app.grantId} />
                 <DisconnectButton label={t('disconnect')} loadingLabel={t('disconnecting')} />
@@ -115,7 +116,6 @@ export default async function ConnectedAppsPage({
           ))}
         </ul>
       )}
-
       <p className="text-xs text-ink-soft">{t('footnote', { lifetime })}</p>
     </section>
   );
