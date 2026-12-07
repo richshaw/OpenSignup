@@ -15,7 +15,7 @@ describe('starterPreview', () => {
       { title: 'Any cupcakes', details: ['Fri, Dec 18'], capacity: 3 },
     ]);
     expect(preview.hidden).toBe(0);
-    expect(preview.datesMoved).toBe(true);
+    expect(preview.firstDate).toBe('2026-12-18');
   });
 
   it("shows no spot as taken, whatever the example's `taken` says", () => {
@@ -63,7 +63,7 @@ describe('starterPreview', () => {
     // Already two weeks ahead, so it stays on Sunday 20 December.
     expect(slot?.title).toMatch(/20 dec/);
     expect(slot?.details).toEqual(['11:30']);
-    expect(preview.datesMoved).toBe(false);
+    expect(preview.firstDate).toBe('2026-12-20');
   });
 
   it('gives a slot with no value in its first field no title, rather than a made-up one', () => {
@@ -84,7 +84,7 @@ describe('starterPreview', () => {
     });
   });
 
-  it('says no date moved for an example with no dates', () => {
+  it('gives an example with no dates no first date', () => {
     const starter: SignupStarter = {
       key: 'undated',
       locale: 'en',
@@ -92,6 +92,6 @@ describe('starterPreview', () => {
       fields: [{ ref: 'what', label: 'What', fieldType: 'text' }],
       slots: [{ values: { what: 'Bring chairs' }, capacity: 4 }],
     };
-    expect(starterPreview(starter, TODAY).datesMoved).toBe(false);
+    expect(starterPreview(starter, TODAY).firstDate).toBeNull();
   });
 });

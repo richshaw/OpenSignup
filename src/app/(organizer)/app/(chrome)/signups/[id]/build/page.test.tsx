@@ -166,11 +166,11 @@ describe('Build tab: the organizer’s language', () => {
 
 describe('Build tab: a draft made from a site’s example', () => {
   // The builder renders nothing here, so the notice is all the page shows.
-  it('asks for its dates and details to be checked, with a link that hides it', async () => {
+  it('says how to make its slots your own, with a link that hides it', async () => {
     const { container } = await open({ exampleDraft: '1' });
-    expect(screen.getByText('This draft started from an example')).toBeInTheDocument();
+    expect(screen.getByText('Now make it your own')).toBeInTheDocument();
     expect(container).toHaveTextContent(
-      'This draft started from an exampleCheck its dates and details, and change them to your own before you publish. Dismiss',
+      "Now make it your ownThe slots are still the example's. Choose one to change it, and check them all before you publish. Dismiss",
     );
     expect(screen.getByRole('link', { name: 'Dismiss' })).toHaveAttribute(
       'href',

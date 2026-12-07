@@ -68,7 +68,7 @@ describe('create-and-publish-a-signup: an example’s card', () => {
         refusal={null}
       />,
     );
-    expect(screen.getByRole('button', { name: UI.makeMyCopy })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: UI.makeMyCopy })[0]).toBeInTheDocument();
     expect(screen.getByRole('link', { name: UI.startFromScratch })).toBeInTheDocument();
   });
 });

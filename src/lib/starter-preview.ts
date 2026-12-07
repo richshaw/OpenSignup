@@ -1,4 +1,5 @@
 import { isBlankSlotValue } from './blank-slot-value';
+import { earliestDate } from './shift-dates';
 import { pickPrimaryField, renderFieldValue } from './slot-label';
 import { toDraft, type SignupStarter } from './signup-starters';
 
@@ -22,8 +23,8 @@ export interface StarterPreview {
   groups: StarterPreviewGroup[];
   /** How many slots are left out after the first `limit`. */
   hidden: number;
-  /** Whether the copy's dates differ from the example's: they were in the past or too soon. */
-  datesMoved: boolean;
+  /** The copy's first date (YYYY-MM-DD), or null when no slot has one. */
+  firstDate: string | null;
 }
 
 /**
@@ -67,8 +68,12 @@ export function starterPreview(
     });
   }
   const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
-  const datesMoved = template.slots.some((slot, index) =>
-    dateRefs.some((ref) => slot.values[ref] !== starter.slots[index]?.values[ref]),
-  );
-  return { groups: [...groups.values()], hidden: template.slots.length - kept.length, datesMoved };
+  return {
+    groups: [...groups.values()],
+    hidden: template.slots.length - kept.length,
+    firstDate: earliestDate(
+      template.slots.map((slot) => slot.values),
+      dateRefs,
+    ),
+  };
 }

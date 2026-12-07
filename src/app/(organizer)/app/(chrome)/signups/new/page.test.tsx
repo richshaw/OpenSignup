@@ -214,19 +214,15 @@ describe('New signup: a site’s example', () => {
     expect(within(heading).getByText('School bake sale')).toHaveAttribute('lang', 'en');
     expect(
       screen.getByText(
-        "You'll get your own copy to change and share. Only you can see it until you publish it.",
+        "You'll get a draft of your own to change. When it's ready, publish it and share its link. People sign up without making an account.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('Its dates are placeholders')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "The example's dates are moved to the coming weeks, on the same days of the week. You'll set your own next.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'What happens next' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Make my copy' })).toBeInTheDocument();
+    // Once beside the preview, and again under it, where a phone has scrolled to.
+    const make = screen.getAllByRole('button', { name: 'Make my copy' });
+    expect(make).toHaveLength(2);
+    const preview = screen.getByRole('region', { name: 'Your copy starts like this' });
+    expect(preview).not.toContainElement(make[0]!);
+    expect(preview).toContainElement(make[1]!);
     expect(screen.getByRole('link', { name: 'Start from scratch instead' })).toHaveAttribute(
       'href',
       '/app/signups/new',
@@ -246,6 +242,11 @@ describe('New signup: a site’s example', () => {
       vi.useRealTimers();
     }
     const preview = screen.getByRole('region', { name: 'Your copy starts like this' });
+    expect(
+      within(preview).getByText(
+        "The dates are examples, starting Fri, Dec 18. You'll set your own in your copy.",
+      ),
+    ).not.toHaveAttribute('lang');
     const title = within(preview).getByRole('heading', { level: 3 });
     expect(title).toHaveTextContent('School bake sale');
     expect(title.closest('[lang]')).toHaveAttribute('lang', 'en');
@@ -269,7 +270,7 @@ describe('New signup: a site’s example', () => {
     ]);
   });
 
-  it('calls the dates placeholders without saying they moved when they didn’t', async () => {
+  it('names the example’s own first date when it is far enough ahead to keep', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-02-01T10:00:00Z'));
     try {
@@ -278,9 +279,10 @@ describe('New signup: a site’s example', () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(screen.getByText('Its dates are placeholders')).toBeInTheDocument();
     expect(
-      screen.getByText("They're the example's. You'll set your own next."),
+      screen.getByText(
+        "The dates are examples, starting Fri, Mar 6. You'll set your own in your copy.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -288,7 +290,7 @@ describe('New signup: a site’s example', () => {
     registry.starters = [TEST_STARTER];
     await open({ starter: 'bake-sale' });
     expect(screen.queryByLabelText('Title')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Make my copy' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Make my copy' })).toHaveLength(2);
   });
 
   it('lists the first 8 slots and counts the rest, and says nothing of dates when it has none', async () => {
@@ -309,8 +311,8 @@ describe('New signup: a site’s example', () => {
     const rows = within(preview).getAllByRole('listitem');
     expect(rows).toHaveLength(8);
     expect(rows[0]).toHaveTextContent('Row 1No limit');
-    expect(within(preview).getByText('and 2 more')).toBeInTheDocument();
-    expect(screen.queryByText('Its dates are placeholders')).not.toBeInTheDocument();
+    expect(within(preview).getByText('and 2 more slots')).toBeInTheDocument();
+    expect(screen.queryByText(/The dates are examples/)).not.toBeInTheDocument();
   });
 
   it('keeps the rest of the query, on the link and for a refusal to come back to', async () => {
@@ -397,16 +399,16 @@ describe('New signup: a site’s example', () => {
       const t = (key: string) => `organizer.starter.${key} in ${locale}`;
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('heading'));
       expect(screen.getByText(t('intro'))).toBeInTheDocument();
-      expect(screen.getByText(t('dates.title'))).toBeInTheDocument();
-      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(t('next.title'));
+      expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(t('preview.caption'));
       const preview = screen.getByRole('region', { name: t('preview.caption') });
+      expect(within(preview).getByText(t('preview.dates'))).toBeInTheDocument();
       expect(within(preview).getByRole('heading', { level: 3 }).closest('[lang]')).toHaveAttribute(
         'lang',
         'en',
       );
       // The spots are the card's words, in the organizer's language.
       expect(within(preview).getAllByText(t('preview.spots'))[0]).toHaveAttribute('lang', locale);
-      expect(screen.getByRole('button', { name: t('make') })).toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: t('make') })).toHaveLength(2);
       expect(screen.getByRole('link', { name: t('scratch') })).toBeInTheDocument();
       expect(screen.getByRole('alert')).toHaveTextContent(
         `organizer.errors.code.forbidden in ${locale}`,

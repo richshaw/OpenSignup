@@ -790,27 +790,20 @@ declare const messages: {
     "starter": {
       "signedIn": "Signed in as {email}",
       "heading": "Use the “<example>{title}</example>” example",
-      "intro": "You'll get your own copy to change and share. Only you can see it until you publish it.",
-      "dates": {
-        "title": "Its dates are placeholders",
-        "body": "{moved, select, yes {The example's dates are moved to the coming weeks, on the same days of the week. You'll set your own next.} other {They're the example's. You'll set your own next.}}"
-      },
+      "intro": "You'll get a draft of your own to change. When it's ready, publish it and share its link. People sign up without making an account.",
       "make": "Make my copy",
       "making": "Making your copy…",
       "scratch": "Start from scratch instead",
-      "next": {
-        "title": "What happens next",
-        "body": "Your copy opens as a private draft. Change anything in it, then publish it and share the link. People sign up without making an account."
-      },
       "preview": {
         "caption": "Your copy starts like this",
+        "dates": "The dates are examples, starting {date}. You'll set your own in your copy.",
         "spots": "{count, plural, one {{count, number, ::group-off} spot} other {{count, number, ::group-off} spots}}",
         "noLimit": "No limit",
-        "more": "and {count, number, ::group-off} more"
+        "more": "and {count, plural, one {{count, number, ::group-off} more slot} other {{count, number, ::group-off} more slots}}"
       },
       "notice": {
-        "title": "This draft started from an example",
-        "body": "Check its dates and details, and change them to your own before you publish.",
+        "title": "Now make it your own",
+        "body": "The slots are still the example's. Choose one to change it, and check them all before you publish.",
         "dismiss": "Dismiss"
       }
     },

@@ -63,7 +63,7 @@ export function CreateAndPublishASignup() {
                 the example&apos;s slots and fields, and nobody signed up.
               </p>
               <p>
-                Its dates are placeholders. They start at least a week from today, on the same days
+                Its dates are only examples. They start at least a week from today, on the same days
                 of the week as the example&apos;s. Change them and the other details to yours before
                 you publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
               </p>

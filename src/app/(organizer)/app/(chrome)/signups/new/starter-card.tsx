@@ -1,10 +1,10 @@
-import { CircleCheck } from 'lucide-react';
+import { CalendarDays, CircleCheck } from 'lucide-react';
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import type { CopyRefusalQuery } from '@/lib/copy-refusal';
 import type { SignupStarter } from '@/lib/signup-starters';
+import { formatSlotDate } from '@/lib/slot-label';
 import type { StarterPreview } from '@/lib/starter-preview';
-import { Banner } from '@/components/banner';
 import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
 import { FormError } from '@/components/ui/form-error';
 import { createFromStarterAction } from './actions';
@@ -33,14 +33,15 @@ function queryWithout(
  * The card for a site's example (`SignupStarter`), written for someone who
  * may never have seen the app, and who may have just made their account by
  * following a link to it: who they're signed in as, which example they're
- * about to copy, that its dates are placeholders, and what happens after.
- * Make my copy makes a draft of their own from it (`createFromStarterAction`);
- * a link goes to New signup as it always is, the rest of the query kept.
- * Beside it, or below on a phone, the copy as it will start
- * (`starterPreview`): its slots in their groups, with the dates the copy will
- * have and nobody signed up. Nothing is made until Make my copy is pressed.
- * The example's own words are in its language, which may not be the
- * organizer's; the card's are in theirs.
+ * about to copy and what they'll do with the copy. Make my copy makes a draft
+ * of their own from it (`createFromStarterAction`); a link goes to New signup
+ * as it always is, the rest of the query kept. Beside it, or below on a phone,
+ * the copy as it will start (`starterPreview`): its slots in their groups,
+ * with the dates the copy will have, the first of them named above it so
+ * nobody takes them for their own, and nobody signed up. A phone, where the
+ * preview pushes the button off the screen, gets Make my copy again below it.
+ * Nothing is made until it is pressed. The example's own words are in its
+ * language, which may not be the organizer's; the card's are in theirs.
  */
 export function StarterCard({
   starter,
@@ -62,7 +63,16 @@ export function StarterCard({
   refusal: string | null;
 }) {
   const scratch = queryWithout(query, ['starter']);
-  const dated = starter.fields.some((field) => field.fieldType === 'date');
+  const action = createFromStarterAction.bind(null, starter.key, queryWithout(query, []));
+  const firstDate = formatSlotDate(preview.firstDate, locale);
+  const make = (className: string) => (
+    <AsyncSubmitButton
+      loadingLabel={t('making')}
+      className={`rounded-lg bg-brand px-6 py-2.5 font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:brightness-90 ${className}`}
+    >
+      {t('make')}
+    </AsyncSubmitButton>
+  );
   return (
     <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
       <div className="space-y-6 lg:sticky lg:top-8 lg:self-start">
@@ -71,33 +81,17 @@ export function StarterCard({
             <CircleCheck size={16} aria-hidden="true" className="shrink-0 text-success" />
             <span className="min-w-0 truncate">{t('signedIn', { email })}</span>
           </p>
-          <h1 className="text-balance text-2xl font-semibold tracking-tight">
+          <h1 className="text-pretty text-2xl font-semibold tracking-tight">
             {t.rich('heading', {
               title: starter.title,
               example: (chunks) => <span lang={starter.locale}>{chunks}</span>,
             })}
           </h1>
-          <p className="text-ink-muted">{t('intro')}</p>
+          <p className="text-pretty text-ink-muted">{t('intro')}</p>
         </div>
-        {dated ? (
-          <Banner
-            kind="aiDraft"
-            live={false}
-            title={t('dates.title')}
-            body={t('dates.body', { moved: preview.datesMoved ? 'yes' : 'no' })}
-          />
-        ) : null}
         {refusal ? <FormError>{refusal}</FormError> : null}
-        <form
-          action={createFromStarterAction.bind(null, starter.key, queryWithout(query, []))}
-          className="flex flex-col gap-4 sm:flex-row sm:items-center"
-        >
-          <AsyncSubmitButton
-            loadingLabel={t('making')}
-            className="w-full rounded-lg bg-brand px-6 py-2.5 font-medium text-white transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:brightness-90 sm:w-auto"
-          >
-            {t('make')}
-          </AsyncSubmitButton>
+        <form action={action} className="flex flex-col gap-4 sm:flex-row sm:items-center">
+          {make('w-full sm:w-auto')}
           <a
             href={scratch ? `/app/signups/new?${scratch}` : '/app/signups/new'}
             className="text-center text-sm text-ink-muted underline decoration-ink-soft/40 underline-offset-4 transition hover:text-ink hover:decoration-ink"
@@ -105,19 +99,23 @@ export function StarterCard({
             {t('scratch')}
           </a>
         </form>
-        <div className="border-t border-surface-sunk pt-5">
-          <h2 className="text-sm font-semibold text-ink">{t('next.title')}</h2>
-          <p className="mt-1 text-sm text-ink-muted">{t('next.body')}</p>
-        </div>
       </div>
 
-      <section aria-labelledby="starter-preview">
-        <p id="starter-preview" className="mb-2 text-sm text-ink-muted">
-          {t('preview.caption')}
-        </p>
+      <section aria-labelledby="starter-preview" className="space-y-3">
+        <div className="space-y-1">
+          <h2 id="starter-preview" className="text-base font-semibold text-ink">
+            {t('preview.caption')}
+          </h2>
+          {firstDate ? (
+            <p className="flex items-start gap-1.5 text-sm text-ink-muted">
+              <CalendarDays size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+              <span>{t('preview.dates', { date: firstDate })}</span>
+            </p>
+          ) : null}
+        </div>
         <div
           lang={starter.locale}
-          className="space-y-5 rounded-xl border border-surface-sunk bg-white px-5 py-5 shadow-card sm:px-7 sm:py-6"
+          className="space-y-5 rounded-xl border border-surface-sunk bg-white px-4 py-4 shadow-card sm:px-7 sm:py-6"
         >
           <div>
             <h3 className="text-xl font-semibold tracking-tight">{starter.title}</h3>
@@ -156,6 +154,9 @@ export function StarterCard({
             </p>
           ) : null}
         </div>
+        <form action={action} className="pt-3 lg:hidden">
+          {make('w-full')}
+        </form>
       </section>
     </div>
   );
