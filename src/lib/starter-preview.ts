@@ -4,7 +4,7 @@ import { pickPrimaryField, renderFieldValue } from './slot-label';
 import { toDraft, type SignupStarter } from './signup-starters';
 
 /** One slot as the example's card previews it. */
-export interface StarterPreviewSlot {
+interface StarterPreviewSlot {
   /** Its value in its first field (not the group's), or null when it has none. */
   title: string | null;
   /** Its other values, in field order, without the group's. */
@@ -13,7 +13,7 @@ export interface StarterPreviewSlot {
   capacity: number | null;
 }
 
-export interface StarterPreviewGroup {
+interface StarterPreviewGroup {
   /** The group's value, or null for the one group of an ungrouped example or its slots with none. */
   label: string | null;
   slots: StarterPreviewSlot[];

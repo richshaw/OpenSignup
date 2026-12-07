@@ -90,7 +90,10 @@ export function StarterCard({
           <p className="text-pretty text-ink-muted">{t('intro')}</p>
         </div>
         {refusal ? <FormError>{refusal}</FormError> : null}
-        <form action={action} className="flex flex-col gap-4 sm:flex-row sm:items-center">
+        <form
+          action={action}
+          className="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-3"
+        >
           {make('w-full sm:w-auto')}
           <a
             href={scratch ? `/app/signups/new?${scratch}` : '/app/signups/new'}

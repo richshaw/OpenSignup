@@ -785,17 +785,22 @@
       }
     },
     "starter": {
-      "heading": "Mit diesem Beispiel starten",
-      "intro": "Erstelle daraus einen eigenen Entwurf, in dem noch niemand eingetragen ist. Sichtbar wird er erst, wenn du ihn veröffentlichst.",
-      "dates": "Die Datumsangaben beginnen frühestens in einer Woche, an denselben Wochentagen wie im Beispiel.",
-      "summary": "{slots, plural, one {{slots, number} Aufgabe} other {{slots, number} Aufgaben}}, {fields, plural, one {{fields, number} Feld} other {{fields, number} Felder}}",
-      "fields": "Felder",
+      "signedIn": "Angemeldet als {email}",
+      "heading": "Mit dem Beispiel „<example>{title}</example>“ starten",
+      "intro": "Du bekommst einen eigenen Entwurf, den du ändern kannst. Wenn er fertig ist, veröffentlichst du ihn und teilst den Link. Die Teilnehmenden tragen sich ein, ohne ein Konto anzulegen.",
       "make": "Meine Kopie erstellen",
       "making": "Deine Kopie wird erstellt…",
       "scratch": "Stattdessen ohne das Beispiel starten",
+      "preview": {
+        "caption": "So beginnt deine Kopie",
+        "dates": "Die Datumsangaben beginnen am {date} und sind nur Beispiele. Deine eigenen legst du in deiner Kopie fest.",
+        "spots": "{count, plural, one {{count, number} Platz} other {{count, number} Plätze}}",
+        "noLimit": "Unbegrenzt",
+        "more": "{count, plural, one {und {count, number} weitere Aufgabe} other {und {count, number} weitere Aufgaben}}"
+      },
       "notice": {
-        "title": "Dieser Entwurf stammt aus einem Beispiel",
-        "body": "Datumsangaben und Details wurden aus dem Beispiel übernommen. Ersetze sie durch deine eigenen, bevor du die Liste veröffentlichst.",
+        "title": "Mach den Entwurf jetzt zu deinem eigenen",
+        "body": "Die Aufgaben stammen noch aus dem Beispiel. Wähl eine aus, um sie zu ändern, und prüf alle, bevor du die Liste veröffentlichst.",
         "dismiss": "Ausblenden"
       }
     },
