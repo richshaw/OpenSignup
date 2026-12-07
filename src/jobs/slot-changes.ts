@@ -11,6 +11,7 @@ import {
   moveOfThisSlot,
   notifiableRules,
   slotSettled,
+  slotTimeAsLogged,
   slotTimeFromMove,
   toldDifferentTime,
 } from './notify-rules';
@@ -59,7 +60,7 @@ const slotChangeDueRules = {
     WHERE r.event_type = 'slot.change_refused'
       AND r.signup_id = ${commitments.signupId}
       AND (r.payload->>'commitmentId') = ${commitments.id}
-      AND (r.payload->>'slotAt')::timestamptz = date_trunc('milliseconds', ${slots.slotAt})
+      AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged()}
   )`,
 } satisfies Record<string, SQL>;
 
@@ -121,16 +122,10 @@ export async function sendSlotChangeJob(payload: SlotChangeSendPayload): Promise
   // the same commitment finds the slot.change_sent row the first one recorded
   // and its time the slot's own. A check, not a lock, so it holds while the
   // instance runs one worker, as for reminders.
-  const due = await loadDueRow(
-    db,
-    payload.commitmentId,
-    slotChangeDueRules,
-    slotChangeDueCondition,
-    {
-      notFound: 'commitment not found for slot change',
-      notDue: 'slot-change email no longer due; skipping',
-    },
-  );
+  const due = await loadDueRow(db, payload.commitmentId, slotChangeDueRules, {
+    notFound: 'commitment not found for slot change',
+    notDue: 'slot-change email no longer due; skipping',
+  });
   if (!due) return;
   const { row, to, slotAt } = due;
 

@@ -40,7 +40,9 @@ declare const messages: {
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
-      "closed": "Closed"
+      "closed": "Closed",
+      "opensInNewTab": "Opens in a new tab",
+      "embedHint": "Pick a slot to sign up for it in a new tab."
     },
     "slot": {
       "noValue": "(no {label})",
@@ -116,6 +118,12 @@ declare const messages: {
         "message": "You're already signed up for this slot.",
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
+      },
+      "limit": {
+        "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
+        "giveBack": "To take this one, free up a spot using the link in your confirmation email.",
+        "more": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can take {remaining, number, ::group-off} more.",
+        "atMost": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can have at most {remaining, number, ::group-off} here."
       },
       "gone": {
         "message": "Sorry, this is no longer available.",
@@ -443,7 +451,8 @@ declare const messages: {
         "delete": "Delete {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "editing": "Editing {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "taken": "{taken, number, ::group-off} taken",
-        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken"
+        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken",
+        "deleteDisabled": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. Open the slot to delete it."
       },
       "editor": {
         "title": "Editing slot",
@@ -455,8 +464,8 @@ declare const messages: {
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
-        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up for this slot. {reminders, select, on {If you change its date or time, we'll email them to let them know.} other {Reminders are off, so we won't email them if you change it.}}",
-        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details.",
+        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.} other {Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.}}",
+        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
@@ -834,6 +843,7 @@ declare const messages: {
         "action": "Reopen signup",
         "reopening": "Reopening…"
       },
+      "runAgain": "Run it again",
       "announce": {
         "closed": "Closed. People can't sign up now.",
         "reopened": "Reopened. People can sign up again."
@@ -1044,6 +1054,41 @@ declare const messages: {
       "noDescription": "The request could not be completed.",
       "nothingConnected": "Nothing was connected to your account. Close this window and try again from the application, or <home>go to the home page</home>.",
       "tooManyRequests": "Too many requests. Wait {wait} and try again."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} — free, ad-free sign-up sheets",
+      "description": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Ad-free, open-source, and no accounts for participants — just share a link.",
+      "languages": "Languages",
+      "signIn": "Organizer sign in",
+      "badge": "Ad-free · No accounts for participants",
+      "headline": {
+        "first": "Sign-up sheets,",
+        "second": "redone."
+      },
+      "lead": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for school parents, coaches, and community organizers.",
+      "start": "Start a signup",
+      "watchDemo": "Watch demo",
+      "demoVideo": "Product demo video",
+      "closeVideo": "Close video",
+      "smallPrint": "Free · publish in minutes · no credit card.",
+      "example": {
+        "badge": "Example",
+        "runBy": "Ad-free · Run by {instance}",
+        "title": "U9 Soccer Snack Duty",
+        "description": "Two families per game to bring snacks and drinks. Please ensure all snacks are nut-free.",
+        "date": "Date",
+        "team": "Team",
+        "teams": {
+          "hawks": "Hawks",
+          "foxes": "Foxes",
+          "bears": "Bears",
+          "otters": "Otters",
+          "wolves": "Wolves",
+          "lions": "Lions"
+        }
+      }
     }
   }
 };

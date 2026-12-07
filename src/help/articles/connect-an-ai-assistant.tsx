@@ -1,7 +1,12 @@
-import { ACCESS_TOKEN_LIFETIME, CONNECTION_IDLE_LIMIT, GRANT_LIFETIME } from '@/lib/lifetimes';
+import {
+  ACCESS_TOKEN_LIFETIME,
+  CONNECTION_IDLE_LIMIT,
+  CONNECTION_REQUEST_LIFETIME,
+  GRANT_LIFETIME,
+} from '@/lib/lifetimes';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { MCP_RESOURCE_PATH } from '@/oauth/config';
-import { CopyText, Screenshot, Step, Steps, Ui } from '../components';
+import { Bullets, CopyText, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
 import { UI } from './connect-an-ai-assistant.ui';
 
 export { UI };
@@ -18,13 +23,12 @@ export function ConnectAnAiAssistant() {
       </p>
       <p>You see what it asks to do before you allow it, and you can disconnect it at any time.</p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">What an assistant can do</h2>
+      <HelpSection title="What an assistant can do">
         <p>
           A slot is one thing people can sign up for. A spot is one place in a slot. With the
           permissions you allow, an assistant can work on your signups the way you do:
         </p>
-        <ul className="list-disc space-y-2 pl-6">
+        <Bullets>
           <li>See your signups, their slots, and how many spots in each slot are taken.</li>
           <li>
             Make a new signup with all its slots. It starts as a draft, so nobody can sign up until
@@ -42,18 +46,15 @@ export function ConnectAnAiAssistant() {
             Publish, close, reopen, archive or delete a signup. Archiving or deleting can&apos;t be
             undone.
           </li>
-        </ul>
+        </Bullets>
         <p>It can&apos;t see the names or email addresses of people who sign up.</p>
         <p>
           It acts as you, so it can&apos;t do anything you couldn&apos;t do yourself. What it reads
           from your signups goes to whoever runs the assistant, the same as anything you type to it.
         </p>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Add {INSTANCE_NAME} to your assistant
-        </h2>
+      <HelpSection title={<>Add {INSTANCE_NAME} to your assistant</>}>
         <p>Your assistant needs this address:</p>
         <CopyText>{MCP_ADDRESS}</CopyText>
         <p>
@@ -66,7 +67,7 @@ export function ConnectAnAiAssistant() {
           connectors or plugins. You may need a computer: some assistants don&apos;t let you add a
           connector from their phone app.
         </p>
-        <ul className="list-disc space-y-3 pl-6">
+        <Bullets loose>
           <li className="space-y-3">
             <p>
               In Claude, on a Team or Enterprise plan, an owner adds {INSTANCE_NAME} for everyone
@@ -113,16 +114,20 @@ export function ConnectAnAiAssistant() {
           <li>
             In another assistant, look for a way to add a connector, a plugin or an MCP server.
           </li>
-        </ul>
-      </section>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Approve the connection</h2>
+      <HelpSection title="Approve the connection">
         <Steps>
           <Step>
             <p>
               When you add {INSTANCE_NAME}, or the first time you use it, your assistant opens{' '}
               {INSTANCE_NAME} in your browser. If you aren&apos;t signed in, sign in first.
+            </p>
+            <p>
+              If you sign in by email and read the email on another device, or in another browser,
+              don&apos;t use its link. Type its code in the window you started in instead, then
+              choose <Ui>{UI.signInWithCode}</Ui>.
             </p>
             <p>
               If the page says <Ui>{UI.expired}</Ui>, go back to your assistant and start again.
@@ -147,7 +152,7 @@ export function ConnectAnAiAssistant() {
               Under <Ui>{UI.willBeAbleTo}</Ui>, read what your assistant is asking for. It can ask
               for:
             </p>
-            <ul className="list-disc space-y-2 pl-6">
+            <Bullets>
               <li>
                 <Ui>{UI.seeSignups}</Ui>, including how many spots are taken.
               </li>
@@ -160,7 +165,7 @@ export function ConnectAnAiAssistant() {
                 for it. Even if you allow it, no assistant can read these details. If one asks
                 anyway, the page shows it in amber with a warning.
               </li>
-            </ul>
+            </Bullets>
             <p>You allow everything on the list, or nothing.</p>
             <Screenshot
               src="/help/connect-an-ai-assistant/approve.png"
@@ -182,10 +187,9 @@ export function ConnectAnAiAssistant() {
             </p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Try it</h2>
+      <HelpSection title="Try it">
         <p>
           In ChatGPT, type @ in your message and choose the plugin. Do it again in each later
           message that needs {INSTANCE_NAME}.
@@ -195,6 +199,10 @@ export function ConnectAnAiAssistant() {
           Make a snack duty signup for six Saturday games, starting 3 October. Two families bring
           snacks to each game.
         </blockquote>
+        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
+          Set up parent-teacher conferences on 11 March: 15-minute slots from 3:30pm to 5pm, one
+          family per slot.
+        </blockquote>
         <p>
           The assistant makes it as a draft. You&apos;ll find it on the <Ui>{UI.yourSignups}</Ui>{' '}
           page, marked draft. Check every slot there before you publish.
@@ -203,11 +211,15 @@ export function ConnectAnAiAssistant() {
           When it looks right, publish it yourself or ask the assistant to. Then it&apos;s open, and
           anyone with the link can sign up.
         </p>
-      </section>
+        <p>Later, ask how a signup is going, or change it. For example:</p>
+        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
+          Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on
+          17 April, for six people.
+        </blockquote>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">How long a connection lasts</h2>
-        <ul className="list-disc space-y-2 pl-6">
+      <HelpSection title="How long a connection lasts">
+        <Bullets>
           <li>
             A connection lasts up to {GRANT_LIFETIME} from the first time you choose{' '}
             <Ui>{UI.allow}</Ui>. After that, you need to approve it again.
@@ -220,11 +232,10 @@ export function ConnectAnAiAssistant() {
             If you approve the same assistant again, it keeps the connection you have. It
             doesn&apos;t add a second one, or restart the {GRANT_LIFETIME}.
           </li>
-        </ul>
-      </section>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Disconnect an assistant</h2>
+      <HelpSection title="Disconnect an assistant">
         <p>
           Disconnecting stops an assistant from working on your signups. You can connect it again
           later.
@@ -250,7 +261,47 @@ export function ConnectAnAiAssistant() {
             </p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
+
+      <HelpSection title="If it doesn't work">
+        <Bullets loose>
+          <li className="space-y-2">
+            <p>
+              The page says <Ui>{UI.expired}</Ui>. A request lasts {CONNECTION_REQUEST_LIFETIME},
+              and works only in the browser that started it. So you also see this if you open the
+              sign-in email&apos;s link in another browser.
+            </p>
+            <p>
+              Go back to your assistant and start again. If you sign in by email, you get a new
+              email. Type the code from the new one, and choose <Ui>{UI.signInWithCode}</Ui>.
+            </p>
+          </li>
+          <li>
+            The approval page names the wrong email address. Choose <Ui>{UI.switchAccount}</Ui>,
+            below the buttons, and sign in with the right one.
+          </li>
+          <li className="space-y-2">
+            <p>
+              Your assistant asks you to connect again. That happens {GRANT_LIFETIME} after you
+              first choose <Ui>{UI.allow}</Ui>, after {CONNECTION_IDLE_LIMIT} without working on
+              your signups, or after you disconnect it. Approve it again as you did the first time.
+            </p>
+            <p>
+              It can also ask when it wants to do something you haven&apos;t allowed yet. The
+              approval page lists what it&apos;s asking for.
+            </p>
+          </li>
+          <li>
+            On a Team or Enterprise plan, Claude may not let you add {INSTANCE_NAME} yourself.
+            That&apos;s Claude&apos;s rule: on those plans, an owner of your Claude organization
+            adds connectors for everyone. Ask one to add it.
+          </li>
+          <li>
+            People who open your signup&apos;s link see <Ui>{UI.notReady}</Ui>. What your assistant
+            makes is a draft. Publish it, or ask your assistant to.
+          </li>
+        </Bullets>
+      </HelpSection>
     </>
   );
 }

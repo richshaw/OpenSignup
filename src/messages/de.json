@@ -37,7 +37,9 @@
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
-      "closed": "Gesperrt"
+      "closed": "Gesperrt",
+      "opensInNewTab": "Öffnet sich in einem neuen Tab",
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
     },
     "slot": {
       "noValue": "(ohne {label})",
@@ -113,6 +115,12 @@
         "message": "Du bist hier schon eingetragen.",
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
+      },
+      "limit": {
+        "reached": "Du hast die Grenze von {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person erreicht.",
+        "giveBack": "Um dich hier einzutragen, gib über den Link in deiner Bestätigungs-E-Mail einen Platz frei.",
+        "more": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst also noch {remaining, number} dazunehmen.",
+        "atMost": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst hier also höchstens {remaining, number} haben."
       },
       "gone": {
         "message": "Leider ist das nicht mehr verfügbar.",
@@ -440,7 +448,8 @@
         "delete": "{kind, select, time {Aufgabe um {name} Uhr} named {Aufgabe „{name}“} other {Aufgabe}} löschen",
         "editing": "Du bearbeitest {kind, select, time {die Aufgabe um {name} Uhr} named {die Aufgabe „{name}“} other {die Aufgabe}}",
         "taken": "{taken, number} belegt",
-        "takenOf": "{taken, number} von {capacity, number} belegt"
+        "takenOf": "{taken, number} von {capacity, number} belegt",
+        "deleteDisabled": "{taken, plural, one {{taken, number} Person ist eingetragen.} other {{taken, number} Personen sind eingetragen.}} Öffne die Aufgabe, um sie zu löschen."
       },
       "editor": {
         "title": "Aufgabe",
@@ -452,8 +461,8 @@
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
-        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail, wenn du Datum oder Uhrzeit änderst.}}",
-        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben.",
+        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -831,6 +840,7 @@
         "action": "Liste wieder öffnen",
         "reopening": "Wird wieder geöffnet…"
       },
+      "runAgain": "Noch einmal durchführen",
       "announce": {
         "closed": "Geschlossen. Zurzeit kann sich niemand eintragen.",
         "reopened": "Wieder geöffnet. Man kann sich wieder eintragen."
@@ -1041,6 +1051,41 @@
       "noDescription": "Die Anfrage konnte nicht abgeschlossen werden.",
       "nothingConnected": "Mit deinem Konto wurde nichts verbunden. Schließ dieses Fenster und versuch es in der App noch einmal, oder <home>geh zur Startseite</home>.",
       "tooManyRequests": "Zu viele Versuche. Warte {wait} und versuch es dann noch einmal."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – kostenlose Listen zum Eintragen, ohne Werbung",
+      "description": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Werbefrei, Open Source, kein Konto für Teilnehmende – nur ein Link.",
+      "languages": "Sprachen",
+      "signIn": "Zum Organisieren anmelden",
+      "badge": "Ohne Werbung · Kein Konto für Teilnehmende",
+      "headline": {
+        "first": "Listen zum Eintragen,",
+        "second": "neu gedacht."
+      },
+      "lead": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Für Schuleltern, Trainerinnen und Trainer und alle, die im Verein oder in der Nachbarschaft etwas organisieren.",
+      "start": "Liste erstellen",
+      "watchDemo": "Demo ansehen",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Video schließen",
+      "smallPrint": "Kostenlos · in Minuten online · keine Kreditkarte.",
+      "example": {
+        "badge": "Beispiel",
+        "runBy": "Ohne Werbung · Betrieben von {instance}",
+        "title": "Snack-Dienst U9-Fußball",
+        "description": "Zwei Familien pro Spiel bringen Snacks und Getränke mit. Bitte nur nussfreie Snacks.",
+        "date": "Datum",
+        "team": "Mannschaft",
+        "teams": {
+          "hawks": "Habichte",
+          "foxes": "Füchse",
+          "bears": "Bären",
+          "otters": "Fischotter",
+          "wolves": "Wölfe",
+          "lions": "Löwen"
+        }
+      }
     }
   }
 }

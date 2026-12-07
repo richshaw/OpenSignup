@@ -537,7 +537,7 @@ describe('signup write tools on Postgres', () => {
       .where(eq(signups.id, c.signup.id));
     expect(before?.settings).toMatchObject({ allowNotes: true, showWhoSignedUp: true });
     for (const key of [
-      'maxCommitmentsPerParticipant',
+      'maxSpotsPerParticipant',
       'allowNotes',
       'showWhoSignedUp',
       'confirmationMessage',
@@ -545,7 +545,7 @@ describe('signup write tools on Postgres', () => {
       expect(cl.signup.settings, key).not.toHaveProperty(key);
     }
     for (const unread of [
-      { maxCommitmentsPerParticipant: 2 },
+      { maxSpotsPerParticipant: 2 },
       { allowNotes: false },
       { showWhoSignedUp: false },
       { confirmationMessage: 'See you there' },

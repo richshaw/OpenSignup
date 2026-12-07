@@ -33,8 +33,9 @@ export type Audience = keyof typeof AUDIENCE_NAMESPACES;
  * Per audience, the languages whose text for that audience is complete and has
  * been reviewed. Only these may be chosen or offered. A language launches for
  * participants and organizers together, so its launch adds it to both lists
- * in one change (a test fails while they differ). `site` waits for the pages
- * outside the app (phase 3).
+ * in one change (a test fails while they differ). `site` is the pages outside
+ * the app: so far the home page, whose address in each other language
+ * (`/sv`) shows once it ships here.
  */
 export const SHIPPED = {
   participant: ['en', 'sv'],

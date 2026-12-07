@@ -537,7 +537,7 @@ describe('update_signup', () => {
 
   // Nothing reads these, so accepting one would report a change participants never see.
   it.each([
-    ['maxCommitmentsPerParticipant', 2],
+    ['maxSpotsPerParticipant', 2],
     ['allowNotes', false],
     ['showWhoSignedUp', false],
     ['confirmationMessage', 'See you there'],

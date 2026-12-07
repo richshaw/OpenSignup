@@ -111,24 +111,24 @@ describe('SlotEditor', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
-  it('warns that the people holding the slot will be emailed about a move', () => {
+  it('warns that a move emails the people holding the slot, and deleting it tells nobody', () => {
     renderEditor({ taken: 2, remindersOn: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
+      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
     );
   });
 
-  it('warns that nobody is told when reminders are off', () => {
+  it('warns that nobody is told when reminders are off, and that deleting removes them', () => {
     renderEditor({ taken: 1, remindersOn: false });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
   });
 
   it('says who will be emailed, and when, once a save has moved the slot', () => {
     renderEditor({ taken: 2, remindersOn: true, moved: true });
     const moved =
-      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details.";
+      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.";
     expect(screen.getByRole('note').textContent).toBe(moved);
     // Announced through a status, since a note's new text isn't.
     expect(announced()).toBe(moved);
@@ -137,7 +137,7 @@ describe('SlotEditor', () => {
   it('says "the person" when one person holds the moved slot', () => {
     renderEditor({ taken: 1, remindersOn: true, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details.",
+      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
     );
   });
 
@@ -163,7 +163,7 @@ describe('SlotEditor', () => {
       />,
     );
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up for this slot. If you change its date or time, we'll email them to let them know.",
+      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
     );
     expect(announced()).toBe('');
   });
@@ -171,7 +171,7 @@ describe('SlotEditor', () => {
   it('keeps the reminders-off note after a move, since nobody is emailed', () => {
     renderEditor({ taken: 1, remindersOn: false, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up for this slot. Reminders are off, so we won't email them if you change it.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
     expect(announced()).toBe('');
   });

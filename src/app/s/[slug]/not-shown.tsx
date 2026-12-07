@@ -38,8 +38,16 @@ async function ownDraft(slug: string): Promise<{ id: string; locale: CatalogLoca
  * organizer, in theirs. `received` is the status the load refused, from its
  * error. Deleted and never-existed both go to `./not-found.tsx`, which words
  * them the same, so the page never says which.
+ *
+ * `ownersNote: false` gives a draft's own organizer the visitor message too:
+ * the embed (`./embed`) asks for that, since it's shown inside another
+ * website, where the note's link into the organizer app couldn't open.
  */
-export async function signupNotShownPage(slug: string, received: unknown) {
+export async function signupNotShownPage(
+  slug: string,
+  received: unknown,
+  { ownersNote = true }: { ownersNote?: boolean } = {},
+) {
   if (received !== 'draft' && received !== 'archived') notFound();
   // From the row the load cached, so it costs no statement.
   const locale = await signupLocaleForSlug(slug);
@@ -49,7 +57,7 @@ export async function signupNotShownPage(slug: string, received: unknown) {
       <SignupStateMessage locale={locale} title={t('archived.title')} body={t('archived.body')} />
     );
   }
-  const draft = await ownDraft(slug);
+  const draft = ownersNote ? await ownDraft(slug) : null;
   if (draft) {
     // Its own organizer's note: organizer text, so in the organizer app's
     // language for them, and marked so. It quotes the title visitors see, in

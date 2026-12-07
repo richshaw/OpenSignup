@@ -21,7 +21,7 @@ const SENTINEL_ORIGIN = 'https://callback.invalid';
  * starts with a single slash here and arrives as the protocol-relative
  * `//evil.example` there. Node passes a tab through in a `Location` header
  * verbatim, so `redirect()` on such a path was an open redirect, and
- * `router.replace()` on one is the same.
+ * `location.replace()` on one is the same.
  *
  * The origin check only says the input stayed put; what the browser gets is
  * the path the parser wrote back, and the parse rewrites it (dot segments go,
