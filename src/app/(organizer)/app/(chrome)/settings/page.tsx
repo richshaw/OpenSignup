@@ -17,7 +17,7 @@ import { getServerTranslator } from '@/i18n/server';
 import type { Translator } from '@/i18n/translator';
 import { refusalAsResult } from '@/lib/errors';
 import { refusalFromQuery } from '@/lib/organizer-errors';
-mport { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
+import { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
 import { openSignupsToSwitch } from '@/services/signups';
 import { setOrganizerLocaleAction, switchOpenSignupsLocaleAction } from './actions';
 
