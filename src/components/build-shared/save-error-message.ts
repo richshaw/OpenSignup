@@ -26,9 +26,9 @@ export type RefusalTranslators = {
  * A reason whose words name a value the error doesn't carry gets its code's
  * line, rather than words with a gap in them, and a code the catalog doesn't
  * know gets the line for `internal`. `slot_has_signups` never reaches the
- * tab: its Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` is refused with it, and it gets its code's line
- * like any reason the tab doesn't word.
+ * tab: its Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
+ * only API callers and the AI connector's `delete_slot` are refused with it,
+ * and it gets its code's line like any reason the tab doesn't word.
  */
 export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTranslators): string {
   const details = error.details ?? {};

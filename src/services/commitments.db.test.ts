@@ -3294,6 +3294,25 @@ describe('a limit on the spots one person can take (db)', () => {
     expect((await editLimitsForCommitment(fx.db, other.commitment, 'en')).maxQuantity).toBe(3);
   });
 
+  it('agrees with the edit guard: the max is accepted and one more is refused', async () => {
+    const s = await limitedSignup('Limit max and guard', { maxSpotsPerParticipant: 4 });
+    await signedUp(s.slotIds[0], 'pat@example.com', 1);
+    const mine = await signedUp(s.slotIds[1], 'pat@example.com', 1);
+    // The slot has 4 more spots, the person 3 more, so the limit decides.
+    const { maxQuantity: max } = await editLimitsForCommitment(fx.db, mine.commitment, 'en');
+    expect(max).toBe(3);
+
+    const over = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: max! + 1,
+    });
+    expectOverLimit(over, 4, max!);
+
+    const atMax = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: max!,
+    });
+    expect(atMax.ok, JSON.stringify(atMax)).toBe(true);
+  });
+
   it('lets only one of two sign-ups at once by someone who has signed up before', async () => {
     const s = await limitedSignup('Limit race, returning', { maxSpotsPerParticipant: 2 });
     await signedUp(s.slotIds[0], 'pat@example.com');

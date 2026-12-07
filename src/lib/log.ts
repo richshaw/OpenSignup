@@ -57,77 +57,133 @@ function scrubQueryErrors(err: unknown, depth = 0): unknown {
   return copy;
 }
 
+/**
+ * Field names whose value is a secret. The logger removes a field with one of
+ * these names wherever it sits in what's logged: at the top level, nested any
+ * depth down, inside an array, or on an object attached to an error. A new
+ * secret-shaped name goes here and nowhere else.
+ */
+export const SECRET_FIELD_NAMES = [
+  'password',
+  'token',
+  'editToken',
+  // A sign-up's idempotency key brings back its edit link.
+  'idempotencyKey',
+  'apiKey',
+  'RESEND_API_KEY',
+  'SMTP_PASSWORD',
+  'LLM_API_KEY',
+  'AUTH_SECRET',
+  'GOOGLE_CLIENT_SECRET',
+  'OAUTH_STATIC_CLIENTS',
+  'refreshToken',
+  'accessToken',
+  'callbackUrl',
+  // Auth.js account rows and oidc-provider use snake_case names.
+  'refresh_token',
+  'access_token',
+  'id_token',
+  // The database URL carries the database password; sessionToken is the
+  // Auth.js session, which is the sign-in cookie.
+  'DATABASE_URL',
+  'sessionToken',
+] as const;
+
+const SECRET_FIELDS: ReadonlySet<string> = new Set(SECRET_FIELD_NAMES);
+
+// How far down `withoutSecrets` walks. Anything deeper is dropped, not printed.
+const MAX_WALK_DEPTH = 10;
+
+function isPlainObject(value: object): boolean {
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+/**
+ * A copy of `value` with every field named in `SECRET_FIELD_NAMES` removed,
+ * however deep. Only plain objects, arrays and errors are walked and copied;
+ * dates, buffers and other class instances are left as they are, since copying
+ * one by its properties breaks it. An error is copied as an error (same
+ * prototype, `message`, `stack` and `cause`) so the serializer reads the copy
+ * as it would the original. The caller's object is never changed. `copies`
+ * maps each object already walked to its copy, so a cycle in the original
+ * becomes the same cycle in the copy instead of a loop.
+ */
+function withoutSecrets(
+  value: unknown,
+  copies = new WeakMap<object, unknown>(),
+  depth = 0,
+): unknown {
+  if (value === null || typeof value !== 'object') return value;
+  const known = copies.get(value);
+  if (known !== undefined) return known;
+  const isArray = Array.isArray(value);
+  const isError = value instanceof Error;
+  if (!isArray && !isError && !isPlainObject(value)) return value;
+  if (depth >= MAX_WALK_DEPTH) return undefined;
+
+  if (isArray) {
+    const copy: unknown[] = [];
+    copies.set(value, copy);
+    for (const item of value) copy.push(withoutSecrets(item, copies, depth + 1));
+    return copy;
+  }
+
+  // Own properties, enumerable or not, so an error's `cause` is walked too and
+  // keeps its enumerability. An accessor is read on the original and copied as
+  // its value: V8's `stack` is one, and its getter reads the original error.
+  const copy = Object.create(Object.getPrototypeOf(value) as object | null) as object;
+  copies.set(value, copy);
+  for (const [key, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(value))) {
+    if (SECRET_FIELDS.has(key)) continue;
+    const own: unknown = 'value' in descriptor ? descriptor.value : Reflect.get(value, key);
+    Object.defineProperty(copy, key, {
+      value: withoutSecrets(own, copies, depth + 1),
+      enumerable: descriptor.enumerable ?? false,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return copy;
+}
+
+/** What a log call or the `err` serializer is given, ready to log. */
+function scrubbed(value: unknown): unknown {
+  return withoutSecrets(scrubQueryErrors(value));
+}
+
 // Everything but where the lines go, so a test can send them to its own stream.
 export const logOptions = {
   level: process.env.LOG_LEVEL ?? (isDev ? 'debug' : 'info'),
   base: { service: 'signup' },
   // pino copies an error's message into `msg` before any serializer runs
   // (`log.error(err)`, or `{ err }` with no message), so the hook scrubs the
-  // error on the way in. The serializer catches `err` bound on a child logger.
+  // error, and removes secret fields, on the way in. The serializer catches
+  // `err` bound on a child logger.
   hooks: {
     logMethod(args, method) {
       const [first] = args;
       if (first instanceof Error) {
-        args[0] = scrubQueryErrors(first);
-      } else if (first && typeof first === 'object' && 'err' in first) {
-        args[0] = { ...first, err: scrubQueryErrors(first.err) };
+        args[0] = scrubbed(first);
+      } else if (first && typeof first === 'object') {
+        args[0] = withoutSecrets(
+          'err' in first ? { ...first, err: scrubQueryErrors(first.err) } : first,
+        );
       }
       method.apply(this, args);
     },
   },
   serializers: {
-    err: (err: unknown) => pino.stdSerializers.err(scrubQueryErrors(err) as Error),
+    err: (err: unknown) => pino.stdSerializers.err(scrubbed(err) as Error),
   },
   redact: {
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
-      // A bare name covers the top level (`log.warn({ token })`); the `*.` form
-      // covers one level down (`{ signup: { token } }`). Both, or a secret
-      // logged at the top level prints in full.
-      'password',
-      '*.password',
-      'token',
-      '*.token',
-      'editToken',
-      '*.editToken',
-      // A sign-up's idempotency key brings back its edit link.
-      'idempotencyKey',
-      '*.idempotencyKey',
-      'apiKey',
-      '*.apiKey',
-      'RESEND_API_KEY',
-      '*.RESEND_API_KEY',
-      'SMTP_PASSWORD',
-      '*.SMTP_PASSWORD',
-      'LLM_API_KEY',
-      '*.LLM_API_KEY',
-      'AUTH_SECRET',
-      '*.AUTH_SECRET',
-      'GOOGLE_CLIENT_SECRET',
-      '*.GOOGLE_CLIENT_SECRET',
-      'OAUTH_STATIC_CLIENTS',
-      '*.OAUTH_STATIC_CLIENTS',
-      'refreshToken',
-      '*.refreshToken',
-      'accessToken',
-      '*.accessToken',
-      'callbackUrl',
-      '*.callbackUrl',
-      // Auth.js account rows and oidc-provider use snake_case names.
-      'refresh_token',
-      '*.refresh_token',
-      'access_token',
-      '*.access_token',
-      'id_token',
-      '*.id_token',
-      // The database URL carries the database password; sessionToken is the
-      // Auth.js session, which is the sign-in cookie.
-      'DATABASE_URL',
-      '*.DATABASE_URL',
-      'sessionToken',
-      '*.sessionToken',
       '*.headers.authorization',
+      // The hook never sees a child logger's bindings (`log.child({ token })`),
+      // so the names are redacted there too, at the top level and one down.
+      ...SECRET_FIELD_NAMES.flatMap((name) => [name, `*.${name}`]),
     ],
     remove: true,
   },
