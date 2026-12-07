@@ -423,13 +423,16 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).toContain(commitmentId);
   });
 
-  it.each(['draft', 'archived'])('does not select a commitment on a %s signup', async (status) => {
-    const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
-      slotInHours: 20,
-    });
-    await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
-    expect(await dueIds()).not.toContain(commitmentId);
-  });
+  it.each(['draft', 'archived'] as const)(
+    'does not select a commitment on a %s signup',
+    async (status) => {
+      const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
+        slotInHours: 20,
+      });
+      await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
+      expect(await dueIds()).not.toContain(commitmentId);
+    },
+  );
 
   it('skips the send when the participant opted out after being enqueued', async () => {
     // The dispatcher filter can't cover this: the opt-out link lives in the

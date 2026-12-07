@@ -940,7 +940,7 @@ describe('the optional email box on the live page', () => {
 
 describe('the live page past its closing time', () => {
   const NOW = Date.parse('2030-04-06T12:00:00Z');
-  const ROW = { title: 'Snack duty', description: '', settings: {}, status: 'open' };
+  const ROW = { title: 'Snack duty', description: '', settings: {}, status: 'open' as const };
 
   function renderLive(closesAt: Date | null) {
     render(
@@ -971,7 +971,7 @@ describe('the live page past its closing time', () => {
 });
 
 describe("the signup's description", () => {
-  const ROW = { title: 'Snack duty', settings: {}, status: 'open', closesAt: null };
+  const ROW = { title: 'Snack duty', settings: {}, status: 'open' as const, closesAt: null };
 
   function renderWith(description: string) {
     const { container } = render(
