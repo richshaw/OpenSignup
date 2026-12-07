@@ -170,7 +170,7 @@ describe('Build tab: a draft made from a site’s example', () => {
     const { container } = await open({ exampleDraft: '1' });
     expect(screen.getByText('This draft started from an example')).toBeInTheDocument();
     expect(container).toHaveTextContent(
-      "This draft started from an exampleCheck its dates and details, and change them to your own before you publish. Dismiss",
+      'This draft started from an exampleCheck its dates and details, and change them to your own before you publish. Dismiss',
     );
     expect(screen.getByRole('link', { name: 'Dismiss' })).toHaveAttribute(
       'href',
