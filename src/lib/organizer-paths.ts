@@ -6,6 +6,15 @@
  */
 export const NEW_SIGNUP_PATH = '/app/signups/new';
 
+/** The organizer's list of their signups. */
+export const DASHBOARD_PATH = '/app';
+
+/** The organizer's account settings. */
+export const ACCOUNT_SETTINGS_PATH = '/app/settings';
+
+/** The organizer's connected apps, under account settings. */
+export const CONNECTED_APPS_PATH = `${ACCOUNT_SETTINGS_PATH}/connected-apps`;
+
 /** The tabs of a signup's organizer pages, each a route under `/app/signups/<id>/`. */
 export type SignupTab = 'build' | 'preview' | 'responses' | 'settings';
 
