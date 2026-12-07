@@ -43,7 +43,12 @@ export function findHelpArticle(slug: string): HelpArticle | undefined {
   return HELP_ARTICLES.find((a) => a.slug === slug);
 }
 
-/** The articles that read in `locale`: every one in English, and the translated ones in any other. */
+/** Whether `article` reads in `locale`: every one does in English, and a translated one in any other. */
+export function articleReadsIn(article: HelpArticleMeta, locale: string): boolean {
+  return locale === 'en' || article.translated;
+}
+
+/** The articles that read in `locale`, in order. */
 export function helpArticlesIn(locale: string): HelpArticle[] {
-  return HELP_ARTICLES.filter((a) => locale === 'en' || a.translated);
+  return HELP_ARTICLES.filter((a) => articleReadsIn(a, locale));
 }

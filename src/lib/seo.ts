@@ -4,7 +4,7 @@
  * pass `APP_ORIGIN` in). No `process.env` reads here — origin is a parameter.
  */
 import type { Metadata, MetadataRoute } from 'next';
-import { HELP_ARTICLES } from '@/help/articles';
+import { articleReadsIn, HELP_ARTICLES } from '@/help/articles';
 import { type CatalogLocale, isShipped, openGraphLocale, SHIPPED } from '@/i18n/config';
 import { withSiteName } from '@/lib/tab-title';
 
@@ -175,8 +175,10 @@ function translationsOf(path: string, locales: readonly CatalogLocale[]): string
   if (path === '') return locales.map((locale) => homePathIn(locale));
   if (path === helpPathIn('en')) return locales.map((locale) => helpPathIn(locale));
   const article = HELP_ARTICLES.find((a) => path === helpPathIn('en', a.slug));
-  if (article?.translated) return locales.map((locale) => helpPathIn(locale, article.slug));
-  return [];
+  if (!article) return [];
+  return locales
+    .filter((locale) => articleReadsIn(article, locale))
+    .map((locale) => helpPathIn(locale, article.slug));
 }
 
 export function buildRobots(origin: string): MetadataRoute.Robots {
