@@ -32,6 +32,11 @@ type WysiwygGroupProps = {
   fields: BuildField[];
   /** Spots taken per slot id; a slot with none is absent. */
   takenBySlot: Record<string, number>;
+  /**
+   * Per slot id, the spots taken the server gave in refusing its Spots
+   * number, until Spots changes again (`capacityRefusals`).
+   */
+  capacityRefusals?: Record<string, number>;
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** Whether a save has moved a slot, so its people are to be emailed (`slotMoved`). */
@@ -68,6 +73,7 @@ export function WysiwygGroup({
   displayFields,
   fields,
   takenBySlot,
+  capacityRefusals,
   remindersOn,
   slotMoved,
   expandedRowId,
@@ -125,6 +131,7 @@ export function WysiwygGroup({
             key={row.id}
             row={row}
             taken={takenBySlot[row.id] ?? 0}
+            refusedTaken={capacityRefusals?.[row.id]}
             remindersOn={remindersOn}
             moved={slotMoved?.(row.id) ?? false}
             fields={fields}

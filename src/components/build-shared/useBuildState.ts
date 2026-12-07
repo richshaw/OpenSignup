@@ -344,6 +344,17 @@ function asErr(e: unknown): SaveError {
     : { code: 'internal' };
 }
 
+/**
+ * The spots taken, when `error` refuses a Spots number for being below them
+ * and says how many: the slot's editor words that one, and the rail only says
+ * the save failed (`saveErrorMessage`). Null for any other refusal.
+ */
+export function takenBelow({ details }: SaveError): number | null {
+  return details?.reason === 'capacity_below_taken' && typeof details.taken === 'number'
+    ? details.taken
+    : null;
+}
+
 // ---------------------------------------------------------------------------
 // Hook
 // ---------------------------------------------------------------------------
@@ -397,6 +408,10 @@ export function useBuildState(
   // Each row's capacity as the server last accepted it, which a refused Spots
   // change is put back to (#1177). Kept current the same way as savedValues.
   const [savedCapacity] = useState(() => new Map(initialSlots.map((s) => [s.id, s.capacity])));
+  // The rows whose Spots number the server refused for being below the spots
+  // taken, with the count it gave (#1281). Each row's editor words it beside
+  // its Spots box, so the rail needn't. A row's goes once Spots changes again.
+  const [capacityRefusals, setCapacityRefusals] = useState<Record<string, number>>({});
   // Each slot's values as the page loaded them, which `slotMoved` compares
   // the saved ones with.
   const [loadedValues] = useState(
@@ -864,12 +879,14 @@ export function useBuildState(
   /**
    * Shows the new number at once and saves it after the debounce. A number
    * the server refuses (below the spots already taken) goes back to the last
-   * one that saved, unless the organizer has changed Spots again since; the
-   * rail still shows why.
+   * one that saved, unless the organizer has changed Spots again since, and
+   * the refusal's count is kept for the row (`capacityRefusals`) until they
+   * change it again.
    */
   const setCapacity = (rowId: string, capacity: number | null): void => {
     const key = `${rowId}:capacity`;
     dispatch({ type: 'OPTIMISTIC_SET_CAPACITY', rowId, capacity });
+    setCapacityRefusals(({ [rowId]: _cleared, ...rest }) => rest);
     flushTimer(key, () =>
       withSave(async () => {
         try {
@@ -883,6 +900,10 @@ export function useBuildState(
               rowId,
               capacity: savedCapacity.get(rowId) ?? null,
             });
+            const taken = takenBelow(asErr(e));
+            if (taken !== null) {
+              setCapacityRefusals((refusals) => ({ ...refusals, [rowId]: taken }));
+            }
           }
           throw e;
         }
@@ -1095,6 +1116,7 @@ export function useBuildState(
 
   return {
     state,
+    capacityRefusals,
     slotMoved,
     addField,
     updateField,

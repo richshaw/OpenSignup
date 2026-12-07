@@ -30,6 +30,12 @@ type SlotEditorProps = {
   /** Spots taken on this slot when the page loaded (`committedBySlot`). */
   taken: number;
   /**
+   * The spots taken, as the server counted them when it refused this slot's
+   * Spots number for being below them, until Spots changes again
+   * (`capacityRefusals` in useBuildState).
+   */
+  refusedTaken?: number;
+  /**
    * Whether the people holding this slot are emailed when its date or time
    * changes: the signup sends reminders. The change email follows the same
    * switch (src/jobs/slot-changes.ts).
@@ -85,6 +91,7 @@ export function SlotEditor({
   focusOnOpen = false,
   onFocused,
   taken,
+  refusedTaken,
   remindersOn,
   moved = false,
   onCellChange,
@@ -140,6 +147,12 @@ export function SlotEditor({
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  // Spots below the spots taken (#1281): the server's count once it has
+  // refused the number, else, as soon as it's typed, the count the page
+  // loaded (no limit is never below it). The save still goes, since people
+  // may have signed up or cancelled since; the server has the last word.
+  const below = refusedTaken ?? ((row.capacity ?? taken) < taken ? taken : undefined);
+  const belowNote = below === undefined ? '' : t('editor.belowTaken', { taken: below });
   return (
     <div
       role="group"
@@ -223,13 +236,27 @@ export function SlotEditor({
             ? t(`editor.${moveNote}`)
             : ''}
       </p>
-      {taken > 0 && (
-        <InlineNote className="mb-2.5">
-          {remindersOn && moved
-            ? movedNote
-            : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+      {/* The slot's one note: the warning, while Spots is below the spots
+          taken, in place of the usual one. */}
+      {belowNote ? (
+        <InlineNote tone="warning" className="mb-2.5">
+          {belowNote}
         </InlineNote>
+      ) : (
+        taken > 0 && (
+          <InlineNote className="mb-2.5">
+            {remindersOn && moved
+              ? movedNote
+              : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+          </InlineNote>
+        )
       )}
+      {/* The warning, said once as it appears: the rail's status only says
+          "Not saved". Always here, since a status added with its text isn't
+          announced. */}
+      <span role="status" className="sr-only">
+        {belowNote}
+      </span>
       {/* A note's new text isn't announced, so the moved line is said here
           too, once, when a save moves the slot: the note itself stays a note
           rather than a live region read out whole on every change. */}

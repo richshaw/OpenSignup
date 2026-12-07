@@ -24,9 +24,11 @@ import { ERROR_CODES } from './testing/error-codes';
  * for the code, which is what a refusal with no words of its own falls back
  * on, and never the server's `message`, which is English for API callers
  * (but for a `refusal`, whose message is the AI's own explanation). The
- * English is as each screen read before there were reasons, but for three
- * Build tab lines worded for organizers rather than developers (#944):
- * `date_too_early`, `capacity_below_taken` and `invalidates_slot_values`.
+ * English is as each screen read before there were reasons, but for two
+ * Build tab lines worded for organizers rather than developers (#944),
+ * `date_too_early` and `invalidates_slot_values`, and `capacity_below_taken`,
+ * which the Build tab's rail answers with only "Not saved": the slot's own
+ * editor says why, beside its Spots box (#1281, SlotEditor.test.tsx).
  *
  * Every screen's words come from the catalog (`organizer.errors`,
  * `organizer.build`, `organizer.compose.errors`, `organizer.signup.refusal`),
@@ -131,7 +133,7 @@ const CASES = {
       details: { taken: 2 },
     }),
     screens: { 'Build tab': buildTab },
-    english: '2 spots are already taken. Set this slot to 2 or more.',
+    english: 'Not saved',
   },
   invalidates_slot_values: {
     error: sent('conflict', 'invalidates_slot_values', { details: { count: 1 } }),

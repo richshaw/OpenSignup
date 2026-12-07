@@ -1,7 +1,7 @@
 import type { Translator } from '@/i18n/translator';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import { TITLE_MIN_LENGTH } from '@/lib/signup-limits';
-import type { SaveError } from './useBuildState';
+import { takenBelow, type SaveError } from './useBuildState';
 
 /**
  * The messages the rail words a refusal with, in the organizer's language:
@@ -19,9 +19,10 @@ export type RefusalTranslators = {
  * `details.reason` (see `ErrorReason`), else the line for its code
  * (`organizer.errors.code`). Never the server's `message`, which is English
  * for API callers. In English most lines read as the rail read before there
- * were reasons; the capacity, field change and 1900 lines are worded for
- * organizers rather than developers (#944), and the 1900 line no longer
- * prints the date field's ref.
+ * were reasons; the field change and 1900 lines are worded for organizers
+ * rather than developers (#944), and the 1900 line no longer prints the date
+ * field's ref. A Spots number below the spots taken gets only "Not saved":
+ * the slot's own editor says why (`SlotEditor`).
  *
  * A reason whose words name a value the error doesn't carry gets its code's
  * line, rather than words with a gap in them, and a code the catalog doesn't
@@ -42,9 +43,8 @@ export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTra
     case 'field_ids_mismatch':
       return build('refusal.fieldsMoved');
     case 'capacity_below_taken':
-      if (typeof details.taken === 'number') {
-        return build('refusal.capacityBelowTaken', { taken: details.taken });
-      }
+      // The slot's editor says why, beside its Spots box (#1281).
+      if (takenBelow(error) !== null) return build('rail.notSaved');
       break;
     case 'invalidates_slot_values':
       return build('refusal.invalidatesSlotValues');

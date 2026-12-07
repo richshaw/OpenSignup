@@ -2389,6 +2389,67 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
   });
 
+  // The slot's editor words it, beside its Spots box (#1281), from the
+  // server's count, which is newer than the one the page loaded.
+  it('keeps the refusal against the slot it was about, with the server’s count', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const other: BuildSlot = { id: 'r2', capacity: 3, sortOrder: 1, values: { item: 'Cups' } };
+    const { result } = renderHook(() =>
+      useBuildState('sig_test', [itemField], [slot, other], defaultSettings),
+    );
+    expect(result.current.capacityRefusals).toEqual({});
+
+    act(() => result.current.setCapacity('r2', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusals).toEqual({ r2: 3 });
+  });
+
+  it('lets the refusal go as soon as the organizer changes Spots again, and after it saves', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(result.current.capacityRefusals).toEqual({ r1: 3 });
+
+    act(() => result.current.setCapacity('r1', 6));
+    expect(result.current.capacityRefusals).toEqual({});
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(result.current.capacityRefusals).toEqual({});
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+  });
+
+  it('keeps no refusal that doesn’t say how many spots are taken', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          { error: { code: 'conflict', details: { reason: 'capacity_below_taken' } } },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.state.rows[0]?.capacity).toBe(3);
+    expect(result.current.capacityRefusals).toEqual({});
+  });
+
   it('rolls back to the last number that saved, not the one the page opened with', async () => {
     vi.useFakeTimers();
     stubRefusingServer();
@@ -2430,6 +2491,8 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
       await Promise.resolve();
     });
     expect(result.current.state.rows[0]?.capacity).toBe(4);
+    // The refusal was for a number no longer in the box.
+    expect(result.current.capacityRefusals).toEqual({});
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1000);

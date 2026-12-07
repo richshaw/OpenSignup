@@ -53,7 +53,7 @@ describe('saveErrorMessage', () => {
     );
   });
 
-  // Three are worded for organizers, where the server's English, which API
+  // Two are worded for organizers, where the server's English, which API
   // callers keep, was worded for developers (#944).
   it('words the 1900 floor for organizers, without the date field’s ref', () => {
     const early = validateSlotValues([dateField], { date: '1899-12-31' });
@@ -66,22 +66,21 @@ describe('saveErrorMessage', () => {
     );
   });
 
-  // These are refused inside a transaction; organizer-reasons.db.test.ts pins
-  // the server's messages ("capacity (1) is less than active quantity (2)",
-  // "change would invalidate existing slot values").
-  it.each([
-    [1, '1 spot is already taken. Set this slot to 1 or more.'],
-    [2, '2 spots are already taken. Set this slot to 2 or more.'],
-    [1234, '1234 spots are already taken. Set this slot to 1234 or more.'],
-  ])('words a slot set below %i spots taken for organizers', (taken, words) => {
+  // Refused inside a transaction; organizer-reasons.db.test.ts pins the
+  // server's message ("capacity (1) is less than active quantity (2)"). The
+  // slot's editor says why, beside its Spots box (#1281), so the rail, which
+  // can't say which slot it means, only says the save failed.
+  it.each([1, 2, 1234])('says only "Not saved" for a slot set below %i spots taken', (taken) => {
     expect(
       said({
         code: 'conflict',
         details: { reason: 'capacity_below_taken', taken },
       }),
-    ).toBe(words);
+    ).toBe('Not saved');
   });
 
+  // organizer-reasons.db.test.ts pins the server's message ("change would
+  // invalidate existing slot values").
   it('words a field change its slots’ values don’t fit for organizers', () => {
     expect(
       said({ code: 'conflict', details: { reason: 'invalidates_slot_values', count: 1 } }),
@@ -141,7 +140,7 @@ describe('saveErrorMessage', () => {
       ],
       [
         { code: 'conflict', details: { reason: 'capacity_below_taken', taken: 2 } },
-        'organizer.build.refusal.capacityBelowTaken in sv',
+        'organizer.build.rail.notSaved in sv',
       ],
       [
         { code: 'conflict', details: { reason: 'invalidates_slot_values' } },

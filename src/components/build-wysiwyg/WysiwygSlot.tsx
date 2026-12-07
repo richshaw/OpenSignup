@@ -18,6 +18,8 @@ type WysiwygSlotProps = {
    * them (`committedBySlot`). A snapshot from when the page loaded.
    */
   taken: number;
+  /** The spots taken the server gave in refusing this slot's Spots number (`capacityRefusals`). */
+  refusedTaken?: number;
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** A save has moved the slot since the page loaded, so its people are to be emailed. */
@@ -64,6 +66,7 @@ type WysiwygSlotProps = {
 export function WysiwygSlot({
   row,
   taken,
+  refusedTaken,
   remindersOn,
   moved = false,
   fields,
@@ -142,6 +145,7 @@ export function WysiwygSlot({
           focusOnOpen={focusOnOpen}
           {...(onFocused ? { onFocused } : {})}
           taken={taken}
+          refusedTaken={refusedTaken}
           remindersOn={remindersOn}
           moved={moved}
           onCellChange={onEditCell}

@@ -67,7 +67,9 @@ test.describe('moving a slot from its editor', () => {
     const editor = page.getByRole('group', { name: 'Editing slot — Cheese' });
     const up = editor.getByRole('button', { name: 'Move up' });
     const down = editor.getByRole('button', { name: 'Move down' });
-    const status = editor.getByRole('status');
+    // The move's status line: the editor has another, empty but for a Spots
+    // number below the spots taken.
+    const status = editor.getByRole('status').filter({ hasText: /\S/ });
 
     await up.focus();
     await page.keyboard.press('Enter');

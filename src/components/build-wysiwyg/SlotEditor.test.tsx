@@ -37,6 +37,7 @@ function renderEditor(
     row?: BuildRow;
     fields?: BuildField[];
     taken?: number;
+    refusedTaken?: number;
     remindersOn?: boolean;
     moved?: boolean;
     onCellChange?: Mock<(fieldRef: string, value: string) => void>;
@@ -68,6 +69,7 @@ function renderEditor(
       {...(overrides.focusOnOpen !== undefined ? { focusOnOpen: overrides.focusOnOpen } : {})}
       {...(overrides.onFocused ? { onFocused: overrides.onFocused } : {})}
       taken={overrides.taken ?? 0}
+      refusedTaken={overrides.refusedTaken}
       remindersOn={overrides.remindersOn ?? true}
       moved={overrides.moved ?? false}
       onCellChange={onCellChange}
@@ -94,9 +96,9 @@ function renderEditor(
 }
 
 /**
- * What the editor's status lines say now. It has two: one for a reorder, one
- * for a save that moved the slot's date or time. Each speaks only when its
- * own text changes.
+ * What the editor's status lines say now. It has three: one for a reorder,
+ * one for a save that moved the slot's date or time, and one for Spots below
+ * the spots taken. Each speaks only when its own text changes.
  */
 function announced(): string {
   return screen
@@ -174,6 +176,64 @@ describe('SlotEditor', () => {
       "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
     expect(announced()).toBe('');
+  });
+
+  describe('with Spots below the spots taken (#1281)', () => {
+    const usual =
+      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.";
+
+    it('warns in place of the usual note, with the count the server refused it with', () => {
+      // Three, where the page loaded two: someone signed up since.
+      renderEditor({ row: makeRow({ capacity: 2 }), taken: 2, refusedTaken: 3 });
+      const warning = '3 people are signed up, so this slot needs at least 3 spots.';
+      expect(screen.getAllByRole('note').map((n) => n.textContent)).toEqual([warning]);
+      // A note's text isn't read out, so a status says it too.
+      expect(announced()).toBe(warning);
+    });
+
+    it('warns of a refusal on a slot nobody held when the page loaded', () => {
+      renderEditor({ row: makeRow({ capacity: 3 }), taken: 0, refusedTaken: 1 });
+      expect(screen.getByRole('note').textContent).toBe(
+        '1 person is signed up, so this slot needs at least 1 spot.',
+      );
+    });
+
+    it('warns as soon as a number below the count the page loaded is typed, and still sends it', () => {
+      const onCapacity = vi.fn<(capacity: number | null) => void>();
+      const props = {
+        label: 'Editing slot',
+        fields: [makeField()],
+        taken: 2,
+        remindersOn: true,
+        onCellChange: vi.fn(),
+        onCapacity,
+        onAddEnumOption: vi.fn(),
+        position: 1,
+        groupSize: 1,
+        onMove: vi.fn(),
+        onDuplicate: vi.fn(),
+        onDelete: vi.fn(),
+        onClose: vi.fn(),
+      };
+      const { rerender } = render(<SlotEditor row={makeRow({ capacity: 2 })} {...props} />);
+      expect(screen.getByRole('note').textContent).toBe(usual);
+      expect(announced()).toBe('');
+
+      fireEvent.change(screen.getByLabelText('Spots'), { target: { value: '1' } });
+      // The server decides: the number goes to be saved all the same.
+      expect(onCapacity).toHaveBeenLastCalledWith(1);
+      rerender(<SlotEditor row={makeRow({ capacity: 1 })} {...props} />);
+      const warning = '2 people are signed up, so this slot needs at least 2 spots.';
+      expect(screen.getAllByRole('note').map((n) => n.textContent)).toEqual([warning]);
+      expect(announced()).toBe(warning);
+
+      // Back up to the count, or to no limit: the usual note again.
+      rerender(<SlotEditor row={makeRow({ capacity: 2 })} {...props} />);
+      expect(screen.getByRole('note').textContent).toBe(usual);
+      expect(announced()).toBe('');
+      rerender(<SlotEditor row={makeRow({ capacity: null })} {...props} />);
+      expect(screen.getByRole('note').textContent).toBe(usual);
+    });
   });
 
   it("stops a text value at its field's maxLength", () => {

@@ -139,6 +139,7 @@ function BuildSheet({
   const { lang } = useSignupLanguage();
   const {
     state,
+    capacityRefusals,
     slotMoved,
     updateSignupMeta,
     addField,
@@ -418,6 +419,7 @@ function BuildSheet({
                 displayFields={displayFields}
                 fields={state.fields}
                 takenBySlot={committedBySlot}
+                capacityRefusals={capacityRefusals}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
                 expandedRowId={expandedRowId}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, type Mock } from 'vitest';
-import { render as renderUi, screen, fireEvent } from '@testing-library/react';
+import { render as renderUi, screen, fireEvent, within } from '@testing-library/react';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 import { FIELD_VALUE_INPUT_CLASS } from '../build-shared/fieldTypes';
@@ -40,6 +40,7 @@ function renderGroup(
     displayFields?: BuildField[];
     fields?: BuildField[];
     expandedRowId?: string | null;
+    capacityRefusals?: Record<string, number>;
     onExpandRow?: Mock<(rowId: string | null) => void>;
     onEditCell?: Mock<(rowId: string, fieldRef: string, value: string) => void>;
     onSetCapacity?: Mock<(rowId: string, capacity: number | null) => void>;
@@ -78,6 +79,7 @@ function renderGroup(
       displayFields={overrides.displayFields ?? []}
       fields={overrides.fields ?? (groupField ? [groupField] : [])}
       takenBySlot={{}}
+      {...(overrides.capacityRefusals ? { capacityRefusals: overrides.capacityRefusals } : {})}
       remindersOn={false}
       expandedRowId={overrides.expandedRowId ?? null}
       onExpandRow={onExpandRow}
@@ -110,6 +112,41 @@ describe('WysiwygGroup', () => {
     renderGroup();
     expect(screen.getByTestId('wysiwyg-slot-r1')).toBeTruthy();
     expect(screen.getByTestId('wysiwyg-slot-r2')).toBeTruthy();
+  });
+
+  // The Build tab's rail can't say which slot a refused Spots number was
+  // for, so the slot's own editor does (#1281).
+  it('words a refused Spots number in the editor of the slot it was for, and no other', () => {
+    const { rerender } = renderGroup({ expandedRowId: 'r2', capacityRefusals: { r2: 3 } });
+    expect(within(screen.getByTestId('slot-editor-r2')).getByRole('note').textContent).toBe(
+      '3 people are signed up, so this slot needs at least 3 spots.',
+    );
+    rerender(
+      <WysiwygGroup
+        group={{
+          key: '2026-05-21',
+          rawValue: '2026-05-21',
+          rows: [makeRow({ id: 'r1' }), makeRow({ id: 'r2' })],
+        }}
+        groupField={makeField()}
+        displayFields={[]}
+        fields={[makeField()]}
+        takenBySlot={{}}
+        capacityRefusals={{ r2: 3 }}
+        remindersOn={false}
+        expandedRowId="r1"
+        onExpandRow={vi.fn()}
+        onEditCell={vi.fn()}
+        onSetCapacity={vi.fn()}
+        onAddEnumOption={vi.fn()}
+        onMoveRow={vi.fn()}
+        onDuplicateRow={vi.fn()}
+        onDeleteRow={vi.fn()}
+        onAddSlot={vi.fn()}
+        onRenameGroup={vi.fn()}
+      />,
+    );
+    expect(within(screen.getByTestId('slot-editor-r1')).queryByRole('note')).toBeNull();
   });
 
   it('renders the prettified date as the editable header', () => {
@@ -403,6 +440,12 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
 
   const order = () =>
     screen.getAllByTestId(/^wysiwyg-slot-/).map((el) => el.dataset.testid?.replace(/^.*-/, ''));
+  /** What the open editor's status lines say now (the move's, and an empty one for Spots). */
+  const announced = () =>
+    screen
+      .getAllByRole('status')
+      .map((s) => s.textContent)
+      .join('');
 
   it('moves the slot down past its neighbor and keeps focus on Move down', () => {
     const onMoveRow = vi.fn<(rowId: string, neighborId: string) => void>();
@@ -413,7 +456,7 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
     expect(onMoveRow).toHaveBeenCalledWith('r2', 'r3');
     expect(order()).toEqual(['r1', 'r3', 'r2']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move down' }));
-    expect(screen.getByRole('status').textContent).toBe('Moved to 3 of 3');
+    expect(announced()).toBe('Moved to 3 of 3');
     expect(screen.getByRole('button', { name: 'Move down' }).getAttribute('aria-disabled')).toBe(
       'true',
     );
@@ -428,6 +471,6 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
     expect(onMoveRow).toHaveBeenCalledWith('r2', 'r1');
     expect(order()).toEqual(['r2', 'r1', 'r3']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move up' }));
-    expect(screen.getByRole('status').textContent).toBe('Moved to 1 of 3');
+    expect(announced()).toBe('Moved to 1 of 3');
   });
 });

@@ -419,7 +419,8 @@
       "rail": {
         "editing": "Bearbeitung",
         "fields": "Felder ({count, number})",
-        "saving": "Speichert…"
+        "saving": "Speichert…",
+        "notSaved": "Nicht gespeichert"
       },
       "sheet": {
         "titlePlaceholder": "Liste ohne Titel",
@@ -463,6 +464,7 @@
         "done": "Fertig",
         "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
         "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
+        "belowTaken": "{taken, plural, one {{taken, number} Person ist eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {{taken, number} Personen sind eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -528,7 +530,6 @@
         "dateTooEarly": "Das Datum muss im Jahr {year, number, ::group-off} oder später liegen.",
         "slotsMoved": "Die Aufgaben wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh die Aufgabe noch einmal.",
         "fieldsMoved": "Die Felder wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh das Feld noch einmal.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number} Platz ist schon belegt. Gib der Aufgabe mindestens {taken, number} Platz.} other {{taken, number} Plätze sind schon belegt. Gib der Aufgabe mindestens {taken, number} Plätze.}}",
         "invalidatesSlotValues": "Einige Aufgaben haben Werte, die nicht zu dieser Änderung passen. Bearbeite diese Aufgaben zuerst."
       }
     },
