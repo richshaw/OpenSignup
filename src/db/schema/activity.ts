@@ -81,6 +81,7 @@ export const ACTIVITY_EVENTS = [
   'oauth.grant_revoked',
   'landing.viewed',
   'landing.cta_clicked',
+  'mcp.call_failed',
 ] as const;
 
 export type ActivityEvent = (typeof ACTIVITY_EVENTS)[number];

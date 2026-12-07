@@ -191,6 +191,12 @@ export const RateLimits = {
   // A session is chatty (initialize, tools/list, one POST per tool call) but a
   // runaway loop is what this stops.
   mcpPerOrganizer: { bucket: 'mcp.organizer', max: 240, windowSeconds: 60 },
+  // Rows `mcp.call_failed` writes for one organizer. Each is a row in the
+  // append-only activity log, and an assistant stuck in a loop could fail
+  // every call it makes under `mcpPerOrganizer`. The first failures are the
+  // ones that say whether the assistant tried: past this, they are logged
+  // and not recorded until the next hour starts.
+  mcpFailedCallsPerOrganizer: { bucket: 'mcp.failed_calls', max: 60, windowSeconds: 3600 },
 } as const;
 
 /** Longest window any policy uses; rows older than this can never be read again. */

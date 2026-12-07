@@ -54,8 +54,10 @@ where you are a viewer, an assistant can read your signups but cannot create or
 change anything, exactly as you cannot.
 
 Every change an assistant makes is recorded with the app that made it, so the
-record can always tell your own edits from the assistant's. There is no page
-that shows you that history yet.
+record can always tell your own edits from the assistant's. A call that fails
+is recorded too, with the app, the tool and the error's code, and none of what
+the call sent (up to 60 an hour for each organizer; past that, only the server
+log has them). There is no page that shows you that history yet.
 
 ## Connecting
 
