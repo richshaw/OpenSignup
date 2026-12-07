@@ -43,6 +43,7 @@ export default async function ConnectedAppsPage({
   const lifetime = accessTokenLifetime(locale);
   const errors = getServerTranslator(locale, 'organizer.errors');
   const refusal = refusalFromQuery(errors, error, connectedAppsLines(errors));
+
   async function disconnect(formData: FormData) {
     'use server';
     const grantId = String(formData.get('grantId') ?? '');
@@ -107,7 +108,6 @@ export default async function ConnectedAppsPage({
                   })}
                 </p>
               </div>
-
               <form action={disconnect} className="shrink-0">
                 <input type="hidden" name="grantId" value={app.grantId} />
                 <DisconnectButton label={t('disconnect')} loadingLabel={t('disconnecting')} />
@@ -115,7 +115,9 @@ export default async function ConnectedAppsPage({
             </li>
           ))}
         </ul>
-      )}
+
+    )}
+
       <p className="text-xs text-ink-soft">{t('footnote', { lifetime })}</p>
     </section>
   );
