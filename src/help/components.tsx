@@ -9,9 +9,10 @@ import Image from 'next/image';
 /**
  * A button, link or box, named exactly as the screen names it. Pass a value
  * from the article's `UI` list, never a literal: the walkthrough test clicks
- * the same names.
+ * the same names. In an article whose text is in the catalog, a message's
+ * `<ui>` tag renders one, around a name passed in as a value (`uiNamesIn`).
  */
-export function Ui({ children }: { children: string }) {
+export function Ui({ children }: { children: React.ReactNode }) {
   return (
     <strong data-help-ui="" className="font-semibold">
       {children}

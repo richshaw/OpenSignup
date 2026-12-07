@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react';
+import type { CatalogLocale } from '@/i18n/config';
 import type { HelpSlug } from './articles';
+import type { UiSources } from './ui-names';
 import {
   CreateAndPublishASignup,
   UI as createAndPublishUi,
@@ -24,15 +26,16 @@ import { RunASignupAgain, UI as runASignupAgainUi } from './articles/run-a-signu
 import { FROM_CATALOG as runASignupAgainFromCatalog } from './articles/run-a-signup-again.ui';
 
 export interface HelpBody {
-  Body: ComponentType;
-  /** The on-screen names the article may print in bold; see `Ui`. */
+  /**
+   * The article, in `locale`. Only an article marked `translated` in
+   * ./articles.ts reads it; the rest are English whatever they're given.
+   */
+  Body: ComponentType<{ locale: CatalogLocale }>;
+  /** The on-screen names the article may print in bold, in English; see `Ui`. */
   ui: Readonly<Record<string, string>>;
-  /** Where each of those names is in the English catalog, which src/help/ui-names.test.ts checks. */
-  fromCatalog: Readonly<Record<string, FromCatalog | readonly FromCatalog[] | null>>;
+  /** Where each of those names is in the catalog, which src/help/ui-names.test.ts checks. */
+  fromCatalog: UiSources<string>;
 }
-
-/** Where a name is in the English catalog: see `FROM_CATALOG` in an article's `.ui.ts`. */
-type FromCatalog = string | { key: string; values: Readonly<Record<string, string>> };
 
 export const HELP_BODIES: Record<HelpSlug, HelpBody> = {
   'create-and-publish-a-signup': {

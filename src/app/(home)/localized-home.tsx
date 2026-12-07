@@ -7,7 +7,6 @@ import { homeLocaleAt } from '@/i18n/locale';
 import { inviteRef } from '@/lib/landing-cta';
 import { recordLandingView, trackAfterResponse } from '@/lib/view-tracker';
 import { NOT_FOUND_PAGE } from '../not-found-message';
-import { RootShell } from '../root-shell';
 import { SiteNotFound } from '../site-not-found';
 
 /*
@@ -19,15 +18,13 @@ import { SiteNotFound } from '../site-not-found';
  * 404 (`global-not-found.tsx`). A test in ./localized-home.test.ts fails
  * while a language with a catalog has no folder.
  *
+ * Its root layout is ./language-layout.tsx, apart, so help under it
+ * (./localized-help.tsx) doesn't carry the home page's JavaScript.
+ *
  * Whether the language has a page is decided on each request (`homeLocaleAt`),
  * never at build time, so the e2e run's server shows one that hasn't shipped
  * without a build of its own.
  */
-
-/** The root layout for `code`'s home page: in that language, or English for the 404. */
-export function HomeLayout({ code, children }: { code: CatalogLocale; children: React.ReactNode }) {
-  return <RootShell lang={homeLocaleAt(code) ?? 'en'}>{children}</RootShell>;
-}
 
 /** `code`'s home page's metadata, or none where it has no page. */
 export function homeMetadataAt(code: CatalogLocale): Metadata {
