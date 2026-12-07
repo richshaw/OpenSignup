@@ -59,5 +59,5 @@ export async function switchOpenSignupsLocaleAction(_form: FormData) {
     revalidatePath(`/app/signups/${signupId}`, 'layout');
   }
   revalidatePath(ACCOUNT_SETTINGS_PATH);
-  redirect(`${ACCOUNT_SETTINGS_PATH}?switched=1`);
+  if (signupIds.length > 0) redirect(`${ACCOUNT_SETTINGS_PATH}?switched=1`);
 }
