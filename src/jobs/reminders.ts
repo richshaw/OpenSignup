@@ -15,6 +15,7 @@ import {
   notifiableRules,
   slotMovedSinceTold,
   slotSettled,
+  slotTimeAsLogged,
 } from './notify-rules';
 import { getBoss, type ReminderSendPayload } from './queue';
 import { QUEUES } from './queue-names';
@@ -57,8 +58,7 @@ const reminderDueRules = {
  * A row stands for the time it reminded about, so a slot the organizer moves
  * after its reminder went out is reminded again for the new time. Rows
  * recorded before reminders named their time have no `slotAt`, and stand for
- * any time, so a deploy sends nothing twice. The slot side is cut to
- * milliseconds, the precision the ISO string in the payload keeps.
+ * any time, so a deploy sends nothing twice.
  *
  * A row also stands while the slot hasn't moved since it was sent, whatever
  * its time says: a field change can give the slot a new `slot_at` without
@@ -70,7 +70,7 @@ function reminderStands(
   slot: { signupId: SQL; slotId: SQL; slotAt: SQL },
 ): SQL {
   return sql`(
-    coalesce((${reminder.payload}->>'slotAt')::timestamptz = date_trunc('milliseconds', ${slot.slotAt}), true)
+    coalesce((${reminder.payload}->>'slotAt')::timestamptz = ${slotTimeAsLogged(slot.slotAt)}, true)
     OR NOT EXISTS (
       SELECT 1 FROM activity m
       WHERE ${moveOfSlot(slot.signupId, slot.slotId)}

@@ -1544,6 +1544,28 @@ describe('useBuildState rail while an edit waits', () => {
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
 
+  it('deletes a slot with ?force=true, since the slot editor has said what deleting does', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [field],
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { name: 'A' } }],
+        defaultSettings,
+      ),
+    );
+    await act(async () => {
+      await result.current.deleteRow('r1');
+    });
+    const deletes = fetchMock.mock.calls.filter(
+      ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
+    );
+    expect(deletes.map(([url]) => String(url))).toEqual(['/api/slots/r1?force=true']);
+    expect(result.current.state.rows).toEqual([]);
+  });
+
   it('does not stay on "Saving…" when the edited slot was deleted before its save', async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
@@ -2304,6 +2326,115 @@ describe('useBuildState editCell when the server refuses a value', () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(result.current.state.rows[0]?.values['item']).toBe('Juice boxes');
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useBuildState setCapacity refused by the server (#1177)
+// ---------------------------------------------------------------------------
+
+describe('useBuildState setCapacity when the server refuses the number', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const itemField = makeApiField({ id: 'f-item', ref: 'item', label: 'Item' });
+  const slot: BuildSlot = { id: 'r1', capacity: 3, sortOrder: 0, values: { item: 'Fruit' } };
+  const belowTaken = () =>
+    jsonResponse(
+      {
+        error: {
+          code: 'conflict',
+          message: '3 spots are already taken',
+          details: { reason: 'capacity_below_taken', taken: 3 },
+        },
+      },
+      { status: 409 },
+    );
+
+  // Refuses any capacity under 3, as the slot service does for a slot with
+  // three spots taken.
+  function stubRefusingServer() {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? '{}')) as { capacity?: number | null };
+      return typeof body.capacity === 'number' && body.capacity < 3
+        ? belowTaken()
+        : jsonResponse({ data: {} });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  function render() {
+    return renderHook(() => useBuildState('sig_test', [itemField], [slot], defaultSettings));
+  }
+
+  it('puts the last saved number back and keeps the error showing', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.state.rows[0]?.capacity).toBe(3);
+    expect(result.current.state.saveStatus).toMatchObject({
+      kind: 'error',
+      code: 'conflict',
+      details: { reason: 'capacity_below_taken' },
+    });
+  });
+
+  it('rolls back to the last number that saved, not the one the page opened with', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 5));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    act(() => result.current.setCapacity('r1', 2));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.state.rows[0]?.capacity).toBe(5);
+  });
+
+  it('keeps a number set while the refused save was in flight', async () => {
+    vi.useFakeTimers();
+    let refuse: (res: Response) => void = () => {};
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) =>
+      String(init?.body).includes('"capacity":1')
+        ? new Promise<Response>((resolve) => {
+            refuse = resolve;
+          })
+        : Promise.resolve(jsonResponse({ data: {} })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    // The organizer changes Spots again while the refused save is out.
+    act(() => result.current.setCapacity('r1', 4));
+    await act(async () => {
+      refuse(belowTaken());
+      await Promise.resolve();
+    });
+    expect(result.current.state.rows[0]?.capacity).toBe(4);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(result.current.state.rows[0]?.capacity).toBe(4);
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
 });

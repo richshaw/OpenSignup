@@ -163,7 +163,7 @@ The e2e run's `E2E_UNSHIPPED_LOCALES` is read only in `src/i18n/locale.ts`, for 
 
 ### Logging
 
-`src/lib/log.ts` exports a pino logger (`pino-pretty` in dev, JSON in prod). `redact` strips `authorization`, `cookie`, `*.password`, `*.token`, `*.apiKey`, `RESEND_API_KEY`, `SMTP_PASSWORD`. Outside dev, also redact magic-link URLs and any token-bearing query strings before logging. When adding a new secret-shaped field, extend `redact.paths`. A failed query's `DrizzleQueryError` carries every bind value in its message, stack and `params`, so the logger swaps it (anywhere in an error's `cause` chain) for one with the query text and the driver's message and code only; log errors under the `err` key so that applies.
+`src/lib/log.ts` exports a pino logger (`pino-pretty` in dev, JSON in prod). A field named in `SECRET_FIELD_NAMES` (`password`, `token`, `apiKey`, `RESEND_API_KEY`, `SMTP_PASSWORD` and the rest) is removed from a log line at any depth, inside arrays and on objects attached to an error too, by a walk in the `logMethod` hook that copies what it changes; `redact.paths` keeps the request-header paths (`authorization`, `cookie`) and repeats the names for a child logger's bindings, which the hook never sees. When adding a new secret-shaped field, add its name to `SECRET_FIELD_NAMES`. Outside dev, also redact magic-link URLs and any token-bearing query strings before logging. A failed query's `DrizzleQueryError` carries every bind value in its message, stack and `params`, so the logger swaps it (anywhere in an error's `cause` chain) for one with the query text and the driver's message and code only; log errors under the `err` key so that applies.
 
 ## Conventions that hurt to violate
 

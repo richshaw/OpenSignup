@@ -166,7 +166,7 @@ export function WysiwygGroup({
 }
 
 const HEADER_CLASSES =
-  'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft';
+  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
@@ -228,7 +228,7 @@ function GroupHeader({
     );
   }
 
-  // Plain text keeps the header's own small-caps box; a typed value is edited
+  // Plain text keeps the header's own box; a typed value is edited
   // in the slot editor's input for its type.
   const typed = control.fieldType !== 'text';
   return (
