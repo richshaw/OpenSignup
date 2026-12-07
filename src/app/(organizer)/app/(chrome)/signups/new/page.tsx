@@ -9,6 +9,7 @@ import { trackOrganizerView } from '@/lib/view-tracker';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { copyRefusal } from '@/lib/copy-refusal';
 import { findStarter } from '@/lib/signup-starters';
+import { starterPreview } from '@/lib/starter-preview';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
 import { MagicComposeRoot } from '@/components/magic-compose/MagicComposeRoot';
 import { FormError } from '@/components/ui/form-error';
@@ -24,6 +25,9 @@ export async function generateMetadata(): Promise<Metadata> {
 type PageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+/** The most slots an example's preview lists; it counts the rest. */
+const PREVIEW_SLOTS = 8;
 
 /** A box's starting text, from Magic Compose's "fill in by hand" links (see `handFillHref`). */
 function carried(value: unknown, max: number): string | undefined {
@@ -67,7 +71,12 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
     return (
       <StarterCard
         starter={starter}
+        // Today as Make my copy reckons it (`createFromStarter`), so the
+        // preview's dates are the ones the copy gets.
+        preview={starterPreview(starter, new Date().toISOString().slice(0, 10), PREVIEW_SLOTS)}
+        email={session.email}
         query={query}
+        locale={locale}
         t={getServerTranslator(locale, 'organizer.starter')}
         refusal={refusal}
       />

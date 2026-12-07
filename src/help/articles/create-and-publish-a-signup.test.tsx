@@ -9,6 +9,7 @@ import { shareText } from '@/components/share/share-text';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { SharePanel } from '@/components/share/SharePanel';
 import { getTestTranslator } from '@/i18n/testing/translator';
+import { starterPreview } from '@/lib/starter-preview';
 import { TEST_STARTER } from '@/lib/testing/starter';
 import { StarterCard } from '@/app/(organizer)/app/(chrome)/signups/new/starter-card';
 import { CreateAndPublishASignup } from './create-and-publish-a-signup';
@@ -59,12 +60,14 @@ describe('create-and-publish-a-signup: an example’s card', () => {
     render(
       <StarterCard
         starter={TEST_STARTER}
+        preview={starterPreview(TEST_STARTER, '2026-12-07')}
+        email="pat@example.com"
         query={{ starter: TEST_STARTER.key }}
+        locale="en"
         t={getTestTranslator('organizer.starter')}
         refusal={null}
       />,
     );
-    expect(screen.getByRole('heading', { name: UI.starterHeading })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: UI.makeMyCopy })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: UI.startFromScratch })).toBeInTheDocument();
   });

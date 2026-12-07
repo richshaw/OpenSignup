@@ -17,11 +17,11 @@ export const UI = {
   // without an AI), so create-and-publish-a-signup.test.tsx renders that screen
   // and checks both names instead.
   questionsHeading: 'A few details first',
-  // The card for a site's example signup, by its heading, and its two
-  // choices. Only a site with examples shows it (OpenSignup has none), so the
-  // walkthrough never reaches it: create-and-publish-a-signup.test.tsx renders
-  // the card and checks these names instead.
-  starterHeading: 'Start from this example',
+  // The two choices on the card for a site's example signup (its heading
+  // names the example, so the article doesn't quote it). Only a site with
+  // examples shows it (OpenSignup has none), so the walkthrough never reaches
+  // it: create-and-publish-a-signup.test.tsx renders the card and checks these
+  // names instead.
   makeMyCopy: 'Make my copy',
   startFromScratch: 'Start from scratch instead',
   title: 'Title',
@@ -126,7 +126,6 @@ export const FROM_CATALOG: {
   skipCompose: 'organizer.compose.skip',
   draftCompose: 'organizer.compose.draft',
   questionsHeading: 'organizer.compose.questions.heading',
-  starterHeading: 'organizer.starter.heading',
   makeMyCopy: 'organizer.starter.make',
   startFromScratch: 'organizer.starter.scratch',
   title: 'organizer.newSignup.titleLabel',

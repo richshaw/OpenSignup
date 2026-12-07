@@ -58,16 +58,14 @@ export function CreateAndPublishASignup() {
             </Note>
             <Note>
               <p>
-                Some sites have example signups to start from. If a link to one shows{' '}
-                <Ui>{UI.starterHeading}</Ui>, choose <Ui>{UI.makeMyCopy}</Ui>.
+                Some sites have example signups to start from. A link to one shows how your copy
+                will start, with <Ui>{UI.makeMyCopy}</Ui>. Choose it to get a draft of your own with
+                the example&apos;s slots and fields, and nobody signed up.
               </p>
               <p>
-                You get a draft of your own with the example&apos;s slots and fields, and nobody
-                signed up. Its dates start at least a week from today, on the same days of the week.
-              </p>
-              <p>
-                The dates and details are the example&apos;s, so change them to yours before you
-                publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
+                Its dates are placeholders. They start at least a week from today, on the same days
+                of the week as the example&apos;s. Change them and the other details to yours before
+                you publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
               </p>
             </Note>
           </Step>
