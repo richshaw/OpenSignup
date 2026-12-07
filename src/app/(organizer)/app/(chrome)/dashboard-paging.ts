@@ -51,5 +51,7 @@ export function olderSignupsHref(nextBefore: string | null): string | null {
  */
 export function newerSignupsHref(prevAfter: string | null, offset: number): string | null {
   if (!prevAfter) return null;
-  return offset <= WORKSPACE_LIST_LIMIT ? DASHBOARD_PATH : `${DASHBOARD_PATH}?after=${encodeURIComponent(prevAfter)}`;
+  return offset <= WORKSPACE_LIST_LIMIT
+    ? DASHBOARD_PATH
+    : `${DASHBOARD_PATH}?after=${encodeURIComponent(prevAfter)}`;
 }
