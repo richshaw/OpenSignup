@@ -62,6 +62,10 @@ export const UI = {
   qrOnPhone: 'QR code',
   hideQrCode: 'Hide QR code',
   saveImage: 'Save image',
+  // The panel's code for showing the slots on a website: the box's name (its
+  // heading) and its button.
+  putOnWebsite: 'Put it on your website',
+  copyCode: 'Copy code',
   // The panel's link to the signup's page to print, and that page's own button.
   printSheet: 'Print sheet',
   print: 'Print',
@@ -149,6 +153,8 @@ export const FROM_CATALOG: {
   qrOnPhone: 'organizer.share.qr.show',
   hideQrCode: 'organizer.share.qr.hide',
   saveImage: 'organizer.share.qr.save',
+  putOnWebsite: 'organizer.share.website.heading',
+  copyCode: 'organizer.share.website.copy',
   printSheet: 'organizer.share.print.open',
   print: 'participant.print.print',
   shareOnPhone: 'organizer.share.shareMenu',

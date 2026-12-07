@@ -47,6 +47,7 @@ function Phone({
         signupId="sig_1"
         title="Bake sale helpers"
         url={LINK}
+        embedUrl={null}
         message={`Bake sale helpers\n${LINK}`}
       >
         <MobileSignupHeader

@@ -882,6 +882,8 @@
       "messageCopied": "Meddelandet är kopierat",
       "linkRefused": "Det gick inte att kopiera. Markera länken och kopiera den.",
       "messageRefused": "Det gick inte att kopiera. Markera meddelandet och kopiera det.",
+      "codeCopied": "Koden är kopierad",
+      "codeRefused": "Det gick inte att kopiera. Markera koden och kopiera den.",
       "messageLabel": "Ett meddelande att skicka med länken",
       "copyMessage": "Kopiera texten",
       "emailIt": "Mejla det",
@@ -899,6 +901,11 @@
         "save": "Spara bilden",
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
+      },
+      "website": {
+        "heading": "Lägg ut den på din webbplats",
+        "lead": "Klistra in den här koden på en sida på din webbplats, så visas passen där. Anmälan görs på anmälningslistans egen sida.",
+        "copy": "Kopiera kod"
       },
       "print": {
         "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
