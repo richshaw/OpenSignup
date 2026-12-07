@@ -115,7 +115,6 @@ export default async function ConnectedAppsPage({
             </li>
           ))}
         </ul>
-
     )}
 
       <p className="text-xs text-ink-soft">{t('footnote', { lifetime })}</p>
