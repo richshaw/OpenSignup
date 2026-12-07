@@ -5,7 +5,7 @@ import { switchOrganizer } from '@/auth/sign-out';
 import { StateCard } from '@/components/state-card';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
-import type { ServiceError } from '@/lib/errors'
+import type { ServiceError } from '@/lib/errors';
    import { DASHBOARD_PATH } from '@/lib/organizer-paths';
 
 /** The tab title of an organizer page whose signup can't be loaded, in `locale`. */
