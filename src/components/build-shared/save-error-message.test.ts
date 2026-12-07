@@ -69,17 +69,16 @@ describe('saveErrorMessage', () => {
   // These are refused inside a transaction; organizer-reasons.db.test.ts pins
   // the server's messages ("capacity (1) is less than active quantity (2)",
   // "change would invalidate existing slot values").
-  it.each([
-    [1, '1 spot is already taken. Set this slot to 1 or more.'],
-    [2, '2 spots are already taken. Set this slot to 2 or more.'],
-    [1234, '1234 spots are already taken. Set this slot to 1234 or more.'],
-  ])('words a slot set below %i spots taken for organizers', (taken, words) => {
+  //
+  // A slot set below its spots taken is worded in that slot's editor, so the
+  // rail only says the save failed.
+  it.each([1, 2, 1234])('says only "Not saved" for a slot set below %i spots taken', (taken) => {
     expect(
       said({
         code: 'conflict',
         details: { reason: 'capacity_below_taken', taken },
       }),
-    ).toBe(words);
+    ).toBe('Not saved');
   });
 
   it('words a field change its slots’ values don’t fit for organizers', () => {
@@ -141,7 +140,7 @@ describe('saveErrorMessage', () => {
       ],
       [
         { code: 'conflict', details: { reason: 'capacity_below_taken', taken: 2 } },
-        'organizer.build.refusal.capacityBelowTaken in sv',
+        'organizer.build.refusal.notSaved in sv',
       ],
       [
         { code: 'conflict', details: { reason: 'invalidates_slot_values' } },

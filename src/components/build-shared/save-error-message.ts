@@ -21,7 +21,9 @@ export type RefusalTranslators = {
  * for API callers. In English most lines read as the rail read before there
  * were reasons; the capacity, field change and 1900 lines are worded for
  * organizers rather than developers (#944), and the 1900 line no longer
- * prints the date field's ref.
+ * prints the date field's ref. A Spots number below the spots taken gets
+ * only "Not saved" here: the slot's own editor says why, beside its Spots
+ * box (#1281).
  *
  * A reason whose words name a value the error doesn't carry gets its code's
  * line, rather than words with a gap in them, and a code the catalog doesn't
@@ -43,7 +45,7 @@ export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTra
       return build('refusal.fieldsMoved');
     case 'capacity_below_taken':
       if (typeof details.taken === 'number') {
-        return build('refusal.capacityBelowTaken', { taken: details.taken });
+        return build('refusal.notSaved');
       }
       break;
     case 'invalidates_slot_values':

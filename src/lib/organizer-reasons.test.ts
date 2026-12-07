@@ -27,6 +27,8 @@ import { ERROR_CODES } from './testing/error-codes';
  * English is as each screen read before there were reasons, but for three
  * Build tab lines worded for organizers rather than developers (#944):
  * `date_too_early`, `capacity_below_taken` and `invalidates_slot_values`.
+ * The rail says only "Not saved" for `capacity_below_taken`, whose reason the
+ * slot's editor words beside its Spots box (#1281).
  *
  * Every screen's words come from the catalog (`organizer.errors`,
  * `organizer.build`, `organizer.compose.errors`, `organizer.signup.refusal`),
@@ -130,8 +132,10 @@ const CASES = {
       received: 1,
       details: { taken: 2 },
     }),
+    // The rail's line: the slot's own editor says why, beside its Spots box
+    // (SlotEditor.test.tsx).
     screens: { 'Build tab': buildTab },
-    english: '2 spots are already taken. Set this slot to 2 or more.',
+    english: 'Not saved',
   },
   invalidates_slot_values: {
     error: sent('conflict', 'invalidates_slot_values', { details: { count: 1 } }),
