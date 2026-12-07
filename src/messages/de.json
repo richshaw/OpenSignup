@@ -529,7 +529,6 @@
         "dateTooEarly": "Das Datum muss im Jahr {year, number, ::group-off} oder später liegen.",
         "slotsMoved": "Die Aufgaben wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh die Aufgabe noch einmal.",
         "fieldsMoved": "Die Felder wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh das Feld noch einmal.",
-        "notSaved": "Nicht gespeichert",
         "invalidatesSlotValues": "Einige Aufgaben haben Werte, die nicht zu dieser Änderung passen. Bearbeite diese Aufgaben zuerst."
       }
     },

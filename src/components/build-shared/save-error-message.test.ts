@@ -66,34 +66,12 @@ describe('saveErrorMessage', () => {
     );
   });
 
-  // These are refused inside a transaction; organizer-reasons.db.test.ts pins
-  // the server's messages ("capacity (1) is less than active quantity (2)",
-  // "change would invalidate existing slot values").
-  //
-  // A slot set below its spots taken is worded in that slot's editor, so the
-  // rail only says the save failed.
-  it.each([1, 2, 1234])('says only "Not saved" for a slot set below %i spots taken', (taken) => {
-    expect(
-      said({
-        code: 'conflict',
-        details: { reason: 'capacity_below_taken', taken },
-      }),
-    ).toBe('Not saved');
-  });
-
+  // Refused inside a transaction; organizer-reasons.db.test.ts pins the
+  // server's message ("change would invalidate existing slot values").
   it('words a field change its slots’ values don’t fit for organizers', () => {
     expect(
       said({ code: 'conflict', details: { reason: 'invalidates_slot_values', count: 1 } }),
     ).toBe("Some slots have values that don't fit this change. Change those first.");
-  });
-
-  it('gives a reason whose words lack their value the line for its code', () => {
-    expect(
-      said({
-        code: 'conflict',
-        details: { reason: 'capacity_below_taken' },
-      }),
-    ).toBe('Reload to see the latest changes.');
   });
 
   it('gives every other refusal the line for its code, whatever its message said', () => {
@@ -137,10 +115,6 @@ describe('saveErrorMessage', () => {
       [
         { code: 'invalid_input', details: { reason: 'field_ids_mismatch' } },
         'organizer.build.refusal.fieldsMoved in sv',
-      ],
-      [
-        { code: 'conflict', details: { reason: 'capacity_below_taken', taken: 2 } },
-        'organizer.build.refusal.notSaved in sv',
       ],
       [
         { code: 'conflict', details: { reason: 'invalidates_slot_values' } },

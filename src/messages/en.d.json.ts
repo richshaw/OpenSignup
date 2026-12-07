@@ -532,7 +532,6 @@ declare const messages: {
         "dateTooEarly": "Dates must be in {year, number, ::group-off} or later.",
         "slotsMoved": "The slots changed in another window, so your move wasn't saved. Drag it again.",
         "fieldsMoved": "The fields changed in another window, so your move wasn't saved. Drag it again.",
-        "notSaved": "Not saved",
         "invalidatesSlotValues": "Some slots have values that don't fit this change. Change those first."
       }
     },

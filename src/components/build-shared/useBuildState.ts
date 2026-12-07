@@ -512,14 +512,36 @@ export function useBuildState(
     return save;
   }
 
-  /** Shows "Saving…" while `save` runs, then "Saved" or the error it threw. */
-  async function withSave(save: () => Promise<void>): Promise<void> {
+  /**
+   * Clears the rail after a refusal shown somewhere else, unless an edit is
+   * still waiting out its debounce (the rail stays on "Saving…" for it).
+   */
+  function markQuiet() {
+    if (timersRef.current.size > 0) return;
+    if (savedTimerRef.current !== null) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
+    dispatch({ type: 'SET_SAVE_STATUS', status: IDLE });
+  }
+
+  /**
+   * Shows "Saving…" while `save` runs, then "Saved" or the error it threw,
+   * except an error `shownElsewhere` says is worded beside what it refused:
+   * the rail then goes quiet rather than say it a second time.
+   */
+  async function withSave(
+    save: () => Promise<void>,
+    shownElsewhere?: (error: SaveError) => boolean,
+  ): Promise<void> {
     markSaving();
     try {
       await track(save());
       markSaved();
     } catch (e) {
-      markError(asErr(e));
+      const error = asErr(e);
+      if (shownElsewhere?.(error)) markQuiet();
+      else markError(error);
     }
   }
 
@@ -877,33 +899,37 @@ export function useBuildState(
    * the server refuses (below the spots already taken) goes back to the last
    * one that saved, unless the organizer has changed Spots again since. The
    * slot keeps the refusal's count (`capacityRefusal`) until Spots changes
-   * again, and the rail says only that the save failed.
+   * again and says why there, so the rail goes quiet rather than say it too.
    */
   const setCapacity = (rowId: string, capacity: number | null): void => {
     const key = `${rowId}:capacity`;
     dispatch({ type: 'OPTIMISTIC_SET_CAPACITY', rowId, capacity });
     setCapacityRefusal(rowId);
     flushTimer(key, () =>
-      withSave(async () => {
-        try {
-          await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
-          savedCapacity.set(rowId, capacity);
-        } catch (e) {
-          const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
-          if (shown === capacity && !timersRef.current.has(key)) {
-            dispatch({
-              type: 'OPTIMISTIC_SET_CAPACITY',
-              rowId,
-              capacity: savedCapacity.get(rowId) ?? null,
-            });
-            const { details } = asErr(e);
-            if (details?.reason === 'capacity_below_taken' && typeof details.taken === 'number') {
-              setCapacityRefusal(rowId, details.taken);
+      withSave(
+        async () => {
+          try {
+            await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+            savedCapacity.set(rowId, capacity);
+          } catch (e) {
+            const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
+            if (shown === capacity && !timersRef.current.has(key)) {
+              dispatch({
+                type: 'OPTIMISTIC_SET_CAPACITY',
+                rowId,
+                capacity: savedCapacity.get(rowId) ?? null,
+              });
+              const { details } = asErr(e);
+              if (details?.reason === 'capacity_below_taken' && typeof details.taken === 'number') {
+                setCapacityRefusal(rowId, details.taken);
+              }
             }
+            throw e;
           }
-          throw e;
-        }
-      }),
+        },
+        ({ details }) =>
+          details?.reason === 'capacity_below_taken' && typeof details.taken === 'number',
+      ),
     );
   };
 

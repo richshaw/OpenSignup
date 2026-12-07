@@ -2371,7 +2371,7 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     return renderHook(() => useBuildState('sig_test', [itemField], [slot], defaultSettings));
   }
 
-  it('puts the last saved number back and keeps the error showing', async () => {
+  it('puts the last saved number back and leaves the rail quiet, since the slot says why', async () => {
     vi.useFakeTimers();
     stubRefusingServer();
     const { result } = render();
@@ -2382,11 +2382,8 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
 
     expect(result.current.state.rows[0]?.capacity).toBe(3);
-    expect(result.current.state.saveStatus).toMatchObject({
-      kind: 'error',
-      code: 'conflict',
-      details: { reason: 'capacity_below_taken' },
-    });
+    expect(result.current.capacityRefusal('r1')).toBe(3);
+    expect(result.current.state.saveStatus).toEqual({ kind: 'idle' });
   });
 
   it('rolls back to the last number that saved, not the one the page opened with', async () => {

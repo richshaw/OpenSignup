@@ -19,15 +19,13 @@ export type RefusalTranslators = {
  * `details.reason` (see `ErrorReason`), else the line for its code
  * (`organizer.errors.code`). Never the server's `message`, which is English
  * for API callers. In English most lines read as the rail read before there
- * were reasons; the capacity, field change and 1900 lines are worded for
- * organizers rather than developers (#944), and the 1900 line no longer
- * prints the date field's ref. A Spots number below the spots taken gets
- * only "Not saved" here: the slot's own editor says why, beside its Spots
- * box (#1281).
+ * were reasons; the field change and 1900 lines are worded for organizers
+ * rather than developers (#944), and the 1900 line no longer prints the date
+ * field's ref. A Spots number below the spots taken never reaches the rail:
+ * the slot's own editor says why, beside its Spots box, and the rail stays
+ * quiet (`setCapacity` in useBuildState, #1281).
  *
- * A reason whose words name a value the error doesn't carry gets its code's
- * line, rather than words with a gap in them, and a code the catalog doesn't
- * know gets the line for `internal`. `slot_has_signups` never reaches the
+ * A code the catalog doesn't know gets the line for `internal`. `slot_has_signups` never reaches the
  * tab: its Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
  * only API callers and the AI connector's `delete_slot` are refused with it,
  * and it gets its code's line like any reason the tab doesn't word.
@@ -43,11 +41,6 @@ export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTra
       return build('refusal.slotsMoved');
     case 'field_ids_mismatch':
       return build('refusal.fieldsMoved');
-    case 'capacity_below_taken':
-      if (typeof details.taken === 'number') {
-        return build('refusal.notSaved');
-      }
-      break;
     case 'invalidates_slot_values':
       return build('refusal.invalidatesSlotValues');
   }

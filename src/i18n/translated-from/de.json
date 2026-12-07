@@ -362,7 +362,6 @@
   "organizer.build.refusal.dateTooEarly": "Dates must be in {year, number, ::group-off} or later.",
   "organizer.build.refusal.slotsMoved": "The slots changed in another window, so your move wasn't saved. Drag it again.",
   "organizer.build.refusal.fieldsMoved": "The fields changed in another window, so your move wasn't saved. Drag it again.",
-  "organizer.build.refusal.notSaved": "Not saved",
   "organizer.build.refusal.invalidatesSlotValues": "Some slots have values that don't fit this change. Change those first.",
   "organizer.responses.summary.signUps": "{count, plural, one {{count, number, ::group-off} sign-up} other {{count, number, ::group-off} sign-ups}}",
   "organizer.responses.summary.cancelled": "{count, number, ::group-off} cancelled",

@@ -468,7 +468,6 @@
         "dateTooEarly": "Datum kan inte vara före år {year, number, ::group-off}.",
         "slotsMoved": "Passen har ändrats i ett annat fönster, så flytten sparades inte. Dra passet igen.",
         "fieldsMoved": "Fälten har ändrats i ett annat fönster, så flytten sparades inte. Dra fältet igen.",
-        "notSaved": "Inte sparat",
         "invalidatesSlotValues": "Vissa pass har värden som inte fungerar med den här ändringen. Ändra dem först."
       }
     },
