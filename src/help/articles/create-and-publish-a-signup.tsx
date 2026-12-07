@@ -171,7 +171,7 @@ export function CreateAndPublishASignup() {
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code, code for a website with Copy code, and Print sheet."
+              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code, Print sheet, and code for a website with Copy code."
               width={420}
               height={745}
             />
@@ -201,16 +201,16 @@ export function CreateAndPublishASignup() {
                 <Ui>{UI.hideQrCode}</Ui> to put the code away.
               </li>
               <li>
-                To show your slots on your own website, find <Ui>{UI.putOnWebsite}</Ui> and choose{' '}
-                <Ui>{UI.copyCode}</Ui>. Paste the code into a page on your website. People see the
-                slots there, and sign up on your signup&apos;s own page.
-              </li>
-              <li>
                 To put up a notice, choose <Ui>{UI.printSheet}</Ui>. It opens a page to print, in a
                 new tab. The page has your signup&apos;s title and its slots. It shows how many
                 spots are left in each slot with a limit. It has a QR code of the link too, but
                 never shows who signed up. Choose <Ui>{UI.print}</Ui> to print it. It says which day
                 its counts are from, since paper doesn&apos;t change when people sign up.
+              </li>
+              <li>
+                To show your slots on your own website, find <Ui>{UI.putOnWebsite}</Ui> and choose{' '}
+                <Ui>{UI.copyCode}</Ui>. Paste the code into a page on your website. People see the
+                slots there, and sign up on your signup&apos;s own page.
               </li>
             </Bullets>
           </Step>

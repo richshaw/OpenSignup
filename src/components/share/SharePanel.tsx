@@ -48,8 +48,8 @@ type Copied = 'link' | 'message' | 'code';
 
 /**
  * Ways to send a published signup's link: copy it, copy or email a message
- * with it, a QR code, code to put its slots on a website, a sheet to print
- * with the QR code on it, and on a phone the phone's own share menu. The sending happens in the browser or the
+ * with it, a QR code, a sheet to print with the QR code on it, code to put
+ * its slots on a website, and on a phone the phone's own share menu. The sending happens in the browser or the
  * organizer's own apps. Each copy or share that worked is recorded
  * (`emitSignupLinkEvent`): which button, and nothing about the message or who
  * it went to. Loaded after the page, once it's idle, or when it opens if it
@@ -246,8 +246,9 @@ export function SharePanel({
     </p>
   );
 
-  // Above Print sheet on both. Its copies are said in its own line, as a
-  // refused copy is shown there.
+  // Last on both, after Print sheet: the way fewest organizers need, and the
+  // tallest. Its copies are said in its own line, as a refused copy is
+  // shown there.
   const websiteRow =
     code === null ? null : (
       <WebsiteCode
@@ -269,7 +270,9 @@ export function SharePanel({
       />
     );
 
-  // Last on both, under the QR code on a computer: the sheet carries the code.
+  // Straight after the QR code on a computer, and after the message on a
+  // phone, where the QR code sits beside Copy link: the sheet carries the
+  // code, so the two ways to share on paper or in person stay together.
   const printRow = (
     <PrintSheetRow
       href={printSheetUrl(url)}
@@ -325,8 +328,8 @@ export function SharePanel({
             </div>
           </div>
           {messageBox}
-          {websiteRow}
           {printRow}
+          {websiteRow}
         </>
       ) : (
         <>
@@ -345,8 +348,8 @@ export function SharePanel({
             variant="desktop"
             text={text.qr}
           />
-          {websiteRow}
           {printRow}
+          {websiteRow}
         </>
       )}
     </div>
@@ -409,17 +412,21 @@ function WebsiteCode({
           </span>
         </div>
       </div>
-      <textarea
-        ref={fieldRef}
-        id={id}
-        readOnly
-        rows={3}
-        value={code}
-        aria-describedby={leadId}
-        spellCheck={false}
-        onFocus={(e) => e.currentTarget.select()}
-        className="w-full resize-none break-all rounded-[10px] border border-surface-sunk bg-surface-raised px-3 py-2 font-mono text-[12px] leading-normal text-ink"
-      />
+      {/* The padding is the frame's, not the box's, so the box ends on a
+          whole row rather than showing the next one cut through. */}
+      <div className="rounded-[10px] border border-surface-sunk bg-surface-raised px-3 py-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
+        <textarea
+          ref={fieldRef}
+          id={id}
+          readOnly
+          rows={3}
+          value={code}
+          aria-describedby={leadId}
+          spellCheck={false}
+          onFocus={(e) => e.currentTarget.select()}
+          className="block w-full resize-none break-all border-0 bg-transparent p-0 font-mono text-[12px] leading-normal text-ink focus:outline-none focus:ring-0"
+        />
+      </div>
       <div className={phone ? 'grid grid-cols-2 gap-2' : 'flex'}>
         <button
           type="button"

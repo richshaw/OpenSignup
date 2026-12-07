@@ -384,6 +384,17 @@ describe('<SharePanel /> Put it on your website', () => {
     expect([box.selectionStart, box.selectionEnd]).toEqual([0, CODE.length]);
   });
 
+  it.each(['desktop', 'phone'] as const)('comes last, after Print sheet, on a %s', (variant) => {
+    render(<Owner variant={variant} />);
+    const print = screen.getByRole('link', { name: 'Print sheet' });
+    const copyCode = screen.getByRole('button', { name: 'Copy code' });
+    expect(print.compareDocumentPosition(copyCode) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.at(-1)).toBe(copyCode);
+  });
+
   it('leaves the part out where the site serves no embeds', () => {
     render(<Owner embedUrl={null} />);
     expect(screen.queryByText('Put it on your website')).toBeNull();
