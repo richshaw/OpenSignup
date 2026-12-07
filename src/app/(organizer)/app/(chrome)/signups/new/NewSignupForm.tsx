@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
 import { FormError } from '@/components/ui/form-error';
-mport { DASHBOARD_PATH } from '@/lib/organizer-paths';
+import { DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { createSignupAction, type NewSignupFormState } from './actions';
 
