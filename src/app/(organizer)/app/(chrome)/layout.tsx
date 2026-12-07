@@ -4,7 +4,7 @@ import { getOrganizerSession, requireOrganizerSession } from '@/auth/session';
 import { signOutOrganizer } from '@/auth/sign-out';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
-   import { ACCOUNT_SETTINGS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
+import { ACCOUNT_SETTINGS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { helpLinkFor } from '@/lib/seo';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { withSiteName } from '@/lib/tab-title';
