@@ -41,16 +41,21 @@ export async function helpShot(
 
 /**
  * The element itself, with nothing of the page around it. Writes
- * `public/help/<slug>/<name>.png` when `HELP_SCREENSHOTS=1`.
+ * `public/help/<slug>/<name>.png` when `HELP_SCREENSHOTS=1`, or for
+ * `locale`, its own folder (`helpImagePath`).
  */
 export async function helpElementShot(
   page: Page,
   slug: string,
   target: Locator,
   name: string,
+  locale: CatalogLocale = 'en',
 ): Promise<void> {
   if (!CAPTURE) return;
   // Fonts and the save indicator settle after the last action.
   await page.waitForTimeout(300);
-  await target.screenshot({ path: `public/help/${slug}/${name}.png`, animations: 'disabled' });
+  await target.screenshot({
+    path: `public${helpImagePath(locale, slug, name)}`,
+    animations: 'disabled',
+  });
 }

@@ -46,8 +46,8 @@ export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | nu
  * How many hours after its last slot's time a signup counts as over. A slot's
  * time is its wall-clock time stored as if it were UTC, and a slot with only a
  * date is stored at noon, so a day later that day has ended in every time zone
- * from UTC-12 to UTC+14. "Run a signup again" says it in words
- * (`RUN_AGAIN_AFTER_LAST_SLOT`).
+ * from UTC-12 to UTC+14. "Run a signup again" says it in words, in each
+ * language (`over.afterLastSlot` in its catalog entry).
  */
 export const OVER_HOURS_AFTER_LAST_SLOT = 24;
 
