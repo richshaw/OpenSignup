@@ -1141,7 +1141,7 @@
             "chooseDots": "Wähl oben auf der Seite die drei Punkte neben <ui>{share}</ui>. Auf dem Handy stehen sie neben dem Titel deiner Liste.",
             "chooseClose": "Wähl <ui>{closeSignup}</ui>.",
             "confirm": "Du siehst, wie viele Plätze belegt oder noch frei sind und dass sich niemand eintragen kann, bis du die Liste wieder öffnest. Wähl noch einmal <ui>{closeSignup}</ui>, um sie zu schließen. Soll sie offen bleiben, wähl stattdessen <ui>{notYet}</ui>.",
-            "questionAlt": "Das Feld unter den drei Punkten: 3 von 4 Plätzen sind noch frei, bis du die Liste wieder öffnest, kann sich niemand eintragen, und alle, die schon eingetragen sind, behalten ihren Platz. Darunter {notYet} und eine rote Schaltfläche {closeSignup}."
+            "questionAlt": "Das Feld unter den drei Punkten: 3 von 4 Plätzen sind noch frei. Bis du die Liste wieder öffnest, kann sich niemand eintragen. Alle, die schon eingetragen sind, behalten ihren Platz. Darunter {notYet} und eine rote Schaltfläche {closeSignup}."
           },
           "whileClosed": {
             "heading": "Solange sie geschlossen ist",
@@ -1159,7 +1159,7 @@
             "chooseReopen": "Wähl oben auf der Seite <ui>{reopenSignup}</ui>, neben <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
             "buttonAlt": "{preview} und eine blaue Schaltfläche {reopenSignup}, oben rechts auf der Seite einer geschlossenen Liste.",
             "markedOpen": "Deine Liste ist wieder als <ui>{open}</ui> markiert. Du musst den Link nicht noch einmal schicken, denn er hat sich nicht geändert.",
-            "closingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, schließt sie sich zu dieser Zeit von selbst und ist dann als <ui>{closed}</ui> markiert. Öffnest du sie wieder, wird diese Zeit entfernt. Eine Schließzeit, die noch kommt, bleibt, und danach kann sich niemand mehr eintragen."
+            "closingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, schließt sie sich zu dieser Zeit von selbst und ist dann als <ui>{closed}</ui> markiert. Öffnest du sie wieder, wird diese Zeit entfernt. Eine Schließzeit, die noch in der Zukunft liegt, bleibt, und danach kann sich niemand mehr eintragen."
           }
         },
         "runASignupAgain": {
@@ -1177,7 +1177,7 @@
             "firstDate": "Wähl im Feld <ui>{firstDate}</ui> den Tag, an dem die Kopie beginnt. Unter dem Feld siehst du, an welchem Tag deine Datumsangaben jetzt beginnen. Sollen sie bleiben, wie sie sind, lass das Feld leer.",
             "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
             "makeACopy": "Wähl <ui>{makeACopy}</ui>.",
-            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann so wie <link>deine erste Liste</link>. Die Kopie hat einen neuen Link, also teil diesen."
+            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen."
           },
           "over": {
             "heading": "Wenn deine Liste vorbei ist",
@@ -1186,14 +1186,14 @@
             "signupPage": "Auf der Seite deiner Liste steht es oben, vor <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
             "linkAlt": "Eine geschlossene Liste auf der Seite {yourSignups}, darunter {runItAgainLink}.",
             "afterLastSlot": "Haben alle Aufgaben ein Datum, siehst du es auch {hours, plural, =24 {einen Tag} one {eine Stunde} other {{hours, number} Stunden}} nach der letzten Aufgabe, selbst wenn du deine Liste nie schließt.",
-            "assistant": "Du siehst es auch, sobald ein KI-Assistent deine Liste archiviert hat oder eine Schließzeit, die er ihr gegeben hat, vorbei ist."
+            "assistant": "Du siehst es auch, sobald ein KI-Assistent deine Liste archiviert hat oder eine Schließzeit, die er ihr gesetzt hat, abgelaufen ist."
           },
           "dates": {
             "heading": "Wie sich die Datumsangaben verschieben",
             "earliest": "Das früheste Datum deiner Aufgaben rückt auf den Tag, den du wählst. Alle anderen Datumsangaben rücken um genauso viele Tage, die Abstände bleiben also gleich.",
-            "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie dein Startdatum. Die Zeile unter dem Feld nennt ihn.",
+            "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie beim bisherigen Startdatum. Die Zeile unter dem Feld nennt ihn.",
             "passed": "Sind alle deine Datumsangaben vorbei, steht das in der Zeile unter dem Feld. Wähl ein neues Startdatum, sonst behält die Kopie die alten Datumsangaben.",
-            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, und ein Datum, das in ein Textfeld geschrieben wurde, wie „Sa. 9 Uhr“, auch.",
+            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“.",
             "onlyWithDates": "<ui>{firstDate}</ui> siehst du nur, wenn deine Aufgaben Datumsangaben haben.",
             "reminders": "Schickt deine Liste Erinnerungs-E-Mails, richten sie sich nach den neuen Datumsangaben."
           },
@@ -1203,7 +1203,7 @@
             "settings": "Dieselben Einstellungen, z. B. ob man eine E-Mail-Adresse angeben muss.",
             "nobody": "Niemand ist eingetragen. Alle auf deiner alten Liste behalten dort ihren Platz.",
             "noClosingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, hat die Kopie keine.",
-            "original": "Die Liste, die du kopiert hast, ändert sich nicht. Sie behält ihren Link, ihre Einträge und ob sie offen oder geschlossen ist."
+            "original": "Die Liste, die du kopiert hast, ändert sich nicht. Sie behält ihren Link und die Leute, die sich eingetragen haben, und bleibt offen oder geschlossen, wie sie war."
           }
         },
         "connectAnAiAssistant": {
