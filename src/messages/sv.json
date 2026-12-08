@@ -1237,7 +1237,7 @@
             "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är en plats i ett pass. Med de behörigheter du tillåter kan en assistent arbeta med dina anmälningslistor på samma sätt som du:",
             "see": "Se dina anmälningslistor, deras pass och hur många platser i varje pass som är tagna.",
             "make": "Skapa en ny anmälningslista med alla dess pass. Den börjar som ett utkast, så ingen kan anmäla sig förrän den är publicerad.",
-            "change": "Ändra en anmälningslistas titel, beskrivning, stängningstid, påminnelser, fält och pass. Ett fält är en uppgift som varje pass har, till exempel datum.",
+            "change": "Ändra en anmälningslistas titel, beskrivning, stängningstid, påminnelsemejl, fält och pass. Ett fält är en uppgift som varje pass har, till exempel datum.",
             "email": "Göra e-postadressen valfri för dem som anmäler sig, eller obligatorisk igen. Den som inte fyller i den får inga mejl.",
             "status": "Publicera, stänga, öppna igen, arkivera eller radera en anmälningslista. Att arkivera eller radera går inte att ångra.",
             "noPeople": "Den kan inte se namn eller e-postadresser för dem som anmäler sig.",
@@ -1249,20 +1249,20 @@
             "names": "Det du lägger till kallas i olika assistenter för en connector, ett plugin eller en MCP-server. MCP är en gemensam standard som låter AI-assistenter ansluta till andra appar.",
             "inYourAssistant": "Stegen nedan görs i din assistent, inte i {instance}, och dess menyer ändras då och då. Om ett namn inte stämmer kan du leta efter connectors eller plugins i dess menyer eller inställningar. Du kan behöva en dator: i vissa assistenter går det inte att lägga till en connector från mobilappen.",
             "claude": {
-              "team": "I Claude, med en Team- eller Enterprise-plan, lägger en ägare först till {instance} för alla. Sedan går du till <app>{customize}</app> och sedan <app>{connectors}</app>, och väljer <app>{connect}</app> bredvid den.",
-              "otherPlans": "Med alla andra planer:",
+              "team": "Har du en Team- eller Enterprise-plan i Claude lägger en ägare först till {instance} åt alla. Sedan går du till <app>{customize}</app> och sedan <app>{connectors}</app>, och väljer <app>{connect}</app> bredvid {instance}.",
+              "otherPlans": "Med någon annan plan gör du så här:",
               "open": "Gå till <app>{customize}</app> och sedan <app>{connectors}</app>.",
               "addCustom": "Välj <app>{add}</app> och sedan <app>{addCustomConnector}</app>.",
               "name": "Ge den ett namn, till exempel {instance}, och klistra in adressen. Välj sedan <app>{continue}</app>.",
               "signIn": "Behåll de inloggningsinställningar som Claude föreslår. Välj <app>{continue}</app> och sedan <app>{add}</app>."
             },
             "chatgpt": {
-              "lead": "Använd ChatGPT:s webbplats, inte mobilappen. Om du använder ChatGPT via jobbet kan din administratör behöva lägga till {instance} åt dig.",
+              "lead": "I ChatGPT använder du webbplatsen, inte mobilappen. Om du använder ChatGPT via jobbet kan din administratör behöva lägga till {instance} åt dig.",
               "plugins": "Gå till <app>{plugins}</app>.",
               "plus": "Välj plusknappen och sedan <app>{addCustomMcpServer}</app>. Om du inte ser det slår du först på utvecklarläget i ChatGPT:s inställningar.",
               "name": "Ge den ett namn, till exempel {instance}, och klistra in adressen.",
               "oauth": "Välj <app>{oauth}</app> som autentisering. Det är så ChatGPT ber dig logga in på {instance}.",
-              "warning": "ChatGPT varnar dig att bara lägga till servrar som du litar på. Kryssa i rutan för att visa att du förstår.",
+              "warning": "ChatGPT uppmanar dig att bara lägga till servrar som du litar på. Kryssa i rutan för att bekräfta att du förstår.",
               "create": "Välj <app>{createAsPlugin}</app>.",
               "install": "Installera pluginet från <app>{plugins}</app>."
             },
@@ -1270,12 +1270,12 @@
               "lead": "Kör det här kommandot i Claude Code:",
               "signIn": "Skriv sedan <app>{command}</app> i Claude Code och välj <app>{server}</app> för att logga in."
             },
-            "other": "Leta i andra assistenter efter ett sätt att lägga till en connector, ett plugin eller en MCP-server."
+            "other": "I en annan assistent letar du efter ett sätt att lägga till en connector, ett plugin eller en MCP-server."
           },
           "approve": {
             "heading": "Godkänn anslutningen",
             "opens": "När du lägger till {instance}, eller första gången du använder det, öppnar din assistent {instance} i webbläsaren. Logga in först om du inte är inloggad.",
-            "otherDevice": "Om du loggar in via mejl och läser mejlet på en annan enhet, eller i en annan webbläsare, ska du inte använda länken i det. Skriv i stället in koden i fönstret där du började, och välj <ui>{signInWithCode}</ui>.",
+            "otherDevice": "Om du loggar in via mejl och läser mejlet på en annan enhet, eller i en annan webbläsare, ska du inte använda länken i mejlet. Skriv i stället in koden i fönstret där du började, och välj <ui>{signInWithCode}</ui>.",
             "expired": "Om sidan säger <ui>{expired}</ui> går du tillbaka till din assistent och börjar om.",
             "callsItAnApp": "Sidan kallar din assistent för en app. Den frågar om du vill tillåta en webbplats, till exempel claude.ai, att använda ditt konto.",
             "website": "{instance} hämtar appens uppgifter från den webbplatsen. Appen väljer sitt namn själv, så gå efter webbplatsen. Tillåt bara om du litar på den webbplatsen.",
@@ -1283,9 +1283,9 @@
             "permissions": "Läs vad din assistent ber om under <ui>{willBeAbleTo}</ui>. Den kan be om att få:",
             "seeSignups": "<ui>{seeSignups}</ui>, inklusive hur många platser som är tagna.",
             "editSignups": "<ui>{editSignups}</ui>. Det gäller allt som ändrar en anmälningslista, också att publicera och radera den.",
-            "seePeople": "<ui>{seePeople}</ui>. Assistenter erbjuds inte det här, så de flesta ber inte om det. Även om du tillåter det kan ingen assistent läsa de här uppgifterna. Om en ändå ber om det visar sidan det i orange med en varning.",
+            "seePeople": "<ui>{seePeople}</ui>. Assistenter erbjuds inte det här, så de flesta ber inte om det. Även om du tillåter det kan ingen assistent läsa de här uppgifterna. Om någon ändå ber om det visar sidan det i orange med en varning.",
             "allOrNothing": "Du tillåter allt i listan, eller inget.",
-            "pageAlt": "Sidan där du godkänner, med det appen kommer att kunna göra och knapparna {allow} och {dontAllow} under.",
+            "pageAlt": "Sidan där du godkänner, med det appen kommer att kunna göra och knapparna {allow} och {dontAllow} nedanför.",
             "allow": "Välj <ui>{allow}</ui>. Om du i stället väljer <ui>{dontAllow}</ui> ansluts inget nytt.",
             "finish": "Gå tillbaka till din assistent och gör klart de steg ovan som är kvar. Sedan kan den arbeta med dina anmälningslistor."
           },
@@ -1293,7 +1293,7 @@
             "heading": "Prova",
             "chatgpt": "Skriv @ i ditt meddelande i ChatGPT och välj pluginet. Gör det igen i varje senare meddelande som behöver {instance}.",
             "ask": "Be om en anmälningslista med dina egna ord. Till exempel:",
-            "snacks": "Gör en anmälningslista för fikaansvar till sex lördagsmatcher, med start den 3 oktober. Två familjer tar med fika till varje match.",
+            "snacks": "Skapa en anmälningslista för fikaansvar till sex lördagsmatcher, med start den 3 oktober. Två familjer tar med fika till varje match.",
             "conferences": "Lägg upp utvecklingssamtal den 11 mars: pass på 15 minuter från 15.30 till 17.00, en familj per pass.",
             "draft": "Assistenten skapar den som ett utkast. Du hittar den på sidan <ui>{yourSignups}</ui>, markerad som utkast. Kontrollera alla pass där innan du publicerar.",
             "publish": "När den ser rätt ut publicerar du den själv eller ber assistenten göra det. Då är den öppen, och alla som har länken kan anmäla sig.",
@@ -1302,25 +1302,25 @@
           },
           "lasts": {
             "heading": "Hur länge en anslutning gäller",
-            "max": "En anslutning gäller i upp till {days, plural, one {# dag} other {# dagar}} från första gången du väljer <ui>{allow}</ui>. Efter det behöver du godkänna den igen.",
-            "idle": "Om din assistent inte arbetar med dina anmälningslistor på {days, plural, one {# dag} other {# dagar}} behöver du godkänna den igen tidigare än så.",
-            "again": "Om du godkänner samma assistent igen behåller den anslutningen du har. Det blir ingen andra anslutning, och de {days, plural, one {# dag} other {# dagar}} börjar inte om."
+            "max": "En anslutning gäller i högst {days, plural, one {# dag} other {# dagar}} från första gången du väljer <ui>{allow}</ui>. Efter det behöver du godkänna den igen.",
+            "idle": "Om din assistent inte arbetar med dina anmälningslistor under {days, plural, one {# dag} other {# dagar}} behöver du godkänna den igen tidigare än så.",
+            "again": "Godkänner du samma assistent igen behåller assistenten anslutningen du har. Det läggs inte till någon anslutning till, och tiden på {days, plural, one {# dag} other {# dagar}} börjar inte om."
           },
           "disconnect": {
             "heading": "Koppla från en assistent",
             "lead": "När du kopplar från en assistent kan den inte längre arbeta med dina anmälningslistor. Du kan ansluta den igen senare.",
             "account": "Välj din e-postadress högst upp på valfri sida i ditt konto. På en mobil står det <ui>{account}</ui>.",
             "connectedApps": "Välj <ui>{connectedApps}</ui>. Vid varje assistent står dess webbplats eller namn, vad du har tillåtit den att göra och när den senast användes.",
-            "button": "En assistent kan fortsätta arbeta i upp till {minutes, plural, one {# minut} other {# minuter}} efter att du har kopplat från den, och det kan ingen korta. Välj <ui>{disconnect}</ui> bredvid assistenten."
+            "button": "En assistent kan fortsätta arbeta i högst {minutes, plural, one {# minut} other {# minuter}} efter att du har kopplat från den, och det går inte att korta. Välj <ui>{disconnect}</ui> bredvid assistenten."
           },
           "trouble": {
             "heading": "Om det inte fungerar",
             "expired": "Sidan säger <ui>{expired}</ui>. En begäran gäller i {minutes, plural, one {# minut} other {# minuter}}, och bara i den webbläsare där den startades. Därför ser du också det här om du öppnar länken i inloggningsmejlet i en annan webbläsare.",
-            "expiredFix": "Gå tillbaka till din assistent och börja om. Om du loggar in via mejl får du ett nytt mejl. Skriv in koden från det nya och välj <ui>{signInWithCode}</ui>.",
+            "expiredFix": "Gå tillbaka till din assistent och börja om. Om du loggar in via mejl får du ett nytt mejl. Skriv in koden från det nya mejlet och välj <ui>{signInWithCode}</ui>.",
             "wrongAccount": "Sidan där du godkänner visar fel e-postadress. Välj <ui>{switchAccount}</ui> under knapparna och logga in med rätt adress.",
             "askedAgain": "Din assistent ber dig ansluta igen. Det händer {grantDays, plural, one {# dag} other {# dagar}} efter att du först valde <ui>{allow}</ui>, efter {idleDays, plural, one {# dag} other {# dagar}} utan att den har arbetat med dina anmälningslistor, eller efter att du har kopplat från den. Godkänn den igen på samma sätt som första gången.",
             "askedForMore": "Den kan också fråga när den vill göra något som du inte har tillåtit än. Sidan där du godkänner visar vad den ber om.",
-            "team": "Med en Team- eller Enterprise-plan kanske Claude inte låter dig lägga till {instance} själv. Det är Claudes regel: med de planerna lägger en ägare av er Claude-organisation till connectors för alla. Be en ägare att lägga till det.",
+            "team": "Har du en Team- eller Enterprise-plan kanske Claude inte låter dig lägga till {instance} själv. Det är Claudes regel: på de planerna är det en ägare i din Claude-organisation som lägger till connectors åt alla. Be en ägare att lägga till {instance}.",
             "notReady": "De som öppnar länken till din anmälningslista ser <ui>{notReady}</ui>. Det din assistent skapar är ett utkast. Publicera det, eller be din assistent göra det."
           }
         }
