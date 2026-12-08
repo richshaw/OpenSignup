@@ -314,21 +314,18 @@ describe('the printed sheet of a signup that isn’t open', () => {
 });
 
 describe('the printed sheet’s metadata', () => {
-  const robots = { index: false, follow: false };
-
-  it('is titled with the signup, and kept out of search engines', async () => {
+  it('is titled with the signup, and leaves robots to the layout', async () => {
     storeSignup({});
-    expect(await generateMetadata(params)).toEqual({ title: 'Bake sale helpers', robots });
+    expect(await generateMetadata(params)).toEqual({ title: 'Bake sale helpers' });
   });
 
   it('gives a draft only the plain title, in its language', async () => {
     storeSignup({ status: 'draft' });
-    expect(await generateMetadata(params)).toEqual({ title: 'Sign up', robots });
+    expect(await generateMetadata(params)).toEqual({ title: 'Sign up' });
     ship('participant', ['en', OTHER_LOCALE]);
     storeSignup({ status: 'draft', settings: { locale: OTHER_LOCALE } });
     expect(await generateMetadata(params)).toEqual({
       title: inOther('participant.signupPage.title'),
-      robots,
     });
   });
 });

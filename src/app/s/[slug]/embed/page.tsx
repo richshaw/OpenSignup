@@ -2,32 +2,21 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { localeOfSignup } from '@/i18n/locale';
-import { getServerTranslator } from '@/i18n/server';
 import { embedsEnabled } from '@/lib/env';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { loadPublicSignup } from '@/services/signups.cached';
 import { NEW_TAB } from '../new-tab';
 import { signupNotShownPage } from '../not-shown';
 import { toSignupViewProps } from '../public-signup';
-import { signupLocaleForSlug } from '../signup-locale';
 import SignupView from '../signup-view';
+import { signupTitleMetadata } from '../title-metadata';
 
 type PageParams = { params: Promise<{ slug: string }> };
 
-/**
- * The signup's title, which the layout's template follows with the site name.
- * Kept out of search engines, as the signup's page is.
- */
+/** The signup's title (`signupTitleMetadata`), while embeds are on. */
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
   if (!embedsEnabled()) notFound();
-  const { slug } = await params;
-  const result = await loadPublicSignup(slug);
-  const robots = { index: false, follow: false } as const;
-  if (!result.ok) {
-    const t = getServerTranslator(await signupLocaleForSlug(slug), 'participant.signupPage');
-    return { title: t('title'), robots };
-  }
-  return { title: result.value.title, robots };
+  return signupTitleMetadata((await params).slug);
 }
 
 /**
