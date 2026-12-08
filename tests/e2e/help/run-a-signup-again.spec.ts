@@ -22,6 +22,8 @@ import { createPublishedSignup } from '../helpers/signups';
 const SLUG = 'run-a-signup-again';
 const TITLE = 'Snack duty — Spring season';
 const NEXT_TITLE = 'Snack duty — Autumn season';
+const DESCRIPTION = 'Bring snacks to the field by 8:45. First game Saturday 6 April.';
+const NEXT_DESCRIPTION = 'Bring snacks to the field by 8:45. First game Saturday 7 September.';
 
 /**
  * Signs in as an organizer of this test's own, who stores no language, so the
@@ -43,9 +45,9 @@ interface StoredSlot {
 
 /**
  * The signup to copy, published: two Saturday slots a week apart, of two
- * spots each, in 2030 unless `dates` says otherwise. A new signup starts with
- * an empty slot, which goes, so the copy has only these two, and every slot
- * has a date.
+ * spots each, in 2030 unless `dates` says otherwise, and a description that
+ * names the first. A new signup starts with an empty slot, which goes, so the
+ * copy has only these two, and every slot has a date.
  */
 async function snackDuty(
   request: APIRequestContext,
@@ -53,6 +55,7 @@ async function snackDuty(
 ) {
   const signup = await createPublishedSignup(request, {
     title: TITLE,
+    description: DESCRIPTION,
     slot: { values: { what: 'Fruit and water', date: dates[0] }, capacity: 2 },
   });
   const slots = await slotsOf(request, signup.id);
@@ -89,7 +92,12 @@ async function slotLines(request: APIRequestContext, id: string) {
 async function stored(request: APIRequestContext, id: string) {
   const res = await request.get(`/api/signups/${id}`);
   expect(res.ok()).toBe(true);
-  return (await res.json()).data as { title: string; status: string; slug: string };
+  return (await res.json()).data as {
+    title: string;
+    description: string;
+    status: string;
+    slug: string;
+  };
 }
 
 async function close(request: APIRequestContext, id: string) {
@@ -196,15 +204,21 @@ test.describe('help: run a signup again', () => {
     const title = card.getByRole('textbox', { name: UI.title });
     await expect(title).toHaveValue(TITLE);
     await title.fill(NEXT_TITLE);
-    // "In New first date, choose the day the copy starts. Under the box you
-    // can see the day your dates start now." "To keep each slot on the same
-    // day of the week, choose the same day of the week as your first date.
-    // The line under the box names it." A Saturday, as the first slot is.
+    // "The Description box starts with your signup's description. ... change
+    // any dates or details that will be different next time."
+    const description = card.getByRole('textbox', { name: UI.description });
+    await expect(description).toHaveValue(DESCRIPTION);
+    await description.fill(NEXT_DESCRIPTION);
+    // "In New first date, choose the day the copy starts. It can be today or
+    // a later day. Under the box you can see the day your dates start now."
+    // "To keep each slot on the same day of the week, choose the same day of
+    // the week as your first date. The line under the box names it."
     const firstDate = card.getByLabel(UI.firstDate);
     await expect(firstDate).toHaveValue('');
     await expect(firstDate).toHaveAccessibleDescription(
       /first date (is|was) Sat, Apr 6, 2030\. .* pick a Saturday /,
     );
+    // A Saturday, as the first slot is.
     await firstDate.fill('2030-09-07');
     if (process.env.HELP_SCREENSHOTS === '1') {
       // No focus ring on the date box in the picture, and at a phone's width:
@@ -216,6 +230,21 @@ test.describe('help: run a signup again', () => {
       await helpElementShot(page, SLUG, card, 'use-it-again');
       if (computer) await page.setViewportSize(computer);
     }
+
+    // "If you choose a day that has passed, no copy is made. A message under
+    // the box asks for today or a later day, and everything you typed stays
+    // in the boxes." A year typed wrong: 2020 for 2030.
+    await firstDate.fill('2020-09-05');
+    await card.getByRole('button', { name: UI.makeACopy }).click();
+    await page.waitForURL(/copyReason=first_date_passed/);
+    const passed = firstDate.locator('..').getByRole('alert');
+    await expect(passed).toHaveText('That day has passed. Choose today or a later day.');
+    await expect(firstDate).toHaveValue('2020-09-05');
+    await expect(title).toHaveValue(NEXT_TITLE);
+    await expect(description).toHaveValue(NEXT_DESCRIPTION);
+    // Still on this signup's Settings tab: no copy opened.
+    expect(new URL(page.url()).pathname).toBe(`/app/signups/${signup.id}/settings`);
+    await firstDate.fill('2030-09-07');
     await card.getByRole('button', { name: UI.makeACopy }).click();
 
     const copyId = await copyOpens(page, signup.id, NEXT_TITLE);
@@ -226,9 +255,11 @@ test.describe('help: run a signup again', () => {
       { what: 'Fruit and water', date: '2030-09-07', spots: 2 },
       { what: 'Orange slices', date: '2030-09-14', spots: 2 },
     ]);
-    // "Nobody else can see it yet." "The copy has a new link."
+    // "Nobody else can see it yet." "The copy has a new link." "The
+    // description you left in the Description box."
     const copy = await stored(page.request, copyId);
     expect(copy.status).toBe('draft');
+    expect(copy.description).toBe(NEXT_DESCRIPTION);
     expect(copy.slug).not.toBe(signup.slug);
     const visitor = await browser.newPage();
     try {
@@ -246,7 +277,12 @@ test.describe('help: run a signup again', () => {
     // "The signup you copied doesn't change. It keeps its link, its people
     // and whether it's open or closed."
     const original = await stored(page.request, signup.id);
-    expect(original).toMatchObject({ title: TITLE, status: 'open', slug: signup.slug });
+    expect(original).toMatchObject({
+      title: TITLE,
+      description: DESCRIPTION,
+      status: 'open',
+      slug: signup.slug,
+    });
     expect(await slotLines(page.request, signup.id)).toEqual(before);
     await page.goto(`/app/signups/${signup.id}/responses`);
     await expect(page.getByRole('row').filter({ hasText: 'Sam Example' })).toBeVisible();
@@ -385,6 +421,8 @@ test.describe('help: run a signup again', () => {
 
       const copyId = await copyOpens(page, signup.id, TITLE);
       expect(await slotLines(page.request, copyId)).toEqual(before);
+      // The Description box left as it started: the signup's own.
+      expect((await stored(page.request, copyId)).description).toBe(DESCRIPTION);
     });
   });
 });

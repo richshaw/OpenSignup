@@ -114,6 +114,13 @@ export const TitleSchema = z
   .min(TITLE_MIN_LENGTH, TITLE_TOO_SHORT_MESSAGE);
 
 /**
+ * A signup's description. Trimmed, so a description of only spaces is saved
+ * as none, however it arrives: the Build tab trims before it sends, but the
+ * API and the MCP tools didn't. max is on the raw string, as for the title.
+ */
+const DescriptionSchema = z.string().max(DESCRIPTION_MAX_LENGTH).trim();
+
+/**
  * The `details.reason` a refused create or update carries for each check the
  * organizer screens word themselves, by field and Zod issue code (see
  * `ErrorReason`). Only a title that's too short: the New signup form and the
@@ -127,12 +134,7 @@ export const SIGNUP_INPUT_REASONS = {
 
 export const SignupCreateInputSchema = z.object({
   title: TitleSchema,
-  /**
-   * Trimmed, so a description of only spaces is saved as none, however it
-   * arrives: the Build tab trims before it sends, but the API and the MCP
-   * tools didn't. max is on the raw string, as for the title.
-   */
-  description: z.string().max(DESCRIPTION_MAX_LENGTH).trim().default(''),
+  description: DescriptionSchema.default(''),
   organizerDisplayName: NameSchema.optional(),
   tags: TagsSchema,
   closesAt: z.string().datetime().optional(),
@@ -148,13 +150,16 @@ export const SignupCreateInputSchema = z.object({
 
 /**
  * What a copy of a signup takes (`copySignup`): a title for the copy, else the
- * original's, and a day to move its dates to, as YYYY-MM-DD, so that the
- * earliest date in its slots falls on it. `copySignup` checks the day is a
- * real one. Strict, so a misspelt key is refused rather than ignored.
+ * original's; a description, by a signup's rules, else the original's (an
+ * empty one gives the copy none); and a day to move its dates to, as
+ * YYYY-MM-DD, so that the earliest date in its slots falls on it.
+ * `copySignup` checks the day is a real one, and not before today. Strict, so
+ * a misspelt key is refused rather than ignored.
  */
 export const SignupCopyInputSchema = z
   .object({
     title: TitleSchema.optional(),
+    description: DescriptionSchema.optional(),
     firstDate: z.string().optional(),
   })
   .strict();

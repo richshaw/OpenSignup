@@ -40,14 +40,22 @@ export function RunASignupAgain() {
           </Step>
           <Step>
             <p>
-              In the <Ui>{UI.firstDate}</Ui> box, choose the day the copy starts. Under the box you
-              can see the day your dates start now. To keep the dates as they are, leave it blank.
+              The <Ui>{UI.description}</Ui> box starts with your signup&apos;s description. People
+              see it at the top of the copy&apos;s page, so change any dates or details that will be
+              different next time.
+            </p>
+          </Step>
+          <Step>
+            <p>
+              In the <Ui>{UI.firstDate}</Ui> box, choose the day the copy starts. It can be today or
+              a later day. Under the box you can see the day your dates start now. To keep the dates
+              as they are, leave it blank.
             </p>
             <Screenshot
               src="/help/run-a-signup-again/use-it-again.png"
-              alt="Run it again on the Settings tab, with the new title Snack duty — Autumn season, a new first date of 7 September 2030, the line under it giving the first date now, Saturday 6 April 2030, and a Make a copy button."
+              alt="Run it again on the Settings tab, with the new title Snack duty — Autumn season, a description naming the first game on Saturday 7 September, a new first date of 7 September 2030, the line under it giving the first date now, Saturday 6 April 2030, and a Make a copy button."
               width={358}
-              height={456}
+              height={624}
             />
           </Step>
           <Step>
@@ -112,8 +120,13 @@ export function RunASignupAgain() {
             or the copy keeps the old dates.
           </li>
           <li>
+            If you choose a day that has passed, no copy is made. A message under the box asks for
+            today or a later day, and everything you typed stays in the boxes.
+          </li>
+          <li>
             Only dates in a date field move. Times stay the same, and so does a date typed into a
-            text field, like &ldquo;Sat 9am&rdquo;.
+            text field, like &ldquo;Sat 9am&rdquo;. Dates in your description don&apos;t move
+            either, so change them in the <Ui>{UI.description}</Ui> box.
           </li>
           <li>
             You&apos;ll see <Ui>{UI.firstDate}</Ui> only when your slots have dates.
@@ -125,8 +138,11 @@ export function RunASignupAgain() {
       <HelpSection title="What the copy has">
         <Bullets>
           <li>
-            The same description, fields and slots, in the same order, with the same number of spots
-            in each slot.
+            The description you left in the <Ui>{UI.description}</Ui> box.
+          </li>
+          <li>
+            The same fields and slots, in the same order, with the same number of spots in each
+            slot.
           </li>
           <li>The same settings, like whether people have to give an email.</li>
           <li>Nobody signed up. Everyone on your old signup keeps their spot there.</li>

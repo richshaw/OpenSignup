@@ -14,9 +14,10 @@ export const UI = {
   // card to delete the signup.
   runItAgain: 'Run it again',
   deleteThisSignup: 'Delete this signup',
-  // The card's boxes: the copy's title, and the day its dates move to, which
-  // shows only when a slot has a date.
+  // The card's boxes: the copy's title and description, and the day its dates
+  // move to, which shows only when a slot has a date.
   title: 'New title',
+  description: 'Description',
   firstDate: 'New first date',
   // The card's button.
   makeACopy: 'Make a copy',
@@ -49,6 +50,7 @@ export const FROM_CATALOG: {
   runItAgain: 'organizer.signupSettings.copy.title',
   deleteThisSignup: 'organizer.signupSettings.delete.title',
   title: 'organizer.signupSettings.copy.titleLabel',
+  description: 'organizer.signupSettings.copy.descriptionLabel',
   firstDate: 'organizer.signupSettings.copy.firstDate',
   makeACopy: 'organizer.signupSettings.copy.submit',
   draft: 'organizer.status.draft',

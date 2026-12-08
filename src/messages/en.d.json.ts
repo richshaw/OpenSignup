@@ -368,6 +368,7 @@ declare const messages: {
         "internal": "Save failed."
       },
       "titleTooShort": "Title must be at least {min, number, ::group-off} characters.",
+      "firstDatePassed": "That day has passed. Choose today or a later day.",
       "tooManySignups": "You've created a lot of signups in the last hour. Try again in about {minutes, plural, one {{minutes, number, ::group-off} minute} other {{minutes, number, ::group-off} minutes}}.",
       "disconnectFailed": "Couldn't disconnect. Try again.",
       "alreadyDisconnected": "That app is already disconnected."
@@ -397,6 +398,7 @@ declare const messages: {
         "title": "Run it again",
         "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
         "titleLabel": "New title",
+        "descriptionLabel": "Description",
         "firstDate": "New first date",
         "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
         "submit": "Make a copy",

@@ -304,6 +304,7 @@
         "internal": "Det gick inte att spara."
       },
       "titleTooShort": "Titeln måste ha minst {min, number} tecken.",
+      "firstDatePassed": "Den dagen har passerat. Välj i dag eller en senare dag.",
       "tooManySignups": "Du har skapat många anmälningslistor den senaste timmen. Försök igen om ungefär {minutes, plural, one {{minutes, number} minut} other {{minutes, number} minuter}}.",
       "disconnectFailed": "Det gick inte att koppla från. Försök igen.",
       "alreadyDisconnected": "Appen är redan frånkopplad."
@@ -333,6 +334,7 @@
         "title": "Kör den igen",
         "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
         "titleLabel": "Ny titel",
+        "descriptionLabel": "Beskrivning",
         "firstDate": "Nytt startdatum",
         "firstDateHelp": "{passed, select, yes {Alla dina datum har passerat. Startdatumet var {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar.} other {Startdatumet är {first}. Väljer du en ny dag flyttas alla datum lika många dagar, så välj en {weekday} för att behålla samma veckodagar. Lämna tomt för att behålla datumen.}}",
         "submit": "Skapa kopia",

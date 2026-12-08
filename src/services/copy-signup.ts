@@ -23,15 +23,21 @@ import { listFieldsForSignup, validSlotValues } from './slot-fields';
 import { listSlotsForSignup } from './slots';
 
 /**
- * Make a new draft from a signup, to run it again: the same description,
- * tags, fields, slots (their values and spots, in the order they're shown)
- * and settings, under `title`, else the original's. Nothing about the people
- * comes along: no sign-ups, no activity, and no closing time, since that was
- * for the original's run. Every slot starts open. The original is left as it
- * is. With `firstDate`, every date in the slots moves by the same number of
+ * Make a new draft from a signup, to run it again: the same tags, fields,
+ * slots (their values and spots, in the order they're shown) and settings,
+ * under `title`, else the original's, and with `description`, else the
+ * original's, so the organizer can change any dates it gives as they move
+ * the slots'. Nothing about the people comes along: no sign-ups, no activity,
+ * and no closing time, since that was for the original's run. Every slot
+ * starts open. The original is left as it is. With `firstDate`, every date in
+ * the slots moves by the same number of
  * days, so the earliest falls on it (`shiftSlotDates`); the slots are created
  * the way every new signup's are (`createSignup`), so their instants, and the
- * reminders timed from them, follow the moved dates.
+ * reminders timed from them, follow the moved dates. A first date before
+ * `opts.today` (a UTC day, as the server knows no other zone; today itself is
+ * taken) is refused as `first_date_passed`: a signup is run again for dates
+ * ahead, and slot dates show no year, so one typed a year out reads right
+ * everywhere but the calendar. Leaving it out keeps the dates, passed or not.
  *
  * The copy goes in the original's workspace, so it takes write access there:
  * a viewer can see the signup but not make another. Once the guard and the
@@ -58,7 +64,7 @@ export async function copySignup(
   actor: Actor,
   signupId: string,
   rawInput: unknown,
-  opts: { via?: RunAgainEntryPoint | undefined } = {},
+  opts: { via?: RunAgainEntryPoint | undefined; today?: string } = {},
 ): Promise<Result<SignupRow, ServiceError>> {
   const source = await readLiveSignup(db, signupId);
   if (!source) return err(serviceError('not_found', 'signup not found'));
@@ -69,8 +75,9 @@ export async function copySignup(
 
   const input = parseInputSafe(SignupCopyInputSchema, rawInput, SIGNUP_INPUT_REASONS);
   if (!input.ok) return input;
-  const { title = source.title, firstDate } = input.value;
-  const refused = checkFirstDate(firstDate);
+  const { title = source.title, description = source.description, firstDate } = input.value;
+  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const refused = checkFirstDate(firstDate, today);
   if (refused) return err(refused);
 
   const [storedFields, storedSlots] = await Promise.all([
@@ -120,7 +127,7 @@ export async function copySignup(
     workspaceId,
     {
       title,
-      description: source.description,
+      description,
       tags: source.tags,
       settings: copiedSettings(source.settings, fields),
     },
@@ -134,10 +141,11 @@ function isMovedDate(value: unknown): boolean {
 }
 
 /**
- * Null for a first date that is a real day in `MIN_DATE_YEAR` or later, or
- * none, else why it's refused, as a date field's value would be.
+ * Null for a first date that is a real day in `MIN_DATE_YEAR` or later and
+ * not before `today`, or none, else why it's refused: as a date field's value
+ * would be, or as one that has passed.
  */
-function checkFirstDate(firstDate: string | undefined): ServiceError | null {
+function checkFirstDate(firstDate: string | undefined, today: string): ServiceError | null {
   if (firstDate === undefined) return null;
   if (!isCalendarDate(firstDate)) {
     return serviceError('invalid_input', 'firstDate must be a real date as YYYY-MM-DD', {
@@ -150,6 +158,16 @@ function checkFirstDate(firstDate: string | undefined): ServiceError | null {
       field: 'firstDate',
       received: firstDate,
       details: { reason: 'date_too_early' },
+    });
+  }
+  // Both YYYY-MM-DD, so they compare as days.
+  if (firstDate < today) {
+    return serviceError('invalid_input', 'firstDate must be today or later', {
+      field: 'firstDate',
+      received: firstDate,
+      expected: `a date on or after ${today} (UTC)`,
+      suggestion: 'Leave firstDate out to keep the dates as they are.',
+      details: { reason: 'first_date_passed' },
     });
   }
   return null;

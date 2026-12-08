@@ -13,7 +13,7 @@ import { requireWorkspaceWrite } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { createSignup } from '@/services/signups';
 import { createFromStarter } from '@/services/starters';
-import { lfLineBreaks } from './line-breaks';
+import { lfLineBreaks } from '@/lib/line-breaks';
 import { signupTabPath } from '@/lib/organizer-paths';
 
 /**

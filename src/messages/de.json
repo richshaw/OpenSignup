@@ -365,6 +365,7 @@
         "internal": "Speichern hat nicht geklappt."
       },
       "titleTooShort": "Der Titel muss mindestens {min, number} Zeichen lang sein.",
+      "firstDatePassed": "Dieser Tag liegt in der Vergangenheit. Wähl heute oder einen späteren Tag.",
       "tooManySignups": "Du hast in der letzten Stunde viele Listen erstellt. Versuch es in etwa {minutes, plural, one {{minutes, number} Minute} other {{minutes, number} Minuten}} noch einmal.",
       "disconnectFailed": "Die App konnte nicht getrennt werden. Versuch es noch einmal.",
       "alreadyDisconnected": "Diese App ist schon getrennt."
@@ -394,6 +395,7 @@
         "title": "Noch einmal durchführen",
         "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
         "titleLabel": "Neuer Titel",
+        "descriptionLabel": "Beschreibung",
         "firstDate": "Neues Startdatum",
         "firstDateHelp": "{passed, select, yes {Alle deine Datumsangaben liegen in der Vergangenheit. Das Startdatum war {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben.} other {Das Startdatum ist {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben. Lass das Feld leer, um die Datumsangaben beizubehalten.}}",
         "submit": "Kopie erstellen",
