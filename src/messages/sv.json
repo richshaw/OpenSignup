@@ -402,6 +402,7 @@
         "done": "Klart",
         "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats.}}",
         "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}. Om du raderar det i stället förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.",
+        "needsSpots": "{taken, plural, one {{taken, number} person är anmäld, så passet behöver minst {taken, number} plats.} other {{taken, number} personer är anmälda, så passet behöver minst {taken, number} platser.}}",
         "value": "Värde för {field}",
         "spots": "Platser",
         "noLimit": "Obegränsat",
@@ -467,7 +468,6 @@
         "dateTooEarly": "Datum kan inte vara före år {year, number, ::group-off}.",
         "slotsMoved": "Passen har ändrats i ett annat fönster, så flytten sparades inte. Dra passet igen.",
         "fieldsMoved": "Fälten har ändrats i ett annat fönster, så flytten sparades inte. Dra fältet igen.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number} plats är redan upptagen. Ge passet minst {taken, number} plats.} other {{taken, number} platser är redan upptagna. Ge passet minst {taken, number} platser.}}",
         "invalidatesSlotValues": "Vissa pass har värden som inte fungerar med den här ändringen. Ändra dem först."
       }
     },

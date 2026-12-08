@@ -463,6 +463,7 @@
         "done": "Done",
         "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.} other {Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.}}",
         "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
+        "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
@@ -528,7 +529,6 @@
         "dateTooEarly": "Dates must be in {year, number, ::group-off} or later.",
         "slotsMoved": "The slots changed in another window, so your move wasn't saved. Drag it again.",
         "fieldsMoved": "The fields changed in another window, so your move wasn't saved. Drag it again.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number, ::group-off} spot is already taken} other {{taken, number, ::group-off} spots are already taken}}. Set this slot to {taken, number, ::group-off} or more.",
         "invalidatesSlotValues": "Some slots have values that don't fit this change. Change those first."
       }
     },

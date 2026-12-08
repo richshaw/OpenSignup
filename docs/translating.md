@@ -939,8 +939,8 @@ the words only organizers see. From #953's batches.
     fält och 5 pass"), which the catalog check accepts, since a plural and a
     number both take a number;
   - a whole sentence in each branch where a later word agrees with the
-    number: `organizer.build.refusal.capacityBelowTaken` ("1 plats är redan
-    upptagen. Ge passet minst 1 plats."), `organizer.responses.remove.question`
+    number: `organizer.build.editor.needsSpots` ("1 person är anmäld, så
+    passet behöver minst 1 plats."), `organizer.responses.remove.question`
     ("Platsen blir ledig för någon annan.", "De 2 platserna blir lediga för
     andra.") and `organizer.aiDraft.warnings.*` (_dubbletten_,
     _dubbletterna_);
