@@ -41,6 +41,11 @@ type SlotEditorProps = {
    * (`slotMoved` in useBuildState).
    */
   moved?: boolean;
+  /**
+   * The spots the server said were taken when it refused this slot's Spots
+   * number, until Spots changes again (`capacityRefusal` in useBuildState).
+   */
+  refusedTaken?: number;
   onCellChange: (fieldRef: string, value: string) => void;
   onCapacity: (capacity: number | null) => void;
   /** Append `value` to the field's enum choices config. Only called for enum cells. */
@@ -87,6 +92,7 @@ export function SlotEditor({
   taken,
   remindersOn,
   moved = false,
+  refusedTaken,
   onCellChange,
   onCapacity,
   onAddEnumOption,
@@ -140,6 +146,11 @@ export function SlotEditor({
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  // Spots below the spots taken: the server's count once it has refused the
+  // number, else, while one is typed, the count the page loaded. The save is
+  // still sent, since people may have signed up or cancelled since.
+  const needs = refusedTaken ?? (row.capacity !== null && row.capacity < taken ? taken : undefined);
+  const needsNote = needs === undefined ? null : t('editor.needsSpots', { taken: needs });
   return (
     <div
       role="group"
@@ -223,21 +234,26 @@ export function SlotEditor({
             ? t(`editor.${moveNote}`)
             : ''}
       </p>
-      {taken > 0 && (
-        <InlineNote className="mb-2.5">
-          {remindersOn && moved
-            ? movedNote
-            : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+      {needsNote !== null ? (
+        <InlineNote tone="warning" className="mb-2.5">
+          {needsNote}
         </InlineNote>
+      ) : (
+        taken > 0 && (
+          <InlineNote className="mb-2.5">
+            {remindersOn && moved
+              ? movedNote
+              : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+          </InlineNote>
+        )
       )}
-      {/* A note's new text isn't announced, so the moved line is said here
-          too, once, when a save moves the slot: the note itself stays a note
-          rather than a live region read out whole on every change. */}
-      {taken > 0 && remindersOn && (
-        <span role="status" className="sr-only">
-          {moved ? movedNote : ''}
-        </span>
-      )}
+      {/* A note's new text isn't announced, so the Spots warning and the
+          moved line are said here too, once, when they appear: the note
+          itself stays a note rather than a live region read out whole on
+          every change. */}
+      <span role="status" className="sr-only">
+        {needsNote ?? (taken > 0 && remindersOn && moved ? movedNote : '')}
+      </span>
       <div ref={gridRef} className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5">
         {fields.map((f) => {
           const fieldType = f.config.fieldType;

@@ -25,9 +25,9 @@ import { ERROR_CODES } from './testing/error-codes';
  * for the code, which is what a refusal with no words of its own falls back
  * on, and never the server's `message`, which is English for API callers
  * (but for a `refusal`, whose message is the AI's own explanation). The
- * English is as each screen read before there were reasons, but for three
+ * English is as each screen read before there were reasons, but for two
  * Build tab lines worded for organizers rather than developers (#944):
- * `date_too_early`, `capacity_below_taken` and `invalidates_slot_values`.
+ * `date_too_early` and `invalidates_slot_values`.
  *
  * Every screen's words come from the catalog (`organizer.errors`,
  * `organizer.build`, `organizer.compose.errors`, `organizer.signup.refusal`),
@@ -56,6 +56,13 @@ const PARTICIPANT_CONFLICT_REASONS = [
  */
 const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorReason[];
 /**
+ * Reasons the Build tab words beside the box it refused rather than in its
+ * rail: a Spots number below the spots taken, which the slot's editor explains
+ * with the server's count (SlotEditor.test.tsx) while the rail stays quiet
+ * (useBuildState.test.ts, #1281).
+ */
+const SLOT_EDITOR_REASONS = ['capacity_below_taken'] as const satisfies readonly ErrorReason[];
+/**
  * Reasons the sign-in pages word (`auth.login.code`), before anyone is signed
  * in, in the site's language: the login-code box's refusals (#948).
  */
@@ -65,6 +72,7 @@ type OrganizerReason = Exclude<
   | (typeof PARTICIPANT_REASONS)[number]
   | (typeof PARTICIPANT_CONFLICT_REASONS)[number]
   | (typeof API_ONLY_REASONS)[number]
+  | (typeof SLOT_EDITOR_REASONS)[number]
   | SignInReason
 >;
 
@@ -139,15 +147,6 @@ const CASES = {
     error: sent('invalid_input', 'field_ids_mismatch', { field: 'fieldIds' }),
     screens: { 'Build tab': buildTab },
     english: "The fields changed in another window, so your move wasn't saved. Drag it again.",
-  },
-  capacity_below_taken: {
-    error: sent('conflict', 'capacity_below_taken', {
-      field: 'capacity',
-      received: 1,
-      details: { taken: 2 },
-    }),
-    screens: { 'Build tab': buildTab },
-    english: '2 spots are already taken. Set this slot to 2 or more.',
   },
   invalidates_slot_values: {
     error: sent('conflict', 'invalidates_slot_values', { details: { count: 1 } }),
@@ -258,7 +257,12 @@ describe('every organizer refusal comes from the catalog', () => {
     'Magic Compose': (error) => drafted(error),
     'Magic Compose questions': (error) => drafted(error, answered),
   };
-  const REASONS = [undefined, ...(Object.keys(CASES) as OrganizerReason[]), ...API_ONLY_REASONS];
+  const REASONS = [
+    undefined,
+    ...(Object.keys(CASES) as OrganizerReason[]),
+    ...API_ONLY_REASONS,
+    ...SLOT_EDITOR_REASONS,
+  ];
 
   it.each(Object.entries(SCREENS))('on %s, for every code and reason', (screen, words) => {
     for (const code of ERROR_CODES) {

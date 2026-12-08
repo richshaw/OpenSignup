@@ -1,8 +1,10 @@
+import type { CatalogLocale } from '@/i18n/config';
+
 /**
  * Every on-screen name "Run a signup again" relies on. The article prints them and its
  * walkthrough (`tests/e2e/help/run-a-signup-again.spec.ts`) finds them by the same
  * strings, so renaming one on screen fails that test until it's changed here.
- * No imports: the Playwright runner loads this file too.
+ * Type imports only: the Playwright runner loads this file too.
  */
 export const UI = {
   // The organizer's home page, which lists their signups.
@@ -31,6 +33,55 @@ export const UI = {
   preview: 'Preview',
   moreActions: 'More actions',
 } as const;
+
+/**
+ * The signup the pictures show, in each language, as the walkthrough
+ * (`tests/e2e/help/run-a-signup-again.spec.ts`) makes it: its title and
+ * description, its copy's title and description, which names the copy's
+ * first game, its two slots, and the address the picture of its row shows in
+ * place of this test server's.
+ */
+export const PICTURED: Record<
+  CatalogLocale,
+  {
+    title: string;
+    description: string;
+    nextTitle: string;
+    nextDescription: string;
+    slots: readonly [string, string];
+    slug: string;
+  }
+> = {
+  en: {
+    title: 'Snack duty — Spring season',
+    description: 'Bring snacks to the field by 8:45. First game Saturday 6 April.',
+    nextTitle: 'Snack duty — Autumn season',
+    nextDescription: 'Bring snacks to the field by 8:45. First game Saturday 7 September.',
+    slots: ['Fruit and water', 'Orange slices'],
+    slug: 'snack-duty-spring-season',
+  },
+  sv: {
+    title: 'Fikaansvar – vårsäsongen',
+    description: 'Ta med fikat till planen senast 8.45. Första matchen är lördag 6 april.',
+    nextTitle: 'Fikaansvar – höstsäsongen',
+    nextDescription: 'Ta med fikat till planen senast 8.45. Första matchen är lördag 7 september.',
+    slots: ['Frukt och vatten', 'Apelsinklyftor'],
+    slug: 'fikaansvar-varsasongen',
+  },
+  de: {
+    title: 'Snackdienst – Frühjahr',
+    description:
+      'Bitte bringt die Snacks bis 8:45 Uhr zum Platz. Erstes Spiel am Samstag, 6. April.',
+    nextTitle: 'Snackdienst – Herbst',
+    nextDescription:
+      'Bitte bringt die Snacks bis 8:45 Uhr zum Platz. Erstes Spiel am Samstag, 7. September.',
+    slots: ['Obst und Wasser', 'Orangenschnitze'],
+    slug: 'snackdienst-fruhjahr',
+  },
+};
+
+/** The first slot's date, and the day the picture moves it to. */
+export const PICTURED_DATES = { first: '2030-04-06', moved: '2030-09-07' } as const;
 
 /**
  * Where each name above is in the English catalog (src/messages/en.json):

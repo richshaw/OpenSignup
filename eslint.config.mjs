@@ -76,12 +76,15 @@ const TRANSLATED = [
   'src/app/(home)',
   // Help: its index and article pages, at `/help` and each other language's
   // `/<code>/help`, and each article whose text is in the catalog
-  // (`translated` in src/help/articles.ts). #1220 adds the rest.
+  // (`translated` in src/help/articles.ts): Take someone off a slot, Close or
+  // reopen a signup and Run a signup again.
   'src/app/(site)/(help)',
   'src/help/index-page.tsx',
   'src/help/article-page.tsx',
   'src/help/contact.tsx',
   'src/help/articles/take-someone-off-a-slot.tsx',
+  'src/help/articles/close-or-reopen-a-signup.tsx',
+  'src/help/articles/run-a-signup-again.tsx',
 ];
 
 /**

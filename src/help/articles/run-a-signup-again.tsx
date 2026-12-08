@@ -1,159 +1,166 @@
 import Link from 'next/link';
-import { RUN_AGAIN_AFTER_LAST_SLOT } from '@/lib/lifetimes';
+import type { CatalogLocale } from '@/i18n/config';
+import { getServerTranslator } from '@/i18n/server';
+import { TIME_ZONE } from '@/i18n/time-zone';
+import { OVER_HOURS_AFTER_LAST_SLOT } from '@/lib/run-again';
+import { helpPathIn } from '@/lib/seo';
+import { findHelpArticle } from '../articles';
 import { Bullets, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
-import { UI } from './run-a-signup-again.ui';
+import { helpImagePath } from '../screenshots';
+import { uiNamesIn } from '../ui-names';
+import { FROM_CATALOG, PICTURED, PICTURED_DATES, UI } from './run-a-signup-again.ui';
 
 export { UI };
 
-export function RunASignupAgain() {
+const SLUG = 'run-a-signup-again';
+
+/**
+ * Each screenshot's size in each language, in CSS pixels: half the file's,
+ * which `pnpm help:screenshots` takes at 2x.
+ */
+type Size = { width: number; height: number };
+const SIZES: Record<CatalogLocale, Record<'useItAgain' | 'runItAgain', Size>> = {
+  en: { useItAgain: { width: 358, height: 624 }, runItAgain: { width: 356, height: 104 } },
+  sv: { useItAgain: { width: 358, height: 644 }, runItAgain: { width: 356, height: 104 } },
+  de: { useItAgain: { width: 358, height: 664 }, runItAgain: { width: 356, height: 104 } },
+};
+
+/** A YYYY-MM-DD day in `locale`, in words, with its weekday when `weekday` is set. */
+function longDate(locale: CatalogLocale, day: string, weekday = false): string {
+  return new Intl.DateTimeFormat(locale, {
+    ...(weekday ? { weekday: 'long' } : {}),
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: TIME_ZONE,
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/**
+ * Where a link to another article goes from this one in `locale`: its page
+ * in that language when it's translated, else its English page.
+ */
+function articleHref(locale: CatalogLocale, slug: string): string {
+  return helpPathIn(findHelpArticle(slug)?.translated ? locale : 'en', slug);
+}
+
+/** "Run a signup again", in `locale`: its text is `site.help.articles.runASignupAgain`. */
+export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
+  const t = getServerTranslator(locale, 'site.help.articles.runASignupAgain');
+  const names = uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator);
+  const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
+  const size = SIZES[locale];
+  const firstSignup = (chunks: React.ReactNode) => (
+    <Link
+      href={articleHref(locale, 'create-and-publish-a-signup')}
+      className="text-brand underline"
+    >
+      {chunks}
+    </Link>
+  );
   return (
     <>
-      <p>
-        If you run the same signup again, like snack duty every season, you can copy it instead of
-        starting over. You get a new draft with the same slots and fields, and you can move its
-        dates to the next time.
-      </p>
-      <p>
-        A slot is one thing people can sign up for, like snacks for one game. A field is a detail
-        every slot has, like its date.
-      </p>
+      <p>{t('intro')}</p>
+      <p>{t('terms')}</p>
 
-      <HelpSection title="Make a copy">
-        <p>The signup you copy stays as it is, and nobody gets an email about the copy.</p>
+      <HelpSection title={t('copy.heading')}>
+        <p>{t('copy.lead')}</p>
         <Steps>
           <Step>
-            <p>
-              On the <Ui>{UI.yourSignups}</Ui> page, choose the signup you want to run again.
-            </p>
+            <p>{t.rich('copy.chooseSignup', { ui, yourSignups: names.yourSignups })}</p>
           </Step>
           <Step>
             <p>
-              Choose the <Ui>{UI.settings}</Ui> tab. Near the bottom, above{' '}
-              <Ui>{UI.deleteThisSignup}</Ui>, you&apos;ll see <Ui>{UI.runItAgain}</Ui>.
+              {t.rich('copy.chooseSettings', {
+                ui,
+                settings: names.settings,
+                deleteThisSignup: names.deleteThisSignup,
+                runItAgain: names.runItAgain,
+              })}
             </p>
           </Step>
           <Step>
-            <p>
-              In the <Ui>{UI.title}</Ui> box, give the copy its own title, like the next
-              season&apos;s name. It starts with your signup&apos;s title.
-            </p>
+            <p>{t.rich('copy.title', { ui, title: names.title })}</p>
           </Step>
           <Step>
-            <p>
-              The <Ui>{UI.description}</Ui> box starts with your signup&apos;s description. People
-              see it at the top of the copy&apos;s page, so change any dates or details that will be
-              different next time.
-            </p>
+            <p>{t.rich('copy.description', { ui, description: names.description })}</p>
           </Step>
           <Step>
-            <p>
-              In the <Ui>{UI.firstDate}</Ui> box, choose the day the copy starts. It can be today or
-              a later day. Under the box you can see the day your dates start now. To keep the dates
-              as they are, leave it blank.
-            </p>
+            <p>{t.rich('copy.firstDate', { ui, firstDate: names.firstDate })}</p>
             <Screenshot
-              src="/help/run-a-signup-again/use-it-again.png"
-              alt="Run it again on the Settings tab, with the new title Snack duty — Autumn season, a description naming the first game on Saturday 7 September, a new first date of 7 September 2030, the line under it giving the first date now, Saturday 6 April 2030, and a Make a copy button."
-              width={358}
-              height={624}
+              src={helpImagePath(locale, SLUG, 'use-it-again')}
+              alt={t('copy.formAlt', {
+                runItAgain: names.runItAgain,
+                settings: names.settings,
+                newTitle: PICTURED[locale].nextTitle,
+                newDescription: PICTURED[locale].nextDescription,
+                newDate: longDate(locale, PICTURED_DATES.moved),
+                oldDate: longDate(locale, PICTURED_DATES.first, true),
+                makeACopy: names.makeACopy,
+              })}
+              {...size.useItAgain}
             />
           </Step>
           <Step>
-            <p>
-              Choose <Ui>{UI.makeACopy}</Ui>.
-            </p>
+            <p>{t.rich('copy.makeACopy', { ui, makeACopy: names.makeACopy })}</p>
           </Step>
         </Steps>
         <p>
-          The copy opens on its <Ui>{UI.build}</Ui> tab, marked <Ui>{UI.draft}</Ui>. Nobody else can
-          see it yet. Check its slots, then publish it the same way as{' '}
-          <Link href="/help/create-and-publish-a-signup" className="text-brand underline">
-            your first signup
-          </Link>
-          . The copy has a new link, so share that one.
+          {t.rich('copy.afterwards', {
+            ui,
+            link: firstSignup,
+            build: names.build,
+            draft: names.draft,
+          })}
         </p>
       </HelpSection>
 
-      <HelpSection title="Once your signup is over">
+      <HelpSection title={t('over.heading')}>
         <p>
-          When your signup is closed, you&apos;ll see <Ui>{UI.runItAgainLink}</Ui>. It takes you
-          straight to <Ui>{UI.runItAgain}</Ui> on the <Ui>{UI.settings}</Ui> tab, so you can start
-          at step 3. You&apos;ll see it only if you can change the signup.
+          {t.rich('over.lead', {
+            ui,
+            runItAgainLink: names.runItAgainLink,
+            runItAgain: names.runItAgain,
+            settings: names.settings,
+          })}
         </p>
         <Bullets>
-          <li>
-            On the <Ui>{UI.yourSignups}</Ui> page, it&apos;s under your signup.
-          </li>
-          <li>
-            On your signup&apos;s page, it&apos;s at the top, before <Ui>{UI.preview}</Ui>. On a
-            phone, choose the three dots next to your signup&apos;s title first.
-          </li>
+          <li>{t.rich('over.yourSignups', { ui, yourSignups: names.yourSignups })}</li>
+          <li>{t.rich('over.signupPage', { ui, preview: names.preview })}</li>
         </Bullets>
         <Screenshot
-          src="/help/run-a-signup-again/run-it-again.png"
-          alt="A closed signup on the Your signups page, with Run it again under it."
-          width={356}
-          height={104}
+          src={helpImagePath(locale, SLUG, 'run-it-again')}
+          alt={t('over.linkAlt', {
+            yourSignups: names.yourSignups,
+            runItAgainLink: names.runItAgainLink,
+          })}
+          {...size.runItAgain}
         />
-        <p>
-          If every slot has a date, you&apos;ll also see it {RUN_AGAIN_AFTER_LAST_SLOT} after the
-          last slot, even if you never close your signup.
-        </p>
-        <p>
-          You&apos;ll see it too once an AI assistant has archived your signup, or once a closing
-          time it gave your signup has passed.
-        </p>
+        <p>{t('over.afterLastSlot', { hours: OVER_HOURS_AFTER_LAST_SLOT })}</p>
+        <p>{t('over.assistant')}</p>
       </HelpSection>
 
-      <HelpSection title="How the dates move">
+      <HelpSection title={t('dates.heading')}>
         <Bullets>
-          <li>
-            The earliest date in your slots moves to the day you choose. Every other date moves by
-            the same number of days, so the gaps between them stay the same.
-          </li>
-          <li>
-            To keep each slot on the same day of the week, choose the same day of the week as your
-            first date. The line under the box names it.
-          </li>
-          <li>
-            If all your dates have passed, the line under the box says so. Choose a new first date,
-            or the copy keeps the old dates.
-          </li>
-          <li>
-            If you choose a day that has passed, no copy is made. A message under the box asks for
-            today or a later day. Change the date and choose <Ui>{UI.makeACopy}</Ui> again.
-          </li>
-          <li>
-            Only dates in a date field move. Times stay the same, and so does a date typed into a
-            text field, like &ldquo;Sat 9am&rdquo;. Dates in your description don&apos;t move
-            either, so change them in the <Ui>{UI.description}</Ui> box.
-          </li>
-          <li>
-            You&apos;ll see <Ui>{UI.firstDate}</Ui> only when your slots have dates.
-          </li>
-          <li>If your signup sends reminder emails, they follow the new dates.</li>
+          <li>{t('dates.earliest')}</li>
+          <li>{t('dates.weekday')}</li>
+          <li>{t('dates.passed')}</li>
+          <li>{t.rich('dates.passedRefused', { ui, makeACopy: names.makeACopy })}</li>
+          <li>{t.rich('dates.onlyDateFields', { ui, description: names.description })}</li>
+          <li>{t.rich('dates.onlyWithDates', { ui, firstDate: names.firstDate })}</li>
+          <li>{t('dates.reminders')}</li>
         </Bullets>
       </HelpSection>
 
-      <HelpSection title="What the copy has">
+      <HelpSection title={t('copyHas.heading')}>
         <Bullets>
-          <li>
-            The description you left in the <Ui>{UI.description}</Ui> box.
-          </li>
-          <li>
-            The same fields and slots, in the same order, with the same number of spots in each
-            slot.
-          </li>
-          <li>The same settings, like whether people have to give an email.</li>
-          <li>Nobody signed up. Everyone on your old signup keeps their spot there.</li>
-          <li>
-            If an AI assistant gave your signup a closing time, the copy doesn&apos;t have one.
-          </li>
+          <li>{t.rich('copyHas.description', { ui, description: names.description })}</li>
+          <li>{t('copyHas.slots')}</li>
+          <li>{t('copyHas.settings')}</li>
+          <li>{t('copyHas.nobody')}</li>
+          <li>{t('copyHas.noClosingTime')}</li>
         </Bullets>
-        <p>
-          The signup you copied doesn&apos;t change. It keeps its link, its people and whether
-          it&apos;s open or closed.
-        </p>
+        <p>{t('copyHas.original')}</p>
       </HelpSection>
     </>
   );

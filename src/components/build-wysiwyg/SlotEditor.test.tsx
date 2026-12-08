@@ -39,6 +39,7 @@ function renderEditor(
     taken?: number;
     remindersOn?: boolean;
     moved?: boolean;
+    refusedTaken?: number;
     onCellChange?: Mock<(fieldRef: string, value: string) => void>;
     onCapacity?: Mock<(capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
@@ -70,6 +71,7 @@ function renderEditor(
       taken={overrides.taken ?? 0}
       remindersOn={overrides.remindersOn ?? true}
       moved={overrides.moved ?? false}
+      {...(overrides.refusedTaken !== undefined ? { refusedTaken: overrides.refusedTaken } : {})}
       onCellChange={onCellChange}
       onCapacity={onCapacity}
       onAddEnumOption={onAddEnumOption}
@@ -174,6 +176,36 @@ describe('SlotEditor', () => {
       "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
     expect(announced()).toBe('');
+  });
+
+  it('says beside Spots why a number was refused, in place of the usual note, and announces it', () => {
+    renderEditor({ taken: 2, refusedTaken: 3, row: makeRow({ capacity: 4 }) });
+    const words = '3 people are signed up, so this slot needs at least 3 spots.';
+    expect(screen.getByRole('note').textContent).toBe(words);
+    expect(announced()).toBe(words);
+  });
+
+  it('says the refusal on a slot nobody held when the page loaded', () => {
+    renderEditor({ taken: 0, refusedTaken: 1, row: makeRow({ capacity: 2 }) });
+    expect(screen.getByRole('note').textContent).toBe(
+      '1 person is signed up, so this slot needs at least 1 spot.',
+    );
+  });
+
+  it('warns before saving when Spots is typed below the spots taken', () => {
+    renderEditor({ taken: 2, row: makeRow({ capacity: 1 }) });
+    const words = '2 people are signed up, so this slot needs at least 2 spots.';
+    expect(screen.getByRole('note').textContent).toBe(words);
+    expect(announced()).toBe(words);
+  });
+
+  it('keeps the usual note for a number at or above the spots taken, or no limit', () => {
+    for (const capacity of [2, null]) {
+      const { unmount } = renderEditor({ taken: 2, row: makeRow({ capacity }) });
+      expect(screen.getByRole('note').textContent).toMatch(/^2 people are signed up\. If you/);
+      expect(announced()).toBe('');
+      unmount();
+    }
   });
 
   it("stops a text value at its field's maxLength", () => {

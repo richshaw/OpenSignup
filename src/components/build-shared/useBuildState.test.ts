@@ -2371,7 +2371,7 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     return renderHook(() => useBuildState('sig_test', [itemField], [slot], defaultSettings));
   }
 
-  it('puts the last saved number back and keeps the error showing', async () => {
+  it('puts the last saved number back and leaves the rail quiet, since the slot says why', async () => {
     vi.useFakeTimers();
     stubRefusingServer();
     const { result } = render();
@@ -2382,11 +2382,8 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
 
     expect(result.current.state.rows[0]?.capacity).toBe(3);
-    expect(result.current.state.saveStatus).toMatchObject({
-      kind: 'error',
-      code: 'conflict',
-      details: { reason: 'capacity_below_taken' },
-    });
+    expect(result.current.capacityRefusal('r1')).toBe(3);
+    expect(result.current.state.saveStatus).toEqual({ kind: 'idle' });
   });
 
   it('rolls back to the last number that saved, not the one the page opened with', async () => {
@@ -2436,6 +2433,89 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
     expect(result.current.state.rows[0]?.capacity).toBe(4);
     expect(result.current.state.saveStatus.kind).toBe('saved');
+    // The refusal was of a number no longer shown, so the slot keeps none.
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+  });
+
+  it('keeps the refusal on the slot it was about, with the server’s count', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBe(3);
+    expect(result.current.capacityRefusal('r2')).toBeUndefined();
+  });
+
+  it('drops the refusal once the organizer changes Spots again', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    act(() => result.current.setCapacity('r1', 6));
+
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+  });
+
+  it('keeps the refusal while a later number is also refused, with the newer count', async () => {
+    vi.useFakeTimers();
+    let taken = 3;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            error: {
+              code: 'conflict',
+              message: 'spots are already taken',
+              details: { reason: 'capacity_below_taken', taken },
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    taken = 4;
+    act(() => result.current.setCapacity('r1', 2));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBe(4);
+  });
+
+  it('keeps no refusal on the slot for a refusal of another kind', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ error: { code: 'forbidden', message: 'no' } }, { status: 403 }),
+      ),
+    );
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+    expect(result.current.state.saveStatus).toMatchObject({ kind: 'error', code: 'forbidden' });
   });
 });
 

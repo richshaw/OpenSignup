@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
-import {
-  closeSignupQuestion,
-  KEEPS_THEIR_SPOT,
-  spotCounts,
-  spotsLeft,
-  spotsTakenLine,
-} from './spot-counts';
+import { closeSignupQuestion, spotCounts, spotsLeft, spotsTakenLine } from './spot-counts';
 
 const close = getTestTranslator('organizer.signup.close');
 const spots = getTestTranslator('organizer.signup.spots');
@@ -237,8 +231,12 @@ describe('in the organizer’s language', () => {
 
   it('closes with the closed box’s words and the help page’s', () => {
     const closed = getTestTranslator('organizer.signup.closed');
-    expect(closeSignupQuestion(counts, close).endsWith(` ${KEEPS_THEIR_SPOT}`)).toBe(true);
-    expect(closed('body').endsWith(` ${KEEPS_THEIR_SPOT}`)).toBe(true);
+    const help = getTestTranslator('site.help.articles.closeOrReopenASignup');
+    // The help page's bullet on the people already signed up starts with it.
+    const kept = help('whileClosed.keepSpot').split('. ')[0] + '.';
+    expect(kept).toBe('Everyone already signed up keeps their spot.');
+    expect(closeSignupQuestion(counts, close).endsWith(` ${kept}`)).toBe(true);
+    expect(closed('body').endsWith(` ${kept}`)).toBe(true);
   });
 
   it.each(TEST_LOCALES)('asks the catalog in %s for the question and the count', (locale) => {
