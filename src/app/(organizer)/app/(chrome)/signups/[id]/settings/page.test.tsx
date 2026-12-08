@@ -389,7 +389,7 @@ describe('Settings tab: its words', () => {
       'delete.cancel': 'Cancel',
       'copy.title': 'Run it again',
       'copy.body':
-        'Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.',
+        'Make a draft with the same slots and settings, but nobody signed up. This signup stays as it is.',
       'copy.titleLabel': 'New title',
       'copy.descriptionLabel': 'Description',
       'copy.firstDate': 'New first date',

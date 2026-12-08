@@ -121,7 +121,7 @@ export function RunASignupAgain() {
           </li>
           <li>
             If you choose a day that has passed, no copy is made. A message under the box asks for
-            today or a later day, and everything you typed stays in the boxes.
+            today or a later day. Change the date and choose <Ui>{UI.makeACopy}</Ui> again.
           </li>
           <li>
             Only dates in a date field move. Times stay the same, and so does a date typed into a

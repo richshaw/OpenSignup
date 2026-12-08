@@ -332,7 +332,7 @@
       },
       "copy": {
         "title": "Kör den igen",
-        "body": "Skapa ett utkast med samma beskrivning, pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
+        "body": "Skapa ett utkast med samma pass och inställningar, men utan anmälningar. Den här anmälningslistan ändras inte.",
         "titleLabel": "Ny titel",
         "descriptionLabel": "Beskrivning",
         "firstDate": "Nytt startdatum",

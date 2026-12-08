@@ -258,7 +258,7 @@
   "organizer.signupSettings.reminders.off": "Reminders are off. To turn them on, open Fields on the Build tab and choose {label}.",
   "organizer.signupSettings.reminders.none": "No reminders: your slots have no date field.",
   "organizer.signupSettings.copy.title": "Run it again",
-  "organizer.signupSettings.copy.body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+  "organizer.signupSettings.copy.body": "Make a draft with the same slots and settings, but nobody signed up. This signup stays as it is.",
   "organizer.signupSettings.copy.titleLabel": "New title",
   "organizer.signupSettings.copy.descriptionLabel": "Description",
   "organizer.signupSettings.copy.firstDate": "New first date",

@@ -396,7 +396,7 @@ declare const messages: {
       },
       "copy": {
         "title": "Run it again",
-        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
+        "body": "Make a draft with the same slots and settings, but nobody signed up. This signup stays as it is.",
         "titleLabel": "New title",
         "descriptionLabel": "Description",
         "firstDate": "New first date",

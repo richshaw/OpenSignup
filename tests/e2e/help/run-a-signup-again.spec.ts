@@ -232,8 +232,9 @@ test.describe('help: run a signup again', () => {
     }
 
     // "If you choose a day that has passed, no copy is made. A message under
-    // the box asks for today or a later day, and everything you typed stays
-    // in the boxes." A year typed wrong: 2020 for 2030.
+    // the box asks for today or a later day. Change the date and choose Make
+    // a copy again." A year typed wrong: 2020 for 2030. Only the date needs
+    // changing: what was typed in the other boxes is still there.
     await firstDate.fill('2020-09-05');
     await card.getByRole('button', { name: UI.makeACopy }).click();
     await page.waitForURL(/copyReason=first_date_passed/);

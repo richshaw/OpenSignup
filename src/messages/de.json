@@ -393,7 +393,7 @@
       },
       "copy": {
         "title": "Noch einmal durchführen",
-        "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
+        "body": "Erstelle einen Entwurf mit denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
         "titleLabel": "Neuer Titel",
         "descriptionLabel": "Beschreibung",
         "firstDate": "Neues Startdatum",
