@@ -57,12 +57,10 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { slug } = await params;
   redirectPunctuatedSlug(slug);
   const result = await loadPublicSignup(slug);
-  // Private share links: keep these out of the search index. They stay
-  // crawlable (not robots-disallowed) so the noindex directive is honored.
-  const robots = { index: false, follow: false } as const;
+  // The layout keeps every page here out of the search index (./layout.tsx).
   if (!result.ok) {
     const t = getServerTranslator(await signupLocaleForSlug(slug), 'participant.signupPage');
-    return { title: tabTitle(t('title')), robots };
+    return { title: tabTitle(t('title')) };
   }
   const sig = result.value;
   const locale = localeOfSignup(sig.settings.locale);
@@ -75,7 +73,6 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   return {
     title: tabTitle(sig.title),
     description,
-    robots,
     // Next replaces the root layout's openGraph rather than merging it, so
     // this one names its own language: link previews read og:locale.
     openGraph: {
@@ -151,8 +148,9 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           Sign-up buttons already say what the page is. "Public" was also
           ambiguous: it is true in the sense the product means it (no account,
           anyone with the link), but a reader can just as easily take it as
-          "publicly listed", which these pages are not — `generateMetadata`
-          above sets `robots: noindex` precisely because they are unlisted.
+          "publicly listed", which these pages are not — the layout's
+          `generateMetadata` sets `robots: noindex` precisely because they
+          are unlisted.
 
           A plain <a>, not next/link: `/` is under another root layout
           ((site)), and a next/link click there has Next render `/` for the
