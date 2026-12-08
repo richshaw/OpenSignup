@@ -1216,14 +1216,14 @@
             "earliest": "Das früheste Datum deiner Aufgaben rückt auf den Tag, den du wählst. Alle anderen Datumsangaben rücken um genauso viele Tage, die Abstände bleiben also gleich.",
             "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie beim bisherigen Startdatum. Die Zeile unter dem Feld nennt ihn.",
             "passed": "Sind alle deine Datumsangaben vorbei, steht das in der Zeile unter dem Feld. Wähl ein neues Startdatum, sonst behält die Kopie die alten Datumsangaben.",
-            "passedRefused": "Wählst du einen Tag, der schon vorbei ist, wird keine Kopie erstellt. Eine Meldung unter dem Feld bittet um heute oder einen späteren Tag. Ändere das Datum und wähl wieder <ui>{makeACopy}</ui>.",
+            "passedRefused": "Wählst du einen Tag, der schon vorbei ist, wird keine Kopie erstellt. Eine Meldung unter dem Feld bittet dich, heute oder einen späteren Tag zu wählen. Ändere das Datum und wähl wieder <ui>{makeACopy}</ui>.",
             "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“. Auch Datumsangaben in deiner Beschreibung verschieben sich nicht, also ändere sie im Feld <ui>{description}</ui>.",
             "onlyWithDates": "<ui>{firstDate}</ui> siehst du nur, wenn deine Aufgaben Datumsangaben haben.",
             "reminders": "Schickt deine Liste Erinnerungs-E-Mails, richten sie sich nach den neuen Datumsangaben."
           },
           "copyHas": {
             "heading": "Was die Kopie hat",
-            "description": "Die Beschreibung, wie sie im Feld <ui>{description}</ui> stand.",
+            "description": "Die Beschreibung, die du im Feld <ui>{description}</ui> stehen gelassen hast.",
             "slots": "Dieselben Felder und Aufgaben, in derselben Reihenfolge, mit gleich vielen Plätzen in jeder Aufgabe.",
             "settings": "Dieselben Einstellungen, z. B. ob man eine E-Mail-Adresse angeben muss.",
             "nobody": "Niemand ist eingetragen. Alle auf deiner alten Liste behalten dort ihren Platz.",
