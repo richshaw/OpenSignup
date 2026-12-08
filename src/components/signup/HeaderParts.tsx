@@ -3,7 +3,7 @@
 // it takes these as nodes rather than rendering them, which keeps them out of
 // every signup tab's JavaScript.
 import Link from 'next/link';
-import { Eye, Repeat } from 'lucide-react';
+import { Eye, EyeOff, Repeat } from 'lucide-react';
 import { PublicLinkChip } from '@/components/PublicLinkChip';
 import type { PublicLinkChipText } from '@/components/share/share-text';
 import type { SignupStatus } from '@/schemas/signups';
@@ -23,14 +23,20 @@ export interface DraftLineText {
 /**
  * Under a draft's title, on a computer and a phone, in place of the public
  * link: the link only says the signup isn't ready yet, so there's nothing
- * to send until it's published. Each sentence is its own element.
+ * to send until it's published. A note in a box like the link's, so it reads
+ * as where the signup stands rather than as its description, sized to its
+ * text. Each sentence is its own element on its own line, the first darker:
+ * run together, the second broke at a different word at each width.
  */
 export function DraftLine({ text }: { text: DraftLineText }) {
   return (
-    <div className="space-y-0.5 text-[13px] text-ink-muted">
-      <p>{text.onlyYou}</p>
-      <p>{text.howPeopleSignUp}</p>
-    </div>
+    <p className="flex w-fit max-w-full items-start gap-2 rounded-lg border border-surface-sunk bg-surface-raised px-3 py-1.5 text-[13px] leading-5 text-ink-muted">
+      <EyeOff size={15} aria-hidden="true" className="mt-[3px] shrink-0" />
+      <span>
+        <span className="block font-medium text-ink">{text.onlyYou}</span>{' '}
+        <span className="block text-pretty">{text.howPeopleSignUp}</span>
+      </span>
+    </p>
   );
 }
 
