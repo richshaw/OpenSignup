@@ -1360,3 +1360,48 @@ describe('slot values of only spaces (db)', () => {
     if (!r.ok) expect(r.error.code).toBe('invalid_input');
   });
 });
+
+// Postgres can't store a NUL in jsonb, so without the check the write failed
+// and the caller got a 500.
+describe('slot values holding a NUL character (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  const nul = { error: expect.objectContaining({ code: 'invalid_input', field: 'note' }) };
+
+  it('addSlot refuses one as invalid_input', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL add');
+    const r = await addSlot(fx.db, fx.actor, signupId, { values: { note: 'Snacks\u0000' } });
+    expect(r).toMatchObject({ ok: false, ...nul });
+  });
+
+  it('updateSlot refuses one as invalid_input and keeps the stored value', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL update');
+    const added = await addSlot(fx.db, fx.actor, signupId, { values: { note: 'Snacks' } });
+    if (!added.ok) throw new Error(added.error.message);
+    const r = await updateSlot(fx.db, fx.actor, added.value.id, {
+      values: { note: 'Snacks\u0000' },
+    });
+    expect(r).toMatchObject({ ok: false, ...nul });
+    const [row] = await fx.db.select().from(slots).where(eq(slots.id, added.value.id));
+    expect(row?.values).toEqual({ note: 'Snacks' });
+  });
+
+  it('addSlotsBulk refuses one as invalid_input', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL bulk');
+    const r = await addSlotsBulk(fx.db, fx.actor, signupId, {
+      rows: [{ values: { note: 'Cups' } }, { values: { note: '\u0000' } }],
+    });
+    expect(r).toMatchObject({
+      ok: false,
+      error: expect.objectContaining({ code: 'invalid_input' }),
+    });
+  });
+});
