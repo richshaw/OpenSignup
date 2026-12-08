@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { type CatalogLocale, SHIPPED } from '@/i18n/config';
+import { type CatalogLocale, siteLocalesWith } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { helpAlternates, helpPathIn, pageMetadata } from '@/lib/seo';
 import { INSTANCE_NAME } from '@/lib/site-config';
-import { type HelpArticle, helpArticlesIn } from './articles';
+import { articleReadsIn, type HelpArticle, helpArticlesIn } from './articles';
 import { HelpContact } from './contact';
 
 /*
@@ -18,15 +18,11 @@ import { HelpContact } from './contact';
  */
 
 /**
- * The languages a help page is offered in, `locale` among them: those
- * shipped to `site`, and `locale` itself, which the e2e run may show before
- * it ships (`homeLocaleAt`). Only English, for an article that isn't
- * translated.
+ * The languages a help page is offered in, `locale` among them
+ * (`siteLocalesWith`), less those `article` doesn't read in.
  */
 export function helpLocales(locale: CatalogLocale, article?: HelpArticle): CatalogLocale[] {
-  if (article && !article.translated) return ['en'];
-  const shipped: readonly CatalogLocale[] = SHIPPED.site;
-  return shipped.includes(locale) ? [...shipped] : [...shipped, locale];
+  return siteLocalesWith(locale).filter((l) => !article || articleReadsIn(article, l));
 }
 
 /** An article's title, summary and description in `locale`. */

@@ -43,6 +43,16 @@ export const SHIPPED = {
   site: ['en'],
 } as const satisfies Record<Audience, readonly CatalogLocale[]>;
 
+/**
+ * The languages a home or help page is offered in, `locale` among them: those
+ * shipped to `site`, and `locale` itself, which the e2e run may show before
+ * it ships (`homeLocaleAt`).
+ */
+export function siteLocalesWith(locale: CatalogLocale): CatalogLocale[] {
+  const shipped: readonly CatalogLocale[] = SHIPPED.site;
+  return shipped.includes(locale) ? [...shipped] : [...shipped, locale];
+}
+
 /** Whether `value` is a language shipped to `audience`, so one it may be offered. */
 export function isShipped(audience: Audience, value: unknown): value is CatalogLocale {
   return (SHIPPED[audience] as readonly unknown[]).includes(value);

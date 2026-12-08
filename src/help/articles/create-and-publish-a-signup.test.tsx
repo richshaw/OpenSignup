@@ -9,10 +9,16 @@ import { shareText } from '@/components/share/share-text';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { SharePanel } from '@/components/share/SharePanel';
 import { getTestTranslator } from '@/i18n/testing/translator';
+import { starterPreview } from '@/lib/starter-preview';
+import { TEST_STARTER } from '@/lib/testing/starter';
+import { StarterCard } from '@/app/(organizer)/app/(chrome)/signups/new/starter-card';
 import { CreateAndPublishASignup } from './create-and-publish-a-signup';
 import { UI } from './create-and-publish-a-signup.ui';
 
 vi.mock('@/components/share/ShareQrCode', () => ({ ShareQrCode: () => null }));
+vi.mock('@/app/(organizer)/app/(chrome)/signups/new/actions', () => ({
+  createFromStarterAction: async () => {},
+}));
 
 // The walkthrough can't reach the drafting screens (CI runs without an LLM), so
 // the names the article's note uses for them are checked here instead.
@@ -43,6 +49,27 @@ describe('create-and-publish-a-signup: drafting screen names', () => {
     );
     expect(screen.getByRole('heading', { name: UI.questionsHeading })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: UI.draftCompose })).toBeInTheDocument();
+  });
+});
+
+// Only a site with examples shows the card for one, and OpenSignup has none,
+// so the walkthrough can't reach it: the names the article's note uses for it
+// are checked here.
+describe('create-and-publish-a-signup: an example’s card', () => {
+  it('matches what the card shows', () => {
+    render(
+      <StarterCard
+        starter={TEST_STARTER}
+        preview={starterPreview(TEST_STARTER, '2026-12-07')}
+        email="pat@example.com"
+        query={{ starter: TEST_STARTER.key }}
+        locale="en"
+        t={getTestTranslator('organizer.starter')}
+        refusal={null}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: UI.makeMyCopy })[0]).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: UI.startFromScratch })).toBeInTheDocument();
   });
 });
 

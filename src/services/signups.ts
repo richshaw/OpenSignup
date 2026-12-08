@@ -115,57 +115,24 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-export interface SignupWithSlots extends SignupRow {
-  slots: SlotRow[];
-  fields: SlotFieldDefinition[];
-}
-
 /**
- * Create a draft signup, with the template's fields and slots, in one
- * transaction. Its language is the `settings.locale` in `rawInput` if the
- * caller sent one, refused unless it has shipped to participants, with source
- * `api` on `signup.created` (`copy` for a copy, `opts.copy`). Without one,
- * `opts.organizer`'s language for new signups (`newSignupLocale`, which
- * records the step that chose it), and without an organizer, none. Without
- * `opts.template` it starts from `defaultTemplate`, its columns named in the
- * language its participants will get (`localeOfSignup`).
- *
- * `opts.copy` is for `copySignup`: the signup the template was copied from,
- * the days its dates moved, and where the organizer chose Run it again, if
- * they came that way, which `signup.created` records.
+ * What `createSignup` writes from a template, under a new signup's
+ * `settings`, or why it refuses them, before any statement: its fields and
+ * slots parsed and checked (no repeated ref, every slot value one its field
+ * takes), and the settings with the date field the slots' times come from
+ * filled in. That's an explicit choice, which must be one of the template's
+ * date fields, else the first, so reminders, calendar links and date
+ * ordering work from the moment a signup exists; and grouping must name one
+ * of its fields. Exported so the tests of a site's starters
+ * (`src/lib/site-starters.test.ts`) put each through the same checks.
  */
-export async function createSignup(
-  db: Db,
-  actor: Actor,
-  workspaceId: string,
-  rawInput: unknown,
-  opts: {
-    template?: SignupTemplate;
-    organizer?: { locale: string | null };
-    copy?: { from: string; shiftedDays: number; via?: RunAgainEntryPoint | undefined };
-  } = {},
-): Promise<Result<SignupRow, ServiceError>> {
-  requireOrganizer(actor);
-  requireWorkspaceWrite(actor, workspaceId);
-
-  const input = parseInputSafe(SignupCreateInputSchema, rawInput, SIGNUP_INPUT_REASONS);
-  if (!input.ok) return input;
-  const sentLocale =
-    isObject(rawInput) && isObject(rawInput.settings) ? rawInput.settings.locale : undefined;
-  const chosen =
-    sentLocale === undefined && opts.organizer ? newSignupLocale(opts.organizer) : null;
-  const data = chosen
-    ? { ...input.value, settings: { ...input.value.settings, locale: chosen.locale } }
-    : input.value;
-
-  // A language that hasn't shipped reads as the instance's here; it's
-  // refused below, so its names never reach a row.
-  const template =
-    opts.template ??
-    defaultTemplate(
-      getServerTranslator(localeOfSignup(data.settings.locale), 'participant.defaults'),
-    );
-
+export function checkSignupTemplate(
+  template: SignupTemplate,
+  settings: SignupSettings,
+): Result<
+  { fields: SlotFieldDefinition[]; slots: SlotCreateInput[]; settings: SignupSettings },
+  ServiceError
+> {
   const parsedFields: SlotFieldInput[] = [];
   const seenRefs = new Set<string>();
   for (const field of template.fields) {
@@ -223,20 +190,78 @@ export async function createSignup(
     slot.values = v.value;
   }
 
-  // Every signup with a date field names the one that gives its slots their
-  // instant. An explicit choice must be one of the template's date fields;
-  // with none made, the first one is taken — so reminders, calendar links and
-  // date ordering work from the moment a signup exists.
-  const anchor = chooseAnchorRef(data.settings.reminderFromFieldRef, undefined, fieldDefs);
+  const anchor = chooseAnchorRef(settings.reminderFromFieldRef, undefined, fieldDefs);
   if (!anchor.ok) return anchor;
-  const grouping = checkGroupByRefs(data.settings.groupByFieldRefs, fieldDefs);
+  const grouping = checkGroupByRefs(settings.groupByFieldRefs, fieldDefs);
   if (!grouping.ok) return grouping;
+  return ok({
+    fields: fieldDefs,
+    slots: parsedSlots,
+    settings:
+      anchor.value === null ? settings : { ...settings, reminderFromFieldRef: anchor.value },
+  });
+}
+
+export interface SignupWithSlots extends SignupRow {
+  slots: SlotRow[];
+  fields: SlotFieldDefinition[];
+}
+
+/**
+ * Create a draft signup, with the template's fields and slots, in one
+ * transaction. Its language is the `settings.locale` in `rawInput` if the
+ * caller sent one, refused unless it has shipped to participants, with source
+ * `api` on `signup.created` (`copy` for a copy, `opts.copy`, and `starter` for
+ * one made from a site's starter, `opts.starter`). Without one,
+ * `opts.organizer`'s language for new signups (`newSignupLocale`, which
+ * records the step that chose it), and without an organizer, none. Without
+ * `opts.template` it starts from `defaultTemplate`, its columns named in the
+ * language its participants will get (`localeOfSignup`).
+ *
+ * `opts.copy` is for `copySignup`: the signup the template was copied from,
+ * the days its dates moved, and where the organizer chose Run it again, if
+ * they came that way, which `signup.created` records.
+ * `opts.starter` is for `createFromStarter`: the key of the site's starter the
+ * template was made from, which `signup.created` records as `starter`.
+ */
+export async function createSignup(
+  db: Db,
+  actor: Actor,
+  workspaceId: string,
+  rawInput: unknown,
+  opts: {
+    template?: SignupTemplate;
+    organizer?: { locale: string | null };
+    copy?: { from: string; shiftedDays: number; via?: RunAgainEntryPoint | undefined };
+    starter?: string;
+  } = {},
+): Promise<Result<SignupRow, ServiceError>> {
+  requireOrganizer(actor);
+  requireWorkspaceWrite(actor, workspaceId);
+
+  const input = parseInputSafe(SignupCreateInputSchema, rawInput, SIGNUP_INPUT_REASONS);
+  if (!input.ok) return input;
+  const sentLocale =
+    isObject(rawInput) && isObject(rawInput.settings) ? rawInput.settings.locale : undefined;
+  const chosen =
+    sentLocale === undefined && opts.organizer ? newSignupLocale(opts.organizer) : null;
+  const data = chosen
+    ? { ...input.value, settings: { ...input.value.settings, locale: chosen.locale } }
+    : input.value;
+
+  // A language that hasn't shipped reads as the instance's here; it's
+  // refused below, so its names never reach a row.
+  const template =
+    opts.template ??
+    defaultTemplate(
+      getServerTranslator(localeOfSignup(data.settings.locale), 'participant.defaults'),
+    );
+
+  const checked = checkSignupTemplate(template, data.settings);
+  if (!checked.ok) return checked;
+  const { fields: fieldDefs, slots: parsedSlots, settings } = checked.value;
   const locale = checkSignupLocale(sentLocale);
   if (!locale.ok) return locale;
-  const settings: SignupSettings =
-    anchor.value === null
-      ? data.settings
-      : { ...data.settings, reminderFromFieldRef: anchor.value };
 
   const id = makeId('sig');
   const slug = await pickAvailableSlug(db, data.title);
@@ -294,19 +319,24 @@ export async function createSignup(
         fieldsAdded: template.fields.length,
         slotsAdded: template.slots.length,
         ...(opts.copy ? { copiedFrom: opts.copy.from, shiftedDays: opts.copy.shiftedDays } : {}),
+        ...(opts.starter === undefined ? {} : { starter: opts.starter }),
         ...(opts.copy?.via ? { via: opts.copy.via } : {}),
         ...(settings.locale === undefined
           ? {}
-          : {
-              locale: settings.locale,
-              localeSource: chosen?.source ?? (opts.copy ? 'copy' : 'api'),
-            }),
+          : { locale: settings.locale, localeSource: chosen?.source ?? sentLocaleSource(opts) }),
       },
     });
     return inserted;
   });
 
   return ok(row);
+}
+
+/** What sent a new signup's language, on `signup.created`, when its caller sent one. */
+function sentLocaleSource(opts: { copy?: unknown; starter?: string }): string {
+  if (opts.copy) return 'copy';
+  if (opts.starter !== undefined) return 'starter';
+  return 'api';
 }
 
 export async function getSignupForOrganizer(

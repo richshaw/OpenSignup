@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter } from '@/components/site-footer';
-import { type CatalogLocale, languageName, SHIPPED } from '@/i18n/config';
+import { type CatalogLocale, languageName, SHIPPED, siteLocalesWith } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { type InviteRef, newSignupPath } from '@/lib/landing-cta';
 import {
@@ -16,16 +16,6 @@ import { DemoVideoCta } from './DemoVideoCta';
 import { HomeExampleCard } from './HomeExampleCard';
 import { StartSignupCta } from './StartSignupCta';
 
-/**
- * The languages the home page is offered in, `locale` among them: those
- * shipped to `site`, and `locale` itself, which the e2e run may show before
- * it ships (`homeLocaleAt`).
- */
-function homeLocales(locale: CatalogLocale): CatalogLocale[] {
-  const shipped: readonly CatalogLocale[] = SHIPPED.site;
-  return shipped.includes(locale) ? [...shipped] : [...shipped, locale];
-}
-
 /** The home page's metadata in `locale`, with its address and the other languages'. */
 export function homeMetadata(locale: CatalogLocale): Metadata {
   const t = getServerTranslator(locale, 'site.home');
@@ -37,7 +27,7 @@ export function homeMetadata(locale: CatalogLocale): Metadata {
     siteName: INSTANCE_NAME,
     absoluteTitle: true,
     locale,
-    languages: homeAlternates(homeLocales(locale)),
+    languages: homeAlternates(siteLocalesWith(locale)),
   });
 }
 

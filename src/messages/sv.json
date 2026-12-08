@@ -723,6 +723,26 @@
         "descriptionCut": "Beskrivningen som AI:n skrev var längre än {max, number} tecken, så slutet klipptes bort. Kontrollera den nedan."
       }
     },
+    "starter": {
+      "signedIn": "Inloggad som {email}",
+      "heading": "Utgå från exemplet ”<example>{title}</example>”",
+      "intro": "Du får ett eget utkast som du kan ändra. När det är klart publicerar du det och delar länken. Deltagarna anmäler sig utan att skapa något konto.",
+      "make": "Skapa min kopia",
+      "making": "Skapar din kopia…",
+      "scratch": "Börja utan exemplet i stället",
+      "preview": {
+        "caption": "Så här börjar din kopia",
+        "dates": "Datumen, med start {date}, är bara exempel. Du väljer dina egna i din kopia.",
+        "spots": "{count, plural, one {{count, number} plats} other {{count, number} platser}}",
+        "noLimit": "Obegränsat",
+        "more": "och {count, number} pass till"
+      },
+      "notice": {
+        "title": "Gör utkastet till ditt eget",
+        "body": "Passen kommer fortfarande från exemplet. Välj ett för att ändra det, och gå igenom alla innan du publicerar.",
+        "dismiss": "Dölj"
+      }
+    },
     "publicPage": {
       "strip": {
         "label": "Arrangör",

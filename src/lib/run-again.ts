@@ -1,6 +1,7 @@
 // Run it again: the links on a finished signup that go to the Run it again
 // card on its Settings tab, where Make a copy is. There is one copy form; these
 // only lead to it, from where an organizer is once their event is over.
+import type { SignupStatus } from '@/schemas/signups';
 import { signupTabPath } from './organizer-paths';
 import { shownSignupStatus } from './signup-closing';
 
@@ -53,8 +54,7 @@ export const OVER_HOURS_AFTER_LAST_SLOT = 24;
 
 /** What `signupFinished` reads: a signup as its header and Your signups have it. */
 export interface FinishingSignup {
-  /** One of `SIGNUP_STATUSES`; the column is plain text. */
-  status: string;
+  status: SignupStatus;
   closesAt: Date | null;
   /** From `lastSlotAt`. */
   lastSlotAt: Date | null;
