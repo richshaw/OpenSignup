@@ -1234,20 +1234,20 @@
           "control": "Du siehst, was er tun möchte, bevor du es zulässt, und du kannst ihn jederzeit trennen.",
           "can": {
             "heading": "Was ein Assistent tun kann",
-            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist ein Platz in einer Aufgabe. Mit den Berechtigungen, die du zulässt, kann ein Assistent so mit deinen Listen arbeiten wie du:",
+            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist eine Stelle in einer Aufgabe, die eine Person belegen kann. Mit den Berechtigungen, die du zulässt, kann ein Assistent so mit deinen Listen arbeiten wie du:",
             "see": "Deine Listen und ihre Aufgaben ansehen und wie viele Plätze in jeder Aufgabe belegt sind.",
-            "make": "Eine neue Liste mit allen Aufgaben erstellen. Sie ist zuerst ein Entwurf, also kann sich niemand eintragen, bis sie veröffentlicht ist.",
-            "change": "Titel, Beschreibung, Schlusszeit, Erinnerungen, Felder und Aufgaben einer Liste ändern. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
+            "make": "Eine neue Liste mit allen Aufgaben erstellen. Sie ist zuerst ein Entwurf, deshalb kann sich niemand eintragen, bis sie veröffentlicht ist.",
+            "change": "Titel, Beschreibung, Schließzeit, Erinnerungen, Felder und Aufgaben einer Liste ändern. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
             "email": "Die E-Mail-Adresse für alle, die sich eintragen, optional machen oder wieder zur Pflicht machen. Wer sie weglässt, bekommt keine E-Mails.",
             "status": "Eine Liste veröffentlichen, schließen, wieder öffnen, archivieren oder löschen. Archivieren und Löschen lassen sich nicht rückgängig machen.",
             "noPeople": "Er kann die Namen und E-Mail-Adressen der Teilnehmenden nicht sehen.",
-            "actsAsYou": "Er handelt in deinem Namen und kann also nichts tun, was du nicht auch selbst tun könntest. Was er aus deinen Listen liest, geht an den Anbieter des Assistenten, genau wie alles, was du ihm schreibst."
+            "actsAsYou": "Er handelt in deinem Namen und kann deshalb nichts tun, was du nicht auch selbst tun könntest. Was er aus deinen Listen liest, geht an das Unternehmen, das den Assistenten betreibt, genau wie alles, was du ihm schreibst."
           },
           "add": {
             "heading": "{instance} zu deinem Assistenten hinzufügen",
             "address": "Dein Assistent braucht diese Adresse:",
             "names": "Je nach Assistent heißt das, was du hinzufügst, Connector, Plugin oder MCP-Server. MCP ist ein gemeinsamer Standard, über den sich KI-Assistenten mit anderen Apps verbinden.",
-            "inYourAssistant": "Die folgenden Schritte passieren in deinem Assistenten, nicht bei {instance}, und seine Menüs ändern sich ab und zu. Wenn ein Name nicht passt, such in seinen Menüs oder Einstellungen nach Connectors oder Plugins. Eventuell brauchst du einen Computer: In manchen Assistenten kannst du in der Handy-App keinen Connector hinzufügen.",
+            "inYourAssistant": "Die folgenden Schritte machst du in deinem Assistenten, nicht bei {instance}, und seine Menüs ändern sich ab und zu. Wenn ein Name nicht passt, such in seinen Menüs oder Einstellungen nach Connectors oder Plugins. Eventuell brauchst du einen Computer: In manchen Assistenten kannst du in der Handy-App keinen Connector hinzufügen.",
             "claude": {
               "team": "In Claude fügt bei einem Team- oder Enterprise-Tarif zuerst eine Person mit Inhaberrechten {instance} für alle hinzu. Dann gehst du zu <app>{customize}</app>, dann zu <app>{connectors}</app>, und wählst daneben <app>{connect}</app>.",
               "otherPlans": "Bei jedem anderen Tarif:",
@@ -1257,12 +1257,12 @@
               "signIn": "Behalt die Anmeldeeinstellungen, die Claude vorschlägt. Wähl <app>{continue}</app>, dann <app>{add}</app>."
             },
             "chatgpt": {
-              "lead": "Nutz ChatGPT auf der Website, nicht in der Handy-App. Wenn du ChatGPT über die Arbeit nutzt, muss eventuell deine Administration {instance} für dich hinzufügen.",
+              "lead": "Nutz ChatGPT auf der Website, nicht in der Handy-App. Wenn du ChatGPT über deine Arbeit nutzt, muss eventuell dein Admin-Team {instance} für dich hinzufügen.",
               "plugins": "Geh zu <app>{plugins}</app>.",
-              "plus": "Wähl die Plus-Schaltfläche, dann <app>{addCustomMcpServer}</app>. Wenn du das nicht siehst, schalte zuerst in den Einstellungen von ChatGPT den Entwicklermodus ein.",
+              "plus": "Wähl die Plus-Schaltfläche, dann <app>{addCustomMcpServer}</app>. Wenn du das nicht siehst, schalt zuerst in den Einstellungen von ChatGPT den Entwicklermodus ein.",
               "name": "Gib ihm einen Namen, z. B. {instance}, und füg die Adresse ein.",
-              "oauth": "Wähl als Authentifizierung <app>{oauth}</app>. So fragt ChatGPT dich, ob du dich bei {instance} anmeldest.",
-              "warning": "ChatGPT warnt dich, nur Servern zu vertrauen, die du kennst. Setz das Häkchen, um zu bestätigen, dass du das verstehst.",
+              "oauth": "Wähl als Authentifizierung <app>{oauth}</app>. So bittet ChatGPT dich, dich bei {instance} anzumelden.",
+              "warning": "ChatGPT warnt dich davor, Server hinzuzufügen, denen du nicht vertraust. Setz das Häkchen, um zu bestätigen, dass du das verstehst.",
               "create": "Wähl <app>{createAsPlugin}</app>.",
               "install": "Installier das Plugin unter <app>{plugins}</app>."
             },
@@ -1270,22 +1270,22 @@
               "lead": "Führ in Claude Code diesen Befehl aus:",
               "signIn": "Gib dann in Claude Code <app>{command}</app> ein und wähl <app>{server}</app>, um dich anzumelden."
             },
-            "other": "In einem anderen Assistenten such nach einer Möglichkeit, einen Connector, ein Plugin oder einen MCP-Server hinzuzufügen."
+            "other": "Such in einem anderen Assistenten nach einer Möglichkeit, einen Connector, ein Plugin oder einen MCP-Server hinzuzufügen."
           },
           "approve": {
-            "heading": "Die Verbindung erlauben",
+            "heading": "Die Verbindung zulassen",
             "opens": "Wenn du {instance} hinzufügst oder zum ersten Mal nutzt, öffnet dein Assistent {instance} in deinem Browser. Wenn du nicht angemeldet bist, melde dich zuerst an.",
             "otherDevice": "Wenn du dich per E-Mail anmeldest und die E-Mail auf einem anderen Gerät oder in einem anderen Browser liest, nutz nicht den Link darin. Gib stattdessen den Code in dem Fenster ein, in dem du angefangen hast, und wähl <ui>{signInWithCode}</ui>.",
             "expired": "Wenn auf der Seite <ui>{expired}</ui> steht, geh zurück zu deinem Assistenten und fang neu an.",
-            "callsItAnApp": "Die Seite nennt deinen Assistenten eine App. Sie fragt, ob du einer Website wie claude.ai erlauben willst, dein Konto zu verwenden.",
+            "callsItAnApp": "Die Seite nennt deinen Assistenten eine App. Sie fragt, ob du zulassen willst, dass eine Website wie claude.ai dein Konto verwendet.",
             "website": "{instance} bekommt die Angaben zur App von dieser Website. Die App wählt ihren Namen selbst, also richte dich nach der Website. Lass es nur zu, wenn du dieser Website vertraust.",
-            "setUpBySite": "Wenn die Leute, die deine Website betreiben, die App für dich eingerichtet haben, steht das auf der Seite statt des Namens einer Website.",
+            "setUpBySite": "Wurde die App für dich von dieser Website eingerichtet, steht das auf der Seite statt des Namens einer Website.",
             "permissions": "Lies unter <ui>{willBeAbleTo}</ui>, worum dein Assistent bittet. Er kann um Folgendes bitten:",
             "seeSignups": "<ui>{seeSignups}</ui>, auch wie viele Plätze belegt sind.",
             "editSignups": "<ui>{editSignups}</ui>. Das umfasst alles, was eine Liste ändert, auch das Veröffentlichen und Löschen.",
-            "seePeople": "<ui>{seePeople}</ui>. Das wird Assistenten nicht angeboten, deshalb bitten die meisten nicht darum. Auch wenn du es zulässt, kann kein Assistent diese Angaben lesen. Wenn doch einer darum bittet, zeigt die Seite es orange mit einer Warnung.",
-            "allOrNothing": "Du lässt alles auf der Liste zu oder nichts.",
-            "pageAlt": "Die Seite zum Erlauben, mit dem, was die App tun kann, und darunter den Schaltflächen {allow} und {dontAllow}.",
+            "seePeople": "<ui>{seePeople}</ui>. Das wird Assistenten nicht angeboten, deshalb bitten die meisten nicht darum. Auch wenn du es zulässt, kann kein Assistent diese Angaben lesen. Wenn doch einer darum bittet, markiert die Seite es orange und warnt davor.",
+            "allOrNothing": "Du lässt entweder alles zu, was aufgeführt ist, oder nichts.",
+            "pageAlt": "Die Seite mit der Verbindungsanfrage: was die App tun kann, und darunter die Schaltflächen {allow} und {dontAllow}.",
             "allow": "Wähl <ui>{allow}</ui>. Wenn du stattdessen <ui>{dontAllow}</ui> wählst, wird nichts Neues verbunden.",
             "finish": "Geh zurück zu deinem Assistenten und erledige die Schritte oben, die noch fehlen. Dann kann er mit deinen Listen arbeiten."
           },
@@ -1293,8 +1293,8 @@
             "heading": "Ausprobieren",
             "chatgpt": "Gib in ChatGPT in deiner Nachricht @ ein und wähl das Plugin. Mach das in jeder weiteren Nachricht, die {instance} braucht, noch einmal.",
             "ask": "Bitte mit deinen eigenen Worten um eine Liste. Zum Beispiel:",
-            "snacks": "Erstell eine Liste für den Snackdienst bei sechs Spielen am Samstag, ab dem 3. Oktober. Zu jedem Spiel bringen zwei Familien Snacks mit.",
-            "conferences": "Leg Elternsprechtage am 11. März an: Termine von 15 Minuten von 15:30 bis 17:00 Uhr, eine Familie pro Termin.",
+            "snacks": "Erstell eine Liste für den Snackdienst bei sechs Samstagsspielen, ab dem 3. Oktober. Zu jedem Spiel bringen zwei Familien Snacks mit.",
+            "conferences": "Leg einen Elternsprechtag am 11. März an: 15-Minuten-Termine von 15:30 bis 17:00 Uhr, eine Familie pro Termin.",
             "draft": "Der Assistent erstellt sie als Entwurf. Du findest sie auf der Seite <ui>{yourSignups}</ui>, als Entwurf markiert. Prüf dort jede Aufgabe, bevor du veröffentlichst.",
             "publish": "Wenn alles passt, veröffentliche sie selbst oder bitte den Assistenten darum. Dann ist sie offen, und alle mit dem Link können sich eintragen.",
             "later": "Später kannst du fragen, wie es bei einer Liste läuft, oder sie ändern. Zum Beispiel:",
@@ -1302,24 +1302,24 @@
           },
           "lasts": {
             "heading": "Wie lange eine Verbindung hält",
-            "max": "Eine Verbindung hält bis zu {days, plural, one {# Tag} other {# Tage}} ab dem ersten Mal, an dem du <ui>{allow}</ui> wählst. Danach musst du sie wieder erlauben.",
-            "idle": "Wenn dein Assistent {days, plural, one {# Tag} other {# Tage}} lang nicht mit deinen Listen arbeitet, musst du ihn schon früher wieder erlauben.",
-            "again": "Wenn du denselben Assistenten noch einmal erlaubst, behält er die Verbindung, die du hast. Es kommt keine zweite dazu, und die {days, plural, one {# Tag} other {# Tage}} beginnen nicht von vorn."
+            "max": "Eine Verbindung hält bis zu {days, plural, one {# Tag} other {# Tage}}, ab dem Moment, in dem du zum ersten Mal <ui>{allow}</ui> wählst. Danach musst du sie wieder zulassen.",
+            "idle": "Wenn dein Assistent {days, plural, one {# Tag} other {# Tage}} lang nicht mit deinen Listen arbeitet, musst du ihn schon früher wieder zulassen.",
+            "again": "Wenn du denselben Assistenten noch einmal zulässt, behält er die Verbindung, die du hast. Es kommt keine zweite dazu, und die {days, plural, one {# Tag} other {# Tage}} beginnen nicht von vorn."
           },
           "disconnect": {
             "heading": "Einen Assistenten trennen",
             "lead": "Wenn du einen Assistenten trennst, kann er nicht mehr mit deinen Listen arbeiten. Du kannst ihn später wieder verbinden.",
             "account": "Wähl oben auf einer beliebigen Seite deines Kontos deine E-Mail-Adresse. Auf dem Handy steht dort <ui>{account}</ui>.",
-            "connectedApps": "Wähl <ui>{connectedApps}</ui>. Bei jedem Assistenten stehen seine Website oder sein Name, was du ihm erlaubt hast und wann er zuletzt genutzt wurde.",
+            "connectedApps": "Wähl <ui>{connectedApps}</ui>. Bei jedem Assistenten stehen seine Website oder sein Name, was du ihm freigegeben hast und wann er zuletzt genutzt wurde.",
             "button": "Ein Assistent kann nach dem Trennen noch bis zu {minutes, plural, one {# Minute} other {# Minuten}} weiterarbeiten, und niemand kann das verkürzen. Wähl neben dem Assistenten <ui>{disconnect}</ui>."
           },
           "trouble": {
             "heading": "Wenn es nicht klappt",
             "expired": "Auf der Seite steht <ui>{expired}</ui>. Eine Anfrage gilt {minutes, plural, one {# Minute} other {# Minuten}} lang und nur in dem Browser, in dem sie gestartet wurde. Das siehst du also auch, wenn du den Link aus der Anmelde-E-Mail in einem anderen Browser öffnest.",
             "expiredFix": "Geh zurück zu deinem Assistenten und fang neu an. Wenn du dich per E-Mail anmeldest, bekommst du eine neue E-Mail. Gib den Code aus der neuen ein und wähl <ui>{signInWithCode}</ui>.",
-            "wrongAccount": "Auf der Seite zum Erlauben steht die falsche E-Mail-Adresse. Wähl unter den Schaltflächen <ui>{switchAccount}</ui> und melde dich mit der richtigen an.",
-            "askedAgain": "Dein Assistent bittet dich, ihn wieder zu verbinden. Das passiert {grantDays, plural, one {# Tag} other {# Tage}}, nachdem du zum ersten Mal <ui>{allow}</ui> gewählt hast, nach {idleDays, plural, one {# Tag} other {# Tagen}}, in denen er nicht mit deinen Listen gearbeitet hat, oder nachdem du ihn getrennt hast. Erlaub ihn wieder wie beim ersten Mal.",
-            "askedForMore": "Er kann auch fragen, wenn er etwas tun möchte, das du noch nicht erlaubt hast. Die Seite zum Erlauben zeigt, worum er bittet.",
+            "wrongAccount": "Auf der Seite mit der Verbindungsanfrage steht die falsche E-Mail-Adresse. Wähl unter den Schaltflächen <ui>{switchAccount}</ui> und melde dich mit der richtigen an.",
+            "askedAgain": "Dein Assistent bittet dich, ihn wieder zu verbinden. Das passiert {grantDays, plural, one {# Tag} other {# Tage}}, nachdem du zum ersten Mal <ui>{allow}</ui> gewählt hast, nach {idleDays, plural, one {# Tag} other {# Tagen}}, in denen er nicht mit deinen Listen gearbeitet hat, oder nachdem du ihn getrennt hast. Lass ihn wieder zu, wie beim ersten Mal.",
+            "askedForMore": "Er kann auch fragen, wenn er etwas tun möchte, das du noch nicht zugelassen hast. Die Seite mit der Verbindungsanfrage zeigt, worum er bittet.",
             "team": "Bei einem Team- oder Enterprise-Tarif lässt Claude dich {instance} eventuell nicht selbst hinzufügen. Das ist eine Regel von Claude: Bei diesen Tarifen fügt eine Person mit Inhaberrechten in eurer Claude-Organisation Connectors für alle hinzu. Bitte eine solche Person, es hinzuzufügen.",
             "notReady": "Wer den Link zu deiner Liste öffnet, sieht <ui>{notReady}</ui>. Was dein Assistent erstellt, ist ein Entwurf. Veröffentliche ihn oder bitte deinen Assistenten darum."
           }
