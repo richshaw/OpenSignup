@@ -392,11 +392,10 @@ export function useBuildState(
   // afterFieldSaves).
   const fieldSavesRef = useRef<Set<Promise<void>>>(new Set());
   // Each slot's last values save, settled either way, which its next one
-  // waits for (see saveRowValues), and whether the page is going away, when
-  // a save can't wait (#1271). flushPendingSaves doesn't throw, so the flag
-  // is always put back.
+  // waits for (see saveRowValues) (#1271), and what releases each save still
+  // waiting. The page going away releases them all, so they go at once.
   const rowSavesRef = useRef<Map<string, Promise<void>>>(new Map());
-  const leavingRef = useRef(false);
+  const queuedSavesRef = useRef<Set<() => void>>(new Set());
   // Each row's values as the server last accepted them, which a refused cell
   // edit is put back to (#514). Rows the server sends (the first load, a new
   // slot, a refetch) and every values save that succeeds keep it current.
@@ -808,15 +807,24 @@ export function useBuildState(
    * ends up as the row shows it. The server replaces a slot's values with
    * what it's sent, so a slot's saves go one at a time: each waits for the
    * last to settle and then reads the row afresh, and the newest values are
-   * always the last to land (#1271). A save made as the page goes away can't
+   * always the last to land (#1271). As the page goes away a save can't
    * wait, so it goes at once. `onRefused` gets the row that was sent when the
    * server refuses it. Sends nothing for a slot deleted in the meantime.
    */
   async function saveRowValues(rowId: string, onRefused?: (sent: BuildRow) => void): Promise<void> {
     const saves = rowSavesRef.current;
-    const previous = leavingRef.current ? undefined : saves.get(rowId);
+    const queued = queuedSavesRef.current;
+    const previous = saves.get(rowId);
     const save = (async () => {
-      if (previous) await previous;
+      if (previous) {
+        await new Promise<void>((resolve) => {
+          queued.add(resolve);
+          void previous.then(() => {
+            queued.delete(resolve);
+            resolve();
+          });
+        });
+      }
       const waiting = afterFieldSaves();
       if (waiting) await waiting;
       const row = stateRef.current.rows.find((r) => r.id === rowId);
@@ -1012,12 +1020,15 @@ export function useBuildState(
 
   // A reload, a closed tab or leaving the site doesn't unmount React, so the
   // cleanup above never runs then: send what's waiting as the page goes away.
-  // The saves it sends go in this same tick, not queued behind one in
-  // flight, which would never be sent once the page has gone.
+  // Every slot save it sends, or that was already waiting behind one in
+  // flight, goes now: a save still waiting once the page has gone is never
+  // sent, and the browser dropping the one in flight would roll back the row
+  // it would send.
   usePageLeave(() => {
-    leavingRef.current = true;
     void flushPendingSaves();
-    leavingRef.current = false;
+    const queued = queuedSavesRef.current;
+    for (const release of queued) release();
+    queued.clear();
   });
 
   // ---------------------------------------------------------------------------

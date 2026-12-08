@@ -2873,15 +2873,20 @@ describe('useBuildState slot writes behind a list choice being added', () => {
 
   // Answers each request only when told to, oldest first.
   function stubSlowServer() {
-    const waiting: ((res: Response) => void)[] = [];
+    const waiting: { resolve: (res: Response) => void; reject: (e: Error) => void }[] = [];
     const fetchMock = vi.fn(
       (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Promise<Response>((resolve) => {
-          waiting.push(resolve);
+        new Promise<Response>((resolve, reject) => {
+          waiting.push({ resolve, reject });
         }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    return { fetchMock, answer: (res: Response) => waiting.shift()?.(res) };
+    return {
+      fetchMock,
+      answer: (res: Response) => waiting.shift()?.resolve(res),
+      // The request never gets an answer, as when the browser drops it.
+      drop: () => waiting.shift()?.reject(new TypeError('Failed to fetch')),
+    };
   }
 
   function render() {
@@ -3130,15 +3135,20 @@ describe("useBuildState a slot's saves, one at a time", () => {
 
   // Answers each request only when told to, oldest first.
   function stubSlowServer() {
-    const waiting: ((res: Response) => void)[] = [];
+    const waiting: { resolve: (res: Response) => void; reject: (e: Error) => void }[] = [];
     const fetchMock = vi.fn(
       (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Promise<Response>((resolve) => {
-          waiting.push(resolve);
+        new Promise<Response>((resolve, reject) => {
+          waiting.push({ resolve, reject });
         }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    return { fetchMock, answer: (res: Response) => waiting.shift()?.(res) };
+    return {
+      fetchMock,
+      answer: (res: Response) => waiting.shift()?.resolve(res),
+      // The request never gets an answer, as when the browser drops it.
+      drop: () => waiting.shift()?.reject(new TypeError('Failed to fetch')),
+    };
   }
 
   function render() {
@@ -3276,9 +3286,49 @@ describe("useBuildState a slot's saves, one at a time", () => {
     act(() => result.current.editCell('r1', 'date', '2027-05-01'));
     expect(sentValues(server.fetchMock)).toHaveLength(1);
 
+    // Sent in the microtasks that run straight after the listener, while the
+    // page is still there; no timer or answer needed.
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+      await Promise.resolve();
+    });
+
+    const sent = (server.fetchMock.mock.calls as [string, RequestInit][]).filter(
+      ([, init]) => init?.method === 'PATCH',
+    );
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(String(sent[1]![1].body))).toEqual({
+      values: { what: 'Sort', date: '2027-05-01' },
+    });
+    expect(sent[1]![1].keepalive).toBe(true);
+  });
+
+  it('sends a save already waiting behind one in flight as the page goes away', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+    // The date's save waits behind the first.
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+
     act(() => {
       window.dispatchEvent(new Event('pagehide'));
     });
+    await settle();
+    // The browser then drops the first request as the page goes.
+    await act(async () => {
+      server.drop();
+    });
+    await settle();
 
     const sent = (server.fetchMock.mock.calls as [string, RequestInit][]).filter(
       ([, init]) => init?.method === 'PATCH',
