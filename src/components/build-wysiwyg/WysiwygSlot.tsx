@@ -22,6 +22,8 @@ type WysiwygSlotProps = {
   remindersOn: boolean;
   /** A save has moved the slot since the page loaded, so its people are to be emailed. */
   moved?: boolean;
+  /** The spots taken the server refused this slot's Spots number below, while that stands. */
+  refusedTaken?: number | undefined;
   fields: BuildField[];
   /**
    * All non-group fields in organizer-chosen order. `displayFields[0]` becomes
@@ -66,6 +68,7 @@ export function WysiwygSlot({
   taken,
   remindersOn,
   moved = false,
+  refusedTaken,
   fields,
   displayFields,
   expanded,
@@ -144,6 +147,7 @@ export function WysiwygSlot({
           taken={taken}
           remindersOn={remindersOn}
           moved={moved}
+          {...(refusedTaken !== undefined ? { refusedTaken } : {})}
           onCellChange={onEditCell}
           onCapacity={onSetCapacity}
           onAddEnumOption={onAddEnumOption}
