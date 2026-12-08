@@ -148,10 +148,24 @@ async function tokensAfterAllow(
   return (await tokenRes.json()) as { access_token: string; refresh_token: string };
 }
 
+/**
+ * An address of each run's own, from the range kept for documentation (RFC
+ * 5737). Asking for access spends the OAuth endpoints' per-IP limits, and
+ * one run per language would spend the share the other OAuth specs need.
+ */
+const CLIENT_IP: Record<CatalogLocale, string> = {
+  en: '203.0.113.90',
+  sv: '203.0.113.91',
+  de: '203.0.113.92',
+};
+
 for (const locale of CATALOG_LOCALES) {
   test.describe(`help: connect an AI assistant, in ${englishName(locale)}`, () => {
     // Screenshots at 2x so text stays sharp; the article sizes them in CSS pixels.
-    test.use({ deviceScaleFactor: 2 });
+    test.use({
+      deviceScaleFactor: 2,
+      extraHTTPHeaders: { 'x-forwarded-for': CLIENT_IP[locale] },
+    });
 
     const ui = uiNamesIn(locale, UI, FROM_CATALOG, messagesIn);
     const consent = messagesIn(locale, 'auth.consent');
