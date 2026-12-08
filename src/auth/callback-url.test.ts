@@ -19,6 +19,14 @@ describe('safeCallbackUrl', () => {
     );
   });
 
+  it('brings a link to a site’s example on New signup back through sign-in, its whole query kept', () => {
+    // The middleware hands the page and its query to the sign-in redirect;
+    // the sign-in page reads callbackUrl back, decoded, and goes there after.
+    const page = '/app/signups/new?starter=bake-sale&from=%2Fbake-sale';
+    const sent = new URL(loginUrl(page), 'https://example.test').searchParams.get('callbackUrl');
+    expect(safeCallbackUrl(sent)).toBe(page);
+  });
+
   it('rejects the characters a browser strips before parsing', () => {
     // The URL spec removes ASCII tab, LF and CR, so each of these reaches the
     // browser as the protocol-relative `//evil.example`. A leading-slash prefix

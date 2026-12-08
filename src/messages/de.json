@@ -463,6 +463,7 @@
         "done": "Fertig",
         "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
         "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
+        "needsSpots": "{taken, plural, one {Hier ist {taken, number} Person eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {Hier sind {taken, number} Personen eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -528,7 +529,6 @@
         "dateTooEarly": "Das Datum muss im Jahr {year, number, ::group-off} oder später liegen.",
         "slotsMoved": "Die Aufgaben wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh die Aufgabe noch einmal.",
         "fieldsMoved": "Die Felder wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh das Feld noch einmal.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number} Platz ist schon belegt. Gib der Aufgabe mindestens {taken, number} Platz.} other {{taken, number} Plätze sind schon belegt. Gib der Aufgabe mindestens {taken, number} Plätze.}}",
         "invalidatesSlotValues": "Einige Aufgaben haben Werte, die nicht zu dieser Änderung passen. Bearbeite diese Aufgaben zuerst."
       }
     },
@@ -782,6 +782,26 @@
         "strayValues": "{count, plural, one {{count, number} Wert gehörte zu keinem Feld und wurde ignoriert.} other {{count, number} Werte gehörten zu keinem Feld und wurden ignoriert.}}",
         "titleCut": "Der Titel der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf ihn unten.",
         "descriptionCut": "Die Beschreibung der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf sie unten."
+      }
+    },
+    "starter": {
+      "signedIn": "Angemeldet als {email}",
+      "heading": "Mit dem Beispiel „<example>{title}</example>“ starten",
+      "intro": "Du bekommst einen eigenen Entwurf, den du ändern kannst. Wenn er fertig ist, veröffentlichst du ihn und teilst den Link. Die Teilnehmenden tragen sich ein, ohne ein Konto anzulegen.",
+      "make": "Meine Kopie erstellen",
+      "making": "Deine Kopie wird erstellt…",
+      "scratch": "Stattdessen ohne das Beispiel starten",
+      "preview": {
+        "caption": "So beginnt deine Kopie",
+        "dates": "Die Datumsangaben beginnen am {date} und sind nur Beispiele. Deine eigenen legst du in deiner Kopie fest.",
+        "spots": "{count, plural, one {{count, number} Platz} other {{count, number} Plätze}}",
+        "noLimit": "Unbegrenzt",
+        "more": "{count, plural, one {und {count, number} weitere Aufgabe} other {und {count, number} weitere Aufgaben}}"
+      },
+      "notice": {
+        "title": "Mach den Entwurf jetzt zu deinem eigenen",
+        "body": "Die Aufgaben stammen noch aus dem Beispiel. Wähl eine aus, um sie zu ändern, und prüf alle, bevor du die Liste veröffentlichst.",
+        "dismiss": "Ausblenden"
       }
     },
     "status": {
@@ -1131,12 +1151,80 @@
         "closeOrReopenASignup": {
           "title": "Eine Liste schließen oder wieder öffnen",
           "summary": "Pausier oder beende das Eintragen, und lass Leute sich wieder über denselben Link eintragen, wenn du so weit bist.",
-          "description": "Pausier oder schließ deine Liste, damit sich niemand Neues eintragen kann. Wer eingetragen ist, behält den Platz. Öffne sie später wieder, unter demselben Link."
+          "description": "Pausier oder schließ deine Liste, damit sich niemand Neues eintragen kann. Wer eingetragen ist, behält den Platz. Öffne sie später wieder, unter demselben Link.",
+          "intro": "Solange deine Liste offen ist, kann sich jede Person mit dem Link eintragen. Du kannst sie schließen, wenn du genug Leute hast oder wenn es zu spät zum Eintragen ist. Du kannst sie auch schließen, um das Eintragen eine Weile zu pausieren. Ist sie geschlossen, kann sich niemand Neues eintragen, und du kannst sie später unter demselben Link wieder öffnen.",
+          "slots": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Jede Aufgabe hat einen oder mehrere Plätze.",
+          "close": {
+            "heading": "Deine Liste schließen",
+            "lead": "Wer den Link öffnet, sieht, dass sie geschlossen ist. Niemand bekommt eine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseDots": "Wähl oben auf der Seite die drei Punkte neben <ui>{share}</ui>. Auf dem Handy stehen sie neben dem Titel deiner Liste.",
+            "chooseClose": "Wähl <ui>{closeSignup}</ui>.",
+            "confirm": "Du siehst, wie viele Plätze belegt oder noch frei sind und dass sich niemand eintragen kann, bis du die Liste wieder öffnest. Wähl noch einmal <ui>{closeSignup}</ui>, um sie zu schließen. Soll sie offen bleiben, wähl stattdessen <ui>{notYet}</ui>.",
+            "questionAlt": "Das Feld unter den drei Punkten: 3 von 4 Plätzen sind noch frei. Bis du die Liste wieder öffnest, kann sich niemand eintragen. Alle, die schon eingetragen sind, behalten ihren Platz. Darunter {notYet} und eine rote Schaltfläche {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "Solange sie geschlossen ist",
+            "marked": "Deine Liste ist oben auf der Seite als <ui>{closed}</ui> markiert. Direkt nach dem Schließen steht unter ihrem Titel ein graues Feld mit <ui>{signupClosed}</ui>.",
+            "peopleSee": "Wer den Link öffnet, sieht oben auf der Seite <ui>{closedForPeople}</ui> und bei jeder Aufgabe, die nicht voll ist, <ui>{closedOnSlot}</ui>. Niemand Neues kann sich eintragen.",
+            "keepSpot": "Alle, die schon eingetragen sind, behalten ihren Platz. Sie können über den Link, den sie beim Eintragen bekommen haben, ihre Angaben noch ändern oder sich austragen, aber keine weiteren Plätze nehmen.",
+            "reminders": "Das Schließen ändert nichts an den Erinnerungs-E-Mails. Wer eine bekommen hätte, bekommt sie trotzdem.",
+            "nothingDeleted": "Nichts wird gelöscht, und der Link bleibt gleich.",
+            "peopleSeeAlt": "Die Seite der Liste, wie Leute sie sehen, wenn sie geschlossen ist: oben {closedForPeople} mit dem Hinweis, dass man sich nicht mehr eintragen kann, und {closedOnSlot} bei beiden Aufgaben, {first} und {second}."
+          },
+          "reopen": {
+            "heading": "Deine Liste wieder öffnen",
+            "lead": "Öffnest du sie wieder, können sich Leute sofort wieder eintragen, unter demselben Link. <ui>{reopenSignup}</ui> fragt nicht nach, und niemand bekommt eine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseReopen": "Wähl oben auf der Seite <ui>{reopenSignup}</ui>, neben <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
+            "buttonAlt": "{preview} und eine blaue Schaltfläche {reopenSignup}, oben rechts auf der Seite einer geschlossenen Liste.",
+            "markedOpen": "Deine Liste ist wieder als <ui>{open}</ui> markiert. Du musst den Link nicht noch einmal schicken, denn er hat sich nicht geändert.",
+            "closingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, schließt sie sich zu dieser Zeit von selbst und ist dann als <ui>{closed}</ui> markiert. Öffnest du sie wieder, wird diese Zeit entfernt. Eine Schließzeit, die noch in der Zukunft liegt, bleibt, und danach kann sich niemand mehr eintragen."
+          }
         },
         "runASignupAgain": {
           "title": "Eine Liste noch einmal durchführen",
           "summary": "Kopier eine Liste, die du schon einmal durchgeführt hast, mit ihren Aufgaben und Feldern, und verschieb die Datumsangaben auf das nächste Mal.",
-          "description": "Kopier eine frühere Liste in einen neuen Entwurf mit denselben Aufgaben, Feldern und Einstellungen. Verschieb die Datumsangaben; noch ist niemand eingetragen."
+          "description": "Kopier eine frühere Liste in einen neuen Entwurf mit denselben Aufgaben, Feldern und Einstellungen. Verschieb die Datumsangaben; noch ist niemand eingetragen.",
+          "intro": "Wenn du dieselbe Liste noch einmal brauchst, z. B. jede Saison einen Snackdienst, kannst du sie kopieren, statt von vorn anzufangen. Du bekommst einen neuen Entwurf mit denselben Aufgaben und Feldern und kannst die Datumsangaben auf das nächste Mal verschieben.",
+          "terms": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
+          "copy": {
+            "heading": "Eine Kopie erstellen",
+            "lead": "Die Liste, die du kopierst, bleibt, wie sie ist, und niemand bekommt eine E-Mail zur Kopie.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> die Liste aus, die du noch einmal durchführen willst.",
+            "chooseSettings": "Wähl den Tab <ui>{settings}</ui>. Weiter unten, über <ui>{deleteThisSignup}</ui>, siehst du <ui>{runItAgain}</ui>.",
+            "title": "Gib der Kopie im Feld <ui>{title}</ui> einen eigenen Titel, z. B. den Namen der nächsten Saison. Am Anfang steht dort der Titel deiner Liste.",
+            "firstDate": "Wähl im Feld <ui>{firstDate}</ui> den Tag, an dem die Kopie beginnt. Unter dem Feld siehst du, an welchem Tag deine Datumsangaben jetzt beginnen. Sollen sie bleiben, wie sie sind, lass das Feld leer.",
+            "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
+            "makeACopy": "Wähl <ui>{makeACopy}</ui>.",
+            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen."
+          },
+          "over": {
+            "heading": "Wenn deine Liste vorbei ist",
+            "lead": "Ist deine Liste geschlossen, siehst du <ui>{runItAgainLink}</ui>. Das bringt dich direkt zu <ui>{runItAgain}</ui> im Tab <ui>{settings}</ui>, sodass du bei Schritt 3 anfangen kannst. Du siehst es nur, wenn du die Liste ändern darfst.",
+            "yourSignups": "Auf der Seite <ui>{yourSignups}</ui> steht es unter deiner Liste.",
+            "signupPage": "Auf der Seite deiner Liste steht es oben, vor <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
+            "linkAlt": "Eine geschlossene Liste auf der Seite {yourSignups}, darunter {runItAgainLink}.",
+            "afterLastSlot": "Haben alle Aufgaben ein Datum, siehst du es auch {hours, plural, =24 {einen Tag} one {eine Stunde} other {{hours, number} Stunden}} nach der letzten Aufgabe, selbst wenn du deine Liste nie schließt.",
+            "assistant": "Du siehst es auch, sobald ein KI-Assistent deine Liste archiviert hat oder eine Schließzeit, die er ihr gesetzt hat, abgelaufen ist."
+          },
+          "dates": {
+            "heading": "Wie sich die Datumsangaben verschieben",
+            "earliest": "Das früheste Datum deiner Aufgaben rückt auf den Tag, den du wählst. Alle anderen Datumsangaben rücken um genauso viele Tage, die Abstände bleiben also gleich.",
+            "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie beim bisherigen Startdatum. Die Zeile unter dem Feld nennt ihn.",
+            "passed": "Sind alle deine Datumsangaben vorbei, steht das in der Zeile unter dem Feld. Wähl ein neues Startdatum, sonst behält die Kopie die alten Datumsangaben.",
+            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“.",
+            "onlyWithDates": "<ui>{firstDate}</ui> siehst du nur, wenn deine Aufgaben Datumsangaben haben.",
+            "reminders": "Schickt deine Liste Erinnerungs-E-Mails, richten sie sich nach den neuen Datumsangaben."
+          },
+          "copyHas": {
+            "heading": "Was die Kopie hat",
+            "slots": "Dieselbe Beschreibung, dieselben Felder und Aufgaben, in derselben Reihenfolge, mit gleich vielen Plätzen in jeder Aufgabe.",
+            "settings": "Dieselben Einstellungen, z. B. ob man eine E-Mail-Adresse angeben muss.",
+            "nobody": "Niemand ist eingetragen. Alle auf deiner alten Liste behalten dort ihren Platz.",
+            "noClosingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, hat die Kopie keine.",
+            "original": "Die Liste, die du kopiert hast, ändert sich nicht. Sie behält ihren Link und die Leute, die sich eingetragen haben, und bleibt offen oder geschlossen, wie sie war."
+          }
         },
         "connectAnAiAssistant": {
           "title": "Einen KI-Assistenten verbinden",
