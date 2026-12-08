@@ -16,12 +16,18 @@ type LayoutParams = { params: Promise<{ slug: string }> };
  * page names its own; this is what the pages that set none get: the edit and
  * unsubscribe pages, the printed sheet, and a draft's, an archived signup's
  * and a not-found page.
+ *
+ * Every page under it is a private share link, so this keeps them all out of
+ * the search index, found or not; no page sets robots itself, and Next keeps
+ * a parent's robots for a page that sets none. They stay crawlable (not
+ * robots-disallowed) so the noindex directive is honored.
  */
 export async function generateMetadata({ params }: LayoutParams): Promise<Metadata> {
   const locale = await signupLocaleForSlug((await params).slug);
   return {
     ...rootMetadata,
     openGraph: { ...rootMetadata.openGraph, locale: openGraphLocale(locale) },
+    robots: { index: false, follow: false },
   };
 }
 
