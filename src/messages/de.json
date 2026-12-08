@@ -784,6 +784,26 @@
         "descriptionCut": "Die Beschreibung der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf sie unten."
       }
     },
+    "starter": {
+      "signedIn": "Angemeldet als {email}",
+      "heading": "Mit dem Beispiel „<example>{title}</example>“ starten",
+      "intro": "Du bekommst einen eigenen Entwurf, den du ändern kannst. Wenn er fertig ist, veröffentlichst du ihn und teilst den Link. Die Teilnehmenden tragen sich ein, ohne ein Konto anzulegen.",
+      "make": "Meine Kopie erstellen",
+      "making": "Deine Kopie wird erstellt…",
+      "scratch": "Stattdessen ohne das Beispiel starten",
+      "preview": {
+        "caption": "So beginnt deine Kopie",
+        "dates": "Die Datumsangaben beginnen am {date} und sind nur Beispiele. Deine eigenen legst du in deiner Kopie fest.",
+        "spots": "{count, plural, one {{count, number} Platz} other {{count, number} Plätze}}",
+        "noLimit": "Unbegrenzt",
+        "more": "{count, plural, one {und {count, number} weitere Aufgabe} other {und {count, number} weitere Aufgaben}}"
+      },
+      "notice": {
+        "title": "Mach den Entwurf jetzt zu deinem eigenen",
+        "body": "Die Aufgaben stammen noch aus dem Beispiel. Wähl eine aus, um sie zu ändern, und prüf alle, bevor du die Liste veröffentlichst.",
+        "dismiss": "Ausblenden"
+      }
+    },
     "status": {
       "draft": "Entwurf",
       "open": "offen",

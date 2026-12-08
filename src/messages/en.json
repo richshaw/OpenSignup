@@ -784,6 +784,26 @@
         "descriptionCut": "The AI's description was longer than {max, number} characters, so the end was cut off. Check it below."
       }
     },
+    "starter": {
+      "signedIn": "Signed in as {email}",
+      "heading": "Use the “<example>{title}</example>” example",
+      "intro": "You'll get a draft of your own to change. When it's ready, publish it and share its link. People sign up without making an account.",
+      "make": "Make my copy",
+      "making": "Making your copy…",
+      "scratch": "Start from scratch instead",
+      "preview": {
+        "caption": "Your copy starts like this",
+        "dates": "The dates are examples, starting {date}. You'll set your own in your copy.",
+        "spots": "{count, plural, one {{count, number, ::group-off} spot} other {{count, number, ::group-off} spots}}",
+        "noLimit": "No limit",
+        "more": "and {count, plural, one {{count, number, ::group-off} more slot} other {{count, number, ::group-off} more slots}}"
+      },
+      "notice": {
+        "title": "Now make it your own",
+        "body": "The slots are still the example's. Choose one to change it, and check them all before you publish.",
+        "dismiss": "Dismiss"
+      }
+    },
     "status": {
       "draft": "draft",
       "open": "open",
