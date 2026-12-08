@@ -124,13 +124,13 @@ for (const locale of CATALOG_LOCALES) {
     return { ...signup, fruitId: fruit.id };
   }
 
-  /** A signup's row on Your signups, found by where its link goes. */
-  async function rowOnYourSignups(page: Page, id: string) {
-    await page.goto('/app');
-    await expect(page.getByRole('heading', { name: ui.yourSignups })).toBeVisible();
-    return page
-      .getByRole('listitem')
-      .filter({ has: page.locator(`a[href="/app/signups/${id}/build"]`) });
+  /** Run it again at the top of a signup's page, on a computer. */
+  async function runItAgainAtTop(page: Page, id: string) {
+    await page.goto(`/app/signups/${id}/build`);
+    await expect(
+      page.getByRole('link', { name: ui.preview }).locator('visible=true'),
+    ).toBeVisible();
+    return page.getByRole('link', { name: ui.runItAgainLink }).locator('visible=true');
   }
 
   /**
@@ -292,46 +292,13 @@ for (const locale of CATALOG_LOCALES) {
       const signup = await snackDuty(page.request);
 
       // Open, with its slots still to come: not yet.
-      let row = await rowOnYourSignups(page, signup.id);
-      await expect(row).toBeVisible();
-      await expect(row.getByRole('link', { name: ui.runItAgainLink })).toHaveCount(0);
-      await page.goto(`/app/signups/${signup.id}/build`);
-      await expect(
-        page.getByRole('link', { name: ui.preview }).locator('visible=true'),
-      ).toBeVisible();
+      await runItAgainAtTop(page, signup.id);
       await expect(page.getByRole('link', { name: ui.runItAgainLink })).toHaveCount(0);
 
-      // "When your signup is closed, you'll see Run it again." "On the Your
-      // signups page, it's under your signup."
+      // "When your signup is closed, you'll see Run it again." "On your
+      // signup's page, it's at the top, before Preview."
       await close(page.request, signup.id);
-      row = await rowOnYourSignups(page, signup.id);
-      const fromList = row.getByRole('link', { name: ui.runItAgainLink });
-      await expect(fromList).toBeVisible();
-      const title = row.getByText(TITLE, { exact: true });
-      const [titleBox, linkBox] = await Promise.all([title.boundingBox(), fromList.boundingBox()]);
-      if (!titleBox || !linkBox) throw new Error('the title and Run it again should be on screen');
-      expect(linkBox.y).toBeGreaterThanOrEqual(titleBox.y + titleBox.height);
-      if (CAPTURE) {
-        // At a phone's width, as most people read the article. Every run makes
-        // a signup with this title, so its address gets a number on the end:
-        // the picture shows the first one's.
-        const computer = page.viewportSize();
-        await page.setViewportSize({ width: 390, height: 844 });
-        const pictured = `/s/${PICTURED[locale].slug}`;
-        await row
-          .getByText(`/s/${signup.slug}`, { exact: true })
-          .evaluate((el, text) => (el.textContent = text), pictured);
-        await helpElementShot(page, SLUG, row, 'run-it-again', locale);
-        if (computer) await page.setViewportSize(computer);
-      }
-      await fromList.click();
-      await startsAtTitle(page, signup.id, 'list');
-
-      // "On your signup's page, it's at the top, before Preview."
-      await page.goto(`/app/signups/${signup.id}/build`);
-      const fromHeader = page
-        .getByRole('link', { name: ui.runItAgainLink })
-        .locator('visible=true');
+      const fromHeader = await runItAgainAtTop(page, signup.id);
       const preview = page.getByRole('link', { name: ui.preview }).locator('visible=true');
       await expect(fromHeader).toBeVisible();
       const [headerBox, previewBox] = await Promise.all([
@@ -365,8 +332,7 @@ for (const locale of CATALOG_LOCALES) {
       // slot, even if you never close your signup."
       const over = await snackDuty(page.request, ['2020-04-04', '2020-04-11']);
       expect((await stored(page.request, over.id)).status).toBe('open');
-      row = await rowOnYourSignups(page, over.id);
-      await expect(row.getByRole('link', { name: ui.runItAgainLink })).toBeVisible();
+      await expect(await runItAgainAtTop(page, over.id)).toBeVisible();
 
       // "You'll see it too once an AI assistant has archived your signup, or
       // once a closing time it gave your signup has passed." Both through the
@@ -374,8 +340,7 @@ for (const locale of CATALOG_LOCALES) {
       const archived = await snackDuty(page.request);
       const archive = await page.request.post(`/api/signups/${archived.id}/archive`);
       expect(archive.ok(), await archive.text()).toBe(true);
-      row = await rowOnYourSignups(page, archived.id);
-      await expect(row.getByRole('link', { name: ui.runItAgainLink })).toBeVisible();
+      await expect(await runItAgainAtTop(page, archived.id)).toBeVisible();
       const pastClosing = await snackDuty(page.request);
       const closesAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
       const timed = await page.request.patch(`/api/signups/${pastClosing.id}`, {
@@ -383,8 +348,7 @@ for (const locale of CATALOG_LOCALES) {
       });
       expect(timed.ok(), await timed.text()).toBe(true);
       expect((await stored(page.request, pastClosing.id)).status).toBe('open');
-      row = await rowOnYourSignups(page, pastClosing.id);
-      await expect(row.getByRole('link', { name: ui.runItAgainLink })).toBeVisible();
+      await expect(await runItAgainAtTop(page, pastClosing.id)).toBeVisible();
     });
 
     test.describe('on a phone', () => {

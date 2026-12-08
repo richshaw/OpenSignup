@@ -17,7 +17,6 @@ describe('runAgainPath', () => {
       '/app/signups/sig_1/settings?via=header#use-again',
     );
     expect(runAgainPath('sig_1', 'menu')).toBe('/app/signups/sig_1/settings?via=menu#use-again');
-    expect(runAgainPath('sig_1', 'list')).toBe('/app/signups/sig_1/settings?via=list#use-again');
   });
 });
 
