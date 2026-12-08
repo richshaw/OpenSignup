@@ -1,4 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { getDb } from '@/db/client';
+import { commitToSlot } from '@/services/commitments';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { createDraft } from './helpers/signups';
 
@@ -81,3 +83,39 @@ for (const [name, viewport] of [
     });
   });
 }
+
+test('an open slot’s note wraps a name with no spaces rather than widen the page on a phone', async ({
+  context,
+  page,
+}) => {
+  await loginAsSeededOrganizer(context);
+  await page.setViewportSize(PHONE);
+  const draft = await createDraft(page.request, {
+    title: `Long name ${Date.now()}`,
+    values: { what: 'Fruit and water' },
+  });
+  const published = await page.request.post(`/api/signups/${draft.id}/publish`);
+  expect(published.ok()).toBe(true);
+  // People type their email as their name: one word, wider than a phone.
+  const name = 'bartholomew.maximiliana.fitzgeraldine.worthington.the.third@example.test';
+  const committed = await commitToSlot(getDb(), draft.slotId, {
+    name,
+    email: 'pat@example.test',
+    quantity: 1,
+  });
+  expect(committed.ok).toBe(true);
+
+  await page.goto(`/app/signups/${draft.id}/build`);
+  await page.waitForLoadState('networkidle');
+  await page.getByText('Fruit and water', { exact: true }).click();
+  const note = page.locator('[data-slot-editor]').getByRole('note');
+  const link = note.getByRole('link', { name });
+  await expect(link).toBeVisible();
+
+  const [noteBox, linkBox] = [await box(note), await box(link)];
+  expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(noteBox.x + noteBox.width);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+});

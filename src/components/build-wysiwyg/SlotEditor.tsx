@@ -75,6 +75,9 @@ type SlotEditorProps = {
  */
 const NOTE_LINK_CLASS = 'font-medium text-brand-hover underline';
 
+/** A line of the note's list of people. */
+const NOTE_ITEM_CLASS = 'flex min-h-6 items-center [overflow-wrap:anywhere]';
+
 /** What the editor's status line last said about a move. */
 type MoveNote = 'movedTo' | 'atTop' | 'atBottom' | null;
 
@@ -159,8 +162,8 @@ export function SlotEditor({
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
   // Deleting the slot tells nobody, so the note names who it would take off,
-  // for the organizer to tell them: each linked to their email, as the
-  // Responses tab lists them, the first few and a link there for the rest.
+  // for the organizer to tell them: the first few, each linked to their
+  // email if they gave one, and a link to the Responses tab for the rest.
   // Until the names have come, or if they can't, it says only how many.
   const named = useSlotPeople(row.id, taken > 0);
   const people = named?.people ?? [];
@@ -274,10 +277,12 @@ export function SlotEditor({
             {people.length > 0 && (
               // A line each, 24px apart, so each email link is a target a
               // finger can pick out. What a participant gave stays as
-              // written, unmarked, like the Responses tab's names.
+              // written, unmarked, like the Responses tab's names, and
+              // wraps anywhere: a name typed as an email has no spaces, and
+              // on a phone would push the page sideways.
               <ul className="mt-1">
                 {people.map((p) => (
-                  <li key={p.id} className="flex min-h-6 items-center">
+                  <li key={p.id} className={NOTE_ITEM_CLASS}>
                     {p.email ? (
                       <a href={`mailto:${p.email}`} className={NOTE_LINK_CLASS}>
                         {p.name}
@@ -288,7 +293,7 @@ export function SlotEditor({
                   </li>
                 ))}
                 {total > people.length && (
-                  <li className="flex min-h-6 items-center">
+                  <li className={NOTE_ITEM_CLASS}>
                     <Link href={signupTabPath(signupId, 'responses')} className={NOTE_LINK_CLASS}>
                       {t('editor.andMore', { count: total - people.length })}
                     </Link>

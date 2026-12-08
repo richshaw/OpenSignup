@@ -3,13 +3,27 @@ import { afterEach, beforeEach, describe, it, expect, vi, type Mock } from 'vite
 import { act, render as renderUi, screen, fireEvent, within } from '@testing-library/react';
 import { SlotEditor } from './SlotEditor';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
+import { ClientMessages } from '@/i18n/ClientMessages';
+import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
+import { getTranslator, messagesFor } from '@/i18n/translator';
+import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 
 /** Renders `ui` with the Build tab's messages in English, as its page gives them. */
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
+
+/** The same messages in `locale`, as the page gives an organizer who reads it. */
+const inLanguage = (locale: CatalogLocale) =>
+  function Messages({ children }: { children: ReactNode }) {
+    return (
+      <ClientMessages locale={locale} messages={messagesFor(locale, BUILD_TAB_NAMESPACES)}>
+        {children}
+      </ClientMessages>
+    );
+  };
 
 function makeField(overrides: Partial<BuildField> = {}): BuildField {
   return {
@@ -51,6 +65,8 @@ function renderEditor(
     onClose?: Mock<() => void>;
     focusOnOpen?: boolean;
     onFocused?: Mock<() => void>;
+    /** The organizer's language; English unless given. */
+    locale?: CatalogLocale;
   } = {},
 ) {
   const onCellChange = overrides.onCellChange ?? vi.fn<(fieldRef: string, value: string) => void>();
@@ -61,7 +77,7 @@ function renderEditor(
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
   const onDelete = overrides.onDelete ?? vi.fn<() => void>();
   const onClose = overrides.onClose ?? vi.fn<() => void>();
-  const utils = render(
+  const ui = (
     <SlotEditor
       signupId="sig_1"
       row={overrides.row ?? makeRow({ values: { name: 'Existing' } })}
@@ -82,8 +98,11 @@ function renderEditor(
       onDuplicate={onDuplicate}
       onDelete={onDelete}
       onClose={onClose}
-    />,
+    />
   );
+  const utils = overrides.locale
+    ? renderUi(ui, { wrapper: inLanguage(overrides.locale) })
+    : render(ui);
   return {
     ...utils,
     onCellChange,
@@ -287,6 +306,66 @@ describe('SlotEditor', () => {
       expect(announced()).toBe(
         "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
       );
+    });
+
+    it.each(CATALOG_LOCALES)('names them after a move in %s', async (locale) => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      answerPeople([
+        ['Pat Example', 'pat@example.com'],
+        ['Sam Example', 'sam@example.com'],
+      ]);
+      renderEditor({ taken: 2, remindersOn: true, moved: true, locale });
+      const t = getTranslator(locale, 'organizer.build', {
+        onError: (error) => {
+          throw error;
+        },
+      });
+      expect(await namedNote()).toEqual({
+        text: t('editor.movedNamed', {
+          taken: 2,
+          minutes: SLOT_CHANGE_SETTLE_MINUTES,
+          people: 2,
+        }),
+        listed: ['Pat Example', 'Sam Example'],
+      });
+      expect(errors).not.toHaveBeenCalled();
+      errors.mockRestore();
+    });
+
+    it('gives way to the Spots warning, and lists them again once Spots is back up', async () => {
+      const fetchMock = answerPeople([
+        ['Pat Example', 'pat@example.com'],
+        ['Sam Example', 'sam@example.com'],
+      ]);
+      const { rerender } = renderEditor({ taken: 2, row: makeRow({ capacity: 1 }) });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await settled();
+      expect(screen.getByRole('note').textContent).toBe(
+        '2 people are signed up, so this slot needs at least 2 spots.',
+      );
+      expect(screen.queryByRole('list')).toBeNull();
+
+      rerender(
+        <SlotEditor
+          signupId="sig_1"
+          row={makeRow({ capacity: 2 })}
+          label="Editing slot — Existing"
+          fields={[makeField()]}
+          taken={2}
+          remindersOn
+          moved={false}
+          onCellChange={vi.fn()}
+          onCapacity={vi.fn()}
+          onAddEnumOption={vi.fn()}
+          position={1}
+          groupSize={1}
+          onMove={vi.fn()}
+          onDuplicate={vi.fn()}
+          onDelete={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+      expect((await namedNote()).listed).toEqual(['Pat Example', 'Sam Example']);
     });
 
     it('says only how many when nobody holds it any more, or the names cannot be read', async () => {

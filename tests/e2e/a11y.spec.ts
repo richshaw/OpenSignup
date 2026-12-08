@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import { NOT_FOUND_PAGE } from '@/app/not-found-message';
+import { getDb } from '@/db/client';
+import { commitToSlot } from '@/services/commitments';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import { loadSeed } from './helpers/fixtures';
@@ -290,7 +292,7 @@ test.describe('accessibility', () => {
   // The open editor sits on a grey of its own, where the brand blue of its
   // Done button was 4.4:1. Six people hold the slot, so its note names five,
   // each a link to their email, and links the sixth to Responses: links on
-  // the note's tint, close enough together to need room as targets.
+  // the note's tint, in a list inside the note.
   test('the Build tab with a slot’s editor open has no WCAG A/AA violations', async ({
     page,
     context,
@@ -313,19 +315,16 @@ test.describe('accessibility', () => {
     expect(added.ok()).toBe(true);
     const slotId = (await added.json()).data.id as string;
     expect((await page.request.post(`/api/signups/${signupId}/publish`)).ok()).toBe(true);
-    const names = ['Ana', 'Ben', 'Cal', 'Dee', 'Eli', 'Fay'];
-    for (const name of names) {
-      const committed = await page.request.post(`/api/slots/${slotId}/commitments`, {
-        // An address of its own (RFC 5737), so these sign-ups don't count
-        // against the per-IP limit other specs' sign-ups share.
-        headers: { 'x-forwarded-for': '203.0.113.86' },
-        data: {
-          name: `${name} Example`,
-          email: `${name.toLowerCase()}+${Date.now()}@example.test`,
-          quantity: 1,
-        },
+    // Signed up through the service rather than the API, so six sign-ups
+    // spend nothing of the per-IP limit, which a retry or the other
+    // browser's run of this test would otherwise run into.
+    for (const name of ['Ana', 'Ben', 'Cal', 'Dee', 'Eli', 'Fay']) {
+      const committed = await commitToSlot(getDb(), slotId, {
+        name: `${name} Example`,
+        email: `${name.toLowerCase()}@example.test`,
+        quantity: 1,
       });
-      expect(committed.ok()).toBe(true);
+      expect(committed.ok).toBe(true);
     }
 
     await page.goto(`/app/signups/${signupId}/build`);
