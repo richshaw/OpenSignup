@@ -38,6 +38,8 @@ type WysiwygGroupProps = {
   remindersOn: boolean;
   /** Whether a save has moved a slot, so its people are to be emailed (`slotMoved`). */
   slotMoved?: (rowId: string) => boolean;
+  /** The spots taken a slot's refused Spots number was below (`capacityRefusal`). */
+  capacityRefusal?: (rowId: string) => number | undefined;
   expandedRowId: string | null;
   /** The row whose editor takes focus when it opens: a copy just made by Duplicate. */
   focusRowId?: string | null;
@@ -73,6 +75,7 @@ export function WysiwygGroup({
   takenBySlot,
   remindersOn,
   slotMoved,
+  capacityRefusal,
   expandedRowId,
   focusRowId = null,
   onRowFocused,
@@ -131,6 +134,7 @@ export function WysiwygGroup({
             taken={takenBySlot[row.id] ?? 0}
             remindersOn={remindersOn}
             moved={slotMoved?.(row.id) ?? false}
+            refusedTaken={capacityRefusal?.(row.id)}
             fields={fields}
             displayFields={displayFields}
             expanded={expandedRowId === row.id}

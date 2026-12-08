@@ -140,6 +140,7 @@ function BuildSheet({
   const {
     state,
     slotMoved,
+    capacityRefusal,
     updateSignupMeta,
     addField,
     updateField,
@@ -421,6 +422,7 @@ function BuildSheet({
                 takenBySlot={committedBySlot}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
+                capacityRefusal={capacityRefusal}
                 expandedRowId={expandedRowId}
                 focusRowId={focusRowId}
                 onRowFocused={clearFocusRow}

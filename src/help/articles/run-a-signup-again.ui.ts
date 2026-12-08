@@ -1,8 +1,10 @@
+import type { CatalogLocale } from '@/i18n/config';
+
 /**
  * Every on-screen name "Run a signup again" relies on. The article prints them and its
  * walkthrough (`tests/e2e/help/run-a-signup-again.spec.ts`) finds them by the same
  * strings, so renaming one on screen fails that test until it's changed here.
- * No imports: the Playwright runner loads this file too.
+ * Type imports only: the Playwright runner loads this file too.
  */
 export const UI = {
   // The organizer's home page, which lists their signups.
@@ -30,6 +32,39 @@ export const UI = {
   preview: 'Preview',
   moreActions: 'More actions',
 } as const;
+
+/**
+ * The signup the pictures show, in each language, as the walkthrough
+ * (`tests/e2e/help/run-a-signup-again.spec.ts`) makes it: its title, its
+ * copy's title, its two slots, and the address the picture of its row shows
+ * in place of this test server's.
+ */
+export const PICTURED: Record<
+  CatalogLocale,
+  { title: string; nextTitle: string; slots: readonly [string, string]; slug: string }
+> = {
+  en: {
+    title: 'Snack duty — Spring season',
+    nextTitle: 'Snack duty — Autumn season',
+    slots: ['Fruit and water', 'Orange slices'],
+    slug: 'snack-duty-spring-season',
+  },
+  sv: {
+    title: 'Fikaansvar – vårsäsongen',
+    nextTitle: 'Fikaansvar – höstsäsongen',
+    slots: ['Frukt och vatten', 'Apelsinklyftor'],
+    slug: 'fikaansvar-varsasongen',
+  },
+  de: {
+    title: 'Snackdienst – Frühjahr',
+    nextTitle: 'Snackdienst – Herbst',
+    slots: ['Obst und Wasser', 'Orangenschnitze'],
+    slug: 'snackdienst-fruhjahr',
+  },
+};
+
+/** The first slot's date, and the day the picture moves it to. */
+export const PICTURED_DATES = { first: '2030-04-06', moved: '2030-09-07' } as const;
 
 /**
  * Where each name above is in the English catalog (src/messages/en.json):

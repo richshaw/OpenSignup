@@ -416,7 +416,7 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
     expect(onMoveRow).toHaveBeenCalledWith('r2', 'r3');
     expect(order()).toEqual(['r1', 'r3', 'r2']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move down' }));
-    expect(screen.getByRole('status').textContent).toBe('Moved to 3 of 3');
+    expect(screen.getByText('Moved to 3 of 3')).toHaveAttribute('role', 'status');
     expect(screen.getByRole('button', { name: 'Move down' }).getAttribute('aria-disabled')).toBe(
       'true',
     );
@@ -431,6 +431,6 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
     expect(onMoveRow).toHaveBeenCalledWith('r2', 'r1');
     expect(order()).toEqual(['r2', 'r1', 'r3']);
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Move up' }));
-    expect(screen.getByRole('status').textContent).toBe('Moved to 1 of 3');
+    expect(screen.getByText('Moved to 1 of 3')).toHaveAttribute('role', 'status');
   });
 });

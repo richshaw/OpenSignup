@@ -469,6 +469,7 @@ declare const messages: {
         "signedUpNamed": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, {people, plural, one {this person loses their spot} other {these people lose their spot}} and we won't tell them:} other {Reminders are off, so we won't email them about changes. If you delete the slot, {people, plural, one {this person loses their spot} other {these people lose their spot}}:}}",
         "movedNamed": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, {people, plural, one {this person loses their spot} other {these people lose their spot}} and we won't tell them:",
         "andMore": "{count, plural, one {and {count, number, ::group-off} more} other {and {count, number, ::group-off} more}}",
+        "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
@@ -534,7 +535,6 @@ declare const messages: {
         "dateTooEarly": "Dates must be in {year, number, ::group-off} or later.",
         "slotsMoved": "The slots changed in another window, so your move wasn't saved. Drag it again.",
         "fieldsMoved": "The fields changed in another window, so your move wasn't saved. Drag it again.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number, ::group-off} spot is already taken} other {{taken, number, ::group-off} spots are already taken}}. Set this slot to {taken, number, ::group-off} or more.",
         "invalidatesSlotValues": "Some slots have values that don't fit this change. Change those first."
       }
     },
@@ -1157,12 +1157,80 @@ declare const messages: {
         "closeOrReopenASignup": {
           "title": "Close or reopen a signup",
           "summary": "Pause or stop sign-ups, and let people sign up again at the same link when you're ready.",
-          "description": "Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link."
+          "description": "Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link.",
+          "intro": "While your signup is open, anyone with the link can sign up. You can close it when you have enough people, or when it's too late to sign up. You can also close it to pause sign-ups for a while. Once it's closed, nobody new can sign up, and you can reopen it later at the same link.",
+          "slots": "A slot is one thing people can sign up for, like snacks for one game. Each slot has one or more spots for people to take.",
+          "close": {
+            "heading": "Close your signup",
+            "lead": "People who open the link will see that it's closed. Nobody gets an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseDots": "At the top of the page, choose the three dots next to <ui>{share}</ui>. On a phone, they're next to your signup's title.",
+            "chooseClose": "Choose <ui>{closeSignup}</ui>.",
+            "confirm": "You'll see how many spots are taken or still open, and that nobody can sign up until you reopen it. Choose <ui>{closeSignup}</ui> again to close it. To leave it open, choose <ui>{notYet}</ui> instead.",
+            "questionAlt": "The panel under the three dots, saying 3 of 4 spots are still open, people can't sign up until you reopen it, and everyone already signed up keeps their spot. Under it are {notYet} and a red {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "While it's closed",
+            "marked": "Your signup is marked <ui>{closed}</ui> at the top of the page. Right after you close it, a grey box under its title says <ui>{signupClosed}</ui>.",
+            "peopleSee": "People who open the link see <ui>{closedForPeople}</ui> at the top of the page, and <ui>{closedOnSlot}</ui> on each slot that isn't full. Nobody new can sign up.",
+            "keepSpot": "Everyone already signed up keeps their spot. They can still change their details or cancel with the link they got when they signed up, but they can't take more spots.",
+            "reminders": "Closing doesn't change reminder emails. Anyone who would have got one still does.",
+            "nothingDeleted": "Nothing is deleted, and the link stays the same.",
+            "peopleSeeAlt": "The signup page people see once it's closed: {closedForPeople} at the top, saying the signup is no longer collecting responses, and {closedOnSlot} on both slots, {first} and {second}."
+          },
+          "reopen": {
+            "heading": "Reopen your signup",
+            "lead": "When you reopen it, people can sign up again straight away, at the same link. <ui>{reopenSignup}</ui> doesn't ask first, and nobody gets an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseReopen": "At the top of the page, choose <ui>{reopenSignup}</ui>, next to <ui>{preview}</ui>. On a phone, choose the three dots next to your signup's title first.",
+            "buttonAlt": "{preview} and a blue {reopenSignup} button, at the top right of a closed signup's page.",
+            "markedOpen": "Your signup is marked <ui>{open}</ui> again. You don't need to send the link again, since it hasn't changed.",
+            "closingTime": "If an AI assistant gave your signup a closing time, it closes by itself when that time passes, and is marked <ui>{closed}</ui>. Reopening it removes that time. A closing time still to come stays, and nobody can sign up after it."
+          }
         },
         "runASignupAgain": {
           "title": "Run a signup again",
           "summary": "Copy a signup you've run before, with its slots and fields, and move its dates to the next time.",
-          "description": "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet."
+          "description": "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet.",
+          "intro": "If you run the same signup again, like snack duty every season, you can copy it instead of starting over. You get a new draft with the same slots and fields, and you can move its dates to the next time.",
+          "terms": "A slot is one thing people can sign up for, like snacks for one game. A field is a detail every slot has, like its date.",
+          "copy": {
+            "heading": "Make a copy",
+            "lead": "The signup you copy stays as it is, and nobody gets an email about the copy.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose the signup you want to run again.",
+            "chooseSettings": "Choose the <ui>{settings}</ui> tab. Near the bottom, above <ui>{deleteThisSignup}</ui>, you'll see <ui>{runItAgain}</ui>.",
+            "title": "In the <ui>{title}</ui> box, give the copy its own title, like the next season's name. It starts with your signup's title.",
+            "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
+            "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
+            "makeACopy": "Choose <ui>{makeACopy}</ui>.",
+            "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one."
+          },
+          "over": {
+            "heading": "Once your signup is over",
+            "lead": "When your signup is closed, you'll see <ui>{runItAgainLink}</ui>. It takes you straight to <ui>{runItAgain}</ui> on the <ui>{settings}</ui> tab, so you can start at step 3. You'll see it only if you can change the signup.",
+            "yourSignups": "On the <ui>{yourSignups}</ui> page, it's under your signup.",
+            "signupPage": "On your signup's page, it's at the top, before <ui>{preview}</ui>. On a phone, choose the three dots next to your signup's title first.",
+            "linkAlt": "A closed signup on the {yourSignups} page, with {runItAgainLink} under it.",
+            "afterLastSlot": "If every slot has a date, you'll also see it {hours, plural, =24 {a day} one {an hour} other {{hours, number, ::group-off} hours}} after the last slot, even if you never close your signup.",
+            "assistant": "You'll see it too once an AI assistant has archived your signup, or once a closing time it gave your signup has passed."
+          },
+          "dates": {
+            "heading": "How the dates move",
+            "earliest": "The earliest date in your slots moves to the day you choose. Every other date moves by the same number of days, so the gaps between them stay the same.",
+            "weekday": "To keep each slot on the same day of the week, choose the same day of the week as your first date. The line under the box names it.",
+            "passed": "If all your dates have passed, the line under the box says so. Choose a new first date, or the copy keeps the old dates.",
+            "onlyDateFields": "Only dates in a date field move. Times stay the same, and so does a date typed into a text field, like “Sat 9am”.",
+            "onlyWithDates": "You'll see <ui>{firstDate}</ui> only when your slots have dates.",
+            "reminders": "If your signup sends reminder emails, they follow the new dates."
+          },
+          "copyHas": {
+            "heading": "What the copy has",
+            "slots": "The same description, fields and slots, in the same order, with the same number of spots in each slot.",
+            "settings": "The same settings, like whether people have to give an email.",
+            "nobody": "Nobody signed up. Everyone on your old signup keeps their spot there.",
+            "noClosingTime": "If an AI assistant gave your signup a closing time, the copy doesn't have one.",
+            "original": "The signup you copied doesn't change. It keeps its link, its people and whether it's open or closed."
+          }
         },
         "connectAnAiAssistant": {
           "title": "Connect an AI assistant",
