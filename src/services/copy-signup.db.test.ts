@@ -665,7 +665,13 @@ describe('copySignup (db)', () => {
         .set({ values: sql`${slots.values} || '{"date": "1066-10-14", "gone": "x"}'::jsonb` })
         .where(eq(slots.id, first!.id));
 
-      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate: '2027-04-03' });
+      const r = await copySignup(
+        fx.db,
+        fx.actor,
+        source.id,
+        { firstDate: '2027-04-03' },
+        { today: TODAY },
+      );
       if (!r.ok) throw new Error(r.error.message);
       expect(await valuesOf(fx.db, r.value.id)).toEqual([
         { what: 'Orange slices', time: '09:00', size: 'Large' },

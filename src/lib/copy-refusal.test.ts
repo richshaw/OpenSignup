@@ -120,7 +120,8 @@ describe('copyRefusalPath and copyTyped', () => {
     });
   });
 
-  // Node refuses a request whose address and headers pass 16 KiB.
+  // Node refuses a request whose address and headers pass 16 KiB, and the
+  // card's next try sends the query twice, in its address and its Referer.
   it('leaves behind a description too long for an address', () => {
     const latin = `${'Bring water, and a chair. '.repeat(76)}Thanks!`;
     expect(latin.length).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
@@ -131,6 +132,24 @@ describe('copyRefusalPath and copyTyped', () => {
       description: chinese,
     });
     expect(path).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring#use-again`);
+  });
+
+  // 6,000 characters of query, as URLSearchParams writes it (a space is one,
+  // a Chinese character nine), and not one more.
+  it('carries a description back while the whole query fits in 6,000 characters', () => {
+    const refused = serviceError('forbidden', 'no');
+    const room = 6000 - 'copyError=forbidden&copyTitle=Spring&copyDescription='.length;
+    const fits = `${'请'.repeat(Math.floor(room / 9))}${' '.repeat(room % 9)}`;
+    const carried = copyRefusalPath(CARD, refused, { title: 'Spring', description: fits });
+    expect(new URL(carried, 'https://example.test').search.length).toBe(1 + 6000);
+    expect(shownAgain({ title: 'Spring', description: fits })).toEqual({
+      title: 'Spring',
+      description: fits,
+    });
+    const over = `${fits} `;
+    expect(copyRefusalPath(CARD, refused, { title: 'Spring', description: over })).toBe(
+      `${SETTINGS}?copyError=forbidden&copyTitle=Spring#use-again`,
+    );
   });
 
   it('puts nothing back without a refusal, so a link can’t fill the boxes', () => {

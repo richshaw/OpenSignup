@@ -21,14 +21,18 @@ export interface CopyTyped {
 const WORDED_REASONS: ReadonlySet<unknown> = new Set(['title_too_short', 'first_date_passed']);
 
 /**
- * About the longest description, as an address writes it, that goes back to
- * the card. One the box takes (2,000 characters) comes to a few thousand in
- * a language written in Latin letters, but up to 18,000 in one written in
- * Chinese, say, and Node refuses a request whose address and headers come to
- * more than 16 KiB. One longer than this stays behind, and the box shows the
- * original's again, as the copy took before the card had the box.
+ * The longest query, as `URLSearchParams` writes it, that a refusal sends
+ * back. Node refuses a request whose first line and headers come to more than
+ * 16 KiB, and the card's next try sends this query twice: in the address the
+ * form posts to, and in the `Referer` header, which the site's
+ * `Referrer-Policy` sends whole to its own pages. Twice 6,000 leaves room for
+ * the cookies, the router's state and the other headers. Only a description
+ * can take a query past it: one the box takes (2,000 characters) comes to
+ * about that many in a language written in Latin letters, but up to 18,000 in
+ * one written in Chinese, say. One that would stays behind, and the box shows
+ * the original's again, as the copy took before the card had the box.
  */
-const MAX_IN_QUERY = 8000;
+const MAX_QUERY = 6000;
 
 /**
  * Where a refused copy sends the organizer: back to `back`, the page whose
@@ -39,8 +43,8 @@ const MAX_IN_QUERY = 8000;
  * service's English message. What was typed in the boxes comes back too
  * (`copyTitle`, `copyDescription`, `copyFirstDate`), so the card shows it
  * again rather than the original's title and description and no date, which
- * a quick retry would copy; a description too long for an address
- * (`MAX_IN_QUERY`) stays behind. An earlier refusal's are replaced. Where
+ * a quick retry would copy; a description that would make the query too long
+ * to send back (`MAX_QUERY`) stays behind. An earlier refusal's are replaced. Where
  * they chose Run it again, if they came that way (`via`), goes back too, so
  * the card sends it with the next try. The Settings tab's Make a copy comes
  * back to its Run it again card (`#use-again`), and New signup's Make my
@@ -67,12 +71,10 @@ export function copyRefusalPath(
     query.set('copyWait', String(waitMinutes(seconds)));
   }
   if (typed.title !== undefined) query.set('copyTitle', typed.title);
-  const { description } = typed;
-  if (description !== undefined && encodeURIComponent(description).length <= MAX_IN_QUERY) {
-    query.set('copyDescription', description);
-  }
+  if (typed.description !== undefined) query.set('copyDescription', typed.description);
   if (typed.firstDate !== undefined) query.set('copyFirstDate', typed.firstDate);
   if (via) query.set('via', via);
+  if (query.toString().length > MAX_QUERY) query.delete('copyDescription');
   return `${url.pathname}?${query.toString()}${url.hash}`;
 }
 
