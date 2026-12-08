@@ -295,7 +295,7 @@ describe('the organizer’s own text on the public signup page', () => {
 });
 
 describe('the public signup page’s metadata', () => {
-  const robots = { index: false, follow: false };
+  // No robots here: the layout sets them for every page under it.
   // The page writes the site name into its tab title itself, since it shares
   // its segment with its root layout and so misses the layout's template.
   const tabTitle = (title: string) => ({ absolute: `${title} · ${INSTANCE_NAME}` });
@@ -305,7 +305,6 @@ describe('the public signup page’s metadata', () => {
     expect(await generateMetadata(params)).toEqual({
       title: tabTitle('Snack duty'),
       description: 'Fruit for the team',
-      robots,
       openGraph: {
         title: 'Snack duty',
         description: 'Fruit for the team',
@@ -325,13 +324,13 @@ describe('the public signup page’s metadata', () => {
 
   it('gives a draft only the plain title, as before', async () => {
     storeSignup({ status: 'draft' });
-    expect(await generateMetadata(params)).toEqual({ title: tabTitle('Sign up'), robots });
+    expect(await generateMetadata(params)).toEqual({ title: tabTitle('Sign up') });
   });
 
   it(`gives a ${OTHER_LANGUAGE} draft the plain title in ${OTHER_LANGUAGE}`, async () => {
     ship('participant', ['en', OTHER_LOCALE]);
     storeSignup({ status: 'draft', settings: { locale: OTHER_LOCALE } });
-    expect(await generateMetadata(params)).toEqual({ title: tabTitle(inOther('title')), robots });
+    expect(await generateMetadata(params)).toEqual({ title: tabTitle(inOther('title')) });
   });
 
   it('describes a signup with no description of its own in its language', async () => {

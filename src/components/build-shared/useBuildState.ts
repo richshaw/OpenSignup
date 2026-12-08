@@ -294,6 +294,21 @@ function reminderFieldFrom(settings: SignupSettings): string | null {
 }
 
 /**
+ * The spots already taken, from a refusal of a Spots number as below them
+ * (`capacity_below_taken`), or undefined for any other refusal.
+ */
+function takenFromRefusal(details: SaveError['details']): number | undefined {
+  return details?.reason === 'capacity_below_taken' && typeof details.taken === 'number'
+    ? details.taken
+    : undefined;
+}
+
+/** What the reminder-anchor rules need of each field. */
+function anchorFields(fields: BuildField[]) {
+  return fields.map((f) => ({ ref: f.ref, fieldType: f.config.fieldType, sortOrder: f.sortOrder }));
+}
+
+/**
  * The settings a `PATCH /api/signups/[id]` saved, from its `{ data: signup }`
  * body. The server merges what was sent over the stored settings, so these
  * carry any change made in another tab or by an AI assistant since the page
@@ -368,6 +383,9 @@ export function useBuildState(
   // Per-slot debounce entries: key = `${rowId}:${fieldRef}` or `${rowId}:capacity`
   type DebounceEntry = { timeoutId: ReturnType<typeof setTimeout>; saveFn: () => Promise<void> };
   const timersRef = useRef<Map<string, DebounceEntry>>(new Map());
+  // The state as of the last change made here, which saves read when they
+  // are sent. Each render catches it up, and `apply` keeps it current before
+  // then, so a save sent before the next render still sends the newest values.
   const stateRef = useRef(state);
   stateRef.current = state;
   // This tab's view of the settings, which the group-by and reminder controls
@@ -388,6 +406,11 @@ export function useBuildState(
   // Field saves under way, which every slot write waits for (see
   // afterFieldSaves).
   const fieldSavesRef = useRef<Set<Promise<void>>>(new Set());
+  // Each slot's last values save, settled either way, which its next one
+  // waits for (see saveRowValues) (#1271), and what releases each save still
+  // waiting. The page going away releases them all, so they go at once.
+  const rowSavesRef = useRef<Map<string, Promise<void>>>(new Map());
+  const queuedSavesRef = useRef<Set<() => void>>(new Set());
   // Each row's values as the server last accepted them, which a refused cell
   // edit is put back to (#514). Rows the server sends (the first load, a new
   // slot, a refetch) and every values save that succeeds keep it current.
@@ -432,10 +455,7 @@ export function useBuildState(
    */
   function mirrorFieldChange(fields: BuildField[]) {
     const current = settingsRef.current;
-    const anchor = resolveAnchorRef(
-      current,
-      fields.map((f) => ({ ref: f.ref, fieldType: f.config.fieldType, sortOrder: f.sortOrder })),
-    );
+    const anchor = resolveAnchorRef(current, anchorFields(fields));
     const groupBy = current.groupByFieldRefs.filter((ref) => fields.some((f) => f.ref === ref));
     const { reminderFromFieldRef: _stale, ...rest } = current;
     settingsRef.current =
@@ -452,6 +472,12 @@ export function useBuildState(
     }
   }
 
+  /** Dispatches `action` and applies it to `stateRef` too, for a save sent before the next render. */
+  function apply(action: BuildAction) {
+    dispatch(action);
+    stateRef.current = buildReducer(stateRef.current, action);
+  }
+
   /**
    * Makes `next`, the settings a save returned, this tab's settings, and
    * points the group-by and reminder controls at them.
@@ -466,13 +492,18 @@ export function useBuildState(
   // Save status helpers
   // ---------------------------------------------------------------------------
 
-  function markSaving() {
-    // Cancel any pending "saved → idle" timer so a stale fire-and-forget
-    // doesn't demote an in-flight save back to idle.
+  /** Cancels the pending "Saved" → idle timer, if any. */
+  function clearSavedTimer() {
     if (savedTimerRef.current !== null) {
       clearTimeout(savedTimerRef.current);
       savedTimerRef.current = null;
     }
+  }
+
+  function markSaving() {
+    // Cancel any pending "saved → idle" timer so a stale fire-and-forget
+    // doesn't demote an in-flight save back to idle.
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: SAVING });
   }
 
@@ -483,7 +514,7 @@ export function useBuildState(
   function markSaved() {
     if (timersRef.current.size > 0) return;
     dispatch({ type: 'SET_SAVE_STATUS', status: SAVED });
-    if (savedTimerRef.current !== null) clearTimeout(savedTimerRef.current);
+    clearSavedTimer();
     savedTimerRef.current = setTimeout(
       () => dispatch({ type: 'SET_SAVE_STATUS', status: IDLE }),
       SAVED_CLEAR_MS,
@@ -491,10 +522,7 @@ export function useBuildState(
   }
 
   function markError(err: SaveError = { code: 'internal' }) {
-    if (savedTimerRef.current !== null) {
-      clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = null;
-    }
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: { kind: 'error', ...err } });
   }
 
@@ -518,10 +546,7 @@ export function useBuildState(
    */
   function markQuiet() {
     if (timersRef.current.size > 0) return;
-    if (savedTimerRef.current !== null) {
-      clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = null;
-    }
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: IDLE });
   }
 
@@ -675,6 +700,12 @@ export function useBuildState(
 
   const slotsUrl = `/api/signups/${signupId}/slots`;
 
+  /** Records `row`'s values and capacity as the ones the server last accepted. */
+  function rememberSaved(row: BuildRow) {
+    savedValues.set(row.id, row.values);
+    savedCapacity.set(row.id, row.capacity);
+  }
+
   /** Adds a slot, and resolves to its id, or null when the server refused it. */
   const addRow = async (seed?: { values?: Record<string, unknown> }): Promise<string | null> => {
     let added: string | null = null;
@@ -685,8 +716,7 @@ export function useBuildState(
         capacity: 1,
       });
       const row = toBuildRow(slot);
-      savedValues.set(row.id, row.values);
-      savedCapacity.set(row.id, row.capacity);
+      rememberSaved(row);
       dispatch({ type: 'OPTIMISTIC_ADD_ROW', row });
       added = row.id;
     });
@@ -721,8 +751,7 @@ export function useBuildState(
       });
       if (!slot) return;
       const row = toBuildRow(slot);
-      savedValues.set(row.id, row.values);
-      savedCapacity.set(row.id, row.capacity);
+      rememberSaved(row);
       dispatch({ type: 'INSERT_ROW_AFTER', afterRowId: rowId, row });
       copyId = row.id;
     });
@@ -735,7 +764,7 @@ export function useBuildState(
   const deleteRow = (rowId: string): Promise<void> =>
     withSave(async () => {
       await send('DELETE', `/api/slots/${rowId}?force=true`);
-      dispatch({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
+      apply({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
     });
 
   /**
@@ -756,28 +785,26 @@ export function useBuildState(
     const previous = stateRef.current.rows;
     const row = previous[fromIdx];
     if (!row) return;
-    const moved = group
-      ? { ...row, values: { ...row.values, [group.fieldRef]: group.value } }
-      : row;
-    const edited = previous.map((r) => (r === row ? moved : r));
+    const edited = group
+      ? previous.map((r) =>
+          r === row ? { ...r, values: { ...r.values, [group.fieldRef]: group.value } } : r,
+        )
+      : previous;
     const reordered = moveItem(edited, fromIdx, toIdx);
     if (!group && !reordered) return;
     await saveMove(
       previous,
       reordered ?? edited,
-      (rows) => dispatch({ type: 'SET_ROWS', rows }),
+      (rows) => apply({ type: 'SET_ROWS', rows }),
       async () => {
-        if (group) await saveRowValues(moved);
+        if (group) await saveRowValues(row.id);
         if (!reordered) return;
         // A list another tab changed since is refused as `slot_ids_mismatch`.
         await send('PUT', `${slotsUrl}/order`, { slotIds: reordered.map((r) => r.id) });
       },
       async () => {
         const rows = (await sendForData<BuildSlot[]>('GET', slotsUrl)).map(toBuildRow);
-        for (const r of rows) {
-          savedValues.set(r.id, r.values);
-          savedCapacity.set(r.id, r.capacity);
-        }
+        rows.forEach(rememberSaved);
         return rows;
       },
     );
@@ -787,17 +814,54 @@ export function useBuildState(
   // Cell / capacity debounced saves
   // ---------------------------------------------------------------------------
 
-  /** PATCHes every value `row` holds, so the slot ends up as the row shows it. */
-  async function saveRowValues(row: BuildRow): Promise<void> {
-    const waiting = afterFieldSaves();
-    if (waiting) await waiting;
-    await send(
-      'PATCH',
-      `/api/slots/${row.id}`,
-      { values: toTypedValues(stateRef.current.fields, row.values) },
-      { keepalive: true },
+  /**
+   * PATCHes every value the slot holds when the request goes, so the slot
+   * ends up as the row shows it. The server replaces a slot's values with
+   * what it's sent, so a slot's saves go one at a time: each waits for the
+   * last to settle and then reads the row afresh, and the newest values are
+   * always the last to land (#1271). As the page goes away a save can't
+   * wait, so it goes at once. `onRefused` gets the row that was sent when the
+   * server refuses it. Sends nothing for a slot deleted in the meantime.
+   */
+  async function saveRowValues(rowId: string, onRefused?: (sent: BuildRow) => void): Promise<void> {
+    const saves = rowSavesRef.current;
+    const queued = queuedSavesRef.current;
+    const previous = saves.get(rowId);
+    const save = (async () => {
+      if (previous) {
+        await new Promise<void>((resolve) => {
+          queued.add(resolve);
+          void previous.then(() => {
+            queued.delete(resolve);
+            resolve();
+          });
+        });
+      }
+      const waiting = afterFieldSaves();
+      if (waiting) await waiting;
+      const row = stateRef.current.rows.find((r) => r.id === rowId);
+      if (!row) return;
+      try {
+        await send(
+          'PATCH',
+          `/api/slots/${rowId}`,
+          { values: toTypedValues(stateRef.current.fields, row.values) },
+          { keepalive: true },
+        );
+      } catch (e) {
+        onRefused?.(row);
+        throw e;
+      }
+      savedValues.set(rowId, { ...row.values });
+    })();
+    saves.set(
+      rowId,
+      save.then(
+        () => undefined,
+        () => undefined,
+      ),
     );
-    savedValues.set(row.id, { ...row.values });
+    return save;
   }
 
   /**
@@ -814,7 +878,7 @@ export function useBuildState(
       const savedValue = saved[ref] ?? '';
       if (value === savedValue || current.values[ref] !== value) continue;
       if (timersRef.current.has(`${sent.id}:${ref}`)) continue;
-      dispatch({ type: 'OPTIMISTIC_EDIT_CELL', rowId: sent.id, fieldRef: ref, value: savedValue });
+      apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId: sent.id, fieldRef: ref, value: savedValue });
     }
   }
 
@@ -836,22 +900,14 @@ export function useBuildState(
   }
 
   const editCell = (rowId: string, fieldRef: string, value: string): void => {
-    dispatch({ type: 'OPTIMISTIC_EDIT_CELL', rowId, fieldRef, value });
+    apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId, fieldRef, value });
     flushTimer(`${rowId}:${fieldRef}`, async () => {
-      const row = stateRef.current.rows.find((r) => r.id === rowId);
-      if (!row) {
+      if (!stateRef.current.rows.some((r) => r.id === rowId)) {
         // Deleted while the edit waited: nothing left to save.
         markSaved();
         return;
       }
-      await withSave(async () => {
-        try {
-          await saveRowValues(row);
-        } catch (e) {
-          rollBackRefused(row);
-          throw e;
-        }
-      });
+      await withSave(() => saveRowValues(rowId, rollBackRefused));
     });
   };
 
@@ -867,11 +923,9 @@ export function useBuildState(
     value: string,
   ): Promise<boolean> => {
     const rows = stateRef.current.rows.filter((r) => rowIds.includes(r.id));
-    for (const r of rows) dispatch({ type: 'OPTIMISTIC_EDIT_CELL', rowId: r.id, fieldRef, value });
+    for (const r of rows) apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId: r.id, fieldRef, value });
     markSaving();
-    const saves = rows.map((r) =>
-      saveRowValues({ ...r, values: { ...r.values, [fieldRef]: value } }),
-    );
+    const saves = rows.map((r) => saveRowValues(r.id));
     void track(Promise.all(saves));
     const results = await Promise.allSettled(saves);
     let failure: SaveError | null = null;
@@ -879,7 +933,7 @@ export function useBuildState(
       const row = rows[i];
       if (result.status === 'fulfilled' || !row) continue;
       failure ??= asErr(result.reason);
-      dispatch({
+      apply({
         type: 'OPTIMISTIC_EDIT_CELL',
         rowId: row.id,
         fieldRef,
@@ -919,16 +973,13 @@ export function useBuildState(
                 rowId,
                 capacity: savedCapacity.get(rowId) ?? null,
               });
-              const { details } = asErr(e);
-              if (details?.reason === 'capacity_below_taken' && typeof details.taken === 'number') {
-                setCapacityRefusal(rowId, details.taken);
-              }
+              const taken = takenFromRefusal(asErr(e).details);
+              if (taken !== undefined) setCapacityRefusal(rowId, taken);
             }
             throw e;
           }
         },
-        ({ details }) =>
-          details?.reason === 'capacity_below_taken' && typeof details.taken === 'number',
+        ({ details }) => takenFromRefusal(details) !== undefined,
       ),
     );
   };
@@ -978,7 +1029,16 @@ export function useBuildState(
 
   // A reload, a closed tab or leaving the site doesn't unmount React, so the
   // cleanup above never runs then: send what's waiting as the page goes away.
-  usePageLeave(() => void flushPendingSaves());
+  // Every slot save it sends, or that was already waiting behind one in
+  // flight, goes now: a save still waiting once the page has gone is never
+  // sent, and the browser dropping the one in flight would roll back the row
+  // it would send.
+  usePageLeave(() => {
+    void flushPendingSaves();
+    const queued = queuedSavesRef.current;
+    for (const release of queued) release();
+    queued.clear();
+  });
 
   // ---------------------------------------------------------------------------
   // Signup title, description and settings
@@ -997,13 +1057,11 @@ export function useBuildState(
     // not just whichever one was passed in the final call.
     if (patch.title !== undefined) touchedMetaRef.current.add('title');
     if (patch.description !== undefined) touchedMetaRef.current.add('description');
-    const action = { type: 'OPTIMISTIC_UPDATE_META', patch } as const;
-    dispatch(action);
     // The save reads stateRef, which only catches up on the next render. An
     // Editable committing on pagehide is followed at once by the flush, with
     // no render between, so apply the patch here too or the flush sends the
     // old value (#699).
-    stateRef.current = buildReducer(stateRef.current, action);
+    apply({ type: 'OPTIMISTIC_UPDATE_META', patch });
     flushTimer('signup-meta', async () => {
       const touched = Array.from(touchedMetaRef.current);
       touchedMetaRef.current = new Set();
@@ -1123,11 +1181,7 @@ export function useBuildState(
     const loaded = loadedValues.get(rowId);
     const saved = savedValues.get(rowId);
     if (!dateRef || !loaded || !saved) return false;
-    const fields = state.fields.map((f) => ({
-      ref: f.ref,
-      fieldType: f.config.fieldType,
-      sortOrder: f.sortOrder,
-    }));
+    const fields = anchorFields(state.fields);
     const now = slotInstantOf(dateRef, fields, saved);
     return (
       now !== null &&

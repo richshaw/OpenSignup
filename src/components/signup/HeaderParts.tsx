@@ -3,7 +3,7 @@
 // it takes these as nodes rather than rendering them, which keeps them out of
 // every signup tab's JavaScript.
 import Link from 'next/link';
-import { Eye, Repeat } from 'lucide-react';
+import { Eye, EyeOff, Repeat } from 'lucide-react';
 import { PublicLinkChip } from '@/components/PublicLinkChip';
 import type { PublicLinkChipText } from '@/components/share/share-text';
 import type { SignupStatus } from '@/schemas/signups';
@@ -23,14 +23,18 @@ export interface DraftLineText {
 /**
  * Under a draft's title, on a computer and a phone, in place of the public
  * link: the link only says the signup isn't ready yet, so there's nothing
- * to send until it's published. Each sentence is its own element.
+ * to send until it's published. A crossed-out eye, then both sentences run
+ * together on one line where there's room, so it reads as where the signup
+ * stands rather than as its description. Each sentence is its own element.
  */
 export function DraftLine({ text }: { text: DraftLineText }) {
   return (
-    <div className="space-y-0.5 text-[13px] text-ink-muted">
-      <p>{text.onlyYou}</p>
-      <p>{text.howPeopleSignUp}</p>
-    </div>
+    <p className="flex items-start gap-2 text-[13px] leading-5 text-ink-muted">
+      <EyeOff size={15} aria-hidden="true" className="mt-[3px] shrink-0" />
+      <span className="text-pretty">
+        <span>{text.onlyYou}</span> <span>{text.howPeopleSignUp}</span>
+      </span>
+    </p>
   );
 }
 
