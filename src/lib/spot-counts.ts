@@ -60,14 +60,6 @@ export function spotCounts(
 }
 
 /**
- * What happens to the people already signed up once a signup closes, in
- * English, for the help page on closing a signup. The closed banner says it
- * (`organizer.signup.closed.body`), and so does Close signup's question,
- * before it, in the organizer's language.
- */
-export const KEEPS_THEIR_SPOT = 'Everyone already signed up keeps their spot.';
-
-/**
  * What Close signup asks before it closes: where the signup stands, then
  * what closing does. It stops sign-ups until the organizer reopens it with
  * Reopen signup, so it says that rather than sounding final. Once someone

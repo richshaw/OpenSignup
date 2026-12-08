@@ -1151,12 +1151,80 @@
         "closeOrReopenASignup": {
           "title": "Stäng eller öppna en anmälningslista igen",
           "summary": "Pausa eller stoppa anmälningar, och låt folk anmäla sig igen via samma länk när du är redo.",
-          "description": "Pausa eller stäng din anmälningslista så att ingen ny kan anmäla sig. Alla som redan är anmälda behåller sin plats. Öppna den igen senare, via samma länk."
+          "description": "Pausa eller stäng din anmälningslista så att ingen ny kan anmäla sig. Alla som redan är anmälda behåller sin plats. Öppna den igen senare, via samma länk.",
+          "intro": "Så länge din anmälningslista är öppen kan alla som har länken anmäla sig. Du kan stänga den när du har tillräckligt många, eller när det är för sent att anmäla sig. Du kan också stänga den för att pausa anmälningarna en tid. När den är stängd kan ingen ny anmäla sig, och du kan öppna den igen senare via samma länk.",
+          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser som folk kan ta.",
+          "close": {
+            "heading": "Stäng din anmälningslista",
+            "lead": "De som öppnar länken ser att den är stängd. Ingen får något mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseDots": "Välj de tre punkterna bredvid <ui>{share}</ui> högst upp på sidan. På en telefon finns de bredvid anmälningslistans titel.",
+            "chooseClose": "Välj <ui>{closeSignup}</ui>.",
+            "confirm": "Du ser hur många platser som är upptagna eller fortfarande lediga, och att ingen kan anmäla sig förrän du öppnar igen. Välj <ui>{closeSignup}</ui> en gång till för att stänga. Vill du låta den vara öppen, väljer du <ui>{notYet}</ui> i stället.",
+            "questionAlt": "Rutan under de tre punkterna, som säger att 3 av 4 platser fortfarande är lediga, att det inte går att anmäla sig förrän du öppnar igen och att alla som redan är anmälda behåller sin plats. Under den finns {notYet} och en röd knapp, {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "Medan den är stängd",
+            "marked": "Anmälningslistan är markerad som <ui>{closed}</ui> högst upp på sidan. Direkt efter att du har stängt den står det <ui>{signupClosed}</ui> i en grå ruta under titeln.",
+            "peopleSee": "De som öppnar länken ser <ui>{closedForPeople}</ui> högst upp på sidan, och <ui>{closedOnSlot}</ui> på varje pass som inte är fullt. Ingen ny kan anmäla sig.",
+            "keepSpot": "Alla som redan är anmälda behåller sin plats. De kan fortfarande ändra sina uppgifter eller avboka via länken de fick när de anmälde sig, men de kan inte ta fler platser.",
+            "reminders": "Påminnelsemejlen påverkas inte när du stänger. Den som skulle ha fått en påminnelse får den ändå.",
+            "nothingDeleted": "Inget tas bort, och länken är densamma.",
+            "peopleSeeAlt": "Anmälningslistan som folk ser när den är stängd: {closedForPeople} högst upp, med texten att den inte längre tar emot anmälningar, och {closedOnSlot} på båda passen, {first} och {second}."
+          },
+          "reopen": {
+            "heading": "Öppna din anmälningslista igen",
+            "lead": "När du öppnar den igen kan folk anmäla sig direkt, via samma länk. <ui>{reopenSignup}</ui> frågar inte först, och ingen får något mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseReopen": "Välj <ui>{reopenSignup}</ui> högst upp på sidan, bredvid <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
+            "buttonAlt": "{preview} och en blå knapp, {reopenSignup}, högst upp till höger på en stängd anmälningslistas sida.",
+            "markedOpen": "Anmälningslistan är markerad som <ui>{open}</ui> igen. Du behöver inte skicka länken på nytt, eftersom den inte har ändrats.",
+            "closingTime": "Har en AI-assistent gett din anmälningslista en stängningstid, stängs den av sig själv när tiden har passerat och markeras som <ui>{closed}</ui>. När du öppnar den igen tas den tiden bort. En stängningstid som ännu inte har passerat finns kvar, och efter den kan ingen anmäla sig."
+          }
         },
         "runASignupAgain": {
           "title": "Kör en anmälningslista igen",
           "summary": "Kopiera en anmälningslista du har kört förut, med pass och fält, och flytta datumen till nästa gång.",
-          "description": "Kopiera en anmälningslista du har kört förut till ett nytt utkast med samma pass, fält och inställningar. Flytta datumen till nästa gång – ingen är anmäld än."
+          "description": "Kopiera en anmälningslista du har kört förut till ett nytt utkast med samma pass, fält och inställningar. Flytta datumen till nästa gång – ingen är anmäld än.",
+          "intro": "Kör du samma anmälningslista igen, till exempel fikaansvar varje säsong, kan du kopiera den i stället för att börja om. Du får ett nytt utkast med samma pass och fält, och du kan flytta datumen till nästa gång.",
+          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som varje pass har, till exempel datum.",
+          "copy": {
+            "heading": "Gör en kopia",
+            "lead": "Anmälningslistan du kopierar ändras inte, och ingen får något mejl om kopian.",
+            "chooseSignup": "Välj den anmälningslista du vill köra igen på sidan <ui>{yourSignups}</ui>.",
+            "chooseSettings": "Välj fliken <ui>{settings}</ui>. Längst ner, ovanför <ui>{deleteThisSignup}</ui>, finns <ui>{runItAgain}</ui>.",
+            "title": "Ge kopian en egen titel i rutan <ui>{title}</ui>, till exempel nästa säsongs namn. Från början står anmälningslistans titel där.",
+            "firstDate": "I rutan <ui>{firstDate}</ui> väljer du dagen då kopian börjar. Under rutan ser du vilken dag datumen börjar nu. Vill du behålla datumen som de är, lämnar du rutan tom.",
+            "formAlt": "{runItAgain} på fliken {settings}, med den nya titeln {newTitle}, ett nytt startdatum, {newDate}, raden under som visar startdatumet nu, {oldDate}, och knappen {makeACopy}.",
+            "makeACopy": "Välj <ui>{makeACopy}</ui>.",
+            "afterwards": "Kopian öppnas på fliken <ui>{build}</ui>, markerad som <ui>{draft}</ui>. Ingen annan kan se den än. Kontrollera passen och publicera den sedan på samma sätt som <link>din första anmälningslista</link>. Kopian har en ny länk, så det är den du ska dela."
+          },
+          "over": {
+            "heading": "När anmälningslistan är över",
+            "lead": "När anmälningslistan är stängd ser du <ui>{runItAgainLink}</ui>. Den tar dig direkt till <ui>{runItAgain}</ui> på fliken <ui>{settings}</ui>, så att du kan börja på steg 3. Du ser den bara om du får ändra anmälningslistan.",
+            "yourSignups": "På sidan <ui>{yourSignups}</ui> finns den under anmälningslistan.",
+            "signupPage": "På anmälningslistans sida finns den högst upp, före <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
+            "linkAlt": "En stängd anmälningslista på sidan {yourSignups}, med {runItAgainLink} under.",
+            "afterLastSlot": "Har alla pass ett datum, ser du den också {hours, plural, =24 {ett dygn} one {en timme} other {{hours, number} timmar}} efter det sista passet, även om du aldrig stänger anmälningslistan.",
+            "assistant": "Du ser den också när en AI-assistent har arkiverat anmälningslistan, eller när en stängningstid som assistenten har satt har passerat."
+          },
+          "dates": {
+            "heading": "Så flyttas datumen",
+            "earliest": "Det tidigaste datumet bland passen flyttas till dagen du väljer. Alla andra datum flyttas lika många dagar, så avstånden mellan dem blir desamma.",
+            "weekday": "Vill du att varje pass ska ligga på samma veckodag, väljer du samma veckodag som ditt startdatum. Raden under rutan visar vilken det är.",
+            "passed": "Har alla datum passerat, står det på raden under rutan. Välj ett nytt startdatum, annars behåller kopian de gamla datumen.",
+            "onlyDateFields": "Bara datum i ett datumfält flyttas. Tiderna ändras inte, och det gör inte heller ett datum som har skrivits i ett textfält, som ”lör 9:00”.",
+            "onlyWithDates": "Du ser <ui>{firstDate}</ui> bara när passen har datum.",
+            "reminders": "Skickar anmälningslistan påminnelsemejl, följer påminnelserna de nya datumen."
+          },
+          "copyHas": {
+            "heading": "Vad kopian har",
+            "slots": "Samma beskrivning, fält och pass, i samma ordning, med lika många platser i varje pass.",
+            "settings": "Samma inställningar, till exempel om folk måste ange e-post.",
+            "nobody": "Ingen är anmäld. Alla på den gamla anmälningslistan behåller sin plats där.",
+            "noClosingTime": "Har en AI-assistent gett anmälningslistan en stängningstid, har kopian ingen.",
+            "original": "Anmälningslistan du kopierade ändras inte. Den behåller sin länk, sina anmälda och sin status, öppen eller stängd."
+          }
         },
         "connectAnAiAssistant": {
           "title": "Anslut en AI-assistent",
