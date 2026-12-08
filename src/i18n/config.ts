@@ -34,14 +34,24 @@ export type Audience = keyof typeof AUDIENCE_NAMESPACES;
  * been reviewed. Only these may be chosen or offered. A language launches for
  * participants and organizers together, so its launch adds it to both lists
  * in one change (a test fails while they differ). `site` is the pages outside
- * the app: so far the home page, whose address in each other language
- * (`/sv`) shows once it ships here.
+ * the app: so far the home page and help, whose addresses in each other
+ * language (`/sv`, `/sv/help`) show once it ships here.
  */
 export const SHIPPED = {
   participant: ['en', 'sv'],
   organizer: ['en', 'sv'],
   site: ['en'],
 } as const satisfies Record<Audience, readonly CatalogLocale[]>;
+
+/**
+ * The languages a home or help page is offered in, `locale` among them: those
+ * shipped to `site`, and `locale` itself, which the e2e run may show before
+ * it ships (`homeLocaleAt`).
+ */
+export function siteLocalesWith(locale: CatalogLocale): CatalogLocale[] {
+  const shipped: readonly CatalogLocale[] = SHIPPED.site;
+  return shipped.includes(locale) ? [...shipped] : [...shipped, locale];
+}
 
 /** Whether `value` is a language shipped to `audience`, so one it may be offered. */
 export function isShipped(audience: Audience, value: unknown): value is CatalogLocale {

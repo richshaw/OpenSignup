@@ -2,7 +2,8 @@ import { getDb } from '@/db/client';
 import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/session';
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { countActiveCommitmentsForSignup } from '@/services/commitments';
-import { publicSignupUrl } from '@/lib/links';
+import { embedsEnabled } from '@/lib/env';
+import { publicSignupUrl, signupEmbedUrl } from '@/lib/links';
 import { canWriteWorkspace } from '@/lib/policy';
 import { lastSlotAt, signupFinished } from '@/lib/run-again';
 import { shownSignupStatus } from '@/lib/signup-closing';
@@ -20,7 +21,6 @@ import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/Signup
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import type { SignupStatus } from '@/schemas/signups';
 import { closeAction, closeQuestionAction, publishAction, reopenAction } from './actions';
 import { signupTabPath } from '@/lib/organizer-paths';
 
@@ -69,10 +69,13 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
     );
   }
   const publicUrl = publicSignupUrl(sig.slug);
+  // What the share panel's website code frames; none while this site
+  // serves no embeds, and then the panel offers no code.
+  const embedUrl = embedsEnabled() ? signupEmbedUrl(sig.slug) : null;
   // The status people see (`shownSignupStatus`, the public page's rule): an
   // open signup whose closing time has passed takes no sign-ups, so its header
   // says closed and offers Reopen signup.
-  const status = shownSignupStatus(sig) as SignupStatus;
+  const status = shownSignupStatus(sig);
   // Run it again, by Preview, once the signup has run its course, for anyone
   // who can make a copy of it: a viewer would only be refused. Read from the
   // slots already loaded.
@@ -126,6 +129,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             title={sig.title}
             status={status}
             publicUrl={publicUrl}
+            embedUrl={embedUrl}
             spots={filled ? spotCounts(sig.slots, filled.value) : null}
             closeQuestionAction={closeQuestionAction.bind(null, id)}
             shareMessage={message}

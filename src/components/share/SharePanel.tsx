@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useId, useRef, useState, type Ref } from 'react';
-import { Check, Copy, Mail, Printer, Share } from 'lucide-react';
+import { Check, Code, Copy, Mail, Printer, Share } from 'lucide-react';
 import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import type { CatalogLocale } from '@/i18n/config';
+import { embedCode } from '@/lib/embed-code';
 import { emailBody, withLink } from '@/lib/share-message';
-import { emitSignupLinkEvent } from '@/lib/signup-link-events';
+import { emitSignupLinkEvent, type SignupLinkCopySurface } from '@/lib/signup-link-events';
 import { ShareQrCode } from './ShareQrCode';
-import type { SharePanelText, SharePrintText } from './share-text';
+import type { SharePanelText, SharePrintText, ShareWebsiteText } from './share-text';
 
 export interface SharePanelProps {
   /** A popover by the header's button on a computer, a sheet on a phone. */
@@ -20,6 +21,11 @@ export interface SharePanelProps {
   title: string;
   /** The public link. */
   url: string;
+  /**
+   * The signup's embed address, which the code for a website frames; null
+   * where the site serves no embeds, and the panel offers no code.
+   */
+  embedUrl: string | null;
   /**
    * The message to send with the link. The panel's owner keeps it, so an
    * edit is still there when the panel opens again.
@@ -38,12 +44,12 @@ export interface SharePanelProps {
   text: SharePanelText;
 }
 
-type Copied = 'link' | 'message';
+type Copied = 'link' | 'message' | 'code';
 
 /**
  * Ways to send a published signup's link: copy it, copy or email a message
- * with it, a QR code, a sheet to print with the code on it, and on a phone
- * the phone's own share menu. The sending happens in the browser or the
+ * with it, a QR code, a sheet to print with the QR code on it, code to put
+ * its slots on a website, and on a phone the phone's own share menu. The sending happens in the browser or the
  * organizer's own apps. Each copy or share that worked is recorded
  * (`emitSignupLinkEvent`): which button, and nothing about the message or who
  * it went to. Loaded after the page, once it's idle, or when it opens if it
@@ -62,6 +68,7 @@ export function SharePanel({
   signupId,
   title,
   url,
+  embedUrl,
   message,
   messageLang,
   onMessageChange,
@@ -69,6 +76,7 @@ export function SharePanel({
 }: SharePanelProps) {
   const link = useClipboardCopy();
   const messageCopy = useClipboardCopy();
+  const codeCopy = useClipboardCopy();
   // Whether to offer Share…: only on a phone that has a share menu. Decided
   // after mount, so a server render and the first client render agree, but
   // before paint, so the buttons don't move once they're seen.
@@ -84,6 +92,7 @@ export function SharePanel({
   const shareRef = useRef<HTMLButtonElement>(null);
   const linkField = useRef<HTMLInputElement>(null);
   const messageField = useRef<HTMLTextAreaElement>(null);
+  const codeField = useRef<HTMLTextAreaElement>(null);
   const focused = useRef(false);
 
   useLayoutEffect(() => {
@@ -108,22 +117,31 @@ export function SharePanel({
 
   useEffect(() => {
     if (!refused) return;
-    const field = refused.what === 'link' ? linkField.current : messageField.current;
+    const field = {
+      link: linkField.current,
+      message: messageField.current,
+      code: codeField.current,
+    }[refused.what];
     field?.focus();
     field?.select();
   }, [refused]);
 
   const toSend = withLink(message, url);
+  const code = embedUrl === null ? null : embedCode(embedUrl, title);
   const mailto = `mailto:?subject=${encodeURIComponent(title.trim())}&body=${encodeURIComponent(
     emailBody(message, title, url),
   )}`;
 
   async function copy(what: Copied) {
-    const worked = await (what === 'link' ? link.copy(url) : messageCopy.copy(toSend));
+    const worked = await (what === 'link'
+      ? link.copy(url)
+      : what === 'message'
+        ? messageCopy.copy(toSend)
+        : codeCopy.copy(code ?? ''));
     if (worked) {
       setRefused(null);
       setLastCopied(what);
-      emitSignupLinkEvent(signupId, 'copied', what === 'link' ? 'share_panel' : 'share_message');
+      emitSignupLinkEvent(signupId, 'copied', COPY_SURFACE[what]);
     } else {
       setLastCopied(null);
       setRefused((was) => ({ what, n: (was?.n ?? 0) + 1 }));
@@ -228,7 +246,33 @@ export function SharePanel({
     </p>
   );
 
-  // Last on both, under the QR code on a computer: the sheet carries the code.
+  // Last on both, after Print sheet: the way fewest organizers need, and the
+  // tallest. Its copies are said in its own line, as a refused copy is
+  // shown there.
+  const websiteRow =
+    code === null ? null : (
+      <WebsiteCode
+        code={code}
+        phone={phone}
+        text={text.website}
+        copied={codeCopy.copied}
+        copiedLabel={text.copied}
+        notice={
+          refused?.what === 'code'
+            ? text.codeRefused
+            : lastCopied === 'code' && codeCopy.copied
+              ? text.codeCopied
+              : ''
+        }
+        refused={refused?.what === 'code'}
+        fieldRef={codeField}
+        onCopy={() => void copy('code')}
+      />
+    );
+
+  // Straight after the QR code on a computer, and after the message on a
+  // phone, where the QR code sits beside Copy link: the sheet carries the
+  // code, so the two ways to share on paper or in person stay together.
   const printRow = (
     <PrintSheetRow
       href={printSheetUrl(url)}
@@ -285,6 +329,7 @@ export function SharePanel({
           </div>
           {messageBox}
           {printRow}
+          {websiteRow}
         </>
       ) : (
         <>
@@ -304,8 +349,103 @@ export function SharePanel({
             text={text.qr}
           />
           {printRow}
+          {websiteRow}
         </>
       )}
+    </div>
+  );
+}
+
+/** Which copy each button records (`signup.link_copied`). */
+const COPY_SURFACE = {
+  link: 'share_panel',
+  message: 'share_message',
+  code: 'share_embed',
+} as const satisfies Record<Copied, SignupLinkCopySurface>;
+
+/**
+ * Put it on your website: the code that shows the signup's slots inside
+ * another website's page (`embedCode`), in a read-only box selected whole
+ * when it gets focus, so it can be copied by hand where the clipboard
+ * refuses, and Copy code.
+ */
+function WebsiteCode({
+  code,
+  phone,
+  text,
+  copied,
+  copiedLabel,
+  notice,
+  refused,
+  fieldRef,
+  onCopy,
+}: {
+  code: string;
+  phone: boolean;
+  text: ShareWebsiteText;
+  /** Whether Copy code has just copied, so it says Copied. */
+  copied: boolean;
+  copiedLabel: string;
+  /** What its live line says: a refused copy, shown, or a copy that worked, unseen. */
+  notice: string;
+  refused: boolean;
+  fieldRef: Ref<HTMLTextAreaElement>;
+  onCopy: () => void;
+}) {
+  const id = useId();
+  const leadId = useId();
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-surface-sunk pt-3">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-surface-sunk bg-white text-ink-muted">
+          <Code size={20} aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <label htmlFor={id} className="text-[13px] font-semibold text-ink">
+            {text.heading}
+          </label>
+          <span
+            id={leadId}
+            className={`leading-snug text-ink-muted ${phone ? 'text-sm' : 'text-[13px]'}`}
+          >
+            {text.lead}
+          </span>
+        </div>
+      </div>
+      {/* The padding is the frame's, not the box's, so the box ends on a
+          whole row rather than showing the next one cut through. */}
+      <div className="rounded-[10px] border border-surface-sunk bg-surface-raised px-3 py-2 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand">
+        <textarea
+          ref={fieldRef}
+          id={id}
+          readOnly
+          rows={3}
+          value={code}
+          aria-describedby={leadId}
+          spellCheck={false}
+          onFocus={(e) => e.currentTarget.select()}
+          className="block w-full resize-none break-all border-0 bg-transparent p-0 font-mono text-[12px] leading-normal text-ink focus:outline-none focus:ring-0"
+        />
+      </div>
+      <div className={phone ? 'grid grid-cols-2 gap-2' : 'flex'}>
+        <button
+          type="button"
+          onClick={onCopy}
+          className={`${SECONDARY} ${
+            phone ? 'h-11 px-4 text-[15px]' : 'h-[34px] min-w-[124px] px-3 text-[13px]'
+          }`}
+        >
+          {copied ? (
+            <Check size={14} strokeWidth={2.6} aria-hidden="true" />
+          ) : (
+            <Copy size={14} aria-hidden="true" />
+          )}
+          {copied ? copiedLabel : text.copy}
+        </button>
+      </div>
+      <p aria-live="polite" className={refused ? REFUSED : 'sr-only'}>
+        {notice}
+      </p>
     </div>
   );
 }

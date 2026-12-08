@@ -56,6 +56,18 @@ export function CreateAndPublishASignup() {
                 you&apos;ve already typed comes with you.
               </p>
             </Note>
+            <Note>
+              <p>
+                Some sites have example signups to start from. A link to one shows how your copy
+                will start, with <Ui>{UI.makeMyCopy}</Ui>. Choose it to get a draft of your own with
+                the example&apos;s slots and fields, and nobody signed up.
+              </p>
+              <p>
+                Its dates are only examples. They start at least a week from today, on the same days
+                of the week as the example&apos;s. Change them and the other details to yours before
+                you publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
+              </p>
+            </Note>
           </Step>
           <Step>
             <p>
@@ -172,9 +184,9 @@ export function CreateAndPublishASignup() {
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code and Print sheet."
+              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code, Print sheet, and code for a website with Copy code."
               width={420}
-              height={527}
+              height={745}
             />
           </Step>
           <Step>
@@ -207,6 +219,11 @@ export function CreateAndPublishASignup() {
                 spots are left in each slot with a limit. It has a QR code of the link too, but
                 never shows who signed up. Choose <Ui>{UI.print}</Ui> to print it. It says which day
                 its counts are from, since paper doesn&apos;t change when people sign up.
+              </li>
+              <li>
+                To show your slots on your own website, find <Ui>{UI.putOnWebsite}</Ui> and choose{' '}
+                <Ui>{UI.copyCode}</Ui>. Paste the code into a page on your website. People see the
+                slots there, and sign up on your signup&apos;s own page.
               </li>
             </Bullets>
           </Step>

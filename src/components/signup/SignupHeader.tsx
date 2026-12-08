@@ -44,6 +44,11 @@ interface SignupHeaderProps {
   status: SignupStatus;
   publicUrl: string;
   /**
+   * The signup's embed address, which the share panel's code for a website
+   * frames; null where this site serves no embeds, and the panel offers none.
+   */
+  embedUrl: string | null;
+  /**
    * Spots taken, in all and still open: the count by the public link, and
    * what Close signup asks. Null for a draft, which shows neither.
    */
@@ -75,6 +80,7 @@ export function SignupHeader({
   title,
   status,
   publicUrl,
+  embedUrl,
   spots,
   closeQuestionAction,
   shareMessage,
@@ -116,6 +122,7 @@ export function SignupHeader({
       signupId={signupId}
       title={title}
       url={publicUrl}
+      embedUrl={embedUrl}
       message={shareMessage}
       messageLang={contentLang}
       text={share}

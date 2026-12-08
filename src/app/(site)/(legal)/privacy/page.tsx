@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-04';
+const PAGE_UPDATED = '2026-12-05';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -69,8 +69,8 @@ export default function PrivacyPage() {
           <li>The signups, slots and settings you create.</li>
           <li>
             A record of activity in your account, such as sign-ins, changes to your signups, which
-            of your pages you open and on what kind of device, sign-ups to your signups, and the
-            emails we send about them.
+            of your pages you open and on what kind of device, sign-ups to your signups, the emails
+            we send about them, and what an app you connect does or tries to do for you.
           </li>
           <li>
             The sign-in links and codes we email you, until shortly after they are used or expire.

@@ -4,8 +4,8 @@
  * pass `APP_ORIGIN` in). No `process.env` reads here — origin is a parameter.
  */
 import type { Metadata, MetadataRoute } from 'next';
-import { HELP_ARTICLES } from '@/help/articles';
-import { type CatalogLocale, openGraphLocale, SHIPPED } from '@/i18n/config';
+import { articleReadsIn, HELP_ARTICLES } from '@/help/articles';
+import { type CatalogLocale, isShipped, openGraphLocale, SHIPPED } from '@/i18n/config';
 import { withSiteName } from '@/lib/tab-title';
 
 /**
@@ -101,30 +101,84 @@ export function homePathIn(locale: CatalogLocale): string {
 export function homeAlternates(
   locales: readonly CatalogLocale[],
 ): Record<string, string> | undefined {
+  return alternatesFor(locales, homePathIn);
+}
+
+/**
+ * A help page's address in `locale`: `/help`, or `/help/<slug>` for an
+ * article, in English, and the same under the language's code in every other
+ * (`/sv/help/<slug>`). Slugs and the word `help` stay English in every
+ * language, so one slug names an article everywhere.
+ */
+export function helpPathIn(locale: CatalogLocale, slug?: string): string {
+  const index = locale === 'en' ? '/help' : `/${locale}/help`;
+  return slug ? `${index}/${slug}` : index;
+}
+
+/**
+ * Where a Help link goes for someone reading in `locale`: help in that
+ * language once it has shipped to `site`, else English help, at `/help`.
+ * The organizer app's header passes the organizer's language, and the site
+ * footer its page's.
+ */
+export function helpLinkFor(locale: CatalogLocale): string {
+  return helpPathIn(isShipped('site', locale) ? locale : 'en');
+}
+
+/**
+ * A help page (the index, or the article at `slug`) in each of `locales`, as
+ * `hreflang` alternates, with English's as the page for any other language.
+ * Undefined for one language.
+ */
+export function helpAlternates(
+  locales: readonly CatalogLocale[],
+  slug?: string,
+): Record<string, string> | undefined {
+  return alternatesFor(locales, (locale) => helpPathIn(locale, slug));
+}
+
+function alternatesFor(
+  locales: readonly CatalogLocale[],
+  pathIn: (locale: CatalogLocale) => string,
+): Record<string, string> | undefined {
   if (locales.length < 2) return undefined;
   return {
-    ...Object.fromEntries(locales.map((locale) => [locale, homePathIn(locale)])),
-    'x-default': homePathIn('en'),
+    ...Object.fromEntries(locales.map((locale) => [locale, pathIn(locale)])),
+    'x-default': pathIn('en'),
   };
 }
 
 /**
- * `sitemap.xml`'s entries: the home page in each language shipped to `site`
- * (`siteLocales`), then every other page in `INDEXABLE_ROUTES`.
+ * `sitemap.xml`'s entries: every page in `INDEXABLE_ROUTES`, each followed
+ * by its address in every other language shipped to `site` (`siteLocales`)
+ * where it has one: the home page, the help index, and each help article
+ * whose text is in the catalog (`translated`).
  */
 export function buildSitemap(
   origin: string,
   siteLocales: readonly CatalogLocale[] = SHIPPED.site,
 ): MetadataRoute.Sitemap {
   const lastModified = new Date();
-  const homes = siteLocales.filter((locale) => locale !== 'en').map((locale) => homePathIn(locale));
-  const paths = INDEXABLE_ROUTES.flatMap((path) => (path === '' ? ['', ...homes] : [path]));
+  const others = siteLocales.filter((locale) => locale !== 'en');
+  const homes = others.map((locale) => homePathIn(locale));
+  const paths = INDEXABLE_ROUTES.flatMap((path) => [path, ...translationsOf(path, others)]);
   return paths.map((path) => ({
     url: `${origin}${path || '/'}`,
     lastModified,
     changeFrequency: 'monthly',
     priority: path === '' || homes.includes(path) ? 1 : 0.5,
   }));
+}
+
+/** The addresses of the page at `path` in each of `locales`, where it has one. */
+function translationsOf(path: string, locales: readonly CatalogLocale[]): string[] {
+  if (path === '') return locales.map((locale) => homePathIn(locale));
+  if (path === helpPathIn('en')) return locales.map((locale) => helpPathIn(locale));
+  const article = HELP_ARTICLES.find((a) => path === helpPathIn('en', a.slug));
+  if (!article) return [];
+  return locales
+    .filter((locale) => articleReadsIn(article, locale))
+    .map((locale) => helpPathIn(locale, article.slug));
 }
 
 export function buildRobots(origin: string): MetadataRoute.Robots {

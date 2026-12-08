@@ -5,9 +5,16 @@ import { CATALOG_LOCALES } from '@/i18n/config';
 
 // Each language but English has its home page at its own address, from a
 // folder of its own here (./localized-home.tsx says why), so a language that
-// gets a catalog needs one too.
+// gets a catalog needs one too, with its help pages beside it.
 describe.each(CATALOG_LOCALES.filter((locale) => locale !== 'en'))('the %s home page', (code) => {
-  it.each(['layout.tsx', 'page.tsx', 'not-found.tsx'])('has its %s', (file) => {
+  it.each([
+    'layout.tsx',
+    'page.tsx',
+    'not-found.tsx',
+    'help/layout.tsx',
+    'help/page.tsx',
+    'help/[slug]/page.tsx',
+  ])('has its %s', (file) => {
     expect(existsSync(path.join(import.meta.dirname, code, file))).toBe(true);
   });
 });

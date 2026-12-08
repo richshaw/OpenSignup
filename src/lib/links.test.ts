@@ -8,6 +8,7 @@ const {
   commitmentLinks,
   publicSignupUrl,
   reminderUnsubscribePostUrl,
+  signupEmbedUrl,
   unsubscribePath,
 } = await import('./links');
 
@@ -18,6 +19,10 @@ describe('absolute links', () => {
 
   it('joins the path onto the configured origin', () => {
     expect(publicSignupUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale');
+  });
+
+  it("gives a signup's embed address", () => {
+    expect(signupEmbedUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale/embed');
   });
 
   it('does not double the slash when the origin ends in one', () => {

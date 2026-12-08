@@ -76,9 +76,9 @@ export function signInLocale(): CatalogLocale {
 }
 
 /**
- * The language of the home page at `/<code>`, or null when there is none
- * there: English's is `/`, and a language gets an address once it has
- * shipped to `site`. The e2e run alone also shows a language with a catalog
+ * The language of the home page at `/<code>`, and of help at `/<code>/help`,
+ * or null when there is none there: English's are `/` and `/help`, and a
+ * language gets its addresses once it has shipped to `site`. The e2e run alone also shows a language with a catalog
  * that hasn't (`keptForTests`), so its specs can read the page before it
  * ships. Only the address decides, never the instance's `DEFAULT_LOCALE`, a
  * cookie or the browser: `/` stays English, and the page's language links

@@ -17,6 +17,13 @@ export const UI = {
   // without an AI), so create-and-publish-a-signup.test.tsx renders that screen
   // and checks both names instead.
   questionsHeading: 'A few details first',
+  // The two choices on the card for a site's example signup (its heading
+  // names the example, so the article doesn't quote it). Only a site with
+  // examples shows it (OpenSignup has none), so the walkthrough never reaches
+  // it: create-and-publish-a-signup.test.tsx renders the card and checks these
+  // names instead.
+  makeMyCopy: 'Make my copy',
+  startFromScratch: 'Start from scratch instead',
   title: 'Title',
   description: 'Description (optional)',
   createSignup: 'Create signup',
@@ -62,6 +69,10 @@ export const UI = {
   qrOnPhone: 'QR code',
   hideQrCode: 'Hide QR code',
   saveImage: 'Save image',
+  // The panel's code for showing the slots on a website: the box's name (its
+  // heading) and its button.
+  putOnWebsite: 'Put it on your website',
+  copyCode: 'Copy code',
   // The panel's link to the signup's page to print, and that page's own button.
   printSheet: 'Print sheet',
   print: 'Print',
@@ -115,6 +126,8 @@ export const FROM_CATALOG: {
   skipCompose: 'organizer.compose.skip',
   draftCompose: 'organizer.compose.draft',
   questionsHeading: 'organizer.compose.questions.heading',
+  makeMyCopy: 'organizer.starter.make',
+  startFromScratch: 'organizer.starter.scratch',
   title: 'organizer.newSignup.titleLabel',
   description: 'organizer.newSignup.descriptionLabel',
   createSignup: 'organizer.newSignup.create',
@@ -149,6 +162,8 @@ export const FROM_CATALOG: {
   qrOnPhone: 'organizer.share.qr.show',
   hideQrCode: 'organizer.share.qr.hide',
   saveImage: 'organizer.share.qr.save',
+  putOnWebsite: 'organizer.share.website.heading',
+  copyCode: 'organizer.share.website.copy',
   printSheet: 'organizer.share.print.open',
   print: 'participant.print.print',
   shareOnPhone: 'organizer.share.shareMenu',

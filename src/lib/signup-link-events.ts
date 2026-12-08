@@ -11,9 +11,16 @@ import { sendTelemetryBeacon } from './telemetry-beacon';
 /**
  * Where a copy happened: the header's public link chip; the share panel's
  * Copy link (or, when the panel couldn't load, the chip it shows instead);
- * the share panel's Copy message, which copies the message with the link.
+ * the share panel's Copy message, which copies the message with the link;
+ * the share panel's Copy code, which copies the code for putting the signup
+ * on a website.
  */
-export const SIGNUP_LINK_COPY_SURFACES = ['header', 'share_panel', 'share_message'] as const;
+export const SIGNUP_LINK_COPY_SURFACES = [
+  'header',
+  'share_panel',
+  'share_message',
+  'share_embed',
+] as const;
 export type SignupLinkCopySurface = (typeof SIGNUP_LINK_COPY_SURFACES)[number];
 
 /**

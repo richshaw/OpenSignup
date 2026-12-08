@@ -1,5 +1,5 @@
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
-import type { StoredSignupSettings } from '@/schemas/signups';
+import type { SignupStatus, StoredSignupSettings } from '@/schemas/signups';
 import { organizers } from './organizers';
 import { workspaces } from './workspaces';
 
@@ -16,7 +16,7 @@ export const signups = pgTable(
     slug: text('slug').notNull(),
     title: text('title').notNull(),
     description: text('description').notNull().default(''),
-    status: text('status').notNull().default('draft'), // draft | open | closed | archived
+    status: text('status').$type<SignupStatus>().notNull().default('draft'),
     visibility: text('visibility').notNull().default('unlisted'), // public | unlisted | password
     // theme was never written. It's out of this schema but still in the
     // database: the build serving during a deploy selects it, so the migration
