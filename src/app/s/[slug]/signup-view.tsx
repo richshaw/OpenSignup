@@ -19,6 +19,7 @@ import {
   slotAccessibleName,
   slotContext,
   slotDisplayName,
+  slotRefusal,
   formatGroupLabel,
   pickPrimaryField,
 } from './slot-format';
@@ -149,7 +150,7 @@ export function SignupViewBody(props: SignupViewProps) {
   const embedLinksOut =
     mode === 'embed' &&
     effectiveStatus === 'open' &&
-    slots.some((s) => s.status === 'open' && spotsLeft(s.capacity, s.committed) !== 0);
+    slots.some((s) => slotRefusal(s, true) === null);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees this bar under the
@@ -235,8 +236,8 @@ export function SignupViewBody(props: SignupViewProps) {
             <ul className="overflow-hidden rounded-lg border border-surface-sunk bg-white">
               {group.slots.map((slot, idx) => {
                 const left = spotsLeft(slot.capacity, slot.committed);
-                const full = left === 0;
-                const closed = slot.status !== 'open' || effectiveStatus !== 'open' || full;
+                const refusal = slotRefusal(slot, effectiveStatus === 'open');
+                const closed = refusal !== null;
                 const title = slotTitle(slot, primary, locale, t);
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
@@ -302,7 +303,7 @@ export function SignupViewBody(props: SignupViewProps) {
                           </Link>
                         ) : closed ? (
                           <span className={`${ACTION_SIZING} font-medium text-ink-soft`}>
-                            {full ? t('full') : t('closed')}
+                            {refusal === 'full' ? t('full') : t('closed')}
                           </span>
                         ) : preview ? (
                           // The button's name and text are the participants',
