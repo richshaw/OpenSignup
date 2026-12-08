@@ -1,7 +1,6 @@
 import { languageName, SHIPPED } from '@/i18n/config';
 import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
 import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
-import { NAMED_PEOPLE } from '@/lib/slot-people';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
 import { Bullets, HelpSection, Note, Screenshot, Step, Steps, Ui } from '../components';
@@ -153,10 +152,8 @@ export function CreateAndPublishASignup() {
         <p>
           You can&apos;t undo deleting a slot. To remove one you don&apos;t need, open it and choose{' '}
           <Ui>{UI.delete}</Ui>. If people have signed up for it, they lose their spot, and we
-          don&apos;t email them about it. So before you delete it, the open slot lists who would
-          lose their spot. Choose a name to email that person, if they gave an email. If more than{' '}
-          {NAMED_PEOPLE} people have signed up, the rest are on the <Ui>{UI.responses}</Ui> tab.
-          Don&apos;t leave a slot empty: people see it as <Ui>{UI.untitledSlot}</Ui>.
+          don&apos;t email them about it. Don&apos;t leave a slot empty: people see it as{' '}
+          <Ui>{UI.untitledSlot}</Ui>.
         </p>
       </HelpSection>
 

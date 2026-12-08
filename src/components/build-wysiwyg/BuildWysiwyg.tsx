@@ -414,7 +414,6 @@ function BuildSheet({
             {groups.map((g) => (
               <WysiwygGroup
                 key={groupKey(g.key)}
-                signupId={signupId}
                 group={g}
                 groupField={groupField}
                 displayFields={displayFields}

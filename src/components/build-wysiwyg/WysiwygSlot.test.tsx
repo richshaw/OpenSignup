@@ -69,7 +69,6 @@ function renderSlot(overrides: RenderProps = {}) {
   const displayFields = overrides.displayFields ?? defaultDisplayFields;
   const utils = render(
     <WysiwygSlot
-      signupId="sig_1"
       row={overrides.row ?? makeRow()}
       taken={overrides.taken ?? 0}
       remindersOn={false}

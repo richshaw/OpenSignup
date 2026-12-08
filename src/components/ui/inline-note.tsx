@@ -30,8 +30,7 @@ export function InlineNote({
         className={`mt-px shrink-0 ${warning ? 'text-warn' : 'text-brand'}`}
         aria-hidden="true"
       />
-      {/* A div, not a span, so a note can hold a list. */}
-      <div className="min-w-0">{children}</div>
+      <span>{children}</span>
     </div>
   );
 }

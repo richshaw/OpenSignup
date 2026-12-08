@@ -23,8 +23,7 @@ import { summarizeSlotValues } from '@/lib/slot-summary';
 import { spotsLeft } from '@/lib/spot-counts';
 import { lockoutCutoff, signupShutReason, slotInLockout } from '@/lib/signup-closing';
 import { parseInputSafe } from '@/lib/parse';
-import { requireWorkspaceAccess, requireWorkspaceWrite, type Actor } from '@/lib/policy';
-import type { SlotPeople } from '@/lib/slot-people';
+import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { toPublicCommitment, type PublicCommitment } from '@/lib/public-commitment';
 import { err, ok, type Result } from '@/lib/result';
 import { editTokenFor, hashToken, idempotencyKeyHash, verifyHash } from '@/lib/token';
@@ -1167,58 +1166,6 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
     .innerJoin(participants, eq(participants.id, commitments.participantId))
     .where(eq(commitments.signupId, signupId))
     .orderBy(asc(commitments.createdAt));
-}
-
-/**
- * Who deleting a slot would take off it, for the slot's open editor on the
- * Build tab to name before the organizer chooses Delete: its active sign-ups
- * (`isActiveCommitment`, the ones `deleteSlot` removes), the first `limit` in
- * the order they were made, each with the name and email the Responses tab
- * shows, and `total`, how many it has in all. Any member of the slot's
- * workspace may read them, a viewer too, as they may read the Responses tab.
- * A slot on a deleted signup is not found.
- */
-export async function listPeopleOnSlot(
-  db: Db,
-  actor: Actor,
-  slotId: string,
-  limit: number,
-): Promise<Result<SlotPeople, ServiceError>> {
-  // Which workspace to judge the actor against: read unscoped, as
-  // `deleteSlot` reads its slot, and judged straight after. Joined to its
-  // signup, which checks deleted_at itself.
-  const [slot] = await db
-    .select({ workspaceId: slots.workspaceId })
-    .from(slots)
-    .innerJoin(signups, and(eq(signups.id, slots.signupId), isNull(signups.deletedAt)))
-    .where(eq(slots.id, slotId))
-    .limit(1);
-  if (!slot) return err(serviceError('not_found', 'slot not found'));
-  requireWorkspaceAccess(actor, slot.workspaceId);
-
-  // The count comes with the rows, so one statement gives both.
-  const rows = await db
-    .select({
-      id: commitments.id,
-      name: commitmentName,
-      email: participants.email,
-      total: sql<number>`count(*) over ()::int`,
-    })
-    .from(commitments)
-    .innerJoin(participants, eq(participants.id, commitments.participantId))
-    .where(
-      and(
-        eq(commitments.slotId, slotId),
-        inWorkspace(commitments.workspaceId, slot.workspaceId),
-        isActiveCommitment,
-      ),
-    )
-    .orderBy(asc(commitments.createdAt), asc(commitments.id))
-    .limit(limit);
-  return ok({
-    people: rows.map(({ id, name, email }) => ({ id, name, email })),
-    total: rows[0]?.total ?? 0,
-  });
 }
 
 /**
