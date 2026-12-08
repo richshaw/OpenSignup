@@ -116,21 +116,21 @@ describe('SlotEditor', () => {
   it('warns that a move emails the people holding the slot, and that deleting it deletes their sign-ups for good and tells nobody', () => {
     renderEditor({ taken: 2, remindersOn: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, their sign-ups are permanently deleted, from Responses too, and we won't tell them.",
+      "2 people are signed up. If you change the date or time, we'll email them. Deleting the slot permanently deletes their sign-ups, and we won't tell them.",
     );
   });
 
   it('warns that nobody is told when reminders are off, and that deleting the slot deletes their sign-up for good', () => {
     renderEditor({ taken: 1, remindersOn: false });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, their sign-up is permanently deleted, from Responses too, and we won't tell them.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes their sign-up.",
     );
   });
 
   it('says who will be emailed, and when, once a save has moved the slot', () => {
     renderEditor({ taken: 2, remindersOn: true, moved: true });
     const moved =
-      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, their sign-ups are permanently deleted, from Responses too, and we won't tell them.";
+      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. Deleting it instead permanently deletes their sign-ups, and we won't tell them.";
     expect(screen.getByRole('note').textContent).toBe(moved);
     // Announced through a status, since a note's new text isn't.
     expect(announced()).toBe(moved);
@@ -139,7 +139,7 @@ describe('SlotEditor', () => {
   it('says "the person" when one person holds the moved slot', () => {
     renderEditor({ taken: 1, remindersOn: true, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. If you delete it instead, their sign-up is permanently deleted, from Responses too, and we won't tell them.",
+      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. Deleting it instead permanently deletes their sign-up, and we won't tell them.",
     );
   });
 
@@ -165,7 +165,7 @@ describe('SlotEditor', () => {
       />,
     );
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, their sign-ups are permanently deleted, from Responses too, and we won't tell them.",
+      "2 people are signed up. If you change the date or time, we'll email them. Deleting the slot permanently deletes their sign-ups, and we won't tell them.",
     );
     expect(announced()).toBe('');
   });
@@ -173,7 +173,7 @@ describe('SlotEditor', () => {
   it('keeps the reminders-off note after a move, since nobody is emailed', () => {
     renderEditor({ taken: 1, remindersOn: false, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, their sign-up is permanently deleted, from Responses too, and we won't tell them.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes their sign-up.",
     );
     expect(announced()).toBe('');
   });
