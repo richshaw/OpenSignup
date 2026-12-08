@@ -23,18 +23,16 @@ export interface DraftLineText {
 /**
  * Under a draft's title, on a computer and a phone, in place of the public
  * link: the link only says the signup isn't ready yet, so there's nothing
- * to send until it's published. A note in a box like the link's, so it reads
- * as where the signup stands rather than as its description, sized to its
- * text. Each sentence is its own element on its own line, the first darker:
- * run together, the second broke at a different word at each width.
+ * to send until it's published. A crossed-out eye, then both sentences run
+ * together on one line where there's room, so it reads as where the signup
+ * stands rather than as its description. Each sentence is its own element.
  */
 export function DraftLine({ text }: { text: DraftLineText }) {
   return (
-    <p className="flex w-fit max-w-full items-start gap-2 rounded-lg border border-surface-sunk bg-surface-raised px-3 py-1.5 text-[13px] leading-5 text-ink-muted">
+    <p className="flex items-start gap-2 text-[13px] leading-5 text-ink-muted">
       <EyeOff size={15} aria-hidden="true" className="mt-[3px] shrink-0" />
-      <span>
-        <span className="block font-medium text-ink">{text.onlyYou}</span>{' '}
-        <span className="block text-pretty">{text.howPeopleSignUp}</span>
+      <span className="text-pretty">
+        <span>{text.onlyYou}</span> <span>{text.howPeopleSignUp}</span>
       </span>
     </p>
   );
