@@ -1,14 +1,33 @@
 import { after, type NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
+import { organizerRoute } from '@/lib/organizer-route';
 import { rememberNewCommitment } from '@/lib/returning-participant';
 import { commitmentLinks } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
 import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
 import { normalizeEmail } from '@/schemas/common';
-import { commitToSlot } from '@/services/commitments';
+import { commitToSlot, listPeopleOnSlot } from '@/services/commitments';
 import { extractClientIp } from '@/auth/request-context';
 
+const MAX_PEOPLE = 100;
+
+/**
+ * Who is signed up for a slot, for its organizers: the slot's open editor on
+ * the Build tab names them before it's deleted (`listPeopleOnSlot`). The
+ * first `?limit=` of them (at most 100, and 100 when it's left out), and how
+ * many there are in all.
+ */
+export const GET = organizerRoute<{ id: string }>(({ req, db, actor, params }) => {
+  const raw = Number(req.nextUrl.searchParams.get('limit') ?? MAX_PEOPLE);
+  // Whole numbers only: a fractional limit reaches SQL LIMIT as a bigint and fails.
+  const limit = Number.isFinite(raw)
+    ? Math.min(Math.max(Math.trunc(raw), 1), MAX_PEOPLE)
+    : MAX_PEOPLE;
+  return listPeopleOnSlot(db, actor, params.id, limit);
+});
+
+// Signing up: public, so a participant needs no account.
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   return handle(async () => {
     const { id: slotId } = await ctx.params;

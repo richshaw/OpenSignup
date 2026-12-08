@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { ArrowDown, ArrowUp, Check, Copy, Hash, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -9,13 +10,17 @@ import {
   fieldValueControl,
 } from '../build-shared/fieldTypes';
 import { InlineNote } from '@/components/ui/inline-note';
+import { signupTabPath } from '@/lib/organizer-paths';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { TimeSelect } from '../build-shared/TimeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
+import { useSlotPeople } from './useSlotPeople';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type SlotEditorProps = {
+  /** The signup the slot is on, for the note's link to its Responses tab. */
+  signupId: string;
   row: BuildRow;
   /**
    * The editor's accessible name, for the slot it edits ("Editing slot —
@@ -59,6 +64,12 @@ type SlotEditorProps = {
   onClose: () => void;
 };
 
+/**
+ * A link in the note. The darker blue, as Done is, for AA on the note's tint
+ * at this size.
+ */
+const NOTE_LINK_CLASS = 'font-medium text-brand-hover underline';
+
 /** What the editor's status line last said about a move. */
 type MoveNote = 'movedTo' | 'atTop' | 'atBottom' | null;
 
@@ -79,6 +90,7 @@ const MOVE_CLASS = `${EDITOR_ACTION_CLASS} min-h-6 min-w-6 justify-center text-i
  * than wrapping in whatever part of a row the fields leave over.
  */
 export function SlotEditor({
+  signupId,
   row,
   label,
   fields,
@@ -140,6 +152,23 @@ export function SlotEditor({
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  // Deleting the slot tells nobody, so the note names who it would take off,
+  // for the organizer to tell them: each linked to their email, as the
+  // Responses tab lists them, the first few and a link there for the rest.
+  // Until the names have come, or if they can't, it says only how many.
+  const named = useSlotPeople(row.id, taken > 0);
+  const people = named?.people ?? [];
+  const total = named?.total ?? 0;
+  const reminders = remindersOn ? 'on' : 'off';
+  const minutes = SLOT_CHANGE_SETTLE_MINUTES;
+  const note =
+    remindersOn && moved
+      ? people.length
+        ? t('editor.movedNamed', { taken, minutes, people: total })
+        : movedNote
+      : people.length
+        ? t('editor.signedUpNamed', { taken, reminders, people: total })
+        : t('editor.signedUp', { taken, reminders });
   return (
     <div
       role="group"
@@ -225,9 +254,32 @@ export function SlotEditor({
       </p>
       {taken > 0 && (
         <InlineNote className="mb-2.5">
-          {remindersOn && moved
-            ? movedNote
-            : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+          {note}
+          {people.length > 0 && (
+            // A line each, 24px apart, so each email link is a target a
+            // finger can pick out. What a participant gave stays as written,
+            // unmarked, like the Responses tab's names.
+            <ul className="mt-1">
+              {people.map((p) => (
+                <li key={p.id} className="flex min-h-6 items-center">
+                  {p.email ? (
+                    <a href={`mailto:${p.email}`} className={NOTE_LINK_CLASS}>
+                      {p.name}
+                    </a>
+                  ) : (
+                    p.name
+                  )}
+                </li>
+              ))}
+              {total > people.length && (
+                <li className="flex min-h-6 items-center">
+                  <Link href={signupTabPath(signupId, 'responses')} className={NOTE_LINK_CLASS}>
+                    {t('editor.andMore', { count: total - people.length })}
+                  </Link>
+                </li>
+              )}
+            </ul>
+          )}
         </InlineNote>
       )}
       {/* A note's new text isn't announced, so the moved line is said here

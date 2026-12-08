@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { ClientMessages } from '@/i18n/ClientMessages';
@@ -20,9 +20,24 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/app/signups/sig_t/build',
 }));
 
+/** Who holds the full slot, as its open editor asks: five named, of seven. */
+const PEOPLE = ['Ada', 'Bo', 'Cy', 'Di', 'Ed'].map((name, i) => ({
+  id: `com_${i}`,
+  name,
+  email: i === 0 ? null : `${name.toLowerCase()}@example.com`,
+}));
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ data: { people: PEOPLE, total: 7 } })),
+  );
+});
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 /**
@@ -100,6 +115,7 @@ const CONTENT = new Set([
   '3',
   'Thu, May 21',
   'x'.repeat(CHOICE_COUNT_FROM),
+  ...PEOPLE.map((p) => p.name),
 ]);
 const isContent = (text: string) =>
   CONTENT.has(text) || /^\d{1,2}:\d{2} [AP]M$/.test(text) || /^\d+$/.test(text);
@@ -124,17 +140,19 @@ function wordsOnPage(): string[] {
 
 /**
  * Opens everything the tab can show at once, collecting what it says on the
- * way: the sheet, a slot's editor with its list's menu and a new item long
- * enough to count, the Fields dialog's list, a new field, the reminder field
+ * way: the sheet, a slot's editor (its note before and after it names the
+ * people on the slot) with its list's menu and a new item long enough to count, the Fields dialog's list, a new field, the reminder field
  * and the date field it blocks, and the group-by menu. `name` finds a
  * control by the message that names it.
  */
-function driveTheTab(name: (key: string) => string | RegExp): string[] {
+async function driveTheTab(name: (key: string) => string | RegExp): Promise<string[]> {
   const seen = [...wordsOnPage()];
 
   const [firstRow] = screen.getAllByRole('button', { name: name('slot.row') });
   fireEvent.click(firstRow!);
   const editor = screen.getByTestId('slot-editor-slot_full');
+  seen.push(...wordsOnPage());
+  await within(editor).findByRole('link', { name: 'Bo' });
   fireEvent.click(within(within(editor).getByTestId('enum-picker')).getAllByRole('button')[0]!);
   seen.push(...wordsOnPage());
   fireEvent.click(within(editor).getByRole('button', { name: name('list.addToList') }));
@@ -172,9 +190,9 @@ function driveTheTab(name: (key: string) => string | RegExp): string[] {
 }
 
 describe('the Build tab’s text', () => {
-  it('comes from the messages its page gives, in the organizer’s language, all of it', () => {
+  it('comes from the messages its page gives, in the organizer’s language, all of it', async () => {
     render(<BuildTab />, { wrapper: standInMessages('sv', BUILD_TAB_NAMESPACES) });
-    const seen = driveTheTab((key) => `organizer.build.${key} in sv`);
+    const seen = await driveTheTab((key) => `organizer.build.${key} in sv`);
 
     const notFromTheCatalog = [...new Set(seen)].filter(
       (text) => !isContent(text) && !/^organizer\.[\w.]+ in sv$/.test(text),
@@ -196,6 +214,8 @@ describe('the Build tab’s text', () => {
       'slot.taken',
       'editor.title',
       'editor.signedUp',
+      'editor.signedUpNamed',
+      'editor.andMore',
       'editor.value',
       'editor.noTime',
       'editor.spots',
@@ -250,7 +270,7 @@ describe('the Build tab’s text', () => {
     };
 
   // A message the page didn't pass shows its key's name and logs an error.
-  it.each(CATALOG_LOCALES)('reads only messages its page gives, in %s', (locale) => {
+  it.each(CATALOG_LOCALES)('reads only messages its page gives, in %s', async (locale) => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<BuildTab />, { wrapper: inLanguage(locale) });
     const t = getTranslator(locale, 'organizer.build', {
@@ -258,7 +278,7 @@ describe('the Build tab’s text', () => {
         throw error;
       },
     });
-    const seen = driveTheTab((key) => {
+    const seen = await driveTheTab((key) => {
       if (key === 'rail.fields') return t('rail.fields', { count: FIELDS.length });
       if (key === 'slot.row') {
         const count = t('slot.takenOf', { taken: 2, capacity: 4 });

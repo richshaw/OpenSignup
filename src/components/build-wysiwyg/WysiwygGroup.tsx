@@ -22,6 +22,8 @@ export type SlotGroup = {
 };
 
 type WysiwygGroupProps = {
+  /** The signup the group's slots are on. */
+  signupId: string;
   group: SlotGroup;
   groupField: BuildField | null;
   /**
@@ -63,6 +65,7 @@ type WysiwygGroupProps = {
 };
 
 export function WysiwygGroup({
+  signupId,
   group,
   groupField,
   displayFields,
@@ -122,6 +125,7 @@ export function WysiwygGroup({
       <div className="flex flex-col gap-0 rounded-lg border border-surface-sunk bg-white">
         {group.rows.map((row, i) => (
           <WysiwygSlot
+            signupId={signupId}
             key={row.id}
             row={row}
             taken={takenBySlot[row.id] ?? 0}

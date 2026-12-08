@@ -73,6 +73,7 @@ function renderGroup(
   const groupField = 'groupField' in overrides ? (overrides.groupField ?? null) : makeField();
   const utils = render(
     <WysiwygGroup
+      signupId="sig_1"
       group={group}
       groupField={groupField}
       displayFields={overrides.displayFields ?? []}
@@ -315,6 +316,7 @@ describe('WysiwygGroup', () => {
   it('says so next to the header when its last change did not save', () => {
     render(
       <WysiwygGroup
+        signupId="sig_1"
         group={{ key: '2026-05-21', rawValue: '2026-05-21', rows: [] }}
         groupField={makeField()}
         displayFields={[]}
@@ -371,6 +373,7 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
     ]);
     return (
       <WysiwygGroup
+        signupId="sig_1"
         group={{ key: '__flat__', rawValue: '', rows }}
         groupField={null}
         displayFields={[]}

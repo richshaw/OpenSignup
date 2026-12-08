@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, type Mock } from 'vitest';
-import { render as renderUi, screen, fireEvent, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi, type Mock } from 'vitest';
+import { act, render as renderUi, screen, fireEvent, within } from '@testing-library/react';
 import { SlotEditor } from './SlotEditor';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
@@ -62,6 +62,7 @@ function renderEditor(
   const onClose = overrides.onClose ?? vi.fn<() => void>();
   const utils = render(
     <SlotEditor
+      signupId="sig_1"
       row={overrides.row ?? makeRow({ values: { name: 'Existing' } })}
       label="Editing slot — Existing"
       fields={overrides.fields ?? [makeField()]}
@@ -90,6 +91,50 @@ function renderEditor(
     onDuplicate,
     onDelete,
     onClose,
+  };
+}
+
+// Until a test answers it, the open slot's request for its people stays
+// open, so its note says only how many.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/**
+ * Answers the open slot's request for its people with `people`, a name and
+ * an email (or null) each, of `total` in all.
+ */
+function answerPeople(people: [string, string | null][], total = people.length) {
+  const fetchMock = vi.fn(async (_url: string) =>
+    Response.json({
+      data: {
+        people: people.map(([name, email], i) => ({ id: `com_${i}`, name, email })),
+        total,
+      },
+    }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+/** Lets an answered request finish: its body read, and the editor rendered again. */
+const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+/** The note's words, and the names listed under them, once the names have come. */
+async function namedNote(): Promise<{ text: string; listed: string[] }> {
+  const note = screen.getByRole('note');
+  const list = await within(note).findByRole('list');
+  return {
+    text: (note.textContent ?? '').replace(list.textContent ?? '', ''),
+    listed: within(list)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent ?? ''),
   };
 }
 
@@ -145,6 +190,7 @@ describe('SlotEditor', () => {
     const { rerender } = renderEditor({ taken: 2, remindersOn: true, moved: true });
     rerender(
       <SlotEditor
+        signupId="sig_1"
         row={makeRow()}
         label="Editing slot"
         fields={[makeField()]}
@@ -174,6 +220,91 @@ describe('SlotEditor', () => {
       "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
     );
     expect(announced()).toBe('');
+  });
+
+  describe('names who deleting the slot takes off it', () => {
+    it('asks for no one on a slot nobody holds, and lists no one', () => {
+      const fetchMock = answerPeople([]);
+      renderEditor({ taken: 0 });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(screen.queryByRole('note')).toBeNull();
+      expect(screen.queryByRole('list')).toBeNull();
+    });
+
+    it('lists each person, linked to their email, under a sentence that leads into them', async () => {
+      const fetchMock = answerPeople([
+        ['Pat Example', 'pat@example.com'],
+        ['Sam Example', null],
+      ]);
+      renderEditor({ taken: 2, remindersOn: true });
+      expect(await namedNote()).toEqual({
+        text: "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, these people lose their spot and we won't tell them:",
+        listed: ['Pat Example', 'Sam Example'],
+      });
+      expect(fetchMock).toHaveBeenCalledWith('/api/slots/r1/commitments?limit=5');
+      expect(screen.getByRole('link', { name: 'Pat Example' })).toHaveAttribute(
+        'href',
+        'mailto:pat@example.com',
+      );
+      // Someone who gave no email is named, with nothing to link to.
+      expect(screen.queryByRole('link', { name: 'Sam Example' })).toBeNull();
+      expect(screen.queryByRole('link', { name: /more/ })).toBeNull();
+    });
+
+    it('names one person as one, with reminders off', async () => {
+      answerPeople([['Pat Example', 'pat@example.com']]);
+      renderEditor({ taken: 1, remindersOn: false });
+      expect((await namedNote()).text).toBe(
+        "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, this person loses their spot:",
+      );
+    });
+
+    it('lists five, and links the rest to the Responses tab', async () => {
+      const five = ['Ana', 'Ben', 'Cal', 'Dee', 'Eli'].map((name): [string, string] => [
+        name,
+        `${name.toLowerCase()}@example.com`,
+      ]);
+      answerPeople(five, 8);
+      renderEditor({ taken: 8, remindersOn: true });
+      expect((await namedNote()).listed).toEqual([...five.map(([name]) => name), 'and 3 more']);
+      expect(screen.getByRole('link', { name: 'and 3 more' })).toHaveAttribute(
+        'href',
+        '/app/signups/sig_1/responses',
+      );
+    });
+
+    it('names them after a move too, and still announces the move as before', async () => {
+      answerPeople([
+        ['Pat Example', 'pat@example.com'],
+        ['Sam Example', 'sam@example.com'],
+      ]);
+      renderEditor({ taken: 2, remindersOn: true, moved: true });
+      expect((await namedNote()).text).toBe(
+        "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, these people lose their spot and we won't tell them:",
+      );
+      expect(announced()).toBe(
+        "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
+      );
+    });
+
+    it('says only how many when nobody holds it any more, or the names cannot be read', async () => {
+      const countOnly =
+        "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.";
+      const fetchMock = answerPeople([]);
+      const { unmount } = renderEditor({ taken: 2, remindersOn: true });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      await settled();
+      expect(screen.getByRole('note').textContent).toBe(countOnly);
+      unmount();
+
+      const failing = vi.fn(async () => new Response(null, { status: 500 }));
+      vi.stubGlobal('fetch', failing);
+      renderEditor({ taken: 2, remindersOn: true });
+      await vi.waitFor(() => expect(failing).toHaveBeenCalled());
+      await settled();
+      expect(screen.getByRole('note').textContent).toBe(countOnly);
+      expect(screen.queryByRole('list')).toBeNull();
+    });
   });
 
   it("stops a text value at its field's maxLength", () => {
@@ -423,6 +554,7 @@ describe('SlotEditor — Move up and Move down', () => {
     expect(onMove).toHaveBeenCalledWith('up');
     rerender(
       <SlotEditor
+        signupId="sig_1"
         row={makeRow({ values: { name: 'Existing' } })}
         label="Editing slot — Existing"
         fields={[makeField()]}

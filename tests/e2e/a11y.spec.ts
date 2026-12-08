@@ -288,7 +288,9 @@ test.describe('accessibility', () => {
   });
 
   // The open editor sits on a grey of its own, where the brand blue of its
-  // Done button was 4.4:1.
+  // Done button was 4.4:1. Six people hold the slot, so its note names five,
+  // each a link to their email, and links the sixth to Responses: links on
+  // the note's tint, close enough together to need room as targets.
   test('the Build tab with a slot’s editor open has no WCAG A/AA violations', async ({
     page,
     context,
@@ -306,9 +308,25 @@ test.describe('accessibility', () => {
     expect(created.ok()).toBe(true);
     const signupId = (await created.json()).data.id as string;
     const added = await page.request.post(`/api/signups/${signupId}/slots`, {
-      data: { capacity: 2, values: { what: 'Fruit and water' } },
+      data: { capacity: 8, values: { what: 'Fruit and water' } },
     });
     expect(added.ok()).toBe(true);
+    const slotId = (await added.json()).data.id as string;
+    expect((await page.request.post(`/api/signups/${signupId}/publish`)).ok()).toBe(true);
+    const names = ['Ana', 'Ben', 'Cal', 'Dee', 'Eli', 'Fay'];
+    for (const name of names) {
+      const committed = await page.request.post(`/api/slots/${slotId}/commitments`, {
+        // An address of its own (RFC 5737), so these sign-ups don't count
+        // against the per-IP limit other specs' sign-ups share.
+        headers: { 'x-forwarded-for': '203.0.113.86' },
+        data: {
+          name: `${name} Example`,
+          email: `${name.toLowerCase()}+${Date.now()}@example.test`,
+          quantity: 1,
+        },
+      });
+      expect(committed.ok()).toBe(true);
+    }
 
     await page.goto(`/app/signups/${signupId}/build`);
     // The Fields dialog opens only once the page has hydrated, by when a
@@ -321,6 +339,9 @@ test.describe('accessibility', () => {
     await expect(
       page.locator('[data-slot-editor]').getByRole('button', { name: 'Done' }),
     ).toBeVisible();
+    const note = page.locator('[data-slot-editor]').getByRole('note');
+    await expect(note.getByRole('link', { name: 'Ana Example' })).toBeVisible();
+    await expect(note.getByRole('link', { name: 'and 1 more' })).toBeVisible();
 
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

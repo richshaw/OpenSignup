@@ -21,7 +21,8 @@ export function InlineNote({
       className={`flex items-start gap-1.5 rounded-md bg-brand/10 px-2.5 py-2 text-[11px] leading-[1.35] text-ink-muted ${className}`}
     >
       <Info size={12} className="mt-px shrink-0 text-brand" aria-hidden="true" />
-      <span>{children}</span>
+      {/* A div, not a span, so a note can hold a list. */}
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }

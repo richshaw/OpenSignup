@@ -12,6 +12,8 @@ import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type WysiwygSlotProps = {
+  /** The signup the slot is on, for its open editor's link to Responses. */
+  signupId: string;
   row: BuildRow;
   /**
    * Spots people have taken on this slot, counted as the public page counts
@@ -62,6 +64,7 @@ type WysiwygSlotProps = {
  * focus-within, per the design's "one mode cue" feedback).
  */
 export function WysiwygSlot({
+  signupId,
   row,
   taken,
   remindersOn,
@@ -136,6 +139,7 @@ export function WysiwygSlot({
         className="border-b border-t border-surface-sunk bg-surface-raised first:rounded-t-[13px] first:border-t-0"
       >
         <SlotEditor
+          signupId={signupId}
           row={row}
           label={actions.editing}
           fields={fields}
