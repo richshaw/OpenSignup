@@ -1,8 +1,10 @@
+import type { CatalogLocale } from '@/i18n/config';
+
 /**
  * Every on-screen name "Create and publish your first signup" relies on. The
  * article prints them and its walkthrough (`tests/e2e/help/`) finds them by
  * the same strings, so renaming one of these on screen fails that test until
- * it is changed here, and the article changes with it. No imports: the
+ * it is changed here, and the article changes with it. Type imports only: the
  * Playwright runner loads this file too.
  */
 export const UI = {
@@ -107,6 +109,18 @@ export const UI = {
   // The tab that lists who signed up.
   responses: 'Responses',
 } as const;
+
+/**
+ * The signup the pictures show, in each language, as the walkthrough
+ * (`tests/e2e/help/create-and-publish-a-signup.spec.ts`) makes it: its title
+ * and what its first slot is for. The same signup "Run a signup again"
+ * copies, so the two articles tell one story.
+ */
+export const PICTURED: Record<CatalogLocale, { title: string; what: string }> = {
+  en: { title: 'Snack duty — Spring season', what: 'Fruit and water' },
+  sv: { title: 'Fikaansvar – vårsäsongen', what: 'Frukt och vatten' },
+  de: { title: 'Snackdienst – Frühjahr', what: 'Obst und Wasser' },
+};
 
 /**
  * Where each name above is in the English catalog (src/messages/en.json):

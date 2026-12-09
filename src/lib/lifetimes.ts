@@ -1,5 +1,4 @@
 import { formatDuration } from '@/lib/format-duration';
-import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { DAYS_AFTER_SLOT, MAX_DAYS, MIN_DAYS } from '@/lib/returning-participant';
 import { OAUTH_TTL } from '@/oauth/config';
 
@@ -18,9 +17,6 @@ const days = (n: number) => formatDuration(n * 24 * 60);
 export const COMMIT_COOKIE_MIN = days(MIN_DAYS);
 export const COMMIT_COOKIE_AFTER_SLOT = DAYS_AFTER_SLOT === 7 ? 'a week' : days(DAYS_AFTER_SLOT);
 export const COMMIT_COOKIE_MAX = days(MAX_DAYS);
-
-/** How long after the organizer's last move a moved-slot email goes out. */
-export const SLOT_CHANGE_DELAY = formatDuration(SLOT_CHANGE_SETTLE_MINUTES);
 
 /**
  * How long an access token outlives a disconnect (it can't be cut short; it
