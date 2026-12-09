@@ -140,7 +140,7 @@ export function magicComposeToTemplate(
 
   const slots: SignupTemplateSlot[] = draft.slots.map((s, i) => {
     const values: Record<string, unknown> = {};
-    for (const [ref, raw] of Object.entries(s.values ?? {})) {
+    for (const [ref, raw] of Object.entries(s.values)) {
       const field = fieldByRef.get(ref);
       if (!field) {
         if (!dropped.strayValueKeys.includes(ref)) dropped.strayValueKeys.push(ref);
@@ -160,7 +160,7 @@ export function magicComposeToTemplate(
     let capacity: number | null;
     if (s.capacity === null) {
       capacity = null;
-    } else if (s.capacity === undefined || s.capacity < 1) {
+    } else if (s.capacity < 1) {
       capacity = 1;
     } else {
       capacity = s.capacity;
