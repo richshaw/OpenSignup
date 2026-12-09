@@ -89,6 +89,7 @@ function renderTab(signup: CatalogLocale, organizer: CatalogLocale) {
       ]}
       initialSettings={SETTINGS}
       committedBySlot={{}}
+      countsSpots={false}
       locale={signup}
       fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1' }}
     />,

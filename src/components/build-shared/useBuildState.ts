@@ -369,6 +369,7 @@ export function useBuildState(
   initialSlots: BuildSlot[],
   initialSettings: SignupSettings,
   initialMeta: { title: string; description: string } = { title: '', description: '' },
+  onSpotsSaved?: () => void,
 ) {
   const [state, dispatch] = useReducer(buildReducer, undefined, () => ({
     title: initialMeta.title,
@@ -403,6 +404,10 @@ export function useBuildState(
   // how many have failed since the page opened, which it compares.
   const inFlightRef = useRef<Set<Promise<unknown>>>(new Set());
   const failuresRef = useRef(0);
+  // Whether a save has changed the signup's spots (a slot added, copied or
+  // deleted, or its Spots) since `onSpotsSaved` last ran, which it runs once
+  // every save has settled and none is waiting (see track) (#1312).
+  const spotsChangedRef = useRef(false);
   // Field saves under way, which every slot write waits for (see
   // afterFieldSaves).
   const fieldSavesRef = useRef<Set<Promise<void>>>(new Set());
@@ -526,17 +531,27 @@ export function useBuildState(
     dispatch({ type: 'SET_SAVE_STATUS', status: { kind: 'error', ...err } });
   }
 
-  /** Adds `save` to the saves in flight until it settles, counting it if it fails, and returns it. */
+  /**
+   * Adds `save` to the saves in flight until it settles, counting it if it
+   * fails, and returns it. Once the last save has settled with none waiting
+   * out its debounce, a change to the spots runs `onSpotsSaved`, so whatever
+   * it shows again reads what the server now holds, never a save still on
+   * its way.
+   */
   function track<T>(save: Promise<T>): Promise<T> {
     const inFlight = inFlightRef.current;
     inFlight.add(save);
-    save.then(
-      () => inFlight.delete(save),
-      () => {
-        failuresRef.current += 1;
-        inFlight.delete(save);
-      },
-    );
+    const settled = () => {
+      inFlight.delete(save);
+      if (spotsChangedRef.current && !inFlight.size && !timersRef.current.size) {
+        spotsChangedRef.current = false;
+        onSpotsSaved?.();
+      }
+    };
+    save.then(settled, () => {
+      failuresRef.current += 1;
+      settled();
+    });
     return save;
   }
 
@@ -717,6 +732,7 @@ export function useBuildState(
       });
       const row = toBuildRow(slot);
       rememberSaved(row);
+      spotsChangedRef.current = true;
       dispatch({ type: 'OPTIMISTIC_ADD_ROW', row });
       added = row.id;
     });
@@ -752,6 +768,7 @@ export function useBuildState(
       if (!slot) return;
       const row = toBuildRow(slot);
       rememberSaved(row);
+      spotsChangedRef.current = true;
       dispatch({ type: 'INSERT_ROW_AFTER', afterRowId: rowId, row });
       copyId = row.id;
     });
@@ -764,6 +781,7 @@ export function useBuildState(
   const deleteRow = (rowId: string): Promise<void> =>
     withSave(async () => {
       await send('DELETE', `/api/slots/${rowId}?force=true`);
+      spotsChangedRef.current = true;
       apply({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
     });
 
@@ -965,6 +983,7 @@ export function useBuildState(
           try {
             await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
             savedCapacity.set(rowId, capacity);
+            spotsChangedRef.current = true;
           } catch (e) {
             const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
             if (shown === capacity && !timersRef.current.has(key)) {

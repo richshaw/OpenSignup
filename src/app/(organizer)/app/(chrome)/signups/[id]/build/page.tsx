@@ -82,6 +82,7 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
           }))}
           initialSettings={SignupSettingsSchema.parse(sig.settings)}
           committedBySlot={filled.value}
+          countsSpots={sig.status !== 'draft'}
           locale={locale}
           fieldDefaults={{ name: t('untitledField'), firstChoice: t('firstChoice') }}
         />

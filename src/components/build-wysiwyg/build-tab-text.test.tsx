@@ -83,6 +83,7 @@ function BuildTab() {
       ]}
       initialSettings={SETTINGS}
       committedBySlot={{ slot_full: 2 }}
+      countsSpots={false}
       locale="en"
       fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1' }}
     />

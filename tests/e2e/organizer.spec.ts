@@ -846,6 +846,64 @@ test.describe('a Build edit and a reload', () => {
   });
 });
 
+test.describe('the header’s spot count and the Build tab', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test.beforeEach(async ({ context }) => {
+    await signInAsOwnOrganizer(context);
+  });
+
+  test('follows slots added, resized and deleted, as a reload would', async ({ page }) => {
+    const signup = await createPublishedSignup(page.request, {
+      title: `Spot count ${Date.now()}`,
+      slot: { values: { what: 'Juice', date: '2030-04-06' }, capacity: 2 },
+    });
+    // A new signup's own empty slot goes, so the counts are the test's own.
+    const slots = (await (await page.request.get(`/api/signups/${signup.id}/slots`)).json())
+      .data as { id: string; values: Record<string, unknown> }[];
+    const juice = slots.find((s) => s.values.what === 'Juice');
+    if (!juice) throw new Error('no Juice slot');
+    for (const other of slots.filter((s) => s !== juice)) {
+      const gone = await page.request.delete(`/api/slots/${other.id}?force=true`);
+      expect(gone.ok(), await gone.text()).toBe(true);
+    }
+    const committed = await page.request.post(`/api/slots/${juice.id}/commitments`, {
+      // An address of its own (RFC 5737), off the per-IP limit other specs share.
+      headers: { 'x-forwarded-for': '203.0.113.86' },
+      data: { name: 'Pat Example', email: `pat+${Date.now()}@example.test`, quantity: 1 },
+    });
+    expect(committed.ok(), await committed.text()).toBe(true);
+
+    const line = (text: string) => page.getByText(text, { exact: true }).locator('visible=true');
+    const responses = page.getByRole('tab', { name: /^Responses/ });
+    await page.goto(`/app/signups/${signup.id}/build`);
+    await expect(line('1 of 2 spots taken')).toBeVisible();
+    await expect(responses).toContainText('1');
+
+    // A new slot starts with one spot.
+    await page.getByRole('button', { name: 'Add a slot' }).click();
+    await expect(line('1 of 3 spots taken')).toBeVisible();
+
+    // Its Spots, while its editor stays open with the focus where it was.
+    const spots = page.getByRole('spinbutton', { name: 'Spots' });
+    await spots.fill('5');
+    await expect(line('1 of 7 spots taken')).toBeVisible();
+    await expect(spots).toBeFocused();
+    await expect(spots).toHaveValue('5');
+    await page.getByRole('button', { name: 'Done' }).click();
+
+    // Deleting the slot someone held takes their sign-up off the count too.
+    await page.getByRole('button', { name: /^Edit slot .*Juice.*taken$/ }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(line('0 of 5 spots taken')).toBeVisible();
+    await expect(responses).not.toContainText('1');
+
+    // What a reload shows.
+    await page.reload();
+    await expect(line('0 of 5 spots taken')).toBeVisible();
+    await expect(responses).not.toContainText('1');
+  });
+});
+
 test.describe('signed-out organizer links', () => {
   test('a deep link goes to sign-in and comes back to the same page', async ({ page, context }) => {
     const deepLink = `/app/signups/${seed.draftSignupId}/build?from=email`;

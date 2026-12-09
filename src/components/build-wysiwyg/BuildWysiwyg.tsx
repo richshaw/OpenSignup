@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useRegisterBuildTab, useReportSlotCount } from '@/components/signup/BuildBridge';
 import {
   useBuildState,
@@ -40,6 +41,11 @@ type BuildWysiwygProps = {
    * Slots added in this session start empty, so they read 0 without an entry.
    */
   committedBySlot: Record<string, number>;
+  /**
+   * Whether the signup's header counts its spots and sign-ups, as every
+   * header but a draft's does.
+   */
+  countsSpots: boolean;
   /**
    * The signup's language, the one its participants get. Group headings sort
    * in its alphabetical order, so the server's render and the browser's
@@ -132,11 +138,13 @@ function BuildSheet({
   initialSlots,
   initialSettings,
   committedBySlot,
+  countsSpots,
   locale,
   fieldDefaults,
 }: BuildWysiwygProps) {
   const t = useTranslations('organizer.build.sheet');
   const { lang } = useSignupLanguage();
+  const router = useRouter();
   const {
     state,
     slotMoved,
@@ -156,10 +164,17 @@ function BuildSheet({
     setCapacity,
     moveRow,
     flushPendingSaves,
-  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, {
-    title: signupMeta.title,
-    description: signupMeta.description,
-  });
+  } = useBuildState(
+    signupId,
+    initialFields,
+    initialSlots,
+    initialSettings,
+    { title: signupMeta.title, description: signupMeta.description },
+    // The header counts a published signup's spots and sign-ups on the
+    // server, so once a change to them has saved, the layout loads again,
+    // which leaves this tab's state as it is (#1312).
+    countsSpots ? () => router.refresh() : undefined,
+  );
 
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);

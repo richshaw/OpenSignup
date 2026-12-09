@@ -3405,3 +3405,125 @@ describe("useBuildState a slot's saves, one at a time", () => {
     await expect(renamed).resolves.toBe(true);
   });
 });
+
+describe('useBuildState onSpotsSaved', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+  const slots: BuildSlot[] = [
+    { id: 'r1', capacity: 4, sortOrder: 0, values: { name: '' } },
+    { id: 'r2', capacity: 3, sortOrder: 1, values: { name: '' } },
+  ];
+
+  function renderWithSpots(fetchMock: ReturnType<typeof vi.fn>) {
+    vi.stubGlobal('fetch', fetchMock);
+    const onSpotsSaved = vi.fn();
+    const view = renderHook(() =>
+      useBuildState('sig_test', [field], slots, defaultSettings, undefined, onSpotsSaved),
+    );
+    return { ...view, onSpotsSaved };
+  }
+
+  it('runs once a new slot has saved', async () => {
+    const { result, onSpotsSaved } = renderWithSpots(
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(
+            { data: { id: 'r3', capacity: 1, sortOrder: 2, values: { name: '' } } },
+            { status: 201 },
+          ),
+        ),
+    );
+    await act(async () => {
+      await result.current.addRow();
+    });
+    expect(onSpotsSaved).toHaveBeenCalledOnce();
+  });
+
+  it('runs once a deleted slot has gone', async () => {
+    const { result, onSpotsSaved } = renderWithSpots(
+      vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
+    );
+    await act(async () => {
+      await result.current.deleteRow('r2');
+    });
+    expect(onSpotsSaved).toHaveBeenCalledOnce();
+  });
+
+  it('waits for a Spots change to save, and runs once for several', async () => {
+    vi.useFakeTimers();
+    const { result, onSpotsSaved } = renderWithSpots(
+      vi.fn().mockResolvedValue(jsonResponse({ data: {} })),
+    );
+    act(() => {
+      result.current.setCapacity('r1', 5);
+      result.current.setCapacity('r1', 6);
+      result.current.setCapacity('r2', 2);
+    });
+    expect(onSpotsSaved).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onSpotsSaved).toHaveBeenCalledOnce();
+  });
+
+  it('waits for an edit still waiting to save, so nothing it shows is older than the screen', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
+    const { result, onSpotsSaved } = renderWithSpots(fetchMock);
+    act(() => {
+      result.current.setCapacity('r1', 5);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+      result.current.editCell('r1', 'name', 'Bring cups');
+      await vi.advanceTimersByTimeAsync(500);
+    });
+    // Spots has saved; the name is still waiting out its debounce.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(onSpotsSaved).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onSpotsSaved).toHaveBeenCalledOnce();
+  });
+
+  it("doesn't run for an edit that leaves the spots as they were, or a refused Spots change", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ data: {} }))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: 'conflict',
+              message: 'Below taken',
+              details: { reason: 'capacity_below_taken', taken: 2 },
+            },
+          },
+          { status: 409 },
+        ),
+      );
+    const { result, onSpotsSaved } = renderWithSpots(fetchMock);
+    act(() => {
+      result.current.editCell('r1', 'name', 'Bring cups');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    act(() => {
+      result.current.setCapacity('r1', 1);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(onSpotsSaved).not.toHaveBeenCalled();
+  });
+});

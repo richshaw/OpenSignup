@@ -20,7 +20,7 @@ import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
 
-const router = vi.hoisted(() => ({ push: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   usePathname: () => '/app/signups/sig_1/build',
@@ -45,6 +45,7 @@ const baseProps = {
   initialSlots: [],
   initialSettings: settings,
   committedBySlot: {},
+  countsSpots: false,
   locale: 'en' as const,
   fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
 };
@@ -408,6 +409,23 @@ describe('BuildWysiwyg — Add a slot', () => {
         headers: { 'Content-Type': 'application/json' },
       }),
     );
+
+  it.each([
+    { countsSpots: true, refreshes: 1, signup: 'a published signup' },
+    { countsSpots: false, refreshes: 0, signup: 'a draft, whose header counts none' },
+  ])(
+    'loads the header again once the slot has saved, for $signup',
+    async ({ countsSpots, refreshes }) => {
+      router.refresh.mockClear();
+      vi.stubGlobal('fetch', answerAdd({ id: 'slot_new', values: {} }));
+      render(<BuildWysiwyg {...baseProps} initialFields={[nameField]} countsSpots={countsSpots} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add a slot' }));
+      });
+      await screen.findByTestId('slot-editor-slot_new');
+      expect(router.refresh).toHaveBeenCalledTimes(refreshes);
+    },
+  );
 
   it('opens the new slot with focus in its first field, and closes the one that was open', async () => {
     vi.stubGlobal('fetch', answerAdd({ id: 'slot_new', values: {} }));
