@@ -1,7 +1,7 @@
 import { CalendarDays, CircleCheck } from 'lucide-react';
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
-import type { CopyRefusalQuery } from '@/lib/copy-refusal';
+import { REFUSAL_KEYS } from '@/lib/copy-refusal';
 import type { SignupStarter } from '@/lib/signup-starters';
 import { formatSlotDate } from '@/lib/slot-label';
 import type { StarterPreview } from '@/lib/starter-preview';
@@ -9,12 +9,8 @@ import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
 import { FormError } from '@/components/ui/form-error';
 import { createFromStarterAction } from './actions';
 
-/** The query's keys that say why Make my copy was refused (`copyRefusalPath`). */
-const REFUSAL_KEYS = new Set<string>([
-  'copyError',
-  'copyReason',
-  'copyWait',
-] satisfies (keyof CopyRefusalQuery)[]);
+/** The query's keys an earlier refusal of Make my copy wrote (`copyRefusalPath`). */
+const REFUSAL_QUERY_KEYS: ReadonlySet<string> = new Set(REFUSAL_KEYS);
 
 /** The page's query, as one string, without the keys `leave` names or an earlier refusal's. */
 function queryWithout(
@@ -23,7 +19,7 @@ function queryWithout(
 ): string {
   const kept = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
-    if (REFUSAL_KEYS.has(key) || leave.includes(key)) continue;
+    if (REFUSAL_QUERY_KEYS.has(key) || leave.includes(key)) continue;
     for (const one of typeof value === 'string' ? [value] : (value ?? [])) kept.append(key, one);
   }
   return kept.toString();
