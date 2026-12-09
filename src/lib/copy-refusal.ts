@@ -68,7 +68,11 @@ export interface CopyRefusalQuery {
   copyFirstDate?: string;
 }
 
-const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = [
+/**
+ * Every key `copyRefusalPath` writes, for a page that passes its query on
+ * without an earlier refusal's.
+ */
+export const REFUSAL_KEYS: readonly (keyof CopyRefusalQuery)[] = [
   'copyError',
   'copyReason',
   'copyWait',

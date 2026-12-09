@@ -17,6 +17,7 @@ import { makeId } from '@/lib/ids';
 import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { RUN_AGAIN_ENTRY_POINTS } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { commitToSlot } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
@@ -443,7 +444,7 @@ describe('copySignup (db)', () => {
 
   it('judges a first date against today’s UTC day when not told the day', async () => {
     const source = await lastSeason();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayUtc();
     const yesterday = new Date(Date.parse(today) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
     const passed = await copySignup(fx.db, fx.actor, source.id, { firstDate: yesterday });
     expect(!passed.ok && passed.error.details?.reason).toBe('first_date_passed');
