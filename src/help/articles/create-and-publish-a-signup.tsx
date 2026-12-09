@@ -56,6 +56,18 @@ export function CreateAndPublishASignup() {
                 you&apos;ve already typed comes with you.
               </p>
             </Note>
+            <Note>
+              <p>
+                Some sites have example signups to start from. A link to one shows how your copy
+                will start, with <Ui>{UI.makeMyCopy}</Ui>. Choose it to get a draft of your own with
+                the example&apos;s slots and fields, and nobody signed up.
+              </p>
+              <p>
+                Its dates are only examples. They start at least a week from today, on the same days
+                of the week as the example&apos;s. Change them and the other details to yours before
+                you publish. To start without the example, choose <Ui>{UI.startFromScratch}</Ui>.
+              </p>
+            </Note>
           </Step>
           <Step>
             <p>
@@ -139,8 +151,9 @@ export function CreateAndPublishASignup() {
         </p>
         <p>
           You can&apos;t undo deleting a slot. To remove one you don&apos;t need, open it and choose{' '}
-          <Ui>{UI.delete}</Ui>. If people have signed up for it, they lose their spot, and we
-          don&apos;t email them about it. Don&apos;t leave a slot empty: people see it as{' '}
+          <Ui>{UI.delete}</Ui>. If people have signed up for it, their sign-ups are permanently
+          deleted too. They&apos;re gone from the <Ui>{UI.responses}</Ui> tab, and we don&apos;t
+          email them about it. Don&apos;t leave a slot empty: people see it as{' '}
           <Ui>{UI.untitledSlot}</Ui>.
         </p>
       </HelpSection>

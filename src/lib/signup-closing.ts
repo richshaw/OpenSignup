@@ -1,6 +1,7 @@
+import type { SignupStatus } from '@/schemas/signups';
+
 interface ClosingSignup {
-  /** One of `SIGNUP_STATUSES`; the column is plain text. */
-  status: string;
+  status: SignupStatus;
   closesAt: Date | null;
 }
 
@@ -25,7 +26,7 @@ export function signupShutReason(
 }
 
 /** The status the public page shows: an open signup past its closing time is closed. */
-export function shownSignupStatus(signup: ClosingSignup, now: number = Date.now()): string {
+export function shownSignupStatus(signup: ClosingSignup, now: number = Date.now()): SignupStatus {
   return signupShutReason(signup, now) === 'closes_at' ? 'closed' : signup.status;
 }
 

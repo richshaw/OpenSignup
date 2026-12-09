@@ -39,6 +39,7 @@ function renderEditor(
     taken?: number;
     remindersOn?: boolean;
     moved?: boolean;
+    refusedTaken?: number;
     onCellChange?: Mock<(fieldRef: string, value: string) => void>;
     onCapacity?: Mock<(capacity: number | null) => void>;
     onAddEnumOption?: Mock<(fieldId: string, value: string) => void | Promise<void>>;
@@ -70,6 +71,7 @@ function renderEditor(
       taken={overrides.taken ?? 0}
       remindersOn={overrides.remindersOn ?? true}
       moved={overrides.moved ?? false}
+      {...(overrides.refusedTaken !== undefined ? { refusedTaken: overrides.refusedTaken } : {})}
       onCellChange={onCellChange}
       onCapacity={onCapacity}
       onAddEnumOption={onAddEnumOption}
@@ -111,24 +113,24 @@ describe('SlotEditor', () => {
     expect(screen.queryByRole('note')).toBeNull();
   });
 
-  it('warns that a move emails the people holding the slot, and deleting it tells nobody', () => {
+  it('warns that a move emails the people holding the slot, and that deleting it deletes their sign-ups for good and tells nobody', () => {
     renderEditor({ taken: 2, remindersOn: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
+      "2 people are signed up. If you change the date or time, we'll email them. Deleting the slot permanently deletes their sign-ups, and we won't tell them.",
     );
   });
 
-  it('warns that nobody is told when reminders are off, and that deleting removes them', () => {
+  it('warns that nobody is told when reminders are off, and that deleting the slot deletes their sign-up for good', () => {
     renderEditor({ taken: 1, remindersOn: false });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes their sign-up.",
     );
   });
 
   it('says who will be emailed, and when, once a save has moved the slot', () => {
     renderEditor({ taken: 2, remindersOn: true, moved: true });
     const moved =
-      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.";
+      "You moved this slot. We'll email the 2 people signed up in about 10 minutes, with the new details. Deleting it instead permanently deletes their sign-ups, and we won't tell them.";
     expect(screen.getByRole('note').textContent).toBe(moved);
     // Announced through a status, since a note's new text isn't.
     expect(announced()).toBe(moved);
@@ -137,7 +139,7 @@ describe('SlotEditor', () => {
   it('says "the person" when one person holds the moved slot', () => {
     renderEditor({ taken: 1, remindersOn: true, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
+      "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. Deleting it instead permanently deletes their sign-up, and we won't tell them.",
     );
   });
 
@@ -163,7 +165,7 @@ describe('SlotEditor', () => {
       />,
     );
     expect(screen.getByRole('note').textContent).toBe(
-      "2 people are signed up. If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.",
+      "2 people are signed up. If you change the date or time, we'll email them. Deleting the slot permanently deletes their sign-ups, and we won't tell them.",
     );
     expect(announced()).toBe('');
   });
@@ -171,9 +173,39 @@ describe('SlotEditor', () => {
   it('keeps the reminders-off note after a move, since nobody is emailed', () => {
     renderEditor({ taken: 1, remindersOn: false, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
-      "1 person is signed up. Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.",
+      "1 person is signed up. Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes their sign-up.",
     );
     expect(announced()).toBe('');
+  });
+
+  it('says beside Spots why a number was refused, in place of the usual note, and announces it', () => {
+    renderEditor({ taken: 2, refusedTaken: 3, row: makeRow({ capacity: 4 }) });
+    const words = '3 people are signed up, so this slot needs at least 3 spots.';
+    expect(screen.getByRole('note').textContent).toBe(words);
+    expect(announced()).toBe(words);
+  });
+
+  it('says the refusal on a slot nobody held when the page loaded', () => {
+    renderEditor({ taken: 0, refusedTaken: 1, row: makeRow({ capacity: 2 }) });
+    expect(screen.getByRole('note').textContent).toBe(
+      '1 person is signed up, so this slot needs at least 1 spot.',
+    );
+  });
+
+  it('warns before saving when Spots is typed below the spots taken', () => {
+    renderEditor({ taken: 2, row: makeRow({ capacity: 1 }) });
+    const words = '2 people are signed up, so this slot needs at least 2 spots.';
+    expect(screen.getByRole('note').textContent).toBe(words);
+    expect(announced()).toBe(words);
+  });
+
+  it('keeps the usual note for a number at or above the spots taken, or no limit', () => {
+    for (const capacity of [2, null]) {
+      const { unmount } = renderEditor({ taken: 2, row: makeRow({ capacity }) });
+      expect(screen.getByRole('note').textContent).toMatch(/^2 people are signed up\. If you/);
+      expect(announced()).toBe('');
+      unmount();
+    }
   });
 
   it("stops a text value at its field's maxLength", () => {

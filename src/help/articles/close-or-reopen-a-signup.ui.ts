@@ -1,9 +1,11 @@
+import type { CatalogLocale } from '@/i18n/config';
+
 /**
  * Every on-screen name "Close or reopen a signup" relies on. The article prints
  * them and its walkthrough (`tests/e2e/help/close-or-reopen-a-signup.spec.ts`)
  * finds them by the same strings, so renaming one on screen fails that test
- * until it's changed here. No imports: the Playwright runner loads this file
- * too.
+ * until it's changed here. Type imports only: the Playwright runner loads
+ * this file too.
  */
 export const UI = {
   // The organizer's home page, which lists their signups.
@@ -29,9 +31,21 @@ export const UI = {
   reopenSignup: 'Reopen signup',
   preview: 'Preview',
   // On the signup page people open: the heading of the box at the top, and
-  // what each slot says in place of Sign up.
+  // what each slot says in place of Sign up. English says Closed in both
+  // places; other languages may not.
   closedForPeople: 'Closed',
+  closedOnSlot: 'Closed',
 } as const;
+
+/**
+ * The two slots the pictures show, in each language, as the walkthrough
+ * makes them (`tests/e2e/help/close-or-reopen-a-signup.spec.ts`).
+ */
+export const PICTURED_SLOTS: Record<CatalogLocale, readonly [string, string]> = {
+  en: ['Fruit and water', 'Orange slices'],
+  sv: ['Frukt och vatten', 'Apelsinklyftor'],
+  de: ['Obst und Wasser', 'Orangenschnitze'],
+};
 
 /**
  * Where each name above is in the English catalog (src/messages/en.json):
@@ -55,5 +69,6 @@ export const FROM_CATALOG: {
   signupClosed: 'organizer.signup.closed.title',
   reopenSignup: 'organizer.signup.reopen.action',
   preview: 'organizer.signup.preview',
-  closedForPeople: ['participant.signupView.closedBanner.title', 'participant.signupView.closed'],
+  closedForPeople: 'participant.signupView.closedBanner.title',
+  closedOnSlot: 'participant.signupView.closed',
 };

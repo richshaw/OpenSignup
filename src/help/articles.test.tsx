@@ -14,10 +14,11 @@ import path from 'node:path';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CATALOG_LOCALES } from '@/i18n/config';
+import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { getTranslator } from '@/i18n/translator';
 import { APP_ORIGIN, INSTANCE_NAME, SUPPORT_EMAIL } from '@/lib/site-config';
-import { HELP_ARTICLES, type HelpArticle } from './articles';
+import { articleReadsIn, HELP_ARTICLES, type HelpArticle } from './articles';
 import { HELP_BODIES } from './bodies';
 import { uiNamesIn } from './ui-names';
 
@@ -373,5 +374,20 @@ describe('help index', () => {
       return m ? [`"${m[0]}": ${why}`] : [];
     });
     expect(hits, 'docs/writing-help.md#words').toEqual([]);
+  });
+});
+
+describe('articleReadsIn', () => {
+  const untranslated = { slug: 'an-article', key: 'anArticle', translated: false };
+  const translated = { ...untranslated, translated: true };
+
+  it('reads every article in English', () => {
+    expect(articleReadsIn(untranslated, 'en')).toBe(true);
+    expect(articleReadsIn(translated, 'en')).toBe(true);
+  });
+
+  it('reads only a translated article in another language', () => {
+    expect(articleReadsIn(untranslated, OTHER_LOCALE)).toBe(false);
+    expect(articleReadsIn(translated, OTHER_LOCALE)).toBe(true);
   });
 });

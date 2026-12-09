@@ -161,11 +161,11 @@ describe('switchOpenSignupsLocaleAction (db)', () => {
     theirs: makeId('sig'),
   };
   const rows = [
-    { id: ids.english, status: 'open', settings: { locale: 'en' } },
-    { id: ids.none, status: 'open', settings: {} },
-    { id: ids.draft, status: 'draft', settings: { locale: 'en' } },
-    { id: ids.closed, status: 'closed', settings: { locale: 'en' } },
-    { id: ids.theirs, status: 'open', settings: { locale: 'en' }, organizerId: otherId },
+    { id: ids.english, status: 'open' as const, settings: { locale: 'en' } },
+    { id: ids.none, status: 'open' as const, settings: {} },
+    { id: ids.draft, status: 'draft' as const, settings: { locale: 'en' } },
+    { id: ids.closed, status: 'closed' as const, settings: { locale: 'en' } },
+    { id: ids.theirs, status: 'open' as const, settings: { locale: 'en' }, organizerId: otherId },
   ];
   const localeOf = async (id: string) => {
     const [row] = await db

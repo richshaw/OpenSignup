@@ -1,17 +1,18 @@
 // Run it again: the links on a finished signup that go to the Run it again
 // card on its Settings tab, where Make a copy is. There is one copy form; these
 // only lead to it, from where an organizer is once their event is over.
+import type { SignupStatus } from '@/schemas/signups';
 import { signupTabPath } from './organizer-paths';
 import { shownSignupStatus } from './signup-closing';
 
 /**
  * Where an organizer chose Run it again: the signup's header on a computer
- * (`header`), its ⋯ sheet on a phone (`menu`), or its row on Your signups
- * (`list`). The link carries it to the Settings tab as `?via=`, the card's
- * form sends it on, and `signup.created` records it as `via`. A closed list,
- * so the activity log never holds a value someone typed into a link.
+ * (`header`) or its ⋯ sheet on a phone (`menu`). The link carries it to the
+ * Settings tab as `?via=`, the card's form sends it on, and `signup.created`
+ * records it as `via`. A closed list, so the activity log never holds a value
+ * someone typed into a link.
  */
-export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu', 'list'] as const;
+export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu'] as const;
 export type RunAgainEntryPoint = (typeof RUN_AGAIN_ENTRY_POINTS)[number];
 
 /** `value` if it's one of `RUN_AGAIN_ENTRY_POINTS`, else undefined: anything else is dropped. */
@@ -30,8 +31,7 @@ export function runAgainPath(signupId: string, via: RunAgainEntryPoint): string 
 /**
  * The latest of the slots' times (`slots.slot_at`), or null when any slot has
  * none, or there are no slots: a slot with no date could be any time, so the
- * signup can't be told over. The Your signups query reads the same in SQL
- * (`listSignupSummaryPageForWorkspace`).
+ * signup can't be told over.
  */
 export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | null {
   let last: Date | null = null;
@@ -46,15 +46,14 @@ export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | nu
  * How many hours after its last slot's time a signup counts as over. A slot's
  * time is its wall-clock time stored as if it were UTC, and a slot with only a
  * date is stored at noon, so a day later that day has ended in every time zone
- * from UTC-12 to UTC+14. "Run a signup again" says it in words
- * (`RUN_AGAIN_AFTER_LAST_SLOT`).
+ * from UTC-12 to UTC+14. "Run a signup again" says it in words, in each
+ * language (`over.afterLastSlot` in its catalog entry).
  */
 export const OVER_HOURS_AFTER_LAST_SLOT = 24;
 
-/** What `signupFinished` reads: a signup as its header and Your signups have it. */
+/** What `signupFinished` reads: a signup as its header has it. */
 export interface FinishingSignup {
-  /** One of `SIGNUP_STATUSES`; the column is plain text. */
-  status: string;
+  status: SignupStatus;
   closesAt: Date | null;
   /** From `lastSlotAt`. */
   lastSlotAt: Date | null;

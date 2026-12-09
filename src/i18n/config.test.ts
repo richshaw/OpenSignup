@@ -11,8 +11,9 @@ import {
   languageNameInSentence,
   openGraphLocale,
   resolveLocale,
+  siteLocalesWith,
 } from './config';
-import { TEST_LOCALES } from './testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from './testing/locales';
 import { ship, shipOnlyEnglish } from './testing/ship';
 
 describe('SHIPPED', () => {
@@ -281,5 +282,25 @@ describe('labelInSentence', () => {
   it('decides for every language with a catalog', () => {
     for (const locale of CATALOG_LOCALES)
       expect(typeof labelInSentence('A', locale)).toBe('string');
+  });
+});
+
+describe('siteLocalesWith', () => {
+  beforeEach(shipOnlyEnglish);
+
+  it('is the languages shipped to site when `locale` is one of them', () => {
+    expect(siteLocalesWith('en')).toEqual(['en']);
+    ship('site', ['en', OTHER_LOCALE]);
+    expect(siteLocalesWith(OTHER_LOCALE)).toEqual(['en', OTHER_LOCALE]);
+    expect(siteLocalesWith('en')).toEqual(['en', OTHER_LOCALE]);
+  });
+
+  it('adds `locale` when it has not shipped to site', () => {
+    expect(siteLocalesWith(OTHER_LOCALE)).toEqual(['en', OTHER_LOCALE]);
+  });
+
+  it('returns a copy, so a caller cannot change SHIPPED', () => {
+    siteLocalesWith('en').push(OTHER_LOCALE);
+    expect(SHIPPED.site).toEqual(['en']);
   });
 });

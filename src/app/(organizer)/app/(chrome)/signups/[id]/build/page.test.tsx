@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 
+import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
@@ -21,6 +22,7 @@ vi.mock('@/i18n/server', async () => ({
 // session and the view it records, which need a database.
 const stored = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
+  status: 'draft',
   organizerLocale: null as string | null,
 }));
 vi.mock('@/auth/session', () => ({
@@ -35,6 +37,7 @@ vi.mock('@/services/signups.cached', () => ({
       workspaceId: 'ws_1',
       title: 'Bake sale',
       description: '',
+      status: stored.status,
       settings: stored.settings,
       fields: [],
       slots: [],
@@ -70,9 +73,18 @@ vi.mock('@/components/build-wysiwyg/BuildWysiwyg', () => ({
 
 const { default: BuildTab } = await import('./page');
 
+async function open(query: Record<string, string | string[]> = {}) {
+  return render(
+    await BuildTab({
+      params: Promise.resolve({ id: 'sig_1' }),
+      searchParams: Promise.resolve(query),
+    }),
+  );
+}
+
 /** What the page hands the Build tab's client components. */
 async function handedDown() {
-  render(await BuildTab({ params: Promise.resolve({ id: 'sig_1' }) }));
+  await open();
   const { locale, fieldDefaults } = builder.props ?? {};
   return { locale, fieldDefaults };
 }
@@ -80,6 +92,7 @@ async function handedDown() {
 afterEach(() => {
   cleanup();
   stored.settings = {};
+  stored.status = 'draft';
   stored.organizerLocale = null;
   instance.defaultLocale = undefined;
   builder.props = undefined;
@@ -148,5 +161,48 @@ describe('Build tab: the organizer’s language', () => {
     const { locale } = await handedDown();
     expect(locale).toBe('sv');
     expect(builder.messages?.locale).toBe('en');
+  });
+});
+
+describe('Build tab: a draft made from a site’s example', () => {
+  // The builder renders nothing here, so the notice is all the page shows.
+  it('says how to make its slots your own, with a link that hides it', async () => {
+    const { container } = await open({ exampleDraft: '1' });
+    expect(screen.getByText('Now make it your own')).toBeInTheDocument();
+    expect(container).toHaveTextContent(
+      "Now make it your ownThe slots are still the example's. Choose one to change it, and check them all before you publish. Dismiss",
+    );
+    expect(screen.getByRole('link', { name: 'Dismiss' })).toHaveAttribute(
+      'href',
+      '/app/signups/sig_1/build',
+    );
+    // It's there when the page loads, and nothing changes it after.
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    // The tab is there below it, as on any draft.
+    expect(builder.props).toBeDefined();
+  });
+
+  it.each([
+    ['without the flag', 'draft', {}],
+    ['with another value', 'draft', { exampleDraft: 'bake-sale' }],
+    ['with the flag twice', 'draft', { exampleDraft: ['1', '1'] }],
+    ['with New signup’s key for an example', 'draft', { starter: '1' }],
+    ['once it has been published', 'open', { exampleDraft: '1' }],
+  ])('says nothing %s', async (_, status, query) => {
+    stored.status = status;
+    const { container } = await open(query);
+    expect(container).toBeEmptyDOMElement();
+    expect(builder.props).toBeDefined();
+  });
+
+  it('is in the organizer’s language, whatever the signup’s', async () => {
+    ship('organizer', ['en', OTHER_LOCALE]);
+    ship('participant', ['en', OTHER_LOCALE]);
+    stored.organizerLocale = OTHER_LOCALE;
+    stored.settings = { locale: 'en' };
+    const { container } = await open({ exampleDraft: '1' });
+    const t = (key: string) => `organizer.starter.notice.${key} in ${OTHER_LOCALE}`;
+    expect(container).toHaveTextContent(`${t('title')}${t('body')} ${t('dismiss')}`);
+    expect(screen.getByRole('link', { name: t('dismiss') })).toBeInTheDocument();
   });
 });

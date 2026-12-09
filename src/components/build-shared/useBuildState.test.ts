@@ -2371,7 +2371,7 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     return renderHook(() => useBuildState('sig_test', [itemField], [slot], defaultSettings));
   }
 
-  it('puts the last saved number back and keeps the error showing', async () => {
+  it('puts the last saved number back and leaves the rail quiet, since the slot says why', async () => {
     vi.useFakeTimers();
     stubRefusingServer();
     const { result } = render();
@@ -2382,11 +2382,8 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
 
     expect(result.current.state.rows[0]?.capacity).toBe(3);
-    expect(result.current.state.saveStatus).toMatchObject({
-      kind: 'error',
-      code: 'conflict',
-      details: { reason: 'capacity_below_taken' },
-    });
+    expect(result.current.capacityRefusal('r1')).toBe(3);
+    expect(result.current.state.saveStatus).toEqual({ kind: 'idle' });
   });
 
   it('rolls back to the last number that saved, not the one the page opened with', async () => {
@@ -2436,6 +2433,89 @@ describe('useBuildState setCapacity when the server refuses the number', () => {
     });
     expect(result.current.state.rows[0]?.capacity).toBe(4);
     expect(result.current.state.saveStatus.kind).toBe('saved');
+    // The refusal was of a number no longer shown, so the slot keeps none.
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+  });
+
+  it('keeps the refusal on the slot it was about, with the server’s count', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBe(3);
+    expect(result.current.capacityRefusal('r2')).toBeUndefined();
+  });
+
+  it('drops the refusal once the organizer changes Spots again', async () => {
+    vi.useFakeTimers();
+    stubRefusingServer();
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    act(() => result.current.setCapacity('r1', 6));
+
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+  });
+
+  it('keeps the refusal while a later number is also refused, with the newer count', async () => {
+    vi.useFakeTimers();
+    let taken = 3;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse(
+          {
+            error: {
+              code: 'conflict',
+              message: 'spots are already taken',
+              details: { reason: 'capacity_below_taken', taken },
+            },
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    taken = 4;
+    act(() => result.current.setCapacity('r1', 2));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBe(4);
+  });
+
+  it('keeps no refusal on the slot for a refusal of another kind', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        jsonResponse({ error: { code: 'forbidden', message: 'no' } }, { status: 403 }),
+      ),
+    );
+    const { result } = render();
+
+    act(() => result.current.setCapacity('r1', 1));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.capacityRefusal('r1')).toBeUndefined();
+    expect(result.current.state.saveStatus).toMatchObject({ kind: 'error', code: 'forbidden' });
   });
 });
 
@@ -2793,15 +2873,20 @@ describe('useBuildState slot writes behind a list choice being added', () => {
 
   // Answers each request only when told to, oldest first.
   function stubSlowServer() {
-    const waiting: ((res: Response) => void)[] = [];
+    const waiting: { resolve: (res: Response) => void; reject: (e: Error) => void }[] = [];
     const fetchMock = vi.fn(
       (_input: RequestInfo | URL, _init?: RequestInit) =>
-        new Promise<Response>((resolve) => {
-          waiting.push(resolve);
+        new Promise<Response>((resolve, reject) => {
+          waiting.push({ resolve, reject });
         }),
     );
     vi.stubGlobal('fetch', fetchMock);
-    return { fetchMock, answer: (res: Response) => waiting.shift()?.(res) };
+    return {
+      fetchMock,
+      answer: (res: Response) => waiting.shift()?.resolve(res),
+      // The request never gets an answer, as when the browser drops it.
+      drop: () => waiting.shift()?.reject(new TypeError('Failed to fetch')),
+    };
   }
 
   function render() {
@@ -3029,5 +3114,294 @@ describe('useBuildState slotMoved', () => {
     const { result } = render();
     await edit(result, 'when', '2001-05-01');
     expect(result.current.slotMoved('r1')).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// useBuildState: a slot's saves go one at a time (#1271)
+// ---------------------------------------------------------------------------
+
+describe("useBuildState a slot's saves, one at a time", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const fields = [
+    makeApiField({ id: 'f-what', ref: 'what', label: 'What', fieldType: 'text' }),
+    makeApiField({ id: 'f-date', ref: 'date', label: 'Date', fieldType: 'date' }),
+    makeApiField({ id: 'f-time', ref: 'time', label: 'Time', fieldType: 'time' }),
+  ];
+
+  // Answers each request only when told to, oldest first.
+  function stubSlowServer() {
+    const waiting: { resolve: (res: Response) => void; reject: (e: Error) => void }[] = [];
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve, reject) => {
+          waiting.push({ resolve, reject });
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return {
+      fetchMock,
+      answer: (res: Response) => waiting.shift()?.resolve(res),
+      // The request never gets an answer, as when the browser drops it.
+      drop: () => waiting.shift()?.reject(new TypeError('Failed to fetch')),
+    };
+  }
+
+  function render() {
+    return renderHook(() =>
+      useBuildState(
+        'sig_test',
+        fields,
+        [
+          { id: 'r1', capacity: 1, sortOrder: 0, values: {} },
+          { id: 'r2', capacity: 1, sortOrder: 1, values: {} },
+        ],
+        defaultSettings,
+      ),
+    );
+  }
+
+  async function settle() {
+    await act(async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+  }
+
+  function sentValues(fetchMock: ReturnType<typeof vi.fn>) {
+    return (fetchMock.mock.calls as [string, RequestInit][])
+      .filter(([, init]) => init?.method === 'PATCH')
+      .map(([url, init]) => [url, JSON.parse(String(init.body)) as unknown]);
+  }
+
+  it('holds the next save until the one in flight settles, then sends the newest values', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort donations'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'time', '09:00'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+
+    // Only the first is sent while it is held.
+    expect(sentValues(server.fetchMock)).toEqual([
+      ['/api/slots/r1', { values: { what: 'Sort donations' } }],
+    ]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    const all = { what: 'Sort donations', date: '2027-05-01', time: '09:00' };
+    expect(sentValues(server.fetchMock)).toEqual([
+      ['/api/slots/r1', { values: { what: 'Sort donations' } }],
+      ['/api/slots/r1', { values: all }],
+    ]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    // The third save sends the same newest values, last.
+    expect(sentValues(server.fetchMock).at(-1)).toEqual(['/api/slots/r1', { values: all }]);
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+  });
+
+  it("doesn't hold one slot's save behind another's", async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => {
+      result.current.editCell('r1', 'what', 'Sort');
+      result.current.editCell('r2', 'what', 'Pack');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+
+    expect(sentValues(server.fetchMock).map(([url]) => url)).toEqual([
+      '/api/slots/r1',
+      '/api/slots/r2',
+    ]);
+  });
+
+  it('still sends the next save after a refused one, without the refused value', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Bad'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+
+    await act(async () => {
+      server.answer(
+        jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
+      );
+    });
+    await settle();
+
+    expect(result.current.state.rows[0]!.values['what']).toBe('');
+    expect(sentValues(server.fetchMock)).toEqual([
+      ['/api/slots/r1', { values: { what: 'Bad' } }],
+      ['/api/slots/r1', { values: { what: '', date: '2027-05-01' } }],
+    ]);
+  });
+
+  it('sends a waiting edit at once as the page goes away, even behind one in flight', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+
+    // Sent in the microtasks that run straight after the listener, while the
+    // page is still there; no timer or answer needed.
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+      await Promise.resolve();
+    });
+
+    const sent = (server.fetchMock.mock.calls as [string, RequestInit][]).filter(
+      ([, init]) => init?.method === 'PATCH',
+    );
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(String(sent[1]![1].body))).toEqual({
+      values: { what: 'Sort', date: '2027-05-01' },
+    });
+    expect(sent[1]![1].keepalive).toBe(true);
+  });
+
+  it('sends a save already waiting behind one in flight as the page goes away', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+    // The date's save waits behind the first.
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await settle();
+    // The browser then drops the first request as the page goes.
+    await act(async () => {
+      server.drop();
+    });
+    await settle();
+
+    const sent = (server.fetchMock.mock.calls as [string, RequestInit][]).filter(
+      ([, init]) => init?.method === 'PATCH',
+    );
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(String(sent[1]![1].body))).toEqual({
+      values: { what: 'Sort', date: '2027-05-01' },
+    });
+    expect(sent[1]![1].keepalive).toBe(true);
+  });
+
+  it('makes Publish wait for a save queued behind one in flight', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+
+    let flushed: boolean | undefined;
+    act(() => {
+      void result.current.flushPendingSaves().then((ok) => {
+        flushed = ok;
+      });
+    });
+    await settle();
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+    expect(flushed).toBeUndefined();
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentValues(server.fetchMock)).toHaveLength(2);
+    expect(flushed).toBeUndefined();
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(flushed).toBe(true);
+  });
+
+  it('renames a group behind a cell save in flight, and sends both changes', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    let renamed: Promise<boolean> = Promise.resolve(false);
+    act(() => {
+      renamed = result.current.renameGroup('date', ['r1'], '2027-05-01');
+    });
+    await settle();
+    expect(sentValues(server.fetchMock)).toHaveLength(1);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentValues(server.fetchMock).at(-1)).toEqual([
+      '/api/slots/r1',
+      { values: { what: 'Sort', date: '2027-05-01' } },
+    ]);
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await expect(renamed).resolves.toBe(true);
   });
 });
