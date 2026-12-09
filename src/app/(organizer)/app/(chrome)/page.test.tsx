@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { ok } from '@/lib/result';
@@ -23,10 +23,7 @@ const request = vi.hoisted(() => ({
     status: string;
     locale?: string | null;
     closesAt?: Date | null;
-    lastSlotAt?: Date | null;
   }[],
-  /** The organizer's role in their workspace. */
-  role: 'owner' as 'owner' | 'viewer',
   // Where the page sits when the workspace runs to more than one.
   paging: { offset: 0, nextBefore: null as string | null, prevAfter: null as string | null },
   total: 0,
@@ -38,15 +35,15 @@ vi.mock('@/auth/session', () => ({
     kind: 'organizer',
     id: 'org_1',
     workspaceIds: ['ws_1'],
-    workspaceRoles: { ws_1: request.role },
+    workspaceRoles: { ws_1: 'owner' },
   }),
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/services/signups', () => ({
-  // Every row has a closing time and a last slot time, null unless set.
+  // Every row has a closing time, null unless set.
   listSignupSummaryPageForWorkspace: async () =>
     ok({
-      rows: request.rows.map((row) => ({ closesAt: null, lastSlotAt: null, ...row })),
+      rows: request.rows.map((row) => ({ closesAt: null, ...row })),
       ...request.paging,
     }),
   countSignupsForWorkspace: async () => ok(request.total),
@@ -65,7 +62,6 @@ afterEach(() => {
   request.session.defaultWorkspaceId = 'ws_1';
   request.session.locale = null;
   request.rows = [];
-  request.role = 'owner';
   request.paging = { offset: 0, nextBefore: null, prevAfter: null };
   request.total = 0;
 });
@@ -239,63 +235,17 @@ describe('Your signups', () => {
     expect(screen.getByRole('link', { name: ask('older') })).toBeInTheDocument();
   });
 
-  describe('Run it again', () => {
-    const DAY = 24 * 60 * 60 * 1000;
-    const daysAgo = (days: number) => new Date(Date.now() - days * DAY);
-    const runAgainLinks = () => screen.queryAllByRole('link', { name: 'Run it again' });
-
-    // Finished: closed or archived, or open with every slot over a day ago.
-    it('is under each finished signup’s row, going to its Run it again card', async () => {
-      request.rows = [
-        { id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' },
-        { id: 'sig_2', title: 'Car wash', slug: 'car-wash', status: 'archived' },
-        { id: 'sig_3', title: 'Picnic', slug: 'picnic', status: 'open', lastSlotAt: daysAgo(2) },
-      ];
-      await renderPage();
-      expect(runAgainLinks().map((link) => link.getAttribute('href'))).toEqual([
-        '/app/signups/sig_1/settings?via=list#use-again',
-        '/app/signups/sig_2/settings?via=list#use-again',
-        '/app/signups/sig_3/settings?via=list#use-again',
-      ]);
-      // Described by its row's title, so each says which signup it copies.
-      expect(runAgainLinks()[0]).toHaveAccessibleDescription('Bake Sale');
-      // Beside the row's link, not inside it.
-      const row = screen.getByRole('link', { name: /Bake Sale/ });
-      expect(row).toHaveAttribute('href', '/app/signups/sig_1/build');
-      expect(row).not.toContainElement(runAgainLinks()[0]!);
-    });
-
-    it('isn’t under a signup still running, or a draft', async () => {
-      request.rows = [
-        { id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'open' },
-        { id: 'sig_2', title: 'Picnic', slug: 'picnic', status: 'open', lastSlotAt: daysAgo(-3) },
-        {
-          id: 'sig_3',
-          title: 'Car wash',
-          slug: 'car-wash',
-          status: 'draft',
-          lastSlotAt: daysAgo(9),
-        },
-      ];
-      await renderPage();
-      expect(runAgainLinks()).toHaveLength(0);
-    });
-
-    it('isn’t offered to a viewer, who can’t make a copy', async () => {
-      request.role = 'viewer';
-      request.rows = [{ id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' }];
-      await renderPage();
-      expect(runAgainLinks()).toHaveLength(0);
-    });
-
-    it.each(TEST_LOCALES)('is in the organizer’s language, %s', async (other) => {
-      ship('organizer', ['en', other]);
-      request.session.locale = other;
-      request.rows = [{ id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' }];
-      await renderPage();
-      expect(
-        screen.getByRole('link', { name: `organizer.signup.runAgain in ${other}` }),
-      ).toBeInTheDocument();
-    });
+  // Run it again is on a finished signup's own page, not on its row here.
+  it('gives a finished signup’s row only its link to Build', async () => {
+    request.rows = [
+      { id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' },
+      { id: 'sig_2', title: 'Car wash', slug: 'car-wash', status: 'archived' },
+    ];
+    await renderPage();
+    const links = within(screen.getByRole('list')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/app/signups/sig_1/build',
+      '/app/signups/sig_2/build',
+    ]);
   });
 });

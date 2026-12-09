@@ -175,10 +175,8 @@ describe('a signup’s embed, shown inside another website', () => {
     await expect(generateMetadata(params)).rejects.toThrow('NEXT_NOT_FOUND');
   });
 
-  it('keeps out of search, as the signup’s own page does', async () => {
+  it('is titled with the signup, and leaves robots to the layout', async () => {
     storeSignup();
-    const metadata = await generateMetadata(params);
-    expect(metadata.robots).toEqual({ index: false, follow: false });
-    expect(metadata.title).toBe('Snack duty');
+    expect(await generateMetadata(params)).toEqual({ title: 'Snack duty' });
   });
 });
