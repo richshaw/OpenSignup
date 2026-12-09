@@ -1129,6 +1129,11 @@ declare const messages: {
           "summary": "Create a signup, add the slots people can take, then publish it and share the link.",
           "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account."
         },
+        "putASignupOnYourWebsite": {
+          "title": "Put a signup on your website",
+          "summary": "Link to your signup from your website, show its slots there, or post a short message.",
+          "description": "Put your signup on your own website: link to it, show its slots and the spots left on a page, or post a short message about it."
+        },
         "takeSomeoneOffASlot": {
           "title": "Take someone off a slot",
           "summary": "Remove one person from a slot, so their spot opens up for someone else.",
