@@ -532,6 +532,19 @@ export function useBuildState(
   }
 
   /**
+   * Runs `onSpotsSaved` if a save has changed the spots and every save has
+   * settled with none waiting out its debounce. Called as each tracked save
+   * settles and as each debounced save ends, since one that finds nothing to
+   * send (its slot deleted while it waited) never reaches track.
+   */
+  function reportSpotsIfSettled() {
+    if (spotsChangedRef.current && !inFlightRef.current.size && !timersRef.current.size) {
+      spotsChangedRef.current = false;
+      onSpotsSaved?.();
+    }
+  }
+
+  /**
    * Adds `save` to the saves in flight until it settles, counting it if it
    * fails, and returns it. Once the last save has settled with none waiting
    * out its debounce, a change to the spots runs `onSpotsSaved`, so whatever
@@ -543,10 +556,7 @@ export function useBuildState(
     inFlight.add(save);
     const settled = () => {
       inFlight.delete(save);
-      if (spotsChangedRef.current && !inFlight.size && !timersRef.current.size) {
-        spotsChangedRef.current = false;
-        onSpotsSaved?.();
-      }
+      reportSpotsIfSettled();
     };
     save.then(settled, () => {
       failuresRef.current += 1;
@@ -912,7 +922,7 @@ export function useBuildState(
     if (existing !== undefined) clearTimeout(existing.timeoutId);
     const timeoutId = setTimeout(() => {
       timers.delete(key);
-      void saveFn();
+      void saveFn().finally(reportSpotsIfSettled);
     }, DEBOUNCE_MS);
     timers.set(key, { timeoutId, saveFn });
   }

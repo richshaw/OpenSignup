@@ -3493,6 +3493,25 @@ describe('useBuildState onSpotsSaved', () => {
     expect(onSpotsSaved).toHaveBeenCalledOnce();
   });
 
+  it('runs once a slot is deleted while an edit to it waits out its debounce', async () => {
+    vi.useFakeTimers();
+    const { result, onSpotsSaved } = renderWithSpots(
+      vi.fn().mockResolvedValue(new Response(null, { status: 204 })),
+    );
+    act(() => {
+      result.current.editCell('r2', 'name', 'Bring cups');
+    });
+    await act(async () => {
+      await result.current.deleteRow('r2');
+    });
+    // The delete has saved; the edit is still waiting, so nothing runs yet.
+    expect(onSpotsSaved).not.toHaveBeenCalled();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(onSpotsSaved).toHaveBeenCalledOnce();
+  });
+
   it("doesn't run for an edit that leaves the spots as they were, or a refused Spots change", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
