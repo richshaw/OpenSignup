@@ -7,12 +7,12 @@ import { shownSignupStatus } from './signup-closing';
 
 /**
  * Where an organizer chose Run it again: the signup's header on a computer
- * (`header`), its ⋯ sheet on a phone (`menu`), or its row on Your signups
- * (`list`). The link carries it to the Settings tab as `?via=`, the card's
- * form sends it on, and `signup.created` records it as `via`. A closed list,
- * so the activity log never holds a value someone typed into a link.
+ * (`header`) or its ⋯ sheet on a phone (`menu`). The link carries it to the
+ * Settings tab as `?via=`, the card's form sends it on, and `signup.created`
+ * records it as `via`. A closed list, so the activity log never holds a value
+ * someone typed into a link.
  */
-export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu', 'list'] as const;
+export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu'] as const;
 export type RunAgainEntryPoint = (typeof RUN_AGAIN_ENTRY_POINTS)[number];
 
 /** `value` if it's one of `RUN_AGAIN_ENTRY_POINTS`, else undefined: anything else is dropped. */
@@ -31,8 +31,7 @@ export function runAgainPath(signupId: string, via: RunAgainEntryPoint): string 
 /**
  * The latest of the slots' times (`slots.slot_at`), or null when any slot has
  * none, or there are no slots: a slot with no date could be any time, so the
- * signup can't be told over. The Your signups query reads the same in SQL
- * (`listSignupSummaryPageForWorkspace`).
+ * signup can't be told over.
  */
 export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | null {
   let last: Date | null = null;
@@ -52,7 +51,7 @@ export function lastSlotAt(slots: readonly { slotAt: Date | null }[]): Date | nu
  */
 export const OVER_HOURS_AFTER_LAST_SLOT = 24;
 
-/** What `signupFinished` reads: a signup as its header and Your signups have it. */
+/** What `signupFinished` reads: a signup as its header has it. */
 export interface FinishingSignup {
   status: SignupStatus;
   closesAt: Date | null;

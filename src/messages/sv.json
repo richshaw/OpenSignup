@@ -1202,9 +1202,7 @@
           "over": {
             "heading": "När anmälningslistan är över",
             "lead": "När anmälningslistan är stängd ser du <ui>{runItAgainLink}</ui>. Den tar dig direkt till <ui>{runItAgain}</ui> på fliken <ui>{settings}</ui>, så att du kan börja på steg 3. Du ser den bara om du får ändra anmälningslistan.",
-            "yourSignups": "På sidan <ui>{yourSignups}</ui> finns den under anmälningslistan.",
             "signupPage": "På anmälningslistans sida finns den högst upp, före <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
-            "linkAlt": "En stängd anmälningslista på sidan {yourSignups}, med {runItAgainLink} under.",
             "afterLastSlot": "Har alla pass ett datum, ser du den också {hours, plural, =24 {ett dygn} one {en timme} other {{hours, number} timmar}} efter det sista passet, även om du aldrig stänger anmälningslistan.",
             "assistant": "Du ser den också när en AI-assistent har arkiverat anmälningslistan, eller när en stängningstid som assistenten har satt har passerat."
           },
