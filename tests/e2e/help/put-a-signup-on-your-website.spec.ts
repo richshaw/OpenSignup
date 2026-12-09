@@ -28,30 +28,34 @@ const TITLE = 'Snack duty — Spring season';
 // so blocks from framing a local address (tests/e2e/embed.spec.ts does the same).
 const APP_HOST = new URL(BASE_URL).hostname;
 const HOST_NAME = APP_HOST === '127.0.0.1' ? 'localhost' : '127.0.0.1';
-let host: Server;
+const hosts: Server[] = [];
 let hostOrigin = '';
-// The same page at the app's own host name, for the picture only: Chromium
-// draws a cross-site frame in a process of its own at 1x, so it would come out
-// blurred in a 2x screenshot.
+// The same page from a second server at the app's own host name, for the
+// picture only: Chromium draws a cross-site frame in a process of its own at
+// 1x, so it would come out blurred in a 2x screenshot.
 let pictureOrigin = '';
-// The one page it serves, which the test fills in with the copied code.
+// The one page both serve, which the test fills in with the copied code.
 let hostPage = '';
 
-test.beforeAll(async () => {
-  host = createServer((req, res) => {
+/** Serves the page at `hostname` (a loopback name), on a port of its own, and returns its origin. */
+async function serveAt(hostname: string): Promise<string> {
+  const host = createServer((req, res) => {
     const found = req.url === '/snack-duty' && hostPage !== '';
     res.writeHead(found ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
     res.end(found ? hostPage : 'Not found');
   });
-  // Every loopback name, so the picture's address reaches it too.
-  await new Promise<void>((resolve) => host.listen(0, resolve));
-  const port = (host.address() as AddressInfo).port;
-  hostOrigin = `http://${HOST_NAME}:${port}`;
-  pictureOrigin = `http://${APP_HOST}:${port}`;
+  hosts.push(host);
+  await new Promise<void>((resolve) => host.listen(0, hostname, resolve));
+  return `http://${hostname}:${(host.address() as AddressInfo).port}`;
+}
+
+test.beforeAll(async () => {
+  hostOrigin = await serveAt(HOST_NAME);
+  pictureOrigin = await serveAt(APP_HOST);
 });
 
 test.afterAll(async () => {
-  await new Promise((resolve) => host.close(resolve));
+  await Promise.all(hosts.map((host) => new Promise((resolve) => host.close(resolve))));
 });
 
 /** A page of a school's website, with `code` pasted where the slots go. */
@@ -121,7 +125,9 @@ test.describe('help: put a signup on your website', () => {
 
     // Link to your signup: Copy link copies the signup's own link.
     await panel.getByRole('button', { name: UI.copyLink }).click();
-    await expect.poll(clipboard(page)).toBe(`${BASE_URL}/s/${signup.slug}`);
+    // The app's own address, which may not be the one this test reached it
+    // by, so only the path is checked.
+    await expect.poll(clipboard(page)).toMatch(new RegExp(`^https?://[^/]+/s/${signup.slug}$`));
 
     // Show the slots: Put it on your website is at the end of the panel, and
     // Copy code copies its code, which starts at the height the article says.
@@ -129,7 +135,7 @@ test.describe('help: put a signup on your website', () => {
     const copyCode = panel.getByRole('button', { name: UI.copyCode });
     expect(await isLast(panel, copyCode)).toBe(true);
     await expect(websiteCode).toHaveValue(
-      new RegExp(`^<iframe src="${BASE_URL}/s/${signup.slug}/embed" title="${TITLE}" `),
+      new RegExp(`^<iframe src="https?://[^/"]+/s/${signup.slug}/embed" title="${TITLE}" `),
     );
     await copyCode.click();
     await expect.poll(clipboard(page)).toMatch(/^<iframe src="[^"]*\/embed" .*><\/iframe>$/);
@@ -165,8 +171,10 @@ test.describe('help: put a signup on your website', () => {
     await panel.getByRole('button', { name: UI.copyMessage }).click();
     await expect
       .poll(clipboard(page))
-      .toBe(
-        `${TITLE}\nSat, Apr 6 · 2 spots open\nSign up here, no account needed: ${BASE_URL}/s/${signup.slug}`,
+      .toMatch(
+        new RegExp(
+          `^${TITLE}\nSat, Apr 6 · 2 spots open\nSign up here, no account needed: https?://[^/]+/s/${signup.slug}$`,
+        ),
       );
 
     // The code, pasted into a page of a website: the slot, with its spots
