@@ -20,6 +20,20 @@ export function Ui({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * A name from another app's screen, like Claude's Connectors, which that app
+ * shows in English whatever language the article is in. It reads as the
+ * article's text does, and is marked as English for screen readers and for
+ * the e2e check that a translated page has no English left.
+ */
+export function OtherApp({ children }: { children: React.ReactNode }) {
+  return (
+    <span lang="en" data-help-other-app="">
+      {children}
+    </span>
+  );
+}
+
 export function Steps({ children }: { children: React.ReactNode }) {
   return <ol className="list-decimal space-y-4 pl-6 marker:font-semibold">{children}</ol>;
 }

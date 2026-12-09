@@ -73,6 +73,7 @@ for (const locale of CATALOG_LOCALES) {
   const tabs = messagesIn(locale, 'organizer.signup.tabs');
   const copyCard = messagesIn(locale, 'organizer.signupSettings.copy');
   const empty = messagesIn(locale, 'organizer.responses.empty');
+  const errors = messagesIn(locale, 'organizer.errors');
   const dialog = messagesIn(locale, 'participant.dialog');
   const { title: TITLE, nextTitle: NEXT_TITLE, slots: SLOTS } = PICTURED[locale];
   const [FIRST, SECOND] = SLOTS;
@@ -225,10 +226,11 @@ for (const locale of CATALOG_LOCALES) {
       const title = card.getByRole('textbox', { name: ui.title });
       await expect(title).toHaveValue(TITLE);
       await title.fill(NEXT_TITLE);
-      // "In New first date, choose the day the copy starts. Under the box you
-      // can see the day your dates start now." "To keep each slot on the same
-      // day of the week, choose the same day of the week as your first date.
-      // The line under the box names it." A Saturday, as the first slot is.
+      // "In New first date, choose the day the copy starts. It can be today or
+      // a later day. Under the box you can see the day your dates start now."
+      // "To keep each slot on the same day of the week, choose the same day of
+      // the week as your first date. The line under the box names it." A
+      // Saturday, as the first slot is.
       const firstDate = card.getByLabel(ui.firstDate);
       await expect(firstDate).toHaveValue('');
       const dates = copyDates(
@@ -252,6 +254,21 @@ for (const locale of CATALOG_LOCALES) {
         await helpElementShot(page, SLUG, card, 'use-it-again', locale);
         if (computer) await page.setViewportSize(computer);
       }
+
+      // "If you choose a day that has passed, no copy is made. A message under
+      // the box asks for today or a later day. Change the date and choose Make
+      // a copy again." A year typed wrong: 2020 for 2030. Only the date needs
+      // changing: the title typed is still there.
+      await firstDate.fill('2020-09-05');
+      await card.getByRole('button', { name: ui.makeACopy }).click();
+      await page.waitForURL(/copyReason=first_date_passed/);
+      const passed = firstDate.locator('..').getByRole('alert');
+      await expect(passed).toHaveText(errors('firstDatePassed'));
+      await expect(firstDate).toHaveValue('2020-09-05');
+      await expect(title).toHaveValue(NEXT_TITLE);
+      // Still on this signup's Settings tab: no copy opened.
+      expect(new URL(page.url()).pathname).toBe(`/app/signups/${signup.id}/settings`);
+      await firstDate.fill(PICTURED_DATES.moved);
       await card.getByRole('button', { name: ui.makeACopy }).click();
 
       const copyId = await copyOpens(page, signup.id, NEXT_TITLE);
