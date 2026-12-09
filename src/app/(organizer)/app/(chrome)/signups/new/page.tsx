@@ -65,8 +65,9 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
     });
   }
 
-  // Why Make my copy was refused, if it was (`copyRefusalPath`).
-  const refusal = copyRefusal(getServerTranslator(locale, 'organizer.errors'), query);
+  // Why Make my copy was refused, if it was (`copyRefusalPath`). A starter's
+  // copy has no boxes, so the refusal is never about one.
+  const refusal = copyRefusal(getServerTranslator(locale, 'organizer.errors'), query)?.text ?? null;
   if (starter) {
     return (
       <StarterCard

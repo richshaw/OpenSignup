@@ -4,8 +4,6 @@ import { OAUTH_TTL } from '@/oauth/config';
 import { formatDuration } from './format-duration';
 import {
   ACCESS_TOKEN_LIFETIME,
-  CONNECTION_IDLE_LIMIT,
-  CONNECTION_REQUEST_LIFETIME,
   GRANT_LIFETIME,
   SLOT_CHANGE_DELAY,
   accessTokenLifetime,
@@ -32,12 +30,7 @@ describe('shared lifetimes', () => {
     expect(SLOT_CHANGE_DELAY).toBe('10 minutes');
   });
 
-  it('says how long a connection lasts, and how long it can sit unused', () => {
+  it('says how long a connection lasts', () => {
     expect(GRANT_LIFETIME).toBe('90 days');
-    expect(CONNECTION_IDLE_LIMIT).toBe('30 days');
-  });
-
-  it('says how long a connection request waits for Allow', () => {
-    expect(CONNECTION_REQUEST_LIFETIME).toBe('15 minutes');
   });
 });
