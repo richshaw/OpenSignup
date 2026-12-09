@@ -21,7 +21,6 @@ import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/Signup
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import type { SignupStatus } from '@/schemas/signups';
 import { closeAction, closeQuestionAction, publishAction, reopenAction } from './actions';
 import { signupTabPath } from '@/lib/organizer-paths';
 
@@ -76,7 +75,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // The status people see (`shownSignupStatus`, the public page's rule): an
   // open signup whose closing time has passed takes no sign-ups, so its header
   // says closed and offers Reopen signup.
-  const status = shownSignupStatus(sig) as SignupStatus;
+  const status = shownSignupStatus(sig);
   // Run it again, by Preview, once the signup has run its course, for anyone
   // who can make a copy of it: a viewer would only be refused. Read from the
   // slots already loaded.

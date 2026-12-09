@@ -17,7 +17,6 @@ describe('runAgainPath', () => {
       '/app/signups/sig_1/settings?via=header#use-again',
     );
     expect(runAgainPath('sig_1', 'menu')).toBe('/app/signups/sig_1/settings?via=menu#use-again');
-    expect(runAgainPath('sig_1', 'list')).toBe('/app/signups/sig_1/settings?via=list#use-again');
   });
 });
 
@@ -50,9 +49,9 @@ describe('lastSlotAt', () => {
 });
 
 describe('signupFinished', () => {
-  const open = { status: 'open', closesAt: null, lastSlotAt: null };
+  const open = { status: 'open' as const, closesAt: null, lastSlotAt: null };
 
-  it.each(['closed', 'archived'])('says a %s signup is finished', (status) => {
+  it.each(['closed', 'archived'] as const)('says a %s signup is finished', (status) => {
     expect(signupFinished({ ...open, status }, NOW)).toBe(true);
   });
 

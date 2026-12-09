@@ -571,14 +571,14 @@ describe('Settings tab: Run it again', () => {
   });
 });
 
-// Run it again, on a finished signup's header, its phone menu and its row on
-// Your signups, comes here with where it was chosen (`?via=`).
+// Run it again, on a finished signup's header and its phone menu, comes here
+// with where it was chosen (`?via=`).
 describe('Settings tab: reached by Run it again', () => {
   const card = () => within(screen.getByRole('region', { name: 'Run it again' }));
   const title = () => card().getByRole('textbox', { name: 'New title' });
   const viaSent = () => (title() as HTMLInputElement).form!.querySelector('input[name="via"]');
 
-  it.each(['header', 'menu', 'list'])(
+  it.each(['header', 'menu'])(
     'sends %s with the copy, and puts the caret in New title',
     async (via) => {
       await renderTab({ via });
@@ -601,7 +601,7 @@ describe('Settings tab: reached by Run it again', () => {
   });
 
   // The address is anyone's to write, and the value goes into the activity log.
-  it.each(['email', 'Header', ''])('drops %j', async (via) => {
+  it.each(['email', 'Header', '', 'list'])('drops %j', async (via) => {
     await renderTab({ via });
     expect(viaSent()).toBeNull();
     expect(title()).not.toHaveFocus();
@@ -613,9 +613,9 @@ describe('Settings tab: reached by Run it again', () => {
   // Back from a refused copy, the alert is what to read first, and the visit
   // was counted the first time.
   it('keeps it after a refused copy, with the focus on the refusal, not New title', async () => {
-    await renderTab({ copyError: 'forbidden', via: 'list' });
+    await renderTab({ copyError: 'forbidden', via: 'menu' });
     expect(card().getByRole('alert').parentElement).toHaveFocus();
-    expect(viaSent()).toHaveValue('list');
+    expect(viaSent()).toHaveValue('menu');
     expect(title()).not.toHaveFocus();
     expect(views.track).toHaveBeenCalledWith(
       expect.objectContaining({ payload: { section: 'settings' } }),
