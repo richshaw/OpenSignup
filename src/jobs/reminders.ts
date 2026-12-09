@@ -53,7 +53,7 @@ const reminderDueRules = {
 /**
  * Whether a reminder.sent row still stands for the slot as it is now, so no
  * other reminder goes out. `reminder` is the row's payload and time, `slot`
- * the slot's signup, id and time.
+ * the slot's id and time.
  *
  * A row stands for the time it reminded about, so a slot the organizer moves
  * after its reminder went out is reminded again for the new time. Rows
@@ -67,13 +67,13 @@ const reminderDueRules = {
  */
 function reminderStands(
   reminder: { payload: SQL; occurredAt: SQL },
-  slot: { signupId: SQL; slotId: SQL; slotAt: SQL },
+  slot: { slotId: SQL; slotAt: SQL },
 ): SQL {
   return sql`(
     coalesce((${reminder.payload}->>'slotAt')::timestamptz = ${slotTimeAsLogged(slot.slotAt)}, true)
     OR NOT EXISTS (
       SELECT 1 FROM activity m
-      WHERE ${moveOfSlot(slot.signupId, slot.slotId)}
+      WHERE ${moveOfSlot(slot.slotId)}
         AND m.occurred_at > ${reminder.occurredAt}
     )
   )`;
@@ -94,7 +94,6 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
       AND ${reminderStands(
         { payload: sql`a.payload`, occurredAt: sql`a.occurred_at` },
         {
-          signupId: sql`${commitments.signupId}`,
           slotId: sql`${slots.id}`,
           slotAt: sql`${slots.slotAt}`,
         },
@@ -190,7 +189,6 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   const stands = reminderStands(
     { payload: sql`${activity.payload}`, occurredAt: sql`${activity.occurredAt}` },
     {
-      signupId: sql`${row.signup.id}`,
       slotId: sql`${row.slot.id}`,
       slotAt: sql`${slotAt.toISOString()}::timestamptz`,
     },

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql, type SQLWrapper } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { getDb, SESSION_SETTINGS, type Db, type Tx } from '@/db/client';
@@ -23,7 +23,7 @@ import { addField } from '@/services/slot-fields';
 import { addSlot, updateSlot } from '@/services/slots';
 import { slotMovedSinceToldQuery } from './notify-rules';
 import { sendReminderJob } from './reminders';
-import { selectDueSlotChanges, sendSlotChangeJob } from './slot-changes';
+import { dueOnSlotsQuery, selectDueSlotChanges, sendSlotChangeJob } from './slot-changes';
 
 interface Fixture {
   db: Db;
@@ -701,5 +701,55 @@ describe('slot-change scan, query shape (db)', () => {
       return rows.map((r) => r['QUERY PLAN']).join('\n');
     });
     expect(plan).toContain('activity_told_lookup');
+  });
+
+  it("keeps a slot's lookups off the signup's page views", async () => {
+    // Each lookup of a commitment's or slot's history once also filtered on
+    // the signup, and on a large site Postgres answered that through
+    // activity_by_signup_occurred, walking every page view the signup ever
+    // had, for every commitment it checked.
+    const client = postgres(getEnv().DATABASE_URL, { max: 1, connection: SESSION_SETTINGS });
+    try {
+      await applyConcurrentIndexes(client);
+    } finally {
+      await client.end();
+    }
+    const fx = await setupWorkspace();
+    try {
+      const s = await makeScenario(fx, 'Busy page', { people: 3 });
+      await moveSlot(fx, s.slotId, dayFromNow(21));
+      const plans = await inRolledBackTx(fx.db, async (tx) => {
+        await tx.execute(sql`
+          INSERT INTO activity (id, signup_id, workspace_id, actor_type, event_type, payload, occurred_at)
+          SELECT 'act_view_' || n, ${s.signupId}, ${fx.workspaceId}, 'participant', 'signup.viewed',
+            '{}'::jsonb, now() - make_interval(secs => n)
+          FROM generate_series(1, 5000) AS n`);
+        await tx.execute(sql`ANALYZE activity`);
+        // As above: with a sequential scan allowed, a small test database
+        // never shows which index the planner would reach for.
+        await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+        const explain = async (query: SQLWrapper) => {
+          const rows = await tx.execute<{ 'QUERY PLAN': string }>(sql`EXPLAIN ${query}`);
+          return rows.map((r) => r['QUERY PLAN']).join('\n');
+        };
+        return [
+          await explain(slotMovedSinceToldQuery(tx, s.commitmentIds[0]!)),
+          await explain(dueOnSlotsQuery(tx, [s.slotId])),
+        ];
+      });
+      for (const plan of plans) {
+        expect(plan).toContain('activity_move_lookup');
+        expect(plan).not.toContain('activity_by_signup_occurred');
+        // A test database is too small for the planner to pick the signup's
+        // index over the lookups' own, so check the condition that invites it
+        // is gone from every lookup too.
+        expect(plan).not.toMatch(
+          /signup_id = commitments\.signup_id|commitments\.signup_id = \w+\.signup_id/,
+        );
+      }
+    } finally {
+      await fx.db.delete(workspaces).where(eq(workspaces.id, fx.workspaceId));
+      await fx.db.delete(organizers).where(eq(organizers.id, fx.organizerId));
+    }
   });
 });
