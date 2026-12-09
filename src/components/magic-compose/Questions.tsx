@@ -19,7 +19,7 @@ import {
   WHAT_ITEMS_MAX,
   WHEN_TEXT_MAX_LENGTH,
 } from '@/lib/magic-compose/limits';
-import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN } from '@/lib/reminder-fields';
 import type { FollowUp, MagicComposeQuestions, WhenAnswer } from '@/lib/magic-compose/questions';
 import {
   addPending,
@@ -454,8 +454,8 @@ function When({ answers, update, locale }: Part & { locale: CatalogLocale }) {
           <input
             id={`${id}date`}
             type="date"
-            min={`${MIN_DATE_YEAR}-01-01`}
-            max="9999-12-31"
+            min={DATE_INPUT_MIN}
+            max={DATE_INPUT_MAX}
             value={answers.date}
             onChange={(e) => set({ date: e.target.value })}
             className={`${BOX} ${BOX_FOCUS} px-3`}
