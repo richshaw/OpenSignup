@@ -69,6 +69,7 @@ describe('buildSitemap', () => {
       'https://example.test/sv/help/take-someone-off-a-slot',
       'https://example.test/sv/help/close-or-reopen-a-signup',
       'https://example.test/sv/help/run-a-signup-again',
+      'https://example.test/sv/help/connect-an-ai-assistant',
     ]);
     // Built from ORIGIN, so new-article.mjs, which adds each new article's
     // address after the last one written out, adds it to the list above.

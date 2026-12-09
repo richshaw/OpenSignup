@@ -130,6 +130,7 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
           <li>{t('dates.earliest')}</li>
           <li>{t('dates.weekday')}</li>
           <li>{t('dates.passed')}</li>
+          <li>{t.rich('dates.passedRefused', { ui, makeACopy: names.makeACopy })}</li>
           <li>{t('dates.onlyDateFields')}</li>
           <li>{t.rich('dates.onlyWithDates', { ui, firstDate: names.firstDate })}</li>
           <li>{t('dates.reminders')}</li>

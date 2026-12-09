@@ -368,6 +368,7 @@ declare const messages: {
         "internal": "Save failed."
       },
       "titleTooShort": "Title must be at least {min, number, ::group-off} characters.",
+      "firstDatePassed": "That day has passed. Choose today or a later day.",
       "tooManySignups": "You've created a lot of signups in the last hour. Try again in about {minutes, plural, one {{minutes, number, ::group-off} minute} other {{minutes, number, ::group-off} minutes}}.",
       "disconnectFailed": "Couldn't disconnect. Try again.",
       "alreadyDisconnected": "That app is already disconnected."
@@ -1197,7 +1198,7 @@ declare const messages: {
             "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose the signup you want to run again.",
             "chooseSettings": "Choose the <ui>{settings}</ui> tab. Near the bottom, above <ui>{deleteThisSignup}</ui>, you'll see <ui>{runItAgain}</ui>.",
             "title": "In the <ui>{title}</ui> box, give the copy its own title, like the next season's name. It starts with your signup's title.",
-            "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
+            "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. It can be today or a later day. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
             "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
             "makeACopy": "Choose <ui>{makeACopy}</ui>.",
             "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one."
@@ -1214,6 +1215,7 @@ declare const messages: {
             "earliest": "The earliest date in your slots moves to the day you choose. Every other date moves by the same number of days, so the gaps between them stay the same.",
             "weekday": "To keep each slot on the same day of the week, choose the same day of the week as your first date. The line under the box names it.",
             "passed": "If all your dates have passed, the line under the box says so. Choose a new first date, or the copy keeps the old dates.",
+            "passedRefused": "If you choose a day that has passed, no copy is made. A message under the box asks for today or a later day. Change the date and choose <ui>{makeACopy}</ui> again.",
             "onlyDateFields": "Only dates in a date field move. Times stay the same, and so does a date typed into a text field, like “Sat 9am”.",
             "onlyWithDates": "You'll see <ui>{firstDate}</ui> only when your slots have dates.",
             "reminders": "If your signup sends reminder emails, they follow the new dates."
@@ -1230,7 +1232,100 @@ declare const messages: {
         "connectAnAiAssistant": {
           "title": "Connect an AI assistant",
           "summary": "Let Claude, ChatGPT or another AI assistant make and change signups for you, and disconnect it when you want.",
-          "description": "Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it."
+          "description": "Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it.",
+          "intro": "You can connect an AI assistant, like Claude or ChatGPT, to your {instance} account. Then you can ask it to make a signup for you, or to change one you already have.",
+          "control": "You see what it asks to do before you allow it, and you can disconnect it at any time.",
+          "can": {
+            "heading": "What an assistant can do",
+            "lead": "A slot is one thing people can sign up for. A spot is one place in a slot. With the permissions you allow, an assistant can work on your signups the way you do:",
+            "see": "See your signups, their slots, and how many spots in each slot are taken.",
+            "make": "Make a new signup with all its slots. It starts as a draft, so nobody can sign up until it's published.",
+            "change": "Change a signup's title, description, closing time, reminder emails, fields and slots. A field is a detail every slot has, like its date.",
+            "email": "Make the email address optional for people who sign up, or required again. Anyone who leaves it out gets no emails.",
+            "status": "Publish, close, reopen, archive or delete a signup. Archiving or deleting can't be undone.",
+            "noPeople": "It can't see the names or email addresses of people who sign up.",
+            "actsAsYou": "It acts as you, so it can't do anything you couldn't do yourself. What it reads from your signups goes to whoever runs the assistant, the same as anything you type to it."
+          },
+          "add": {
+            "heading": "Add {instance} to your assistant",
+            "address": "Your assistant needs this address:",
+            "names": "Assistants call what you're adding a connector, a plugin, or an MCP server. MCP is a shared standard that lets AI assistants connect to other apps.",
+            "inYourAssistant": "The steps below happen in your assistant, not in {instance}, and its menus change from time to time. If a name doesn't match, look in its menus or settings for connectors or plugins. You may need a computer: some assistants don't let you add a connector from their phone app.",
+            "claude": {
+              "team": "In Claude, on a Team or Enterprise plan, an owner adds {instance} for everyone first. Then you go to <app>{customize}</app>, then <app>{connectors}</app>, and choose <app>{connect}</app> next to it.",
+              "otherPlans": "On any other plan:",
+              "open": "Go to <app>{customize}</app>, then <app>{connectors}</app>.",
+              "addCustom": "Choose <app>{add}</app>, then <app>{addCustomConnector}</app>.",
+              "name": "Give it a name, like {instance}, and paste the address. Then choose <app>{continue}</app>.",
+              "signIn": "Keep the sign-in settings Claude suggests. Choose <app>{continue}</app>, then <app>{add}</app>."
+            },
+            "chatgpt": {
+              "lead": "In ChatGPT, use its website, not the phone app. If you use ChatGPT through work, your admin may have to add {instance} for you.",
+              "plugins": "Go to <app>{plugins}</app>.",
+              "plus": "Choose the plus button, then <app>{addCustomMcpServer}</app>. If you don't see it, turn on developer mode in ChatGPT's settings first.",
+              "name": "Give it a name, like {instance}, and paste the address.",
+              "oauth": "For authentication, choose <app>{oauth}</app>. That's how ChatGPT asks you to sign in to {instance}.",
+              "warning": "ChatGPT warns you to add only servers you trust. Tick the box to say you understand.",
+              "create": "Choose <app>{createAsPlugin}</app>.",
+              "install": "Install the plugin from <app>{plugins}</app>."
+            },
+            "claudeCode": {
+              "lead": "In Claude Code, run this command:",
+              "signIn": "Then type <app>{command}</app> in Claude Code, and choose <app>{server}</app> to sign in."
+            },
+            "other": "In another assistant, look for a way to add a connector, a plugin or an MCP server."
+          },
+          "approve": {
+            "heading": "Approve the connection",
+            "opens": "When you add {instance}, or the first time you use it, your assistant opens {instance} in your browser. If you aren't signed in, sign in first.",
+            "otherDevice": "If you sign in by email and read the email on another device, or in another browser, don't use its link. Type its code in the window you started in instead, then choose <ui>{signInWithCode}</ui>.",
+            "expired": "If the page says <ui>{expired}</ui>, go back to your assistant and start again.",
+            "callsItAnApp": "The page calls your assistant an app. It asks if you want to let a website, like claude.ai, use your account.",
+            "website": "{instance} gets the app's details from that website. The app picks its own name, so go by the website. Only allow it if you trust that website.",
+            "setUpBySite": "If the people who run your site set the app up for you, the page says so instead of naming a website.",
+            "permissions": "Under <ui>{willBeAbleTo}</ui>, read what your assistant is asking for. It can ask for:",
+            "seeSignups": "<ui>{seeSignups}</ui>, including how many spots are taken.",
+            "editSignups": "<ui>{editSignups}</ui>. This covers everything that changes a signup, including publishing and deleting it.",
+            "seePeople": "<ui>{seePeople}</ui>. Assistants aren't offered this, so most don't ask for it. Even if you allow it, no assistant can read these details. If one asks anyway, the page shows it in amber with a warning.",
+            "allOrNothing": "You allow everything on the list, or nothing.",
+            "pageAlt": "The approval page, listing what the app will be able to do, with {allow} and {dontAllow} buttons below.",
+            "allow": "Choose <ui>{allow}</ui>. If you choose <ui>{dontAllow}</ui> instead, nothing new is connected.",
+            "finish": "Go back to your assistant and finish any steps above that are left. Then it can work on your signups."
+          },
+          "try": {
+            "heading": "Try it",
+            "chatgpt": "In ChatGPT, type @ in your message and choose the plugin. Do it again in each later message that needs {instance}.",
+            "ask": "Ask for a signup in your own words. For example:",
+            "snacks": "Make a snack duty signup for six Saturday games, starting 3 October. Two families bring snacks to each game.",
+            "conferences": "Set up parent-teacher conferences on 11 March: 15-minute slots from 3:30pm to 5pm, one family per slot.",
+            "draft": "The assistant makes it as a draft. You'll find it on the <ui>{yourSignups}</ui> page, marked draft. Check every slot there before you publish.",
+            "publish": "When it looks right, publish it yourself or ask the assistant to. Then it's open, and anyone with the link can sign up.",
+            "later": "Later, ask how a signup is going, or change it. For example:",
+            "foodDrive": "Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on 17 April, for six people."
+          },
+          "lasts": {
+            "heading": "How long a connection lasts",
+            "max": "A connection lasts up to {days, plural, one {# day} other {# days}} from the first time you choose <ui>{allow}</ui>. After that, you need to approve it again.",
+            "idle": "If your assistant doesn't work on your signups for {days, plural, one {# day} other {# days}}, you need to approve it again sooner.",
+            "again": "If you approve the same assistant again, it keeps the connection you have. It doesn't add a second one, or restart the {days, plural, one {# day} other {# days}}."
+          },
+          "disconnect": {
+            "heading": "Disconnect an assistant",
+            "lead": "Disconnecting stops an assistant from working on your signups. You can connect it again later.",
+            "account": "Choose your email address at the top of any page in your account. On a phone, it says <ui>{account}</ui>.",
+            "connectedApps": "Choose <ui>{connectedApps}</ui>. Each assistant shows its website or name, what you allowed it to do, and when it was last used.",
+            "button": "An assistant can keep working for up to {minutes, plural, one {# minute} other {# minutes}} after you disconnect it, and nobody can cut that short. Next to the assistant, choose <ui>{disconnect}</ui>."
+          },
+          "trouble": {
+            "heading": "If it doesn't work",
+            "expired": "The page says <ui>{expired}</ui>. A request lasts {minutes, plural, one {# minute} other {# minutes}}, and works only in the browser that started it. So you also see this if you open the sign-in email's link in another browser.",
+            "expiredFix": "Go back to your assistant and start again. If you sign in by email, you get a new email. Type the code from the new one, and choose <ui>{signInWithCode}</ui>.",
+            "wrongAccount": "The approval page names the wrong email address. Choose <ui>{switchAccount}</ui>, below the buttons, and sign in with the right one.",
+            "askedAgain": "Your assistant asks you to connect again. That happens {grantDays, plural, one {# day} other {# days}} after you first choose <ui>{allow}</ui>, after {idleDays, plural, one {# day} other {# days}} without working on your signups, or after you disconnect it. Approve it again as you did the first time.",
+            "askedForMore": "It can also ask when it wants to do something you haven't allowed yet. The approval page lists what it's asking for.",
+            "team": "On a Team or Enterprise plan, Claude may not let you add {instance} yourself. That's Claude's rule: on those plans, an owner of your Claude organization adds connectors for everyone. Ask one to add it.",
+            "notReady": "People who open your signup's link see <ui>{notReady}</ui>. What your assistant makes is a draft. Publish it, or ask your assistant to."
+          }
         }
       }
     }

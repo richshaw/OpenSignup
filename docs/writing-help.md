@@ -141,6 +141,11 @@ are English only until they're moved over the same way.
   catalog check fails a translation whose English changed.
 - On-screen names go into a message as values inside `<ui>` tags, never typed:
   each language's page prints its own screen's names (`uiNamesIn`).
+- Names from another app's screen, like Claude's Connectors, stay as that app
+  shows them, in English: keep them in the article's `.ui.ts` (as
+  `OTHER_APPS` in `connect-an-ai-assistant.ui.ts`), not in the catalog, and
+  pass them inside `<app>` tags, which render `OtherApp`. It marks them as
+  English, and the no-English check on translated pages leaves them out.
 - The style checks below read English. Other languages follow their glossary
   in `docs/translating.md` (its "Help pages" lines), and its review.
 - Each language has its own screenshots, taken by the same walkthrough in
