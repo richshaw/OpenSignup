@@ -130,7 +130,9 @@ export const PICTURED: Record<CatalogLocale, { title: string; what: string }> = 
  * a reworded message fails it until the name, and the article, change with
  * it. Null for a name whose text isn't in the catalog.
  */
-type FromCatalog = string | { key: string; values: Readonly<Record<string, string>> };
+type FromCatalog =
+  | string
+  | { key: string; values: Readonly<Record<string, string | { key: string; inSentence: true }>> };
 export const FROM_CATALOG: {
   readonly [Name in keyof typeof UI]: FromCatalog | readonly FromCatalog[] | null;
 } = {
@@ -147,8 +149,12 @@ export const FROM_CATALOG: {
   createSignup: 'organizer.newSignup.create',
   draftOnly: 'organizer.signup.draftLine',
   draftHowPeopleSignUp: 'organizer.signup.draftHowPeopleSignUp',
-  // The empty slot's placeholder names its first field, lowercased.
-  emptySlot: { key: 'organizer.build.empty.named', values: { label: 'what' } },
+  // The empty slot's placeholder names its first field, as it reads in a
+  // sentence, in the signup's language.
+  emptySlot: {
+    key: 'organizer.build.empty.named',
+    values: { label: { key: 'participant.defaults.what', inSentence: true } },
+  },
   // A new signup's fields, named in its language.
   what: 'participant.defaults.what',
   date: 'participant.defaults.date',

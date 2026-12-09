@@ -1124,7 +1124,94 @@
         "createAndPublishASignup": {
           "title": "Skapa och publicera din första anmälningslista",
           "summary": "Skapa en anmälningslista, lägg till passen som folk kan anmäla sig till, publicera den och dela länken.",
-          "description": "Skapa din första anmälningslista steg för steg: ge den en titel, lägg till passen, publicera den och dela länken. Ingen behöver något konto."
+          "description": "Skapa din första anmälningslista steg för steg: ge den en titel, lägg till passen, publicera den och dela länken. Ingen behöver något konto.",
+          "intro": "En anmälningslista är en sida där folk väljer något att göra eller ta med. Varje sak de kan välja är ett pass. När du är klar är din anmälningslista öppen för anmälningar, och du har en länk att skicka till dem.",
+          "noAccount": "De som anmäler sig behöver inget konto. Allt de behöver är länken.",
+          "create": {
+            "heading": "Skapa anmälningslistan",
+            "signIn": "<signIn>Logga in</signIn> på {instance}. Första gången du loggar in skapas ditt konto.",
+            "newSignup": "Välj <ui>{newSignup}</ui> högst upp på sidan <ui>{yourSignups}</ui>.",
+            "compose": "Vissa webbplatser kan fylla i en anmälningslista åt dig. Om du ser <ui>{composeHeading}</ui> skriver du vad folk ska anmäla sig till, när och hur många som behövs av varje. Välj sedan <ui>{draftCompose}</ui>, och kontrollera varje pass innan du publicerar.",
+            "questions": "Om du ser <ui>{questionsHeading}</ui> ställer webbplatsen några frågor innan den fyller i din anmälningslista. Välj det som passar, ta bort det som inte gör det och lägg till egna. Välj sedan <ui>{draftCompose}</ui>. Det du hoppar över blir en platshållare som du kan fylla i senare.",
+            "skip": "Vill du följa stegen här i stället, väljer du <ui>{skipCompose}</ui>. Det du redan har skrivit följer med.",
+            "example": "Vissa webbplatser har exempel på anmälningslistor att utgå från. En länk till ett exempel visar hur din kopia kommer att börja, med knappen <ui>{makeMyCopy}</ui>. Välj den så får du ett eget utkast med exemplets pass och fält, där ingen är anmäld.",
+            "exampleDates": "Datumen i utkastet är bara exempel. De börjar tidigast en vecka från i dag, på samma veckodagar som i exemplet. Ändra dem och de andra uppgifterna till dina egna innan du publicerar. Vill du inte utgå från exemplet, väljer du <ui>{startFromScratch}</ui>.",
+            "title": "Skriv ett namn i rutan <ui>{title}</ui>, till exempel ”{example}”. I rutan <ui>{description}</ui> kan du skriva några rader om anmälningslistan.",
+            "titleAlt": "Sidan {newSignup}, med titeln {example} ifylld.",
+            "createSignup": "Välj <ui>{createSignup}</ui>. Anmälningslistan sparas som ett utkast. Under titeln står det <ui>{draftOnly}</ui> Där står också <ui>{draftHowPeopleSignUp}</ui> Det finns ingen länk att skicka än."
+          },
+          "slots": {
+            "heading": "Lägg till pass",
+            "lead": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser. En person kan ta en plats eller flera. En ny anmälningslista börjar med ett tomt pass.",
+            "open": "Välj passet där det står <ui>{emptySlot}</ui> för att öppna det.",
+            "what": "I rutan <ui>{what}</ui> skriver du vad passet gäller, till exempel ”{example}”.",
+            "date": "Ange ett datum i rutan <ui>{date}</ui>.",
+            "spots": "I rutan <ui>{spots}</ui> skriver du hur många platser passet har. Om två familjer tar med fika till varje match skriver du 2. Lämna rutan tom för obegränsat antal.",
+            "slotAlt": "Ett pass som håller på att ändras, där {what} är {example}, ett datum är valt och {spots} är 2.",
+            "done": "Välj <ui>{done}</ui> för att stänga passet. Ändringarna sparas medan du arbetar.",
+            "addSlot": "Välj <ui>{addSlot}</ui> för nästa pass. Det nya passet öppnas, så att du kan fylla i det på samma sätt.",
+            "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under, så att du kan ändra datumet.",
+            "order": "Folk ser passen i den ordning du lägger dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. Du kan också dra ett pass i punkterna till vänster om det. Om passen är grupperade efter datum kan ett pass bara flyttas inom sitt datum.",
+            "delete": "Du kan inte ångra att du raderar ett pass. Vill du ta bort ett pass du inte behöver, öppnar du det och väljer <ui>{delete}</ui>. Har folk anmält sig till det, raderas deras anmälningar också för gott. De försvinner från fliken <ui>{responses}</ui>, och vi mejlar dem inte om det. Lämna inte ett pass tomt: folk ser det som <ui>{untitledSlot}</ui>."
+          },
+          "publish": {
+            "heading": "Publicera och dela länken",
+            "preview": "Du kan kontrollera anmälningslistan först. Välj <ui>{preview}</ui> högst upp på sidan. På en telefon väljer du de tre punkterna högst upp och sedan <ui>{preview}</ui>. Den öppnas i en ny flik och visar det som folk kommer att se.",
+            "publish": "När du publicerar kan alla som har länken anmäla sig. Välj <ui>{publish}</ui> högst upp på sidan. På en telefon finns den längst ner på skärmen.",
+            "nothingYet": "Är alla pass tomma, ser du <ui>{nothingYet}</ui>, och anmälningslistan publiceras inte. Välj <ui>{fillItIn}</ui> för att öppna det första passet. Fyll i det och välj sedan <ui>{publish}</ui> igen.",
+            "sendTheLink": "När den är publicerad ser du <ui>{sendTheLink}</ui>. Ingen har länken förrän du skickar den.",
+            "panelAlt": "Rutan som öppnas när du har publicerat, med länken, {copyLink}, ett meddelande att skicka, {copyMessage}, {emailIt}, en QR-kod, {printSheet} och kod för en webbplats med {copyCode}.",
+            "chooseWay": "Välj hur du vill skicka den:",
+            "copyLink": "<ui>{copyLink}</ui> kopierar länken. Klistra in den i ett mejl eller en gruppchatt.",
+            "message": "Det finns ett meddelande att skicka med länken. Där står anmälningslistans namn. Har passen datum, står de med. Har alla pass samma tid, står den också med. Har alla pass ett begränsat antal platser, står det hur många som är lediga. Det står också att ingen behöver något konto för att anmäla sig. Du kan ändra meddelandet. <ui>{copyMessage}</ui> kopierar det tillsammans med länken. <ui>{emailIt}</ui> öppnar din e-postapp med det.",
+            "shareMenu": "På de flesta telefoner finns <ui>{shareOnPhone}</ui> i stället för de två. Den öppnar telefonens delningsmeny med meddelandet och länken.",
+            "qr": "Till ett flygblad eller ett bord där folk anmäler sig väljer du <ui>{downloadQr}</ui> för att spara en QR-kod för länken, med anmälningslistans titel under. På en telefon väljer du <ui>{qrOnPhone}</ui> för att visa koden och sedan <ui>{saveImage}</ui>. De flesta telefoner öppnar då delningsmenyn, där du kan spara bilden eller skicka den. Välj <ui>{hideQrCode}</ui> för att dölja koden igen.",
+            "print": "Vill du sätta upp ett anslag, väljer du <ui>{printSheet}</ui>. Då öppnas en sida att skriva ut, i en ny flik. Sidan har anmälningslistans titel och pass. Den visar hur många platser som är kvar i varje pass med begränsat antal platser. Den har också en QR-kod för länken, men visar aldrig vem som har anmält sig. Välj <ui>{print}</ui> för att skriva ut den. På sidan står vilken dag siffrorna gäller, eftersom papper inte ändras när folk anmäler sig.",
+            "website": "Vill du visa passen på din egen webbplats, letar du upp <ui>{putOnWebsite}</ui> och väljer <ui>{copyCode}</ui>. Klistra in koden på en sida på din webbplats. Där ser folk passen, och de anmäler sig på anmälningslistans egen sida.",
+            "again": "Vill du skicka länken igen senare, väljer du <ui>{share}</ui>. Den finns högst upp på sidan, eller längst ner på skärmen på en telefon. Du kan också välja kopieringsknappen bredvid <ui>{publicLink}</ui>.",
+            "open": "Anmälningslistan är markerad som <ui>{open}</ui> högst upp på sidan. Bredvid länken ser du hur många platser som är upptagna. På en telefon står det bredvid <ui>{share}</ui>.",
+            "publishedAlt": "Överst på en anmälningslista som är markerad som {open}, med den offentliga länken, kopieringsknappen och hur många platser som är upptagna."
+          },
+          "next": {
+            "heading": "Vad som händer sedan",
+            "signUp": "Folk öppnar länken och väljer <ui>{signUp}</ui> vid ett pass. De skriver sitt namn och sin e-postadress och kan lägga till en kommentar. Du kan göra e-postadressen valfri, som det beskrivs nedan.",
+            "left": "Ett pass med mer än en plats visar hur många som är kvar, till exempel {left}. Folk kan ta mer än en plats åt gången. När ett pass är fullt kan ingen annan välja det.",
+            "confirmation": "Alla som anger en e-postadress får ett mejl om att de är anmälda. I mejlet finns en länk för att ändra eller avboka. Alla ser länken på skärmen när de har anmält sig, och de som inte angav någon e-postadress behöver spara den.",
+            "search": "Sökmotorer ombeds att inte visa anmälningslistor i sina resultat. Alla som har länken kan öppna din, så dela den bara med dem du vill ha med."
+          },
+          "reminders": {
+            "heading": "Påminnelser",
+            "lead": "Har ett pass ett datum, får de som anmäler sig till det och anger en e-postadress ett påminnelsemejl {leadHours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Den som anmäler sig mindre än {cutoffHours, plural, one {# timme} other {# timmar}} innan får ingen påminnelse, eftersom bekräftelsemejlet redan har alla uppgifter. I varje påminnelse finns en länk för att stänga av dem.",
+            "moved": "Ändrar du datum eller tid för ett pass som folk har anmält sig till, får de ett mejl. Det kommer ungefär {minutes, plural, one {# minut} other {# minuter}} efter din senaste ändring, med de nya uppgifterna. Det hör ihop med påminnelserna: stänger du av påminnelserna, får ingen veta när du flyttar ett pass.",
+            "onByDefault": "Påminnelser är påslagna för varje ny anmälningslista. Så stänger du av dem:",
+            "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
+            "date": "Välj <ui>{date}</ui>.",
+            "clear": "Avmarkera <ui>{reminderToggle}</ui> och välj sedan <ui>{save}</ui>.",
+            "check": "Vill du se om påminnelserna är påslagna, tittar du under <ui>{reminders}</ui> på anmälningslistans flik <ui>{settings}</ui>."
+          },
+          "noEmail": {
+            "heading": "Låt folk anmäla sig utan e-postadress",
+            "lead": "En anmälningslista ber om en e-postadress, om du inte gör den valfri. Den som lämnar rutan tom får inga mejl alls, inte ens påminnelser. Personen behöver spara länken som visas efter anmälan. Bara webbläsaren som personen använde kommer ihåg den.",
+            "toMakeOptional": "Så gör du e-postadressen valfri:",
+            "settingsTab": "Välj fliken <ui>{settings}</ui> under anmälningslistans titel.",
+            "optional": "Under <ui>{askForEmail}</ui> i <ui>{signupForm}</ui> väljer du <ui>{emailOptional}</ui>. När du har sparat står det <ui>{emailBoxOptional}</ui> vid e-postrutan på anmälningslistan.",
+            "save": "Välj <ui>{save}</ui>. Du ser då <ui>{saved}</ui>.",
+            "settingAlt": "Fliken {settings}, med {emailOptional} valt för {askForEmail}, anmälningslistans språk under och {saved} bredvid knappen {save}.",
+            "lostLink": "Om någon som lämnade rutan tom tappar bort sin länk, ber du personen att anmäla sig igen. Är passet fullt, tar du först bort personen på fliken <ui>{responses}</ui>, så att det finns plats. Annars finns personen där två gånger, och den gamla anmälan står högre upp i listan. Ta bort den.",
+            "switchBack": "Du kan byta tillbaka till <ui>{emailRequired}</ui> senare. Bara de som anmäler sig efter det blir ombedda att ange en e-postadress. Den som har anmält sig utan e-postadress behåller sin plats."
+          },
+          "language": {
+            "heading": "Ändra anmälningslistans språk",
+            "lead": "Anmälningslistans sida och mejlen som folk får från den använder ett och samma språk för det som {instance} skriver: knappar, meddelanden och datum. Din titel, dina pass och fält står kvar som du skrev dem, så skriv dem på samma språk.",
+            "own": "En ny anmälningslista börjar på ditt eget språk, som dina egna sidor också använder. Vill du se eller ändra det, väljer du din e-postadress högst upp på någon av sidorna i ditt konto, eller <ui>{account}</ui> på en telefon. Det finns under <ui>{language}</ui>.",
+            "toChange": "Så ändrar du språket för en anmälningslista:",
+            "settingsTab": "Välj fliken <ui>{settings}</ui> under anmälningslistans titel.",
+            "choose": "Välj ett språk under <ui>{signupLanguage}</ui>.",
+            "ownWords": "Varje språk står med sitt eget namn, till exempel {other} för {otherInThisLanguage}.",
+            "save": "Välj <ui>{save}</ui>. Du ser då <ui>{saved}</ui>.",
+            "languageAlt": "Fliken {settings}, med {other} valt under {signupLanguage} och {saved} bredvid knappen {save}.",
+            "already": "De som redan har anmält sig ser också det nya språket: på anmälningslistans sida och i de mejl de får från och med nu."
+          }
         },
         "takeSomeoneOffASlot": {
           "title": "Ta bort någon från ett pass",

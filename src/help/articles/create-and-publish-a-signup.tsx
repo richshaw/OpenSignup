@@ -1,11 +1,11 @@
-import { type CatalogLocale, labelInSentence, languageName, SHIPPED } from '@/i18n/config';
+import { type CatalogLocale, languageName, SHIPPED } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { REMINDER_CUTOFF_HOURS, SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { Bullets, HelpSection, Note, Screenshot, Step, Steps, Ui } from '../components';
 import { helpImagePath } from '../screenshots';
-import { catalogText, uiNamesIn } from '../ui-names';
+import { uiNamesIn } from '../ui-names';
 import { FROM_CATALOG, PICTURED, UI } from './create-and-publish-a-signup.ui';
 
 export { UI };
@@ -30,18 +30,18 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
   sv: {
     newSignup: { width: 576, height: 356 },
     slot: { width: 520, height: 182 },
-    sharePanel: { width: 420, height: 745 },
-    published: { width: 605, height: 110 },
-    emailSetting: { width: 672, height: 411 },
-    signupLanguage: { width: 672, height: 371 },
+    sharePanel: { width: 420, height: 755 },
+    published: { width: 658, height: 110 },
+    emailSetting: { width: 672, height: 431 },
+    signupLanguage: { width: 672, height: 411 },
   },
   de: {
     newSignup: { width: 576, height: 356 },
     slot: { width: 520, height: 182 },
-    sharePanel: { width: 420, height: 745 },
-    published: { width: 605, height: 110 },
-    emailSetting: { width: 672, height: 411 },
-    signupLanguage: { width: 672, height: 371 },
+    sharePanel: { width: 420, height: 755 },
+    published: { width: 632, height: 110 },
+    emailSetting: { width: 672, height: 431 },
+    signupLanguage: { width: 672, height: 411 },
   },
 };
 
@@ -54,29 +54,10 @@ function otherLanguageFor(locale: CatalogLocale): CatalogLocale | undefined {
   return SHIPPED.participant.find((other) => other !== locale);
 }
 
-/**
- * The names the article prints, in `locale`, with the empty slot's as the
- * Build tab words it: "Set what", from the first field's name in the
- * signup's language, inside a sentence.
- */
-function createAndPublishNames(
-  locale: CatalogLocale,
-  translatorFor: Parameters<typeof uiNamesIn>[3],
-): Record<keyof typeof UI, string> {
-  const names = uiNamesIn(locale, UI, FROM_CATALOG, translatorFor);
-  if (locale === 'en') return names;
-  const emptySlot = catalogText(
-    locale,
-    { key: 'organizer.build.empty.named', values: { label: labelInSentence(names.what, locale) } },
-    translatorFor,
-  ).text;
-  return { ...names, emptySlot };
-}
-
 /** "Create and publish your first signup", in `locale`: its text is `site.help.articles.createAndPublishASignup`. */
 export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
   const t = getServerTranslator(locale, 'site.help.articles.createAndPublishASignup');
-  const names = createAndPublishNames(locale, getServerTranslator);
+  const names = uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator);
   const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
   const signIn = (chunks: React.ReactNode) => (
     <a href="/login" className="text-brand underline">

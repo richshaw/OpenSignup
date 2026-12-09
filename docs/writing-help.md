@@ -130,11 +130,13 @@ page's `UI` list. Then the page changes when the code does.
 ## Other languages
 
 Help is translated like the rest of OpenSignup: by the `translate` skill,
-from messages in the catalog, never from a copy of the page per language. An
-article marked `translated` in `src/help/articles.ts` keeps its whole text in
-the catalog, one message per sentence, and reads in each language at
-`/<code>/help/<slug>` once that language ships to the site's pages. The others
-are English only until they're moved over the same way.
+from messages in the catalog, never from a copy of the page per language.
+Every article is marked `translated` in `src/help/articles.ts` and keeps its
+whole text in the catalog, one message per sentence, so it reads in each
+language at `/<code>/help/<slug>` once that language ships to the site's
+pages. A new article is the same from the start: its text goes in the
+catalog, never typed into its `.tsx` (the lint fails on English there), and
+the same pull request translates it into every language with a catalog.
 
 - Write the English in `src/messages/en.json`, and in the same pull request
   run the `translate` skill for every language (`--audience site`). The
@@ -204,16 +206,20 @@ whole process, reviews included.
 1. Put the page's on-screen names in `src/help/articles/<slug>.ui.ts`, and
    beside them, in `FROM_CATALOG`, the key of each one's message in
    `src/messages/en.json`: `src/help/ui-names.test.ts` fails when a message
-   is reworded and the name isn't.
-2. Write the page in `src/help/articles/<slug>.tsx`, following the existing
-   one.
-3. Add it to `HELP_ARTICLES` in `src/help/articles.ts`, its title, summary
-   and description to `site.help.articles` in `src/messages/en.json`, and the
-   page to `HELP_BODIES` in `src/help/bodies.tsx`, and add its address to the
-   sitemap test in `src/lib/seo.test.ts`. Run the `translate` skill for the
-   new messages.
+   is reworded and the name isn't, and each other language's page prints
+   the name from that message.
+2. Write the page's text in `src/messages/en.json`, under
+   `site.help.articles.<key>` beside its title, one message per sentence,
+   with on-screen names as values in `<ui>` tags; and the page that prints
+   it in `src/help/articles/<slug>.tsx`, following the existing ones.
+3. Add it to `HELP_ARTICLES` in `src/help/articles.ts` (`translated: true`),
+   its title, summary and description to `site.help.articles` in
+   `src/messages/en.json`, and the page to `HELP_BODIES` in
+   `src/help/bodies.tsx`, and add its addresses to the sitemap test in
+   `src/lib/seo.test.ts`. Run the `translate` skill (`--audience site`) for
+   every language with a catalog.
 4. Write its walkthrough in `tests/e2e/help/`, clicking through the same steps
-   by the names in the `UI` list.
+   by the names in the `UI` list, once in each language with a catalog.
 5. If the page has pictures, run `pnpm help:screenshots` (it needs the same
    setup as `pnpm test:e2e`) and set each `Screenshot`'s width and height to
    half the file's size. They are taken at double size so text stays sharp.

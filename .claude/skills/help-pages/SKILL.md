@@ -115,9 +115,12 @@ the plain `pnpm test:e2e` / `pnpm help:screenshots` work.
    node .claude/skills/help-pages/scripts/new-article.mjs close-a-signup "Close a signup" "Stop new sign-ups and keep the ones you have."
    ```
 
-   This creates the three files, registers the article in `articles.ts` and
-   `bodies.tsx`, and adds its address to the sitemap test
-   (`src/lib/seo.test.ts`). The files contain TODOs on purpose:
+   This creates the three files, registers the article in `articles.ts`
+   (`translated: true`) and `bodies.tsx`, puts its title, summary and a first
+   few messages in `en.json`, and adds its addresses to the sitemap test
+   (`src/lib/seo.test.ts`). Its text goes in the catalog from the start (see
+   "Translated articles"), and its walkthrough loops over the languages. The
+   files contain TODOs on purpose:
    `pnpm test src/help` fails on "TODO" and the walkthrough throws, so a
    half-written page can't pass CI.
 
@@ -154,12 +157,11 @@ get wrong in code:
 
 Help is translated like the rest of the app: its words are messages in the
 catalog, never a copy of an article per language. Every article's title,
-summary and description are in `site.help.articles.<key>` (the `key` beside
-its slug in `articles.ts`), and so is the body of each article marked
-`translated: true`. A translated article reads in every language with a
-catalog at `/<code>/help/<slug>` (once the language ships to `site`); one
-that isn't has only its English page, and the other languages' help index
-leaves it out. `take-someone-off-a-slot.tsx` is the model:
+summary, description and body are in `site.help.articles.<key>` (the `key`
+beside its slug in `articles.ts`), and every article is marked
+`translated: true`, a new one included. It reads in every language with a
+catalog at `/<code>/help/<slug>` (once the language ships to `site`).
+`take-someone-off-a-slot.tsx` is the model:
 
 - Each sentence is a message, with `<ui>` tags around the on-screen names,
   which come in as values: `t.rich('remove.confirm', { ui, keep: names.keep })`.
@@ -177,9 +179,10 @@ leaves it out. `take-someone-off-a-slot.tsx` is the model:
   `translate` skill with `--audience site` for every language, as for any
   other English text, then re-taking each language's screenshots.
 
-To translate one of the others, move its text into the catalog the same way,
-set `translated: true`, add it to `TRANSLATED` in `eslint.config.mjs`, run the
-`translate` skill, and give its walkthrough the loop over languages.
+A new article is translated in the same pull request that adds it: run the
+`translate` skill (`--audience site`) for every language with a catalog, and
+take each language's screenshots. `src/help/articles/` is in `TRANSLATED` in
+`eslint.config.mjs`, so English typed into an article's JSX fails the lint.
 
 ## Writing the walkthrough
 
