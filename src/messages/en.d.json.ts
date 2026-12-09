@@ -396,9 +396,8 @@ declare const messages: {
       },
       "copy": {
         "title": "Run it again",
-        "body": "Make a draft with the same slots and settings, but nobody signed up. This signup stays as it is.",
+        "body": "Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.",
         "titleLabel": "New title",
-        "descriptionLabel": "Description",
         "firstDate": "New first date",
         "firstDateHelp": "{passed, select, yes {All your dates have passed. Your first date was {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week.} other {Your first date is {first}. Every date moves with the day you pick, so pick a {weekday} to keep the same days of the week. Leave it blank to keep the dates.}}",
         "submit": "Make a copy",
@@ -1199,9 +1198,8 @@ declare const messages: {
             "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose the signup you want to run again.",
             "chooseSettings": "Choose the <ui>{settings}</ui> tab. Near the bottom, above <ui>{deleteThisSignup}</ui>, you'll see <ui>{runItAgain}</ui>.",
             "title": "In the <ui>{title}</ui> box, give the copy its own title, like the next season's name. It starts with your signup's title.",
-            "description": "The <ui>{description}</ui> box starts with your signup's description. People see it at the top of the copy's page, so change any dates or details that will be different next time.",
             "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. It can be today or a later day. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
-            "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, the description “{newDescription}”, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
+            "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
             "makeACopy": "Choose <ui>{makeACopy}</ui>.",
             "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one."
           },
@@ -1220,14 +1218,13 @@ declare const messages: {
             "weekday": "To keep each slot on the same day of the week, choose the same day of the week as your first date. The line under the box names it.",
             "passed": "If all your dates have passed, the line under the box says so. Choose a new first date, or the copy keeps the old dates.",
             "passedRefused": "If you choose a day that has passed, no copy is made. A message under the box asks for today or a later day. Change the date and choose <ui>{makeACopy}</ui> again.",
-            "onlyDateFields": "Only dates in a date field move. Times stay the same, and so does a date typed into a text field, like “Sat 9am”. Dates in your description don't move either, so change them in the <ui>{description}</ui> box.",
+            "onlyDateFields": "Only dates in a date field move. Times stay the same, and so does a date typed into a text field, like “Sat 9am”.",
             "onlyWithDates": "You'll see <ui>{firstDate}</ui> only when your slots have dates.",
             "reminders": "If your signup sends reminder emails, they follow the new dates."
           },
           "copyHas": {
             "heading": "What the copy has",
-            "description": "The description you left in the <ui>{description}</ui> box.",
-            "slots": "The same fields and slots, in the same order, with the same number of spots in each slot.",
+            "slots": "The same description, fields and slots, in the same order, with the same number of spots in each slot.",
             "settings": "The same settings, like whether people have to give an email.",
             "nobody": "Nobody signed up. Everyone on your old signup keeps their spot there.",
             "noClosingTime": "If an AI assistant gave your signup a closing time, the copy doesn't have one.",

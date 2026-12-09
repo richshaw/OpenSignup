@@ -16,10 +16,9 @@ export const UI = {
   // card to delete the signup.
   runItAgain: 'Run it again',
   deleteThisSignup: 'Delete this signup',
-  // The card's boxes: the copy's title and description, and the day its dates
-  // move to, which shows only when a slot has a date.
+  // The card's boxes: the copy's title, and the day its dates move to, which
+  // shows only when a slot has a date.
   title: 'New title',
-  description: 'Description',
   firstDate: 'New first date',
   // The card's button.
   makeACopy: 'Make a copy',
@@ -36,45 +35,29 @@ export const UI = {
 
 /**
  * The signup the pictures show, in each language, as the walkthrough
- * (`tests/e2e/help/run-a-signup-again.spec.ts`) makes it: its title and
- * description, its copy's title and description, which names the copy's
- * first game, its two slots, and the address the picture of its row shows in
- * place of this test server's.
+ * (`tests/e2e/help/run-a-signup-again.spec.ts`) makes it: its title, its
+ * copy's title, its two slots, and the address the picture of its row shows
+ * in place of this test server's.
  */
 export const PICTURED: Record<
   CatalogLocale,
-  {
-    title: string;
-    description: string;
-    nextTitle: string;
-    nextDescription: string;
-    slots: readonly [string, string];
-    slug: string;
-  }
+  { title: string; nextTitle: string; slots: readonly [string, string]; slug: string }
 > = {
   en: {
     title: 'Snack duty — Spring season',
-    description: 'Bring snacks to the field by 8:45. First game Saturday 6 April.',
     nextTitle: 'Snack duty — Autumn season',
-    nextDescription: 'Bring snacks to the field by 8:45. First game Saturday 7 September.',
     slots: ['Fruit and water', 'Orange slices'],
     slug: 'snack-duty-spring-season',
   },
   sv: {
     title: 'Fikaansvar – vårsäsongen',
-    description: 'Ta med fikat till planen senast 8.45. Första matchen är lördag 6 april.',
     nextTitle: 'Fikaansvar – höstsäsongen',
-    nextDescription: 'Ta med fikat till planen senast 8.45. Första matchen är lördag 7 september.',
     slots: ['Frukt och vatten', 'Apelsinklyftor'],
     slug: 'fikaansvar-varsasongen',
   },
   de: {
     title: 'Snackdienst – Frühjahr',
-    description:
-      'Bitte bringt die Snacks bis 8:45 Uhr zum Platz. Erstes Spiel am Samstag, 6. April.',
     nextTitle: 'Snackdienst – Herbst',
-    nextDescription:
-      'Bitte bringt die Snacks bis 8:45 Uhr zum Platz. Erstes Spiel am Samstag, 7. September.',
     slots: ['Obst und Wasser', 'Orangenschnitze'],
     slug: 'snackdienst-fruhjahr',
   },
@@ -101,7 +84,6 @@ export const FROM_CATALOG: {
   runItAgain: 'organizer.signupSettings.copy.title',
   deleteThisSignup: 'organizer.signupSettings.delete.title',
   title: 'organizer.signupSettings.copy.titleLabel',
-  description: 'organizer.signupSettings.copy.descriptionLabel',
   firstDate: 'organizer.signupSettings.copy.firstDate',
   makeACopy: 'organizer.signupSettings.copy.submit',
   draft: 'organizer.status.draft',

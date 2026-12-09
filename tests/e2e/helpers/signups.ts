@@ -14,15 +14,11 @@ async function post(request: APIRequestContext, url: string, data?: unknown) {
  */
 export async function createPublishedSignup(
   request: APIRequestContext,
-  opts: {
-    title: string;
-    description?: string;
-    slot: { values: Record<string, string>; capacity: number };
-  },
+  opts: { title: string; slot: { values: Record<string, string>; capacity: number } },
 ): Promise<{ id: string; slug: string }> {
   const signup = await post(request, '/api/signups', {
     title: opts.title,
-    description: opts.description ?? '',
+    description: '',
     tags: [],
     visibility: 'unlisted',
     settings: {},

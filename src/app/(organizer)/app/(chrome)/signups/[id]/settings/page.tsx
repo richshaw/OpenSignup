@@ -11,7 +11,7 @@ import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
-import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
+import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
@@ -174,7 +174,6 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
       <CopySignupCard
         signupId={id}
         title={sig.title}
-        description={sig.description}
         dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
         refusal={copyRefused}
         typed={copyTyped(copyQuery)}
@@ -255,7 +254,7 @@ function SignupLanguageSection({
   );
 }
 
-/** A box's input, like the New signup form's. */
+/** A date box's input, like the New signup form's title box. */
 const BOX =
   'focus:border-brand focus:ring-brand w-full rounded-lg border border-surface-sunk bg-white px-4 py-3 shadow-sm focus:outline-none focus:ring-1';
 
@@ -263,15 +262,12 @@ const BOX =
  * Run it again: Make a copy, a new draft of this signup to run it again
  * (`copySignupAction`). A plain form of its own, apart from the tab's Save,
  * so it works before any script has loaded. New title starts as this
- * signup's, named "new" so the copy gets a name of its own. Description
- * starts as this signup's too, and the copy takes what's in it: a
- * description often names last time's dates, which the copy's slots move
- * away from, so it's put in front of the organizer as they pick new ones.
- * New first date shows only when a slot has a date to move (`dates`), with
- * where the dates start now and their weekday under it, to pick against;
- * left blank, the dates stay. When every date has passed, that line says so
- * in the warning colour, since a copy left as it is would open with last
- * time's dates. A day before today is refused (`copySignup`).
+ * signup's, named "new" so the copy gets a name of its own. New first date
+ * shows only when a slot has a date to move (`dates`), with where the dates
+ * start now and their weekday under it, to pick against; left blank, the
+ * dates stay. When every date has passed, that line says so in the warning
+ * colour, since a copy left as it is would open with last time's dates. A day
+ * before today is refused (`copySignup`).
  *
  * A refused copy comes back here with its code, worded in `refusal`, and
  * with what was typed (`typed`), which the boxes show again. The form is
@@ -294,7 +290,6 @@ const BOX =
 function CopySignupCard({
   signupId,
   title,
-  description,
   dates,
   refusal,
   typed,
@@ -303,7 +298,6 @@ function CopySignupCard({
 }: {
   signupId: string;
   title: string;
-  description: string;
   dates: CopyDates | null;
   refusal: CopyRefusal | null;
   typed: CopyTyped;
@@ -330,7 +324,7 @@ function CopySignupCard({
         </RefusalInView>
       ) : null}
       <form
-        key={`${refusal?.text ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}|${typed.description ?? ''}`}
+        key={`${refusal?.text ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
         action={copySignupAction.bind(null, signupId)}
         className="flex flex-col gap-4"
       >
@@ -354,16 +348,6 @@ function CopySignupCard({
             maxLength={TITLE_MAX_LENGTH}
             defaultValue={typed.title ?? title}
             autoFocus={via !== undefined && refusal === null}
-            className={BOX}
-          />
-        </label>
-        <label className="block">
-          <span className="mb-1 block text-sm font-medium">{t('copy.descriptionLabel')}</span>
-          <textarea
-            name="description"
-            rows={4}
-            maxLength={DESCRIPTION_MAX_LENGTH}
-            defaultValue={typed.description ?? description}
             className={BOX}
           />
         </label>

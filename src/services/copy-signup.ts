@@ -23,14 +23,12 @@ import { listFieldsForSignup, validSlotValues } from './slot-fields';
 import { listSlotsForSignup } from './slots';
 
 /**
- * Make a new draft from a signup, to run it again: the same tags, fields,
- * slots (their values and spots, in the order they're shown) and settings,
- * under `title`, else the original's, and with `description`, else the
- * original's, so the organizer can change any dates it gives as they move
- * the slots'. Nothing about the people comes along: no sign-ups, no activity,
- * and no closing time, since that was for the original's run. Every slot
- * starts open. The original is left as it is. With `firstDate`, every date in
- * the slots moves by the same number of
+ * Make a new draft from a signup, to run it again: the same description,
+ * tags, fields, slots (their values and spots, in the order they're shown)
+ * and settings, under `title`, else the original's. Nothing about the people
+ * comes along: no sign-ups, no activity, and no closing time, since that was
+ * for the original's run. Every slot starts open. The original is left as it
+ * is. With `firstDate`, every date in the slots moves by the same number of
  * days, so the earliest falls on it (`shiftSlotDates`); the slots are created
  * the way every new signup's are (`createSignup`), so their instants, and the
  * reminders timed from them, follow the moved dates. A first date before
@@ -75,7 +73,7 @@ export async function copySignup(
 
   const input = parseInputSafe(SignupCopyInputSchema, rawInput, SIGNUP_INPUT_REASONS);
   if (!input.ok) return input;
-  const { title = source.title, description = source.description, firstDate } = input.value;
+  const { title = source.title, firstDate } = input.value;
   const today = opts.today ?? new Date().toISOString().slice(0, 10);
   const refused = checkFirstDate(firstDate, today);
   if (refused) return err(refused);
@@ -127,7 +125,7 @@ export async function copySignup(
     workspaceId,
     {
       title,
-      description,
+      description: source.description,
       tags: source.tags,
       settings: copiedSettings(source.settings, fields),
     },

@@ -904,25 +904,15 @@ describe('copySignupAction (db)', () => {
   /**
    * The card's form as the browser sends it; a blank New first date sends an
    * empty string. A card reached by Run it again also sends where it was
-   * chosen, from the tab's address. The Description box sends its text with
-   * each line break as `\r\n`; left out here, the form is one from before the
-   * card had the box.
+   * chosen, from the tab's address.
    */
-  function copyForm(title: string, firstDate = '', via?: string, description?: string): FormData {
+  function copyForm(title: string, firstDate = '', via?: string): FormData {
     const form = new FormData();
     form.set('title', title);
-    if (description !== undefined) form.set('description', description);
     form.set('firstDate', firstDate);
     if (via !== undefined) form.set('via', via);
     return form;
   }
-  const descriptionOf = async (id: string) => {
-    const [row] = await db
-      .select({ description: signups.description })
-      .from(signups)
-      .where(eq(signups.id, id));
-    return row?.description;
-  };
   const createdPayload = async (id: string) => {
     const [row] = await db
       .select({ payload: activity.payload })
@@ -958,10 +948,7 @@ describe('copySignupAction (db)', () => {
       });
     });
     // A new signup's What and Date fields, with two slots a week apart.
-    const created = await createSignup(db, owner, workspaceId, {
-      title: 'Snack duty',
-      description: 'First game Saturday 4 April.',
-    });
+    const created = await createSignup(db, owner, workspaceId, { title: 'Snack duty' });
     if (!created.ok) throw new Error(created.error.message);
     signupId = created.value.id;
     const [empty] = await listSlotsForSignup(db, signupId);
@@ -1000,35 +987,11 @@ describe('copySignupAction (db)', () => {
     expect(used?.count).toBe(1);
   });
 
-  it('gives the copy the description in the box, as the browser counted it', async () => {
-    await copy(
-      copyForm(
-        'Snack duty — New words',
-        '2099-09-05',
-        undefined,
-        'First game Saturday 5 September.\r\nBring water.',
-      ),
-    );
-    const [made] = await titled('Snack duty — New words');
-    expect(await descriptionOf(made!.id)).toBe('First game Saturday 5 September.\nBring water.');
-
-    await copy(copyForm('Snack duty — No words', '', undefined, ''));
-    const [none] = await titled('Snack duty — No words');
-    expect(await descriptionOf(none!.id)).toBe('');
-
-    // A form without the box keeps the original's.
-    await copy(copyForm('Snack duty — Old words'));
-    const [kept] = await titled('Snack duty — Old words');
-    expect(await descriptionOf(kept!.id)).toBe('First game Saturday 4 April.');
-  });
-
   it('comes back with a first date that has passed, and what was typed, and copies nothing', async () => {
-    const url = await copy(
-      copyForm('Snack duty — Too late', '2025-01-04', undefined, 'Saturdays\r\nat 9'),
-    );
+    const url = await copy(copyForm('Snack duty — Too late', '2025-01-04'));
     expect(url).toBe(
       refusedTo(
-        'copyError=invalid_input&copyReason=first_date_passed&copyTitle=Snack+duty+%E2%80%94+Too+late&copyDescription=Saturdays%0Aat+9&copyFirstDate=2025-01-04',
+        'copyError=invalid_input&copyReason=first_date_passed&copyTitle=Snack+duty+%E2%80%94+Too+late&copyFirstDate=2025-01-04',
       ),
     );
     expect(await titled('Snack duty — Too late')).toHaveLength(0);

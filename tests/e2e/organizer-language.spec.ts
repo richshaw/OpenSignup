@@ -559,19 +559,16 @@ for (const stored of STORED) {
       await confirm.getByRole('button', { name: settings('delete.cancel') }).click();
       await expect(danger.getByRole('button', { name: settings('delete.start') })).toBeVisible();
 
-      // Run it again: a new title for the copy, filled in, and the
-      // description to change. No copy is made here, as it would be one more
-      // signup on this organizer's list for the other tests. The open
-      // signup's one slot has no date, so there's no New first date to pick.
+      // Run it again: a new title for the copy, filled in. No copy is made
+      // here, as it would be one more signup on this organizer's list for the
+      // other tests. The open signup's one slot has no date, so there's no
+      // New first date to pick.
       const copy = page.getByRole('region', { name: settings('copy.title') });
       await expect(copy.getByText(settings('copy.body'))).toBeVisible();
       expect(await languageOf(copy)).toBe(locale);
       await expect(
         copy.getByRole('textbox', { name: settings('copy.titleLabel') }),
       ).not.toHaveValue('');
-      await expect(
-        copy.getByRole('textbox', { name: settings('copy.descriptionLabel') }),
-      ).toBeVisible();
       await expect(copy.getByLabel(settings('copy.firstDate'))).toHaveCount(0);
       await expect(copy.getByRole('button', { name: settings('copy.submit') })).toBeVisible();
 

@@ -393,9 +393,8 @@
       },
       "copy": {
         "title": "Noch einmal durchführen",
-        "body": "Erstelle einen Entwurf mit denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
+        "body": "Erstelle einen Entwurf mit derselben Beschreibung, denselben Aufgaben und Einstellungen, aber ohne Einträge. Diese Liste bleibt, wie sie ist.",
         "titleLabel": "Neuer Titel",
-        "descriptionLabel": "Beschreibung",
         "firstDate": "Neues Startdatum",
         "firstDateHelp": "{passed, select, yes {Alle deine Datumsangaben liegen in der Vergangenheit. Das Startdatum war {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben.} other {Das Startdatum ist {first}. Wählst du einen neuen Tag, verschieben sich alle Datumsangaben um genauso viele Tage. Wähl also einen {weekday}, damit die Wochentage gleich bleiben. Lass das Feld leer, um die Datumsangaben beizubehalten.}}",
         "submit": "Kopie erstellen",
@@ -1196,9 +1195,8 @@
             "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> die Liste aus, die du noch einmal durchführen willst.",
             "chooseSettings": "Wähl den Tab <ui>{settings}</ui>. Weiter unten, über <ui>{deleteThisSignup}</ui>, siehst du <ui>{runItAgain}</ui>.",
             "title": "Gib der Kopie im Feld <ui>{title}</ui> einen eigenen Titel, z. B. den Namen der nächsten Saison. Am Anfang steht dort der Titel deiner Liste.",
-            "description": "Im Feld <ui>{description}</ui> steht am Anfang die Beschreibung deiner Liste. Sie erscheint oben auf der Seite der Kopie, also ändere Datumsangaben und andere Details, die beim nächsten Mal anders sind.",
             "firstDate": "Wähl im Feld <ui>{firstDate}</ui> den Tag, an dem die Kopie beginnt. Das kann heute oder ein späterer Tag sein. Unter dem Feld siehst du, an welchem Tag deine Datumsangaben jetzt beginnen. Sollen sie bleiben, wie sie sind, lass das Feld leer.",
-            "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, der Beschreibung „{newDescription}“, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
+            "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
             "makeACopy": "Wähl <ui>{makeACopy}</ui>.",
             "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen."
           },
@@ -1217,14 +1215,13 @@
             "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie beim bisherigen Startdatum. Die Zeile unter dem Feld nennt ihn.",
             "passed": "Sind alle deine Datumsangaben vorbei, steht das in der Zeile unter dem Feld. Wähl ein neues Startdatum, sonst behält die Kopie die alten Datumsangaben.",
             "passedRefused": "Wählst du einen Tag, der schon vorbei ist, wird keine Kopie erstellt. Eine Meldung unter dem Feld bittet dich, heute oder einen späteren Tag zu wählen. Ändere das Datum und wähl wieder <ui>{makeACopy}</ui>.",
-            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“. Auch Datumsangaben in deiner Beschreibung verschieben sich nicht, also ändere sie im Feld <ui>{description}</ui>.",
+            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“.",
             "onlyWithDates": "<ui>{firstDate}</ui> siehst du nur, wenn deine Aufgaben Datumsangaben haben.",
             "reminders": "Schickt deine Liste Erinnerungs-E-Mails, richten sie sich nach den neuen Datumsangaben."
           },
           "copyHas": {
             "heading": "Was die Kopie hat",
-            "description": "Die Beschreibung, die du im Feld <ui>{description}</ui> stehen gelassen hast.",
-            "slots": "Dieselben Felder und Aufgaben, in derselben Reihenfolge, mit gleich vielen Plätzen in jeder Aufgabe.",
+            "slots": "Dieselbe Beschreibung, dieselben Felder und Aufgaben, in derselben Reihenfolge, mit gleich vielen Plätzen in jeder Aufgabe.",
             "settings": "Dieselben Einstellungen, z. B. ob man eine E-Mail-Adresse angeben muss.",
             "nobody": "Niemand ist eingetragen. Alle auf deiner alten Liste behalten dort ihren Platz.",
             "noClosingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, hat die Kopie keine.",

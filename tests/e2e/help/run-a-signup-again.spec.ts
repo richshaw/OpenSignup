@@ -60,12 +60,7 @@ async function slotLines(request: APIRequestContext, id: string) {
 async function stored(request: APIRequestContext, id: string) {
   const res = await request.get(`/api/signups/${id}`);
   expect(res.ok()).toBe(true);
-  return (await res.json()).data as {
-    title: string;
-    description: string;
-    status: string;
-    slug: string;
-  };
+  return (await res.json()).data as { title: string; status: string; slug: string };
 }
 
 async function close(request: APIRequestContext, id: string) {
@@ -80,13 +75,7 @@ for (const locale of CATALOG_LOCALES) {
   const empty = messagesIn(locale, 'organizer.responses.empty');
   const errors = messagesIn(locale, 'organizer.errors');
   const dialog = messagesIn(locale, 'participant.dialog');
-  const {
-    title: TITLE,
-    description: DESCRIPTION,
-    nextTitle: NEXT_TITLE,
-    nextDescription: NEXT_DESCRIPTION,
-    slots: SLOTS,
-  } = PICTURED[locale];
+  const { title: TITLE, nextTitle: NEXT_TITLE, slots: SLOTS } = PICTURED[locale];
   const [FIRST, SECOND] = SLOTS;
   // A slot's Sign up button, named "Sign up for <slot>" in each language's order.
   const [beforeSlot, afterSlot] = dialog('signUpFor', { slot: '\u0000' }).split('\u0000');
@@ -111,9 +100,8 @@ for (const locale of CATALOG_LOCALES) {
   /**
    * The signup to copy, published, in the article's language: two Saturday
    * slots a week apart, of two spots each, in 2030 unless `dates` says
-   * otherwise, and a description that names the first. A new signup starts
-   * with an empty slot, which goes, so the copy has only these two, and every
-   * slot has a date.
+   * otherwise. A new signup starts with an empty slot, which goes, so the
+   * copy has only these two, and every slot has a date.
    */
   async function snackDuty(
     request: APIRequestContext,
@@ -121,7 +109,6 @@ for (const locale of CATALOG_LOCALES) {
   ) {
     const signup = await createPublishedSignup(request, {
       title: TITLE,
-      description: DESCRIPTION,
       slot: { values: { what: FIRST, date: dates[0] }, capacity: 2 },
     });
     if (locale !== 'en') await storeSignupLanguage(signup.id, locale);
@@ -239,11 +226,6 @@ for (const locale of CATALOG_LOCALES) {
       const title = card.getByRole('textbox', { name: ui.title });
       await expect(title).toHaveValue(TITLE);
       await title.fill(NEXT_TITLE);
-      // "The Description box starts with your signup's description. ... change
-      // any dates or details that will be different next time."
-      const description = card.getByRole('textbox', { name: ui.description });
-      await expect(description).toHaveValue(DESCRIPTION);
-      await description.fill(NEXT_DESCRIPTION);
       // "In New first date, choose the day the copy starts. It can be today or
       // a later day. Under the box you can see the day your dates start now."
       // "To keep each slot on the same day of the week, choose the same day of
@@ -276,7 +258,7 @@ for (const locale of CATALOG_LOCALES) {
       // "If you choose a day that has passed, no copy is made. A message under
       // the box asks for today or a later day. Change the date and choose Make
       // a copy again." A year typed wrong: 2020 for 2030. Only the date needs
-      // changing: what was typed in the other boxes is still there.
+      // changing: the title typed is still there.
       await firstDate.fill('2020-09-05');
       await card.getByRole('button', { name: ui.makeACopy }).click();
       await page.waitForURL(/copyReason=first_date_passed/);
@@ -284,7 +266,6 @@ for (const locale of CATALOG_LOCALES) {
       await expect(passed).toHaveText(errors('firstDatePassed'));
       await expect(firstDate).toHaveValue('2020-09-05');
       await expect(title).toHaveValue(NEXT_TITLE);
-      await expect(description).toHaveValue(NEXT_DESCRIPTION);
       // Still on this signup's Settings tab: no copy opened.
       expect(new URL(page.url()).pathname).toBe(`/app/signups/${signup.id}/settings`);
       await firstDate.fill(PICTURED_DATES.moved);
@@ -298,11 +279,9 @@ for (const locale of CATALOG_LOCALES) {
         { what: FIRST, date: PICTURED_DATES.moved, spots: 2 },
         { what: SECOND, date: '2030-09-14', spots: 2 },
       ]);
-      // "Nobody else can see it yet." "The copy has a new link." "The
-      // description you left in the Description box."
+      // "Nobody else can see it yet." "The copy has a new link."
       const copy = await stored(page.request, copyId);
       expect(copy.status).toBe('draft');
-      expect(copy.description).toBe(NEXT_DESCRIPTION);
       expect(copy.slug).not.toBe(signup.slug);
       const visitor = await browser.newPage();
       try {
@@ -318,12 +297,7 @@ for (const locale of CATALOG_LOCALES) {
       // "The signup you copied doesn't change. It keeps its link, its people
       // and whether it's open or closed."
       const original = await stored(page.request, signup.id);
-      expect(original).toMatchObject({
-        title: TITLE,
-        description: DESCRIPTION,
-        status: 'open',
-        slug: signup.slug,
-      });
+      expect(original).toMatchObject({ title: TITLE, status: 'open', slug: signup.slug });
       expect(await slotLines(page.request, signup.id)).toEqual(before);
       await page.goto(`/app/signups/${signup.id}/responses`);
       await expect(page.getByRole('row').filter({ hasText: 'Sam Example' })).toBeVisible();
@@ -466,8 +440,6 @@ for (const locale of CATALOG_LOCALES) {
 
         const copyId = await copyOpens(page, signup.id, TITLE);
         expect(await slotLines(page.request, copyId)).toEqual(before);
-        // The Description box left as it started: the signup's own.
-        expect((await stored(page.request, copyId)).description).toBe(DESCRIPTION);
       });
     });
   });

@@ -13,7 +13,6 @@ import { workspaces } from '@/db/schema/workspaces';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { ServiceException } from '@/lib/errors';
-import { DESCRIPTION_MAX_LENGTH } from '@/lib/signup-limits';
 import { makeId } from '@/lib/ids';
 import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
@@ -312,41 +311,6 @@ describe('copySignup (db)', () => {
     expect(kept.ok && kept.value.title).toBe('Snack duty — Kept title');
     const trimmed = await copySignup(fx.db, fx.actor, source.id, { title: '  Next season  ' });
     expect(trimmed.ok && trimmed.value.title).toBe('Next season');
-  });
-
-  // The Run it again card shows the description to change, since it can name
-  // the dates the copy moves.
-  it('takes the description given, trimmed, and gives none for an empty one', async () => {
-    const source = await lastSeason();
-    const given = await copySignup(fx.db, fx.actor, source.id, {
-      description: '  Bring it to the field by 8:30.\nSeason starts Saturday 3 April.  ',
-    });
-    if (!given.ok) throw new Error(given.error.message);
-    expect(given.value.description).toBe(
-      'Bring it to the field by 8:30.\nSeason starts Saturday 3 April.',
-    );
-    for (const description of ['', '   ']) {
-      const none = await copySignup(fx.db, fx.actor, source.id, { description });
-      if (!none.ok) throw new Error(none.error.message);
-      expect(none.value.description).toBe('');
-    }
-    // The original keeps its own.
-    const [original] = await fx.db
-      .select({ description: signups.description })
-      .from(signups)
-      .where(eq(signups.id, source.id));
-    expect(original?.description).toBe('Bring it to the field by 8:45.');
-  });
-
-  it('refuses a description longer than a signup’s, and charges nothing', async () => {
-    const source = await lastSeason();
-    const used = await quotaUsed(fx);
-    const r = await copySignup(fx.db, fx.actor, source.id, {
-      description: 'x'.repeat(DESCRIPTION_MAX_LENGTH + 1),
-    });
-    expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toMatchObject({ code: 'invalid_input', field: 'description' });
-    expect(await quotaUsed(fx)).toBe(used);
   });
 
   it('moves every date so the earliest is the first date, and the slots’ instants with them', async () => {

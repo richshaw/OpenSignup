@@ -20,9 +20,9 @@ const SLUG = 'run-a-signup-again';
  */
 type Size = { width: number; height: number };
 const SIZES: Record<CatalogLocale, Record<'useItAgain' | 'runItAgain', Size>> = {
-  en: { useItAgain: { width: 358, height: 624 }, runItAgain: { width: 356, height: 104 } },
-  sv: { useItAgain: { width: 358, height: 644 }, runItAgain: { width: 356, height: 104 } },
-  de: { useItAgain: { width: 358, height: 664 }, runItAgain: { width: 356, height: 104 } },
+  en: { useItAgain: { width: 358, height: 456 }, runItAgain: { width: 356, height: 104 } },
+  sv: { useItAgain: { width: 358, height: 476 }, runItAgain: { width: 356, height: 104 } },
+  de: { useItAgain: { width: 358, height: 516 }, runItAgain: { width: 356, height: 104 } },
 };
 
 /** A YYYY-MM-DD day in `locale`, in words, with its weekday when `weekday` is set. */
@@ -83,9 +83,6 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
             <p>{t.rich('copy.title', { ui, title: names.title })}</p>
           </Step>
           <Step>
-            <p>{t.rich('copy.description', { ui, description: names.description })}</p>
-          </Step>
-          <Step>
             <p>{t.rich('copy.firstDate', { ui, firstDate: names.firstDate })}</p>
             <Screenshot
               src={helpImagePath(locale, SLUG, 'use-it-again')}
@@ -93,7 +90,6 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
                 runItAgain: names.runItAgain,
                 settings: names.settings,
                 newTitle: PICTURED[locale].nextTitle,
-                newDescription: PICTURED[locale].nextDescription,
                 newDate: longDate(locale, PICTURED_DATES.moved),
                 oldDate: longDate(locale, PICTURED_DATES.first, true),
                 makeACopy: names.makeACopy,
@@ -146,7 +142,7 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
           <li>{t('dates.weekday')}</li>
           <li>{t('dates.passed')}</li>
           <li>{t.rich('dates.passedRefused', { ui, makeACopy: names.makeACopy })}</li>
-          <li>{t.rich('dates.onlyDateFields', { ui, description: names.description })}</li>
+          <li>{t('dates.onlyDateFields')}</li>
           <li>{t.rich('dates.onlyWithDates', { ui, firstDate: names.firstDate })}</li>
           <li>{t('dates.reminders')}</li>
         </Bullets>
@@ -154,7 +150,6 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
 
       <HelpSection title={t('copyHas.heading')}>
         <Bullets>
-          <li>{t.rich('copyHas.description', { ui, description: names.description })}</li>
           <li>{t('copyHas.slots')}</li>
           <li>{t('copyHas.settings')}</li>
           <li>{t('copyHas.nobody')}</li>

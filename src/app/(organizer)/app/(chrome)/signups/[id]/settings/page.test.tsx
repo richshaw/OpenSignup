@@ -8,7 +8,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { CATALOG_LOCALES, languageName } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
-import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from '@/lib/signup-limits';
+import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 
 // Unit tests have no server environment. The instance sets no language
 // unless a test sets one. English comes from the catalog; any other language
@@ -22,7 +22,6 @@ vi.mock('@/i18n/server', async () => ({
 // The signup as the page loads it, and what the page needs around it: a
 // session, the view it records and the server actions, which need a database.
 const stored = vi.hoisted(() => ({
-  description: '',
   settings: {} as Record<string, unknown>,
   fields: [] as { ref: string; label: string; fieldType: string; sortOrder: number }[],
   slots: [] as { values: Record<string, unknown> }[],
@@ -40,7 +39,6 @@ vi.mock('@/services/signups.cached', () => ({
       id: 'sig_1',
       workspaceId: 'ws_1',
       title: 'Snack duty — Spring season',
-      description: stored.description,
       settings: stored.settings,
       fields: stored.fields,
       slots: stored.slots,
@@ -80,7 +78,6 @@ const languageSection = () => screen.queryByRole('region', { name: 'Language' })
 afterEach(() => {
   cleanup();
   views.track.mockClear();
-  stored.description = '';
   stored.settings = {};
   stored.fields = [];
   stored.slots = [];
@@ -354,7 +351,6 @@ describe('Settings tab: its words', () => {
     const card = within(screen.getByRole('region', { name: say('copy.title') }));
     expect(card.getByText(say('copy.body'))).toBeInTheDocument();
     expect(card.getByRole('textbox', { name: say('copy.titleLabel') })).toBeInTheDocument();
-    expect(card.getByRole('textbox', { name: say('copy.descriptionLabel') })).toBeInTheDocument();
     const firstDate = card.getByLabelText(say('copy.firstDate'));
     expect(firstDate).toHaveAccessibleDescription(say('copy.firstDateHelp'));
     expect(card.getByRole('button', { name: say('copy.submit') })).toHaveAttribute(
@@ -389,9 +385,8 @@ describe('Settings tab: its words', () => {
       'delete.cancel': 'Cancel',
       'copy.title': 'Run it again',
       'copy.body':
-        'Make a draft with the same slots and settings, but nobody signed up. This signup stays as it is.',
+        'Make a draft with the same description, slots and settings, but nobody signed up. This signup stays as it is.',
       'copy.titleLabel': 'New title',
-      'copy.descriptionLabel': 'Description',
       'copy.firstDate': 'New first date',
       'copy.firstDateHelp':
         'Your first date is Sat, Sep 14, 2999. Every date moves with the day you pick, so pick a Saturday to keep the same days of the week. Leave it blank to keep the dates.',
@@ -449,35 +444,6 @@ describe('Settings tab: Run it again', () => {
     expect(form).not.toContainElement(screen.getByRole('button', { name: 'Save' }));
   });
 
-  // A description often names last time's dates, which the copy moves.
-  it('shows the description to change, between the title and the first date', async () => {
-    stored.description = 'Bring it to the field by 8:45.\nFirst game Saturday 12 September.';
-    stored.fields = [what, date];
-    stored.slots = rota;
-    await renderTab();
-    const description = card().getByRole('textbox', { name: 'Description' });
-    expect(description.tagName).toBe('TEXTAREA');
-    expect(description).toHaveValue(
-      'Bring it to the field by 8:45.\nFirst game Saturday 12 September.',
-    );
-    expect(description).toHaveAttribute('name', 'description');
-    expect(description).toHaveAttribute('maxLength', String(DESCRIPTION_MAX_LENGTH));
-    expect(description).not.toBeRequired();
-    const title = card().getByRole('textbox', { name: 'New title' });
-    expect((description as HTMLTextAreaElement).form).toBe((title as HTMLInputElement).form);
-    const order = [title, description, card().getByLabelText('New first date')];
-    for (const [before, after] of [order.slice(0, 2), order.slice(1)] as const) {
-      expect(before!.compareDocumentPosition(after!) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
-        Node.DOCUMENT_POSITION_FOLLOWING,
-      );
-    }
-  });
-
-  it('shows an empty Description box for a signup with none', async () => {
-    await renderTab();
-    expect(card().getByRole('textbox', { name: 'Description' })).toHaveValue('');
-  });
-
   it('asks for a new first date, left blank, saying where the dates start now', async () => {
     vi.setSystemTime(new Date('2026-09-01T12:00:00Z'));
     stored.fields = [what, date];
@@ -532,24 +498,14 @@ describe('Settings tab: Run it again', () => {
     vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
     stored.fields = [what, date];
     stored.slots = rota;
-    stored.description = 'Bring it to the field by 8:45.';
     await renderTab({
       copyError: 'invalid_input',
       copyReason: 'title_too_short',
       copyTitle: ' a',
-      copyDescription: 'Bring it by 9.\nFirst game 6 March.',
       copyFirstDate: '2027-03-06',
     });
     expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(' a');
-    expect(card().getByRole('textbox', { name: 'Description' })).toHaveValue(
-      'Bring it by 9.\nFirst game 6 March.',
-    );
     expect(card().getByLabelText('New first date')).toHaveValue('2027-03-06');
-    cleanup();
-
-    // Emptied, the box comes back empty, not with the signup's own.
-    await renderTab({ copyError: 'forbidden', copyDescription: '' });
-    expect(card().getByRole('textbox', { name: 'Description' })).toHaveValue('');
   });
 
   // Slot dates show no year, so a year typed wrong reads right everywhere
@@ -562,7 +518,6 @@ describe('Settings tab: Run it again', () => {
       copyError: 'invalid_input',
       copyReason: 'first_date_passed',
       copyTitle: 'Snack duty — Fall season',
-      copyDescription: 'First game Saturday 4 January.',
       copyFirstDate: '2025-01-04',
     });
     const firstDate = card().getByLabelText('New first date');
@@ -582,9 +537,6 @@ describe('Settings tab: Run it again', () => {
     expect(alert.parentElement).toHaveFocus();
     expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(
       'Snack duty — Fall season',
-    );
-    expect(card().getByRole('textbox', { name: 'Description' })).toHaveValue(
-      'First game Saturday 4 January.',
     );
   });
 

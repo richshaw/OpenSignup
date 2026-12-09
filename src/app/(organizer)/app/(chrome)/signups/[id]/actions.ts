@@ -8,7 +8,6 @@ import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
-import { lfLineBreaks } from '@/lib/line-breaks';
 import { requireWorkspaceWrite } from '@/lib/policy';
 import {
   checkBeforePublish,
@@ -195,15 +194,15 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
 
 /**
  * The Settings tab's Make a copy, under Run it again: a new draft of this
- * signup, with the title and description in its boxes and, if one was
- * picked, every date moved so the earliest is the New first date
- * (`copySignup`, which charges the create quota the New signup form charges).
- * On success it goes to the copy's Build tab, as the New signup form does.
- * Refused (a viewer's role, the quota, a title too short once trimmed, a
- * first date that has passed, the signup deleted meanwhile), it comes back
- * to the card with the refusal's code, which the card words, and with what
- * was typed, which the card shows again (`copyRefusalPath`). A plain form, so
- * it works before the page's script has loaded.
+ * signup, with the title in its box and, if one was picked, every date moved
+ * so the earliest is the New first date (`copySignup`, which charges the
+ * create quota the New signup form charges). On success it goes to the copy's
+ * Build tab, as the New signup form does. Refused (a viewer's role, the
+ * quota, a title too short once trimmed, a first date that has passed, the
+ * signup deleted meanwhile), it comes back to the card with the refusal's
+ * code, which the card words, and with what was typed, which the card shows
+ * again (`copyRefusalPath`). A plain form, so it works before the page's
+ * script has loaded.
  *
  * A card reached by Run it again sends where it was chosen (`via`, from the
  * tab's address), which the copy's `signup.created` records; anything off the
@@ -212,13 +211,10 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
 export async function copySignupAction(signupId: string, formData: FormData) {
   const session = await requireOrganizerSession();
   const title = formData.get('title');
-  const description = formData.get('description');
   const firstDate = formData.get('firstDate');
   const via = runAgainEntryPoint(formData.get('via'));
   const typed = {
     ...(typeof title === 'string' ? { title } : {}),
-    // An emptied box sends an empty string: the copy has no description.
-    ...(typeof description === 'string' ? { description: lfLineBreaks(description) } : {}),
     // A date box left blank sends an empty string: keep the dates.
     ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
   };
