@@ -10,6 +10,7 @@ import { refusalFromQuery } from '@/lib/organizer-errors';
 import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
@@ -174,7 +175,7 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
       <CopySignupCard
         signupId={id}
         title={sig.title}
-        dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
+        dates={copyDates(sig.slots, sig.fields, locale, todayUtc())}
         refusal={copyRefused}
         typed={copyTyped(copyQuery)}
         via={via}

@@ -1,6 +1,6 @@
 import type { CatalogLocale } from '@/i18n/config';
 import { TIME_ZONE } from '@/i18n/time-zone';
-import { dateRange } from '@/lib/shift-dates';
+import { dateFieldRefs, dateRange } from '@/lib/shift-dates';
 
 /** What the Run it again card says about the dates a copy can move. */
 export interface CopyDates {
@@ -30,7 +30,7 @@ export function copyDates(
   locale: CatalogLocale,
   today: string,
 ): CopyDates | null {
-  const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+  const dateRefs = dateFieldRefs(fields);
   const range = dateRange(
     slots.map((slot) => slot.values),
     dateRefs,
