@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { zodToJsonSchema } from 'zod-to-json-schema';
 import { describe, expect, it } from 'vitest';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
-import { boundedArray, EmailSchema, NameSchema, normalizeEmail } from './common';
+import { boundedArray, EmailSchema, NameSchema, normalizeEmail, withoutNul } from './common';
 
 describe('EmailSchema', () => {
   it('trims whitespace and lowercases', () => {
@@ -44,6 +44,35 @@ describe('NameSchema', () => {
     expect(NAME_MAX_LENGTH).toBe(100);
     expect(NameSchema.safeParse('a'.repeat(101)).success).toBe(false);
     expect(NameSchema.safeParse('a'.repeat(100)).success).toBe(true);
+  });
+});
+
+describe('withoutNul', () => {
+  const Text = withoutNul(z.string().max(5));
+
+  it('refuses a NUL anywhere in the string, with a custom issue', () => {
+    for (const value of ['\u0000', 'a\u0000', '\u0000b']) {
+      const result = Text.safeParse(value);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues).toEqual([
+        expect.objectContaining({ code: 'custom', message: 'must not contain a NUL character' }),
+      ]);
+    }
+  });
+
+  it("reports the schema's own check first", () => {
+    const result = Text.safeParse('abcdef\u0000');
+    expect(result.error?.issues.map((i) => i.code)).toEqual(['too_big', 'custom']);
+  });
+
+  it('takes any other string', () => {
+    expect(Text.parse('a b\n')).toBe('a b\n');
+  });
+
+  it('keeps NameSchema trimming, and refusing a blank name as before', () => {
+    expect(NameSchema.parse(' Pat ')).toBe('Pat');
+    expect(NameSchema.safeParse('Pat\u0000').success).toBe(false);
+    expect(NameSchema.safeParse('  ').error?.issues.map((i) => i.code)).toEqual(['too_small']);
   });
 });
 
