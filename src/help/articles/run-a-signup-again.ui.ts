@@ -24,10 +24,9 @@ export const UI = {
   makeACopy: 'Make a copy',
   // The copy's status, beside its title.
   draft: 'draft',
-  // A finished signup's link to the Run it again card, named as the card is:
-  // under its row on Your signups, and at the top of its page, before
-  // Preview. On a phone it's behind the three dots, an icon-only button the
-  // article describes in words.
+  // A finished signup's link to the Run it again card, named as the card is,
+  // at the top of its page, before Preview. On a phone it's behind the three
+  // dots, an icon-only button the article describes in words.
   runItAgainLink: 'Run it again',
   preview: 'Preview',
   moreActions: 'More actions',
@@ -36,30 +35,26 @@ export const UI = {
 /**
  * The signup the pictures show, in each language, as the walkthrough
  * (`tests/e2e/help/run-a-signup-again.spec.ts`) makes it: its title, its
- * copy's title, its two slots, and the address the picture of its row shows
- * in place of this test server's.
+ * copy's title and its two slots.
  */
 export const PICTURED: Record<
   CatalogLocale,
-  { title: string; nextTitle: string; slots: readonly [string, string]; slug: string }
+  { title: string; nextTitle: string; slots: readonly [string, string] }
 > = {
   en: {
     title: 'Snack duty — Spring season',
     nextTitle: 'Snack duty — Autumn season',
     slots: ['Fruit and water', 'Orange slices'],
-    slug: 'snack-duty-spring-season',
   },
   sv: {
     title: 'Fikaansvar – vårsäsongen',
     nextTitle: 'Fikaansvar – höstsäsongen',
     slots: ['Frukt och vatten', 'Apelsinklyftor'],
-    slug: 'fikaansvar-varsasongen',
   },
   de: {
     title: 'Snackdienst – Frühjahr',
     nextTitle: 'Snackdienst – Herbst',
     slots: ['Obst und Wasser', 'Orangenschnitze'],
-    slug: 'snackdienst-fruhjahr',
   },
 };
 

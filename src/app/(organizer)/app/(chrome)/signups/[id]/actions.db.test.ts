@@ -1033,9 +1033,9 @@ describe('copySignupAction (db)', () => {
   });
 
   it('records where Run it again was chosen on the copy’s signup.created', async () => {
-    await copy(copyForm('Snack duty — From the list', '', 'list'));
-    const [made] = await titled('Snack duty — From the list');
-    expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'list' });
+    await copy(copyForm('Snack duty — From the menu', '', 'menu'));
+    const [made] = await titled('Snack duty — From the menu');
+    expect(await createdPayload(made!.id)).toMatchObject({ templateId: 'copy', via: 'menu' });
   });
 
   // The tab's address is anyone's to write; only the closed list is recorded.

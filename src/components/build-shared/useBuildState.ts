@@ -294,6 +294,21 @@ function reminderFieldFrom(settings: SignupSettings): string | null {
 }
 
 /**
+ * The spots already taken, from a refusal of a Spots number as below them
+ * (`capacity_below_taken`), or undefined for any other refusal.
+ */
+function takenFromRefusal(details: SaveError['details']): number | undefined {
+  return details?.reason === 'capacity_below_taken' && typeof details.taken === 'number'
+    ? details.taken
+    : undefined;
+}
+
+/** What the reminder-anchor rules need of each field. */
+function anchorFields(fields: BuildField[]) {
+  return fields.map((f) => ({ ref: f.ref, fieldType: f.config.fieldType, sortOrder: f.sortOrder }));
+}
+
+/**
  * The settings a `PATCH /api/signups/[id]` saved, from its `{ data: signup }`
  * body. The server merges what was sent over the stored settings, so these
  * carry any change made in another tab or by an AI assistant since the page
@@ -440,10 +455,7 @@ export function useBuildState(
    */
   function mirrorFieldChange(fields: BuildField[]) {
     const current = settingsRef.current;
-    const anchor = resolveAnchorRef(
-      current,
-      fields.map((f) => ({ ref: f.ref, fieldType: f.config.fieldType, sortOrder: f.sortOrder })),
-    );
+    const anchor = resolveAnchorRef(current, anchorFields(fields));
     const groupBy = current.groupByFieldRefs.filter((ref) => fields.some((f) => f.ref === ref));
     const { reminderFromFieldRef: _stale, ...rest } = current;
     settingsRef.current =
@@ -480,13 +492,18 @@ export function useBuildState(
   // Save status helpers
   // ---------------------------------------------------------------------------
 
-  function markSaving() {
-    // Cancel any pending "saved → idle" timer so a stale fire-and-forget
-    // doesn't demote an in-flight save back to idle.
+  /** Cancels the pending "Saved" → idle timer, if any. */
+  function clearSavedTimer() {
     if (savedTimerRef.current !== null) {
       clearTimeout(savedTimerRef.current);
       savedTimerRef.current = null;
     }
+  }
+
+  function markSaving() {
+    // Cancel any pending "saved → idle" timer so a stale fire-and-forget
+    // doesn't demote an in-flight save back to idle.
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: SAVING });
   }
 
@@ -497,7 +514,7 @@ export function useBuildState(
   function markSaved() {
     if (timersRef.current.size > 0) return;
     dispatch({ type: 'SET_SAVE_STATUS', status: SAVED });
-    if (savedTimerRef.current !== null) clearTimeout(savedTimerRef.current);
+    clearSavedTimer();
     savedTimerRef.current = setTimeout(
       () => dispatch({ type: 'SET_SAVE_STATUS', status: IDLE }),
       SAVED_CLEAR_MS,
@@ -505,10 +522,7 @@ export function useBuildState(
   }
 
   function markError(err: SaveError = { code: 'internal' }) {
-    if (savedTimerRef.current !== null) {
-      clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = null;
-    }
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: { kind: 'error', ...err } });
   }
 
@@ -532,10 +546,7 @@ export function useBuildState(
    */
   function markQuiet() {
     if (timersRef.current.size > 0) return;
-    if (savedTimerRef.current !== null) {
-      clearTimeout(savedTimerRef.current);
-      savedTimerRef.current = null;
-    }
+    clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: IDLE });
   }
 
@@ -689,6 +700,12 @@ export function useBuildState(
 
   const slotsUrl = `/api/signups/${signupId}/slots`;
 
+  /** Records `row`'s values and capacity as the ones the server last accepted. */
+  function rememberSaved(row: BuildRow) {
+    savedValues.set(row.id, row.values);
+    savedCapacity.set(row.id, row.capacity);
+  }
+
   /** Adds a slot, and resolves to its id, or null when the server refused it. */
   const addRow = async (seed?: { values?: Record<string, unknown> }): Promise<string | null> => {
     let added: string | null = null;
@@ -699,8 +716,7 @@ export function useBuildState(
         capacity: 1,
       });
       const row = toBuildRow(slot);
-      savedValues.set(row.id, row.values);
-      savedCapacity.set(row.id, row.capacity);
+      rememberSaved(row);
       dispatch({ type: 'OPTIMISTIC_ADD_ROW', row });
       added = row.id;
     });
@@ -735,8 +751,7 @@ export function useBuildState(
       });
       if (!slot) return;
       const row = toBuildRow(slot);
-      savedValues.set(row.id, row.values);
-      savedCapacity.set(row.id, row.capacity);
+      rememberSaved(row);
       dispatch({ type: 'INSERT_ROW_AFTER', afterRowId: rowId, row });
       copyId = row.id;
     });
@@ -789,10 +804,7 @@ export function useBuildState(
       },
       async () => {
         const rows = (await sendForData<BuildSlot[]>('GET', slotsUrl)).map(toBuildRow);
-        for (const r of rows) {
-          savedValues.set(r.id, r.values);
-          savedCapacity.set(r.id, r.capacity);
-        }
+        rows.forEach(rememberSaved);
         return rows;
       },
     );
@@ -961,16 +973,13 @@ export function useBuildState(
                 rowId,
                 capacity: savedCapacity.get(rowId) ?? null,
               });
-              const { details } = asErr(e);
-              if (details?.reason === 'capacity_below_taken' && typeof details.taken === 'number') {
-                setCapacityRefusal(rowId, details.taken);
-              }
+              const taken = takenFromRefusal(asErr(e).details);
+              if (taken !== undefined) setCapacityRefusal(rowId, taken);
             }
             throw e;
           }
         },
-        ({ details }) =>
-          details?.reason === 'capacity_below_taken' && typeof details.taken === 'number',
+        ({ details }) => takenFromRefusal(details) !== undefined,
       ),
     );
   };
@@ -1048,13 +1057,11 @@ export function useBuildState(
     // not just whichever one was passed in the final call.
     if (patch.title !== undefined) touchedMetaRef.current.add('title');
     if (patch.description !== undefined) touchedMetaRef.current.add('description');
-    const action = { type: 'OPTIMISTIC_UPDATE_META', patch } as const;
-    dispatch(action);
     // The save reads stateRef, which only catches up on the next render. An
     // Editable committing on pagehide is followed at once by the flush, with
     // no render between, so apply the patch here too or the flush sends the
     // old value (#699).
-    stateRef.current = buildReducer(stateRef.current, action);
+    apply({ type: 'OPTIMISTIC_UPDATE_META', patch });
     flushTimer('signup-meta', async () => {
       const touched = Array.from(touchedMetaRef.current);
       touchedMetaRef.current = new Set();
@@ -1174,11 +1181,7 @@ export function useBuildState(
     const loaded = loadedValues.get(rowId);
     const saved = savedValues.get(rowId);
     if (!dateRef || !loaded || !saved) return false;
-    const fields = state.fields.map((f) => ({
-      ref: f.ref,
-      fieldType: f.config.fieldType,
-      sortOrder: f.sortOrder,
-    }));
+    const fields = anchorFields(state.fields);
     const now = slotInstantOf(dateRef, fields, saved);
     return (
       now !== null &&

@@ -464,8 +464,8 @@ declare const messages: {
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
-        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. If you delete the slot, they lose their spot and we won't tell them.} other {Reminders are off, so we won't email them about changes. If you delete the slot, they lose their spot.}}",
-        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. If you delete it instead, they lose their spot and we won't tell them.",
+        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.} other {Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}.}}",
+        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. Deleting it instead permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.",
         "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
         "spots": "Spots",
@@ -1205,9 +1205,7 @@ declare const messages: {
           "over": {
             "heading": "Once your signup is over",
             "lead": "When your signup is closed, you'll see <ui>{runItAgainLink}</ui>. It takes you straight to <ui>{runItAgain}</ui> on the <ui>{settings}</ui> tab, so you can start at step 3. You'll see it only if you can change the signup.",
-            "yourSignups": "On the <ui>{yourSignups}</ui> page, it's under your signup.",
             "signupPage": "On your signup's page, it's at the top, before <ui>{preview}</ui>. On a phone, choose the three dots next to your signup's title first.",
-            "linkAlt": "A closed signup on the {yourSignups} page, with {runItAgainLink} under it.",
             "afterLastSlot": "If every slot has a date, you'll also see it {hours, plural, =24 {a day} one {an hour} other {{hours, number, ::group-off} hours}} after the last slot, even if you never close your signup.",
             "assistant": "You'll see it too once an AI assistant has archived your signup, or once a closing time it gave your signup has passed."
           },
