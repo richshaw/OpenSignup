@@ -1,8 +1,9 @@
 /**
  * The height an embedded signup starts at, in pixels: room for a few slots.
- * The website's owner can change it in the code.
+ * The website's owner can change it in the code, as the help article
+ * "Put a signup on your website" says.
  */
-const EMBED_START_HEIGHT = 600;
+export const EMBED_START_HEIGHT = 600;
 
 /**
  * The code the share panel offers for putting a signup on another website:
