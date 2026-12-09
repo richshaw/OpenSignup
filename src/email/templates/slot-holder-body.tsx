@@ -1,12 +1,12 @@
 import { Text } from '@react-email/components';
 import type { ReactNode } from 'react';
-import type { ParticipantEmailProps } from './layout';
 import {
   EmailHeading,
   EmailIntro,
   EmailLayout,
   ManageButton,
   NotesText,
+  type ParticipantEmailProps,
   UnsubscribeFooter,
 } from './layout';
 import { SlotDetailsText } from './slot-details';

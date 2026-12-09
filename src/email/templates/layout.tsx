@@ -24,9 +24,10 @@ export interface ParticipantEmailProps {
   participantName: string;
   signupTitle: string;
   /**
-   * The participant's own token-bearing link. Participants have no account to
-   * sign in to, so this is the only way they can reach their commitment from a
-   * device that has lost the returning-participant cookie.
+   * The participant's own token-bearing link to view, change or cancel their
+   * commitment. Participants have no account to sign in to, so this is the only
+   * way they can reach it from a device that has lost the returning-participant
+   * cookie.
    */
   manageUrl: string;
   /** Every field value for the slot, from `slotDetails()`. */

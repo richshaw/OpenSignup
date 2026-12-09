@@ -2,8 +2,15 @@ import { Text } from '@react-email/components';
 import { subjectOf } from '../subjects';
 import { getServerTranslator } from '@/i18n/server';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
-import type { ParticipantEmailProps } from './layout';
-import { EmailHeading, EmailIntro, EmailLayout, ManageButton, NotesText, strong } from './layout';
+import {
+  EmailHeading,
+  EmailIntro,
+  EmailLayout,
+  ManageButton,
+  NotesText,
+  type ParticipantEmailProps,
+  strong,
+} from './layout';
 import { SlotDetailsText } from './slot-details';
 
 /** What the confirmation email to a participant knows about their commitment. */
