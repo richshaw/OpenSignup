@@ -462,8 +462,8 @@
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
-        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz.}}",
-        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {verliert die Person} other {verlieren sie}} ihren Platz, ohne eine E-Mail zu bekommen.",
+        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.} other {Die Erinnerungen sind ausgeschaltet, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.",
         "needsSpots": "{taken, plural, one {Hier ist {taken, number} Person eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {Hier sind {taken, number} Personen eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
         "spots": "Plätze",
@@ -1203,9 +1203,7 @@
           "over": {
             "heading": "Wenn deine Liste vorbei ist",
             "lead": "Ist deine Liste geschlossen, siehst du <ui>{runItAgainLink}</ui>. Das bringt dich direkt zu <ui>{runItAgain}</ui> im Tab <ui>{settings}</ui>, sodass du bei Schritt 3 anfangen kannst. Du siehst es nur, wenn du die Liste ändern darfst.",
-            "yourSignups": "Auf der Seite <ui>{yourSignups}</ui> steht es unter deiner Liste.",
             "signupPage": "Auf der Seite deiner Liste steht es oben, vor <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
-            "linkAlt": "Eine geschlossene Liste auf der Seite {yourSignups}, darunter {runItAgainLink}.",
             "afterLastSlot": "Haben alle Aufgaben ein Datum, siehst du es auch {hours, plural, =24 {einen Tag} one {eine Stunde} other {{hours, number} Stunden}} nach der letzten Aufgabe, selbst wenn du deine Liste nie schließt.",
             "assistant": "Du siehst es auch, sobald ein KI-Assistent deine Liste archiviert hat oder eine Schließzeit, die er ihr gesetzt hat, abgelaufen ist."
           },

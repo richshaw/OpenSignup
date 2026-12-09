@@ -341,38 +341,5 @@ for (const locale of TEST_LOCALES) {
         .getByRole('button', { name: say('organizer.build')('editor.done') });
       await expectOneLine(done.locator('..'), `the slot's buttons at ${PHONE.width}px`);
     });
-
-    // Run it again goes under a finished signup's row on Your signups, on a
-    // line of its own: it fits there whole, and nothing scrolls sideways.
-    test(`fits Run it again on Your signups in ${language}, down to 320px`, async ({ page }) => {
-      const signup = say('organizer.signup');
-      // A closed signup's row, and the row of one that's open but over.
-      const finished = [organizer.signups.closed.remembered.signupId, organizer.over.id];
-      for (const viewport of [NARROW, PHONE]) {
-        const where = `at ${viewport.width}px`;
-        await page.setViewportSize(viewport);
-        await page.goto('/app');
-        for (const id of finished) {
-          const row = page
-            .getByRole('listitem')
-            .filter({ has: page.locator(`a[href="/app/signups/${id}/build"]`) });
-          const runAgain = row.getByRole('link', { name: signup('runAgain'), exact: true });
-          await expect(runAgain, unshippedHint).toBeVisible();
-          await expectOneLine(runAgain, where);
-          const [rowBox, linkBox] = await Promise.all([row.boundingBox(), runAgain.boundingBox()]);
-          if (!rowBox || !linkBox) throw new Error(`the row and Run it again ${where}`);
-          expect(
-            linkBox.x + linkBox.width,
-            `Run it again inside its row ${where}`,
-          ).toBeLessThanOrEqual(rowBox.x + rowBox.width);
-        }
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
-          ),
-          `no sideways scroll ${where}`,
-        ).toBe(true);
-      }
-    });
   });
 }

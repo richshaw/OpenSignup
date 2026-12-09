@@ -74,12 +74,12 @@ describe('copyRefusalPath', () => {
 
   // So a copy made after the refusal still says where Run it again was chosen.
   it('keeps where the organizer came from', () => {
-    expect(copyRefusalPath(CARD, serviceError('forbidden', 'no'), {}, 'list')).toBe(
-      `${SETTINGS}?copyError=forbidden&via=list#use-again`,
+    expect(copyRefusalPath(CARD, serviceError('forbidden', 'no'), {}, 'menu')).toBe(
+      `${SETTINGS}?copyError=forbidden&via=menu#use-again`,
     );
     expect(
-      copyRefusalPath(CARD, serviceError('forbidden', 'no'), { title: 'Spring' }, 'list'),
-    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=list#use-again`);
+      copyRefusalPath(CARD, serviceError('forbidden', 'no'), { title: 'Spring' }, 'menu'),
+    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=menu#use-again`);
   });
 });
 

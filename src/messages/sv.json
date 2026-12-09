@@ -401,8 +401,8 @@
         "duplicate": "Duplicera",
         "delete": "Radera",
         "done": "Klart",
-        "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet förlorar {taken, plural, one {personen} other {de}} sin plats.}}",
-        "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}. Om du raderar det i stället förlorar {taken, plural, one {personen} other {de}} sin plats utan att få något mejl.",
+        "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent.}}",
+        "moved": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {taken, plural, one {personen som är anmäld} other {de {taken, number} som är anmälda}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.",
         "needsSpots": "{taken, plural, one {{taken, number} person är anmäld, så passet behöver minst {taken, number} plats.} other {{taken, number} personer är anmälda, så passet behöver minst {taken, number} platser.}}",
         "value": "Värde för {field}",
         "spots": "Platser",
@@ -1203,9 +1203,7 @@
           "over": {
             "heading": "När anmälningslistan är över",
             "lead": "När anmälningslistan är stängd ser du <ui>{runItAgainLink}</ui>. Den tar dig direkt till <ui>{runItAgain}</ui> på fliken <ui>{settings}</ui>, så att du kan börja på steg 3. Du ser den bara om du får ändra anmälningslistan.",
-            "yourSignups": "På sidan <ui>{yourSignups}</ui> finns den under anmälningslistan.",
             "signupPage": "På anmälningslistans sida finns den högst upp, före <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
-            "linkAlt": "En stängd anmälningslista på sidan {yourSignups}, med {runItAgainLink} under.",
             "afterLastSlot": "Har alla pass ett datum, ser du den också {hours, plural, =24 {ett dygn} one {en timme} other {{hours, number} timmar}} efter det sista passet, även om du aldrig stänger anmälningslistan.",
             "assistant": "Du ser den också när en AI-assistent har arkiverat anmälningslistan, eller när en stängningstid som assistenten har satt har passerat."
           },

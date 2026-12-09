@@ -5,26 +5,18 @@ import { publicSignupUrl } from '@/lib/links';
 import { loadPublicSignup } from '@/services/signups.cached';
 import { signupNotShownPage } from '../not-shown';
 import { toSignupViewProps } from '../public-signup';
-import { signupLocaleForSlug } from '../signup-locale';
 import { SignupStateMessage } from '../state-message';
 import { PrintableSheet } from './printable-sheet';
+import { signupTitleMetadata } from '../title-metadata';
 
 type PageParams = { params: Promise<{ slug: string }> };
 
 /**
- * The tab's title is the signup's, which the layout's template follows with
- * the site name, as browsers print it at the top of the page. Kept out of
- * search engines, as the signup's page is.
+ * The tab's title is the signup's (`signupTitleMetadata`), as browsers print
+ * it at the top of the page.
  */
 export async function generateMetadata({ params }: PageParams): Promise<Metadata> {
-  const { slug } = await params;
-  const result = await loadPublicSignup(slug);
-  const robots = { index: false, follow: false } as const;
-  if (!result.ok) {
-    const t = getServerTranslator(await signupLocaleForSlug(slug), 'participant.signupPage');
-    return { title: t('title'), robots };
-  }
-  return { title: result.value.title, robots };
+  return signupTitleMetadata((await params).slug);
 }
 
 /**
