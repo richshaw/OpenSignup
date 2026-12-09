@@ -608,6 +608,19 @@ for (const stored of STORED) {
           );
           await shot(page, name);
         }
+
+        // A first date that has passed is refused under its box, and the box
+        // keeps it. Refused before anything is made.
+        const firstDate = copy.getByLabel(settings('copy.firstDate'));
+        await firstDate.fill('2020-09-12');
+        await copy.getByRole('button', { name: settings('copy.submit') }).click();
+        await page.waitForURL(/copyError=invalid_input&copyReason=first_date_passed/);
+        await expect(firstDate).toHaveValue('2020-09-12');
+        await expect(firstDate).toHaveAttribute('aria-invalid', 'true');
+        const passed = firstDate.locator('..').getByRole('alert');
+        await expect(passed).toHaveText(errors('firstDatePassed'));
+        await expect(passed.locator('..')).toBeFocused();
+        await shot(page, 'signup-settings-copy-date-passed');
       } finally {
         await dateSlot({ what: 'Cookies' });
       }
