@@ -762,14 +762,21 @@ export function useBuildState(
     return copyId;
   };
 
-  // Forces: the server refuses a slot people hold without it, but here the
-  // open slot's note has said what deleting does, and a closed row's trash
-  // icon is disabled while anyone holds a spot (WysiwygSlot).
-  const deleteRow = (rowId: string): Promise<void> =>
-    withSave(async () => {
+  /**
+   * Deletes a slot, and resolves to whether the server deleted it. Forces:
+   * the server refuses a slot people hold without it, but here the open
+   * slot's note has said what deleting does, and a closed row's trash icon is
+   * disabled while anyone holds a spot (WysiwygSlot).
+   */
+  const deleteRow = async (rowId: string): Promise<boolean> => {
+    let deleted = false;
+    await withSave(async () => {
       await send('DELETE', `/api/slots/${rowId}?force=true`);
       apply({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
+      deleted = true;
     });
+    return deleted;
+  };
 
   /**
    * Moves the row at `fromIdx` to `toIdx` and, for a drop into another group,

@@ -1,5 +1,4 @@
 import type { Translator } from '@/i18n/translator';
-import type { SignupStatus } from '@/schemas/signups';
 
 /**
  * Spots left on one slot: its capacity less the places taken, never fewer
@@ -82,21 +81,4 @@ function standing(
   if (open === 0) return allSlotsOpen ? t('standing.allTaken') : t('standing.noneOpen');
   if (total === null) return t('standing.open', { open });
   return t('standing.openOf', { open, total });
-}
-
-/**
- * How many of a signup's spots are taken, for its header: beside the public
- * link, and in a phone's bar while it's open. "0 of 21 spots taken", or
- * "3 spots taken" when a slot has no limit and there's no total to count
- * against. Once the signup has stopped taking sign-ups it says so first, as
- * "Closed · 3 of 21 spots taken": the count won't change now.
- */
-export function spotsTakenLine(
-  { taken, total }: SpotCounts,
-  status: SignupStatus,
-  t: Translator<'organizer.signup.spots'>,
-): string {
-  const spots =
-    total === null || total === 0 ? t('taken', { taken }) : t('takenOf', { taken, total });
-  return t('line', { status, spots });
 }

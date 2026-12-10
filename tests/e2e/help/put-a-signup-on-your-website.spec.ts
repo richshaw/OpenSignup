@@ -223,11 +223,12 @@ test.describe('help: put a signup on your website', () => {
     await expect(tab.getByRole('heading', { name: "You're in." })).toBeVisible();
     await tab.close();
 
-    // What happens next: the spot is taken on the signup, and the website's
-    // page, opened again, shows the spots left then, but not who took them.
+    // What happens next: the spot is taken on the signup, as its slot on the
+    // Build tab says, and the website's page, opened again, shows the spots
+    // left then, but not who took them.
     await page.reload();
     await expect(
-      page.getByText('1 of 2 spots taken', { exact: true }).locator('visible=true'),
+      page.getByText('1 of 2 taken', { exact: true }).locator('visible=true'),
     ).toBeVisible();
     await site.reload();
     await expect(row.getByText('1 left')).toBeVisible();
