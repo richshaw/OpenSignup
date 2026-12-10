@@ -4,7 +4,7 @@
  * pass `APP_ORIGIN` in). No `process.env` reads here — origin is a parameter.
  */
 import type { Metadata, MetadataRoute } from 'next';
-import { articleReadsIn, HELP_ARTICLES } from '@/help/articles';
+import { articleReadsIn, findHelpArticle, HELP_ARTICLES, type HelpSlug } from '@/help/articles';
 import { type CatalogLocale, isShipped, openGraphLocale, SHIPPED } from '@/i18n/config';
 import { withSiteName } from '@/lib/tab-title';
 
@@ -123,6 +123,19 @@ export function helpPathIn(locale: CatalogLocale, slug?: string): string {
  */
 export function helpLinkFor(locale: CatalogLocale): string {
   return helpPathIn(isShipped('site', locale) ? locale : 'en');
+}
+
+/**
+ * Where a link to the help article at `slug` goes for someone reading in
+ * `locale`: the article in that language once the language has shipped to
+ * `site` and the article is translated, else the English article. The
+ * organizer app passes the organizer's language.
+ */
+export function helpArticleLinkFor(locale: CatalogLocale, slug: HelpSlug): string {
+  const article = findHelpArticle(slug);
+  const readsIn =
+    isShipped('site', locale) && article !== undefined && articleReadsIn(article, locale);
+  return helpPathIn(readsIn ? locale : 'en', slug);
 }
 
 /**
