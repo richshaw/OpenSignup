@@ -21,11 +21,11 @@ describe('fieldValueControl', () => {
     });
   });
 
-  it('starts a Date field where the services do', () => {
+  it('starts and ends a Date field where the services do', () => {
     expect(fieldValueControl({ fieldType: 'date' })).toMatchObject({
       kind: 'input',
       fieldType: 'date',
-      input: { type: 'date', min: '1900-01-01' },
+      input: { type: 'date', min: '1900-01-01', max: '9999-12-31' },
     });
   });
 
