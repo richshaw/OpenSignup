@@ -19,6 +19,7 @@ import { TEST_STARTER } from '@/lib/testing/starter';
 import { listFieldsForSignup } from '@/services/slot-fields';
 import { listSlotsForSignup } from '@/services/slots';
 import { createFromStarter } from '@/services/starters';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The site's starters, as a test sets them. Mocked rather than read from
 // src/lib/site-starters.ts, which a site fills in its own copy of: these
@@ -154,7 +155,7 @@ describe('createFromStarter (db)', () => {
       reminderFromFieldRef: 'date',
     });
 
-    const fields = await listFieldsForSignup(fx.db, signup.id);
+    const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signup.id));
     expect(fields.map((f) => [f.ref, f.label, f.fieldType])).toEqual([
       ['what', 'What', 'text'],
       ['date', 'Date', 'date'],
@@ -162,7 +163,7 @@ describe('createFromStarter (db)', () => {
     ]);
     expect(fields[2]?.config).toEqual({ fieldType: 'enum', choices: ['Cakes', 'Cookies', 'Help'] });
 
-    const slots = await listSlotsForSignup(fx.db, signup.id);
+    const slots = await listSlotsForSignup(fx.db, await signupRef(fx.db, signup.id));
     expect(slots.map((s) => [s.values.what, s.values.date, s.values.kind, s.capacity])).toEqual([
       ['Chocolate cake', '2026-12-11', 'Cakes', 1],
       ['Any cupcakes', '2026-12-11', 'Cakes', 3],

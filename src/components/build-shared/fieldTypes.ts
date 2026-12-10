@@ -1,6 +1,6 @@
 import { Type, Calendar, Clock, Hash, List } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN } from '@/lib/reminder-fields';
 import type { FieldType, SlotFieldConfig } from '@/schemas/slot-fields';
 
 /** Each field type's icon. Its name is `organizer.build.fieldType.<type>` in the catalog. */
@@ -28,6 +28,7 @@ export const FIELD_VALUE_INPUT_CLASS =
 export type FieldValueInput = {
   type: string;
   min?: string;
+  max?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   maxLength?: number;
 };
@@ -36,8 +37,9 @@ type InputFieldType = Exclude<FieldType, 'enum' | 'time'>;
 
 const FIELD_VALUE_INPUTS: Record<InputFieldType, FieldValueInput> = {
   text: { type: 'text' },
-  // The picker starts where the services do; they refuse an earlier date.
-  date: { type: 'date', min: `${MIN_DATE_YEAR}-01-01` },
+  // The picker starts and ends where the services do; they refuse a date
+  // before 1900 or a year of more than four digits.
+  date: { type: 'date', min: DATE_INPUT_MIN, max: DATE_INPUT_MAX },
   number: { type: 'number', inputMode: 'numeric' },
 };
 

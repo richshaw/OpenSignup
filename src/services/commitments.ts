@@ -1150,7 +1150,10 @@ export async function removeCommitment(
   );
 }
 
-export async function listCommitmentsForSignup(db: Db, signupId: string) {
+export async function listCommitmentsForSignup(
+  db: Db,
+  signup: { id: string; workspaceId: string | null },
+) {
   return db
     .select({
       id: commitments.id,
@@ -1164,7 +1167,12 @@ export async function listCommitmentsForSignup(db: Db, signupId: string) {
     })
     .from(commitments)
     .innerJoin(participants, eq(participants.id, commitments.participantId))
-    .where(eq(commitments.signupId, signupId))
+    .where(
+      and(
+        eq(commitments.signupId, signup.id),
+        inWorkspace(commitments.workspaceId, signup.workspaceId),
+      ),
+    )
     .orderBy(asc(commitments.createdAt));
 }
 
@@ -1226,11 +1234,20 @@ export function shownCommitmentStatus(
  * was removed, stays in the tab's table but no longer counts. Guard-free, like
  * `listCommitmentsForSignup`: call it only for a signup already checked.
  */
-export async function countActiveCommitmentsForSignup(db: Db, signupId: string): Promise<number> {
+export async function countActiveCommitmentsForSignup(
+  db: Db,
+  signup: { id: string; workspaceId: string | null },
+): Promise<number> {
   const rows = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(commitments)
-    .where(and(eq(commitments.signupId, signupId), isActiveCommitment));
+    .where(
+      and(
+        eq(commitments.signupId, signup.id),
+        inWorkspace(commitments.workspaceId, signup.workspaceId),
+        isActiveCommitment,
+      ),
+    );
   return rows[0]?.count ?? 0;
 }
 
@@ -1247,7 +1264,7 @@ export async function countActiveCommitmentsForSignup(db: Db, signupId: string):
  */
 export async function committedBySlot(
   db: Queryable,
-  signupId: string,
+  signup: { id: string; workspaceId: string | null },
 ): Promise<Record<string, number>> {
   const rows = await db
     .select({
@@ -1255,7 +1272,13 @@ export async function committedBySlot(
       sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int`,
     })
     .from(commitments)
-    .where(and(eq(commitments.signupId, signupId), holdsPlace))
+    .where(
+      and(
+        eq(commitments.signupId, signup.id),
+        inWorkspace(commitments.workspaceId, signup.workspaceId),
+        holdsPlace,
+      ),
+    )
     .groupBy(commitments.slotId);
   const out: Record<string, number> = {};
   for (const r of rows) out[r.slotId] = r.sum;
@@ -1274,7 +1297,12 @@ async function readSlotAndSignup(db: Db, slotId: string) {
       capacity: slots.capacity,
       status: slots.status,
       slotAt: slots.slotAt,
-      signup: { status: signups.status, closesAt: signups.closesAt, settings: signups.settings },
+      signup: {
+        workspaceId: signups.workspaceId,
+        status: signups.status,
+        closesAt: signups.closesAt,
+        settings: signups.settings,
+      },
     })
     .from(slots)
     .innerJoin(signups, and(eq(signups.id, slots.signupId), isNull(signups.deletedAt)))
@@ -1291,7 +1319,11 @@ type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
  * `cancelledCommitmentState` both give as `slotName`.
  */
 async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Promise<string> {
-  return summarizeSlotValues(await listFieldsForSignup(db, row.signupId), row.values, locale);
+  const fields = await listFieldsForSignup(db, {
+    id: row.signupId,
+    workspaceId: row.signup.workspaceId,
+  });
+  return summarizeSlotValues(fields, row.values, locale);
 }
 
 /**

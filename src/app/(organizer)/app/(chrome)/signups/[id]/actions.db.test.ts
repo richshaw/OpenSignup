@@ -29,6 +29,7 @@ import {
   reopenAction,
   saveSignupSettingsAction,
 } from './actions';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The action reads the organizer from the session cookie. Tests hand it one
 // directly instead of going through Auth.js, with the language stored on
@@ -951,7 +952,7 @@ describe('copySignupAction (db)', () => {
     const created = await createSignup(db, owner, workspaceId, { title: 'Snack duty' });
     if (!created.ok) throw new Error(created.error.message);
     signupId = created.value.id;
-    const [empty] = await listSlotsForSignup(db, signupId);
+    const [empty] = await listSlotsForSignup(db, await signupRef(db, signupId));
     await db.delete(slotsTable).where(eq(slotsTable.id, empty!.id));
     for (const values of [
       { what: 'Fruit', date: '2026-04-04' },
@@ -978,7 +979,9 @@ describe('copySignupAction (db)', () => {
     const url = await copy(copyForm('Snack duty — Fall', '2099-09-05'));
     const [made] = await titled('Snack duty — Fall');
     expect(url).toBe(`/app/signups/${made!.id}/build`);
-    const moved = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values);
+    const moved = (await listSlotsForSignup(db, await signupRef(db, made!.id))).map(
+      (slot) => slot.values,
+    );
     expect(moved).toEqual([
       { what: 'Fruit', date: '2099-09-05' },
       { what: 'Drinks', date: '2099-09-12' },
@@ -1002,7 +1005,9 @@ describe('copySignupAction (db)', () => {
     const url = await copy(copyForm('Snack duty — Same dates'));
     const [made] = await titled('Snack duty — Same dates');
     expect(url).toBe(`/app/signups/${made!.id}/build`);
-    const kept = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values.date);
+    const kept = (await listSlotsForSignup(db, await signupRef(db, made!.id))).map(
+      (slot) => slot.values.date,
+    );
     expect(kept).toEqual(['2026-04-04', '2026-04-11']);
   });
 

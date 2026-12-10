@@ -7,11 +7,10 @@ import { getServerTranslator } from '@/i18n/server';
 import type { Translator } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/locale';
 import { refusalFromQuery } from '@/lib/organizer-errors';
-import { findReminderFields } from '@/lib/reminder-fields';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN, findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
 import { todayUtc } from '@/lib/shift-dates';
-import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
@@ -361,8 +360,8 @@ function CopySignupCard({
               id="copy-first-date"
               type="date"
               name="firstDate"
-              min={`${MIN_DATE_YEAR}-01-01`}
-              max="9999-12-31"
+              min={DATE_INPUT_MIN}
+              max={DATE_INPUT_MAX}
               defaultValue={typed.firstDate ?? ''}
               aria-invalid={atFirstDate || undefined}
               aria-describedby={

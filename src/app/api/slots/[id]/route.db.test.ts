@@ -11,6 +11,7 @@ import { commitToSlot } from '@/services/commitments';
 import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot, listSlotsForSignup, updateSlot } from '@/services/slots';
 import { DELETE } from './route';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The route reads the organizer from the session cookie. Tests hand it one
 // directly instead of going through Auth.js.
@@ -75,7 +76,7 @@ async function openSignup(fx: Fixture) {
   const signupId = created.value.id;
   const added = await addSlot(fx.db, fx.owner, signupId, { values: {} });
   if (!added.ok) throw new Error(added.error.message);
-  const [held, empty] = await listSlotsForSignup(fx.db, signupId);
+  const [held, empty] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
   if (!held || !empty) throw new Error('expected two slots');
   for (const slot of [held, empty]) {
     if (!(await updateSlot(fx.db, fx.owner, slot.id, { capacity: 3 })).ok) {
@@ -112,7 +113,9 @@ describe('DELETE /api/slots/[id] (db)', () => {
     const body = (await res.json()) as { error: { code: string; details: unknown } };
     expect(body.error.code).toBe('conflict');
     expect(body.error.details).toMatchObject({ reason: 'slot_has_signups', filled: 2 });
-    expect((await listSlotsForSignup(fx.db, signupId)).map((s) => s.id)).toContain(held);
+    expect(
+      (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).map((s) => s.id),
+    ).toContain(held);
   });
 
   it('deletes it, and their places, with ?force=true', async () => {
@@ -120,13 +123,17 @@ describe('DELETE /api/slots/[id] (db)', () => {
     const res = await del(held, '?force=true');
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ data: { deleted: true, commitmentsRemoved: 1 } });
-    expect((await listSlotsForSignup(fx.db, signupId)).map((s) => s.id)).not.toContain(held);
+    expect(
+      (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).map((s) => s.id),
+    ).not.toContain(held);
   });
 
   it('deletes a slot nobody has signed up for without being asked to force', async () => {
     const { signupId, empty } = await openSignup(fx);
     const res = await del(empty);
     expect(res.status).toBe(200);
-    expect((await listSlotsForSignup(fx.db, signupId)).map((s) => s.id)).not.toContain(empty);
+    expect(
+      (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).map((s) => s.id),
+    ).not.toContain(empty);
   });
 });

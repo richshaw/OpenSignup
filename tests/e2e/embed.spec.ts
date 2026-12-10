@@ -34,7 +34,7 @@ test.afterAll(async () => {
 
 const HINT = 'Pick a slot to sign up for it in a new tab.';
 const DENY_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors 'none'";
-const EMBED_CSP = "object-src 'none'; base-uri 'self'; frame-ancestors *";
+const EMBED_CSP = "object-src 'none'; base-uri 'self'";
 
 /** Opens the other website's page, framing `path` of the app, `width` wide and `height` px tall. */
 async function openHostPage(page: Page, path: string, { width = '100%', height = 600 } = {}) {
@@ -149,6 +149,29 @@ test.describe('a signup’s embed, inside another website', () => {
       .locator('html')
       .evaluate((html) => html.scrollWidth - html.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
+  });
+
+  // A site editor's preview, such as WordPress's Custom HTML block, shows the
+  // pasted code inside a sandboxed frame, whose origin is opaque. The embed
+  // sends no frame-ancestors, because `frame-ancestors *` doesn't match an
+  // opaque origin and the preview would say the site refused to connect.
+  test('shows inside a site editor’s sandboxed preview', async ({ page }) => {
+    const pagePath = `/page-${hostPages.size + 1}`;
+    const pasted = `<iframe title="Sign-up sheet" src="${BASE_URL}/s/${seed.publicSlug}/embed"
+      style="width:100%;height:600px;border:0"></iframe>`;
+    hostPages.set(
+      pagePath,
+      `<!doctype html><html lang="en"><title>A website's editor</title>
+        <iframe title="Preview" sandbox="allow-scripts allow-presentation"
+          srcdoc="${pasted.replaceAll('"', '&quot;')}"
+          style="width:100%;height:640px;border:0"></iframe></html>`,
+    );
+    await page.goto(`${hostOrigin}${pagePath}`);
+    const frame = page
+      .frameLocator('iframe[title="Preview"]')
+      .frameLocator('iframe[title="Sign-up sheet"]');
+    const row = frame.locator('li').filter({ hasText: seed.openSlotLabel });
+    await expect(row.getByRole('link', { name: /^Sign up for / })).toBeVisible();
   });
 
   test('shows each state’s message, and no organizer extras', async ({ page, context }) => {
