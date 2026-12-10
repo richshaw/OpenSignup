@@ -104,10 +104,9 @@ describe('SignupHeader on a computer', () => {
       computer.getByText('Then people open its link, choose a slot and type their name.'),
     ).toBeInTheDocument();
     expect(computer.queryByText('Public link')).toBeNull();
-    expect(computer.queryByText(/spots? taken/)).toBeNull();
   });
 
-  it('shows an open signup Preview, Share and ⋯, and the link with the count beside it', () => {
+  it('shows an open signup Preview, Share and ⋯, and the link', () => {
     const { computer } = renderHeader('open');
     expect(computerActions(computer)).toEqual([
       'Copy public link',
@@ -116,7 +115,7 @@ describe('SignupHeader on a computer', () => {
       'Share',
       'More actions',
     ]);
-    expect(computer.getByText('3 of 21 spots taken')).toBeInTheDocument();
+    expect(computer.getByText(LINK)).toBeInTheDocument();
     expect(computer.queryByText(/Only you can see this draft/)).toBeNull();
   });
 
@@ -130,16 +129,6 @@ describe('SignupHeader on a computer', () => {
     },
   );
 
-  it('counts only the spots taken when a slot has no limit', () => {
-    const { computer } = renderHeader('open', {
-      taken: 1,
-      total: null,
-      open: null,
-      allSlotsOpen: true,
-    });
-    expect(computer.getByText('1 spot taken')).toBeInTheDocument();
-  });
-
   it('shows a closed signup Preview and Reopen signup, and an archived one only Preview', () => {
     const closed = renderHeader('closed');
     expect(computerActions(closed.computer)).toEqual([
@@ -148,7 +137,6 @@ describe('SignupHeader on a computer', () => {
       'Preview',
       'Reopen signup',
     ]);
-    expect(closed.computer.getByText('Closed · 3 of 21 spots taken')).toBeInTheDocument();
 
     const archived = renderHeader('archived');
     expect(computerActions(archived.computer)).toEqual([
@@ -156,7 +144,6 @@ describe('SignupHeader on a computer', () => {
       'Open public page',
       'Preview',
     ]);
-    expect(archived.computer.getByText('Archived · 3 of 21 spots taken')).toBeInTheDocument();
   });
   // The layout offers it on a finished signup, to anyone who can copy it.
   // Before Preview, so Reopen signup stays next to Preview, as help says.
@@ -227,10 +214,10 @@ describe('SignupHeader on a phone', () => {
     ).toBeInTheDocument();
   });
 
-  it('puts an open signup’s count and Share in the bar, and the link in the header', () => {
+  it('puts an open signup’s Share in the bar on its own, and the link in the header', () => {
     const { phone, bar } = renderHeader('open');
-    expect(within(bar!).getByText('3 of 21 spots taken')).toBeInTheDocument();
     expect(within(bar!).getByRole('button', { name: 'Share' })).toBeInTheDocument();
+    expect(bar).toHaveTextContent(/^Share$/);
     expect(phone.queryByRole('button', { name: 'Share' })).toBeNull();
     expect(phone.getByRole('button', { name: 'Copy public link' })).toBeInTheDocument();
     expect(phone.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
@@ -241,7 +228,7 @@ describe('SignupHeader on a phone', () => {
     expect(bar).toBeNull();
     expect(phone.getByRole('button', { name: 'More actions' })).toBeInTheDocument();
     expect(phone.queryByRole('button', { name: 'Reopen signup' })).toBeNull();
-    expect(phone.getByText('Closed · 3 of 21 spots taken')).toBeInTheDocument();
+    expect(phone.getByRole('button', { name: 'Copy public link' })).toBeInTheDocument();
   });
 
   it('has no bar once the signup is archived, and keeps ⋯ for Preview', () => {
@@ -366,7 +353,6 @@ describe.each(TEST_LOCALES)('SignupHeader in %s', (locale) => {
   it('takes an open or closed signup’s words from the catalog in that language', () => {
     const open = renderHeader('open', SPOTS, undefined, locale);
     expect(open.computer.getByText(words('status.open'))).toBeInTheDocument();
-    expect(open.computer.getByText(words('signup.spots.line'))).toBeInTheDocument();
     expect(
       open.computer.getByRole('button', { name: words('signup.moreActions') }),
     ).toBeInTheDocument();

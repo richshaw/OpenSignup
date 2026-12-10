@@ -817,11 +817,6 @@
       "preview": "Vorschau",
       "moreActions": "Weitere Aktionen",
       "closeSheet": "Schließen",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} Platz belegt} other {{taken, number} Plätze belegt}}",
-        "takenOf": "{taken, number} von {total, plural, one {{total, number} Platz} other {{total, number} Plätzen}} belegt",
-        "line": "{status, select, closed {Geschlossen · {spots}} archived {Archiviert · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Veröffentlichen und teilen",
         "checking": "Wird geprüft…",

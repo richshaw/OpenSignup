@@ -128,9 +128,9 @@ export async function reopenAction(signupId: string): Promise<{ error: string } 
 }
 
 /**
- * What Close signup asks, from the spots taken now. The header's counts are
- * from when the page loaded, and switching tabs doesn't reload them, so the
- * ⋯ menu asks for this as it opens. It only reads: nothing is revalidated,
+ * What Close signup asks, from the spots taken now. The question the header
+ * has is from when the page loaded, and switching tabs doesn't reload it, so
+ * the ⋯ menu asks for this as it opens. It only reads: nothing is revalidated,
  * so the page isn't rendered again and records no view. A refusal comes back
  * like Close signup's, and the menu keeps the question it has.
  */
