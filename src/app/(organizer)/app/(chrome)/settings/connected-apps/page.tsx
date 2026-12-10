@@ -51,7 +51,8 @@ export default async function ConnectedAppsPage({
       await revokeConnectedApp(getDb(), await getProvider(), toActor(current), grantId);
     } catch (err) {
       // The refusal's code, or `internal` for anything else, which the page words.
-      if (err instanceof ServiceException) redirect(`${CONNECTED_APPS_PATH}?error=${err.serviceError.code}`);
+      if (err instanceof ServiceException)
+        redirect(`${CONNECTED_APPS_PATH}?error=${err.serviceError.code}`);
       log.error({ err }, 'connected-apps: disconnect failed');
       redirect(`${CONNECTED_APPS_PATH}?error=internal`);
     }
