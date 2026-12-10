@@ -29,7 +29,7 @@ export interface HelpArticleMeta {
 }
 
 export const HELP_ARTICLES = [
-  { slug: 'create-and-publish-a-signup', key: 'createAndPublishASignup', translated: false },
+  { slug: 'create-and-publish-a-signup', key: 'createAndPublishASignup', translated: true },
   { slug: 'put-a-signup-on-your-website', key: 'putASignupOnYourWebsite', translated: false },
   { slug: 'take-someone-off-a-slot', key: 'takeSomeoneOffASlot', translated: true },
   { slug: 'close-or-reopen-a-signup', key: 'closeOrReopenASignup', translated: true },

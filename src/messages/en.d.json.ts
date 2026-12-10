@@ -1122,7 +1122,94 @@ declare const messages: {
         "createAndPublishASignup": {
           "title": "Create and publish your first signup",
           "summary": "Create a signup, add the slots people can take, then publish it and share the link.",
-          "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account."
+          "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account.",
+          "intro": "A signup is a page where people choose something to do or bring. Each thing they can choose is a slot. By the end, your signup will be open for people to sign up, and you'll have a link to send them.",
+          "noAccount": "People who sign up don't need an account. All they need is the link.",
+          "create": {
+            "heading": "Create the signup",
+            "signIn": "<signIn>Sign in</signIn> to {instance}. The first time you sign in, this creates your account.",
+            "newSignup": "On the <ui>{yourSignups}</ui> page, choose <ui>{newSignup}</ui> at the top.",
+            "compose": "Some sites can fill in a signup for you. If you see <ui>{composeHeading}</ui>, say what people sign up for, when, and how many of each. Then choose <ui>{draftCompose}</ui>, and check every slot before you publish.",
+            "questions": "If you see <ui>{questionsHeading}</ui>, your site is asking a few questions before it fills in your signup. Pick what fits, remove what doesn't and add your own. Then choose <ui>{draftCompose}</ui>. Anything you skip becomes a placeholder you can fill in later.",
+            "skip": "To follow the steps here instead, choose <ui>{skipCompose}</ui>. Anything you've already typed comes with you.",
+            "example": "Some sites have example signups to start from. A link to one shows how your copy will start, with <ui>{makeMyCopy}</ui>. Choose it to get a draft of your own with the example's slots and fields, and nobody signed up.",
+            "exampleDates": "Its dates are only examples. They start at least a week from today, on the same days of the week as the example's. Change them and the other details to yours before you publish. To start without the example, choose <ui>{startFromScratch}</ui>.",
+            "title": "Type a name in <ui>{title}</ui>, like “{example}”. You can add a few lines about it in <ui>{description}</ui>.",
+            "titleAlt": "The {newSignup} page, with {example} typed in as the title.",
+            "createSignup": "Choose <ui>{createSignup}</ui>. Your signup is saved as a draft. Under its title, it says <ui>{draftOnly}</ui> It also says <ui>{draftHowPeopleSignUp}</ui> There's no link to send yet."
+          },
+          "slots": {
+            "heading": "Add slots",
+            "lead": "A slot is one thing people can sign up for, like snacks for one game. Each slot has one or more spots. A person can take one spot or several. A new signup starts with one empty slot.",
+            "open": "Choose the slot marked <ui>{emptySlot}</ui> to open it.",
+            "what": "In <ui>{what}</ui>, type what the slot is for, like “{example}”.",
+            "date": "Set the <ui>{date}</ui>.",
+            "spots": "In <ui>{spots}</ui>, type how many spots this slot has. If two families bring snacks to each game, type 2. Leave it blank for no limit.",
+            "slotAlt": "A slot being edited, with {what} set to {example}, a date set, and {spots} set to 2.",
+            "done": "Choose <ui>{done}</ui> to close the slot. Your changes save as you go.",
+            "addSlot": "For the next slot, choose <ui>{addSlot}</ui>. The new slot opens, ready for you to fill in the same way.",
+            "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date.",
+            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. You can also drag a slot by the dots at its left. If your slots are grouped by date, a slot moves only within its date.",
+            "delete": "You can't undo deleting a slot. To remove one you don't need, open it and choose <ui>{delete}</ui>. If people have signed up for it, their sign-ups are permanently deleted too. They're gone from the <ui>{responses}</ui> tab, and we don't email them about it. Don't leave a slot empty: people see it as <ui>{untitledSlot}</ui>."
+          },
+          "publish": {
+            "heading": "Publish and share the link",
+            "preview": "You can check your signup first. Choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots at the top, then <ui>{preview}</ui>. It opens in a new tab and shows what people will see.",
+            "publish": "When you publish, anyone with the link can sign up. Choose <ui>{publish}</ui> at the top of the page. On a phone, it's at the bottom of the screen.",
+            "nothingYet": "If every slot is empty, you'll see <ui>{nothingYet}</ui>, and your signup isn't published. Choose <ui>{fillItIn}</ui> to open the first slot. Fill it in, then choose <ui>{publish}</ui> again.",
+            "sendTheLink": "Once it's published, you'll see <ui>{sendTheLink}</ui>. Nobody has the link until you send it.",
+            "panelAlt": "The panel that opens after publishing, with the link, {copyLink}, a message to send, {copyMessage}, {emailIt}, a QR code, {printSheet}, and code for a website with {copyCode}.",
+            "chooseWay": "Choose a way to send it:",
+            "copyLink": "<ui>{copyLink}</ui> copies the link. Paste it into an email or a group chat.",
+            "message": "There's a message to send with the link. It names your signup. If the slots have dates, it gives them. If every slot has the same time, it gives that too. If every slot has a limit, it says how many spots are open. It also says that nobody needs an account to sign up. You can change the message. <ui>{copyMessage}</ui> copies it, with the link. <ui>{emailIt}</ui> opens your email app with it.",
+            "shareMenu": "On most phones, <ui>{shareOnPhone}</ui> is there instead of those two. It opens your phone's share menu, with the message and the link.",
+            "qr": "For a flyer or a sign-up table, choose <ui>{downloadQr}</ui> to save a QR code of the link, with your signup's title under it. On a phone, choose <ui>{qrOnPhone}</ui> to show the code, then <ui>{saveImage}</ui>. Most phones then open their share menu, where you can save the picture or send it. Choose <ui>{hideQrCode}</ui> to put the code away.",
+            "print": "To put up a notice, choose <ui>{printSheet}</ui>. It opens a page to print, in a new tab. The page has your signup's title and its slots. It shows how many spots are left in each slot with a limit. It has a QR code of the link too, but never shows who signed up. Choose <ui>{print}</ui> to print it. It says which day its counts are from, since paper doesn't change when people sign up.",
+            "website": "To show your slots on your own website, find <ui>{putOnWebsite}</ui> and choose <ui>{copyCode}</ui>. Paste the code into a page on your website. People see the slots there, and sign up on your signup's own page.",
+            "again": "To send the link again later, choose <ui>{share}</ui>. It's at the top of the page, or at the bottom of the screen on a phone. Or, next to <ui>{publicLink}</ui>, choose the copy button.",
+            "open": "Your signup is marked <ui>{open}</ui> at the top of the page. Each slot shows how many of its spots are taken.",
+            "publishedAlt": "The top of a signup marked {open}, with the public link and its copy button."
+          },
+          "next": {
+            "heading": "What happens next",
+            "signUp": "People open the link and choose <ui>{signUp}</ui> on a slot. They type their name and email address, and can add a note. You can make the email address optional, as shown below.",
+            "left": "A slot with more than one spot shows how many are left, like {left}. People can take more than one spot at a time. When a slot is full, nobody else can choose it.",
+            "confirmation": "Each person who gives an email address gets an email saying they're signed up. It has a link they can use to change or cancel. Everyone sees the link on screen after signing up, and people who gave no email address need to save it.",
+            "search": "Search engines are asked not to list signup pages. Anyone with the link can open yours, so share it only with the people you want."
+          },
+          "reminders": {
+            "heading": "Reminders",
+            "lead": "If a slot has a date, people who take it and gave an email address get a reminder email {leadHours, plural, =24 {the day before} one {# hour before} other {# hours before}}. Someone who signs up less than {cutoffHours, plural, one {# hour} other {# hours}} before their slot doesn't get one, because their confirmation email already has the details. Each reminder has a link to stop them.",
+            "moved": "If you change the date or time of a slot people have taken, they get an email. It comes about {minutes, plural, one {# minute} other {# minutes}} after your last change, with the new details. This goes with reminders: if you turn reminders off, nobody is told when you move a slot.",
+            "onByDefault": "Reminders are on for every new signup. To turn them off:",
+            "fields": "Choose <ui>{fields}</ui> at the top of your signup.",
+            "date": "Choose <ui>{date}</ui>.",
+            "clear": "Clear <ui>{reminderToggle}</ui>, then choose <ui>{save}</ui>.",
+            "check": "To check whether reminders are on, look under <ui>{reminders}</ui> on your signup's <ui>{settings}</ui> tab."
+          },
+          "noEmail": {
+            "heading": "Let people sign up without an email",
+            "lead": "A signup asks people for their email address unless you make it optional. Someone who leaves it blank gets no emails at all, not even reminders. They need to save the link they see after signing up. Only the browser they used remembers it.",
+            "toMakeOptional": "To make the email address optional:",
+            "settingsTab": "Under your signup's title, choose the <ui>{settings}</ui> tab.",
+            "optional": "In <ui>{signupForm}</ui>, under <ui>{askForEmail}</ui>, choose <ui>{emailOptional}</ui>. Once you save, the email box on your signup says <ui>{emailBoxOptional}</ui>.",
+            "save": "Choose <ui>{save}</ui>. You'll see <ui>{saved}</ui>.",
+            "settingAlt": "The {settings} tab, with {emailOptional} chosen for {askForEmail}, the signup's language below it, and {saved} next to the {save} button.",
+            "lostLink": "If someone who left it blank loses their link, ask them to sign up again. If their slot is full, remove them on the <ui>{responses}</ui> tab first, so there's room. Otherwise they show up there twice, and the old one is higher up the list. Remove that one.",
+            "switchBack": "You can switch back to <ui>{emailRequired}</ui> later. Only people who sign up after that are asked for an email address. Anyone who signed up without one keeps their spot."
+          },
+          "language": {
+            "heading": "Change your signup's language",
+            "lead": "Your signup's page and the emails people get from it use one language for the words {instance} writes: buttons, messages and dates. Your title, slots and fields stay as you typed them, so write them in the same language.",
+            "own": "A new signup starts in your own language, which your own screens use too. To see or change it, choose your email address at the top of any page in your account, or <ui>{account}</ui> on a phone. It's under <ui>{language}</ui>.",
+            "toChange": "To change one signup's language:",
+            "settingsTab": "Under your signup's title, choose the <ui>{settings}</ui> tab.",
+            "choose": "Under <ui>{signupLanguage}</ui>, choose a language.",
+            "ownWords": "Each one is written in its own words, like {other} for {otherInThisLanguage}.",
+            "save": "Choose <ui>{save}</ui>. You'll see <ui>{saved}</ui>.",
+            "languageAlt": "The {settings} tab, with {other} chosen under {signupLanguage}, and {saved} next to the {save} button.",
+            "already": "People who already signed up see the new language too: on the signup page, and in the emails they get from then on."
+          }
         },
         "putASignupOnYourWebsite": {
           "title": "Put a signup on your website",

@@ -70,6 +70,7 @@ describe('buildSitemap', () => {
     expect(urls.filter((u) => u.startsWith('https://example.test/sv'))).toEqual([
       'https://example.test/sv',
       'https://example.test/sv/help',
+      'https://example.test/sv/help/create-and-publish-a-signup',
       'https://example.test/sv/help/take-someone-off-a-slot',
       'https://example.test/sv/help/close-or-reopen-a-signup',
       'https://example.test/sv/help/run-a-signup-again',

@@ -107,7 +107,7 @@ describe('create-and-publish-a-signup: a phone’s share menu', () => {
 // Step 1 says to sign in; a reader who starts on the help pages needs the way there.
 describe('create-and-publish-a-signup: the first step', () => {
   it('links "Sign in" to the sign-in page', () => {
-    render(<CreateAndPublishASignup />);
+    render(<CreateAndPublishASignup locale="en" />);
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login');
   });
 });
