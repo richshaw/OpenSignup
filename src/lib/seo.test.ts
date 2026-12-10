@@ -29,6 +29,7 @@ describe('buildSitemap', () => {
       'https://example.test/cookies',
       'https://example.test/help',
       'https://example.test/help/create-and-publish-a-signup',
+      'https://example.test/help/put-a-signup-on-your-website',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
       'https://example.test/help/run-a-signup-again',
@@ -69,6 +70,7 @@ describe('buildSitemap', () => {
       'https://example.test/sv/help/take-someone-off-a-slot',
       'https://example.test/sv/help/close-or-reopen-a-signup',
       'https://example.test/sv/help/run-a-signup-again',
+      'https://example.test/sv/help/connect-an-ai-assistant',
     ]);
     // Built from ORIGIN, so new-article.mjs, which adds each new article's
     // address after the last one written out, adds it to the list above.

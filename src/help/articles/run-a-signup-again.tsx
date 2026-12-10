@@ -19,10 +19,10 @@ const SLUG = 'run-a-signup-again';
  * which `pnpm help:screenshots` takes at 2x.
  */
 type Size = { width: number; height: number };
-const SIZES: Record<CatalogLocale, Record<'useItAgain' | 'runItAgain', Size>> = {
-  en: { useItAgain: { width: 358, height: 456 }, runItAgain: { width: 356, height: 104 } },
-  sv: { useItAgain: { width: 358, height: 476 }, runItAgain: { width: 356, height: 104 } },
-  de: { useItAgain: { width: 358, height: 516 }, runItAgain: { width: 356, height: 104 } },
+const SIZES: Record<CatalogLocale, Record<'useItAgain', Size>> = {
+  en: { useItAgain: { width: 358, height: 456 } },
+  sv: { useItAgain: { width: 358, height: 476 } },
+  de: { useItAgain: { width: 358, height: 516 } },
 };
 
 /** A YYYY-MM-DD day in `locale`, in words, with its weekday when `weekday` is set. */
@@ -120,18 +120,7 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
             settings: names.settings,
           })}
         </p>
-        <Bullets>
-          <li>{t.rich('over.yourSignups', { ui, yourSignups: names.yourSignups })}</li>
-          <li>{t.rich('over.signupPage', { ui, preview: names.preview })}</li>
-        </Bullets>
-        <Screenshot
-          src={helpImagePath(locale, SLUG, 'run-it-again')}
-          alt={t('over.linkAlt', {
-            yourSignups: names.yourSignups,
-            runItAgainLink: names.runItAgainLink,
-          })}
-          {...size.runItAgain}
-        />
+        <p>{t.rich('over.signupPage', { ui, preview: names.preview })}</p>
         <p>{t('over.afterLastSlot', { hours: OVER_HOURS_AFTER_LAST_SLOT })}</p>
         <p>{t('over.assistant')}</p>
       </HelpSection>
@@ -141,6 +130,7 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
           <li>{t('dates.earliest')}</li>
           <li>{t('dates.weekday')}</li>
           <li>{t('dates.passed')}</li>
+          <li>{t.rich('dates.passedRefused', { ui, makeACopy: names.makeACopy })}</li>
           <li>{t('dates.onlyDateFields')}</li>
           <li>{t.rich('dates.onlyWithDates', { ui, firstDate: names.firstDate })}</li>
           <li>{t('dates.reminders')}</li>

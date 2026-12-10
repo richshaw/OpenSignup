@@ -10,6 +10,7 @@ import { refusalFromQuery } from '@/lib/organizer-errors';
 import { findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
@@ -19,7 +20,13 @@ import { FormError } from '@/components/ui/form-error';
 import { RefusalInView } from '@/components/ui/refusal-in-view';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
 import { copyDates, type CopyDates } from './copy-dates';
-import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from '@/lib/copy-refusal';
+import {
+  copyRefusal,
+  copyTyped,
+  type CopyRefusal,
+  type CopyRefusalQuery,
+  type CopyTyped,
+} from '@/lib/copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
@@ -168,7 +175,7 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
       <CopySignupCard
         signupId={id}
         title={sig.title}
-        dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
+        dates={copyDates(sig.slots, sig.fields, locale, todayUtc())}
         refusal={copyRefused}
         typed={copyTyped(copyQuery)}
         via={via}
@@ -260,16 +267,18 @@ const BOX =
  * shows only when a slot has a date to move (`dates`), with where the dates
  * start now and their weekday under it, to pick against; left blank, the
  * dates stay. When every date has passed, that line says so in the warning
- * colour, since a copy left as it is would open with last time's dates.
+ * colour, since a copy left as it is would open with last time's dates. A day
+ * before today is refused (`copySignup`).
  *
  * A refused copy comes back here with its code, worded in `refusal`, and
  * with what was typed (`typed`), which the boxes show again. The form is
  * keyed on both, so it's built afresh with them rather than keeping, or
- * resetting to, what it showed before. The refusal line is the card's one
- * bit of script (`RefusalInView`): the card is far down the tab, and after
- * the action's redirect in the browser the address has lost its
- * `#use-again`, so the line brings the card into view and takes the focus
- * itself.
+ * resetting to, what it showed before. A first date that has passed is said
+ * under its box, which it describes; any other refusal at the top of the
+ * card. The refusal line is the card's one bit of script (`RefusalInView`):
+ * the card is far down the tab, and after the action's redirect in the
+ * browser the address has lost its `#use-again`, so the line brings the card
+ * into view and takes the focus itself.
  *
  * A viewer sees it as they see the rest of the tab, and is refused on
  * pressing it, with the line every screen gives a viewer.
@@ -291,11 +300,13 @@ function CopySignupCard({
   signupId: string;
   title: string;
   dates: CopyDates | null;
-  refusal: string | null;
+  refusal: CopyRefusal | null;
   typed: CopyTyped;
   via: RunAgainEntryPoint | undefined;
   t: Translator<'organizer.signupSettings'>;
 }) {
+  // A refusal about the first date goes under its box, while there is one.
+  const atFirstDate = refusal?.box === 'firstDate' && dates !== null;
   return (
     <section
       id="use-again"
@@ -308,13 +319,13 @@ function CopySignupCard({
         </h2>
         <p className="mt-1 text-sm text-ink-muted">{t('copy.body')}</p>
       </div>
-      {refusal ? (
+      {refusal && !atFirstDate ? (
         <RefusalInView anchorId="use-again">
-          <FormError>{refusal}</FormError>
+          <FormError>{refusal.text}</FormError>
         </RefusalInView>
       ) : null}
       <form
-        key={`${refusal ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
+        key={`${refusal?.text ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
         action={copySignupAction.bind(null, signupId)}
         className="flex flex-col gap-4"
       >
@@ -353,9 +364,23 @@ function CopySignupCard({
               min={`${MIN_DATE_YEAR}-01-01`}
               max="9999-12-31"
               defaultValue={typed.firstDate ?? ''}
-              aria-describedby="copy-first-date-help"
+              aria-invalid={atFirstDate || undefined}
+              aria-describedby={
+                atFirstDate
+                  ? 'copy-first-date-refusal copy-first-date-help'
+                  : 'copy-first-date-help'
+              }
               className={`${BOX} sm:w-auto`}
             />
+            {atFirstDate ? (
+              <div className="mt-2">
+                <RefusalInView anchorId="use-again">
+                  <FormError>
+                    <span id="copy-first-date-refusal">{refusal.text}</span>
+                  </FormError>
+                </RefusalInView>
+              </div>
+            ) : null}
             <p
               id="copy-first-date-help"
               className={`mt-2 text-sm ${dates.passed ? 'text-warn' : 'text-ink-muted'}`}

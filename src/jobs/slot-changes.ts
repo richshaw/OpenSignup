@@ -55,10 +55,10 @@ const slotChangeDueRules = {
   // The mail server refused this email for good for the slot's time now, so
   // another try would be refused again. Kept out of toldDifferentTime: the
   // participant never got it, so a reminder still says the time changed.
+  // Not scoped to the signup, for the reason `moveOfSlot` gives.
   'address refused for this time': sql`NOT EXISTS (
     SELECT 1 FROM activity r
     WHERE r.event_type = 'slot.change_refused'
-      AND r.signup_id = ${commitments.signupId}
       AND (r.payload->>'commitmentId') = ${commitments.id}
       AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged()}
   )`,
@@ -90,7 +90,11 @@ export async function selectDueSlotChanges(db: Queryable): Promise<{ commitmentI
     );
   const slotIds = moved.flatMap((m) => (m.slotId ? [m.slotId] : []));
   if (slotIds.length === 0) return [];
+  return dueOnSlotsQuery(db, slotIds);
+}
 
+/** The scan's second step: the due commitments on the slots `slotIds`. */
+export function dueOnSlotsQuery(db: Queryable, slotIds: string[]) {
   return joinCommitmentTables(
     db.select({ commitmentId: commitments.id }).from(commitments).$dynamic(),
   ).where(and(inArray(slots.id, slotIds), slotChangeDueCondition));

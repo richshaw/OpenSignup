@@ -17,6 +17,7 @@ import { makeId } from '@/lib/ids';
 import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { RUN_AGAIN_ENTRY_POINTS } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { commitToSlot } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
@@ -158,6 +159,12 @@ async function quotaUsed({ db, organizerId }: Fixture): Promise<number> {
     );
   return rows.reduce((sum, row) => sum + row.count, 0);
 }
+
+/**
+ * Today, for a copy whose first date must not have passed: fixed, so a first
+ * date these tests move to stays ahead of it.
+ */
+const TODAY = '2026-12-01';
 
 function rejectsWith(code: string) {
   return (e: unknown) => e instanceof ServiceException && e.serviceError.code === code;
@@ -309,10 +316,13 @@ describe('copySignup (db)', () => {
 
   it('moves every date so the earliest is the first date, and the slots’ instants with them', async () => {
     const source = await lastSeason();
-    const r = await copySignup(fx.db, fx.actor, source.id, {
-      title: 'Snack duty — Spring next year',
-      firstDate: '2027-04-03',
-    });
+    const r = await copySignup(
+      fx.db,
+      fx.actor,
+      source.id,
+      { title: 'Snack duty — Spring next year', firstDate: '2027-04-03' },
+      { today: TODAY },
+    );
     if (!r.ok) throw new Error(r.error.message);
 
     // 2026-04-04 to 2027-04-03 is 364 days: 52 weeks, so every slot keeps its weekday.
@@ -369,7 +379,13 @@ describe('copySignup (db)', () => {
       },
     );
     if (!created.ok) throw new Error(created.error.message);
-    const r = await copySignup(fx.db, fx.actor, created.value.id, { firstDate: '2027-01-01' });
+    const r = await copySignup(
+      fx.db,
+      fx.actor,
+      created.value.id,
+      { firstDate: '2027-01-01' },
+      { today: TODAY },
+    );
     if (!r.ok) throw new Error(r.error.message);
     expect(await valuesOf(fx.db, r.value.id)).toEqual([{ what: 'Salad' }]);
     expect(await createdPayload(fx.db, r.value.id)).toMatchObject({ shiftedDays: 0 });
@@ -392,6 +408,61 @@ describe('copySignup (db)', () => {
     expect(r.error.details?.reason).toBe(reason);
     expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
     expect(await quotaUsed(fx)).toBe(used);
+  });
+
+  // Slot dates show no year, so a year typed wrong reads right on every
+  // screen but the calendar.
+  it('refuses a first date before today with its reason, and charges nothing', async () => {
+    const source = await lastSeason();
+    const before = (await signupsIn(fx.db, fx.workspaceId)).length;
+    const used = await quotaUsed(fx);
+    for (const firstDate of ['2026-11-30', '2025-12-01']) {
+      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate }, { today: TODAY });
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error).toMatchObject({
+        code: 'invalid_input',
+        field: 'firstDate',
+        received: firstDate,
+        details: { reason: 'first_date_passed' },
+      });
+    }
+    expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
+    expect(await quotaUsed(fx)).toBe(used);
+  });
+
+  it('takes today as a first date', async () => {
+    const source = await lastSeason();
+    const r = await copySignup(fx.db, fx.actor, source.id, { firstDate: TODAY }, { today: TODAY });
+    if (!r.ok) throw new Error(r.error.message);
+    expect((await valuesOf(fx.db, r.value.id)).map((values) => values.date)).toEqual([
+      '2026-12-08',
+      '2026-12-01',
+      '2026-12-15',
+    ]);
+  });
+
+  it('judges a first date against today’s UTC day when not told the day', async () => {
+    const source = await lastSeason();
+    const today = todayUtc();
+    const yesterday = new Date(Date.parse(today) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const passed = await copySignup(fx.db, fx.actor, source.id, { firstDate: yesterday });
+    expect(!passed.ok && passed.error.details?.reason).toBe('first_date_passed');
+    const kept = await copySignup(fx.db, fx.actor, source.id, { firstDate: today });
+    expect(kept.ok).toBe(true);
+  });
+
+  // Run it again keeps last time's dates when no first date is given, passed
+  // or not, as the organizer who wants them can choose to.
+  it('keeps dates that have passed when no first date is given', async () => {
+    const source = await lastSeason();
+    const r = await copySignup(fx.db, fx.actor, source.id, {}, { today: TODAY });
+    if (!r.ok) throw new Error(r.error.message);
+    expect((await valuesOf(fx.db, r.value.id)).map((values) => values.date)).toEqual([
+      '2026-04-11',
+      '2026-04-04',
+      '2026-04-18',
+    ]);
   });
 
   it('refuses a title that is too short with its reason, and charges nothing', async () => {
@@ -559,7 +630,13 @@ describe('copySignup (db)', () => {
         .set({ values: sql`${slots.values} || '{"date": "1066-10-14", "gone": "x"}'::jsonb` })
         .where(eq(slots.id, first!.id));
 
-      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate: '2027-04-03' });
+      const r = await copySignup(
+        fx.db,
+        fx.actor,
+        source.id,
+        { firstDate: '2027-04-03' },
+        { today: TODAY },
+      );
       if (!r.ok) throw new Error(r.error.message);
       expect(await valuesOf(fx.db, r.value.id)).toEqual([
         { what: 'Orange slices', time: '09:00', size: 'Large' },
