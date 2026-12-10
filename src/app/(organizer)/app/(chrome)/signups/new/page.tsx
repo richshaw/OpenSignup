@@ -8,6 +8,7 @@ import { inviteRef } from '@/lib/landing-cta';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { copyRefusal } from '@/lib/copy-refusal';
+import { todayUtc } from '@/lib/shift-dates';
 import { findStarter } from '@/lib/signup-starters';
 import { starterPreview } from '@/lib/starter-preview';
 import { MAGIC_COMPOSE_NAMESPACES } from '@/components/magic-compose/client-namespaces';
@@ -74,7 +75,7 @@ export default async function NewSignupPage({ searchParams }: PageProps) {
         starter={starter}
         // Today as Make my copy reckons it (`createFromStarter`), so the
         // preview's dates are the ones the copy gets.
-        preview={starterPreview(starter, new Date().toISOString().slice(0, 10), PREVIEW_SLOTS)}
+        preview={starterPreview(starter, todayUtc(), PREVIEW_SLOTS)}
         email={session.email}
         query={query}
         locale={locale}

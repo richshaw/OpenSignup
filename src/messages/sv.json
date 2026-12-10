@@ -1213,6 +1213,11 @@
             "already": "De som redan har anmält sig ser också det nya språket: på anmälningslistans sida och i de mejl de får från och med nu."
           }
         },
+        "putASignupOnYourWebsite": {
+          "title": "Lägg ut en anmälningslista på din webbplats",
+          "summary": "Länka till din anmälningslista från din webbplats, visa passen där eller lägg upp ett kort meddelande.",
+          "description": "Lägg ut din anmälningslista på din egen webbplats: länka till den, visa passen och platserna som är kvar på en sida eller lägg upp ett kort meddelande om den."
+        },
         "takeSomeoneOffASlot": {
           "title": "Ta bort någon från ett pass",
           "summary": "Ta bort en person från ett pass, så att platsen blir ledig för någon annan.",

@@ -28,6 +28,7 @@ import {
   type SlotFieldUpdateInput,
   SlotFieldUpdateInputSchema,
 } from '@/schemas/slot-fields';
+import { hasNul, NUL_MESSAGE } from '@/schemas/common';
 import type { StoredSignupSettings } from '@/schemas/signups';
 import {
   getSignupRowForOrganizer,
@@ -775,6 +776,13 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
       if (value.length > max) {
         return err(
           serviceError('invalid_input', `"${field.ref}" exceeds maxLength ${max}`, {
+            field: field.ref,
+          }),
+        );
+      }
+      if (hasNul(value)) {
+        return err(
+          serviceError('invalid_input', `"${field.ref}" ${NUL_MESSAGE}`, {
             field: field.ref,
           }),
         );

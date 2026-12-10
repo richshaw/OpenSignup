@@ -1,7 +1,7 @@
 import { type CatalogLocale, isShipped } from '@/i18n/config';
 import { configFor, sanitizeEnumChoices, type FieldType } from '@/schemas/slot-field-basics';
 import type { SlotFieldConfig, SlotFieldInput } from '@/schemas/slot-fields';
-import { addDays, daysBetween, earliestDate, shiftSlotDates } from './shift-dates';
+import { addDays, dateFieldRefs, daysBetween, earliestDate, shiftSlotDates } from './shift-dates';
 import type { SignupTemplate } from './signup-templates';
 import { SITE_STARTERS } from './site-starters';
 
@@ -118,13 +118,11 @@ export function toDraft(starter: SignupStarter, today: string): StarterDraft {
     sortOrder: index,
     config: configOf(field, starter.slots),
   }));
-  const dateRefs = starter.fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+  const dateRefs = dateFieldRefs(starter.fields);
   const values = starter.slots.map((slot) => slot.values);
   const earliest = earliestDate(values, dateRefs);
-  const moved =
-    earliest === null
-      ? values.map((slot) => ({ ...slot }))
-      : shiftSlotDates(values, dateRefs, addDays(earliest, weeksForward(earliest, today))).values;
+  const target = earliest === null ? today : addDays(earliest, weeksForward(earliest, today));
+  const moved = shiftSlotDates(values, dateRefs, target).values;
   return {
     input: {
       title: starter.title,

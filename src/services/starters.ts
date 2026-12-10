@@ -5,6 +5,7 @@ import { serviceError, type ServiceError } from '@/lib/errors';
 import { requireOrganizerId, requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { err, type Result } from '@/lib/result';
+import { todayUtc } from '@/lib/shift-dates';
 import { findStarter, toDraft } from '@/lib/signup-starters';
 import { createSignup } from './signups';
 
@@ -32,7 +33,7 @@ export async function createFromStarter(
   actor: Actor,
   workspaceId: string,
   key: string,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = todayUtc(),
 ): Promise<Result<SignupRow, ServiceError>> {
   requireWorkspaceWrite(actor, workspaceId);
   const starter = findStarter(key);

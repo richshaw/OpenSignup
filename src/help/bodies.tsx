@@ -24,6 +24,11 @@ import { FROM_CATALOG as takeSomeoneOffASlotFromCatalog } from './articles/take-
 import { FROM_CATALOG as closeOrReopenASignupFromCatalog } from './articles/close-or-reopen-a-signup.ui';
 import { RunASignupAgain, UI as runASignupAgainUi } from './articles/run-a-signup-again';
 import { FROM_CATALOG as runASignupAgainFromCatalog } from './articles/run-a-signup-again.ui';
+import {
+  PutASignupOnYourWebsite,
+  UI as putASignupOnYourWebsiteUi,
+} from './articles/put-a-signup-on-your-website';
+import { FROM_CATALOG as putASignupOnYourWebsiteFromCatalog } from './articles/put-a-signup-on-your-website.ui';
 
 export interface HelpBody {
   /**
@@ -62,5 +67,10 @@ export const HELP_BODIES: Record<HelpSlug, HelpBody> = {
     Body: RunASignupAgain,
     ui: runASignupAgainUi,
     fromCatalog: runASignupAgainFromCatalog,
+  },
+  'put-a-signup-on-your-website': {
+    Body: PutASignupOnYourWebsite,
+    ui: putASignupOnYourWebsiteUi,
+    fromCatalog: putASignupOnYourWebsiteFromCatalog,
   },
 };

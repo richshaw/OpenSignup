@@ -9,7 +9,7 @@ import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { err, type Result } from '@/lib/result';
 import { isCalendarDate, isRealDate, MIN_DATE_YEAR } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
-import { shiftSlotDates } from '@/lib/shift-dates';
+import { dateFieldRefs, shiftSlotDates, todayUtc } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { sanitizeEnumChoices, type SlotFieldDefinition } from '@/schemas/slot-fields';
 import {
@@ -74,7 +74,7 @@ export async function copySignup(
   const input = parseInputSafe(SignupCopyInputSchema, rawInput, SIGNUP_INPUT_REASONS);
   if (!input.ok) return input;
   const { title = source.title, firstDate } = input.value;
-  const today = opts.today ?? new Date().toISOString().slice(0, 10);
+  const today = opts.today ?? todayUtc();
   const refused = checkFirstDate(firstDate, today);
   if (refused) return err(refused);
 
@@ -92,7 +92,7 @@ export async function copySignup(
   if (dropped > 0) {
     log.warn({ signupId: source.id, dropped }, 'copySignup: left out values their fields refuse');
   }
-  const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+  const dateRefs = dateFieldRefs(fields);
   const shifted =
     firstDate === undefined ? { values: kept, days: 0 } : shiftSlotDates(kept, dateRefs, firstDate);
   // Every date kept is a real one, and none moves before the first date, so
@@ -199,7 +199,7 @@ function copiedSettings(
 ): StoredSignupSettings {
   const { locale, groupByFieldRefs, reminderFromFieldRef, ...rest } = stored;
   const refs = new Set(fields.map((f) => f.ref));
-  const dateRefs = new Set(fields.filter((f) => f.fieldType === 'date').map((f) => f.ref));
+  const dateRefs = new Set(dateFieldRefs(fields));
   const copiedLocale = copiedSignupLocale(locale);
   return {
     ...rest,

@@ -1213,6 +1213,11 @@
             "already": "People who already signed up see the new language too: on the signup page, and in the emails they get from then on."
           }
         },
+        "putASignupOnYourWebsite": {
+          "title": "Put a signup on your website",
+          "summary": "Link to your signup from your website, show its slots there, or post a short message.",
+          "description": "Put your signup on your own website: link to it, show its slots and the spots left on a page, or post a short message about it."
+        },
         "takeSomeoneOffASlot": {
           "title": "Take someone off a slot",
           "summary": "Remove one person from a slot, so their spot opens up for someone else.",
