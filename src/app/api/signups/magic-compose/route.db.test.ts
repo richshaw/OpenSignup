@@ -26,6 +26,7 @@ import { listFieldsForSignup } from '@/services/slot-fields';
 import { createSignup } from '@/services/signups';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH } from '@/schemas/signups';
 import { POST } from './route';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // For the tests that drive POST itself: the session and the model are
 // stubbed, everything from the draft's parse to the database is real.
@@ -178,7 +179,7 @@ describe('magic-compose route chain (db)', () => {
     expect(r.value.status).toBe('draft');
     expect(r.value.workspaceId).toBe(fx.workspaceId);
 
-    const fields = await listFieldsForSignup(fx.db, r.value.id);
+    const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, r.value.id));
     expect(fields.map((f) => f.ref).sort()).toEqual(['date', 'opponent']);
 
     const slotRows = await fx.db.select().from(slots).where(eq(slots.signupId, r.value.id));

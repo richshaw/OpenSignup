@@ -40,6 +40,7 @@ import {
   reopenSignup,
   updateSignup,
 } from '@/services/signups';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The instance's DEFAULT_LOCALE as a test sets it (getEnv() parses the
 // environment once): unset unless a test sets it.
@@ -219,7 +220,7 @@ describe('signups service (db)', () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
 
-      const fields = await listFieldsForSignup(fx.db, r.value.id);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, r.value.id));
       expect(fields).toHaveLength(2);
       const byRef = Object.fromEntries(fields.map((f) => [f.ref, f]));
       expect(byRef.what?.label).toBe('What');
@@ -280,7 +281,7 @@ describe('signups service (db)', () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
 
-      const fields = await listFieldsForSignup(fx.db, r.value.id);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, r.value.id));
       expect(fields.map((f) => f.ref)).toEqual(['date', 'item']);
 
       const slotRows = await fx.db.select().from(slots).where(eq(slots.signupId, r.value.id));
@@ -326,7 +327,7 @@ describe('signups service (db)', () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
 
-      const fields = await listFieldsForSignup(fx.db, r.value.id);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, r.value.id));
       expect(fields.map((f) => [f.ref, f.sortOrder])).toEqual([
         ['what', 0],
         ['where', 2],
@@ -650,7 +651,7 @@ describe('signups service (db)', () => {
       async function columns(input: unknown): Promise<[string, string][]> {
         const r = await createSignup(fx.db, fx.actor, fx.workspaceId, input);
         if (!r.ok) throw new Error(`setup failed: ${JSON.stringify(r.error)}`);
-        const fields = await listFieldsForSignup(fx.db, r.value.id);
+        const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, r.value.id));
         return fields.map((f) => [f.ref, f.label]);
       }
 
@@ -2103,7 +2104,9 @@ describe('signups service (db)', () => {
         expect(r.value.status).toBe('open');
         expect(r.value.opensAt).toEqual(pub.value.opensAt);
         expect(await reopenedRows(signupId)).toEqual([{ from: 'closed', to: 'open' }]);
-        expect(await committedBySlot(fx.db, signupId)).toEqual({ [slotId]: 1 });
+        expect(await committedBySlot(fx.db, await signupRef(fx.db, signupId))).toEqual({
+          [slotId]: 1,
+        });
       });
 
       it('refuses a draft, an open signup and an archived one, and writes no row', async () => {

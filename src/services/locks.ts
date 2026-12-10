@@ -4,6 +4,7 @@ import type { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import type { participants } from '@/db/schema/participants';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
+import type { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { requireWorkspaceAccess, requireWorkspaceWrite, type Actor } from '@/lib/policy';
@@ -19,6 +20,7 @@ export function inWorkspace(
   column:
     | typeof signups.workspaceId
     | typeof slots.workspaceId
+    | typeof slotFields.workspaceId
     | typeof participants.workspaceId
     | typeof commitments.workspaceId
     | typeof activity.workspaceId,

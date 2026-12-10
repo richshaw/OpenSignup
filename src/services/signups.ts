@@ -349,9 +349,9 @@ export async function getSignupForOrganizer(
   if (!loaded.ok) return loaded;
   const row = loaded.value;
   const [signupSlots, fields, filled] = await Promise.all([
-    listSlotsForSignup(db, signupId),
-    listFieldsForSignup(db, signupId),
-    opts.includeFilled ? committedBySlot(db, signupId) : Promise.resolve(undefined),
+    listSlotsForSignup(db, row),
+    listFieldsForSignup(db, row),
+    opts.includeFilled ? committedBySlot(db, row) : Promise.resolve(undefined),
   ]);
   return ok(
     filled
@@ -371,9 +371,9 @@ export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: s
   if (!loaded.ok) return loaded;
   const row = loaded.value;
   const [fields, slots, commitments, ended] = await Promise.all([
-    listFieldsForSignup(db, signupId),
-    listSlotsForSignup(db, signupId),
-    listCommitmentsForSignup(db, signupId),
+    listFieldsForSignup(db, row),
+    listSlotsForSignup(db, row),
+    listCommitmentsForSignup(db, row),
     howCommitmentsEnded(db, row),
   ]);
   return ok({ signup: row, fields, slots, commitments, ended });
@@ -443,7 +443,7 @@ export async function updateSignup(
     let mergedSettings: StoredSignupSettings = prevSettings;
     let fields: SlotFieldDefinition[] = [];
     if (data.settings !== undefined) {
-      fields = await listFieldsForSignup(tx, signupId);
+      fields = await listFieldsForSignup(tx, row);
       const anchor = chooseAnchorRef(
         data.settings.reminderFromFieldRef,
         prevSettings.reminderFromFieldRef,
@@ -1091,9 +1091,9 @@ export async function getPublicSignup(
   }
 
   const [signupSlots, fields, committedBySlotMap] = await Promise.all([
-    listSlotsForSignup(db, row.id),
-    listFieldsForSignup(db, row.id),
-    committedBySlot(db, row.id),
+    listSlotsForSignup(db, row),
+    listFieldsForSignup(db, row),
+    committedBySlot(db, row),
   ]);
   return ok({ ...row, slots: signupSlots, fields, committedBySlot: committedBySlotMap });
 }
