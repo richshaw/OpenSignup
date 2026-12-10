@@ -1,5 +1,5 @@
 import { isBlankSlotValue } from './blank-slot-value';
-import { earliestDate } from './shift-dates';
+import { dateFieldRefs, earliestDate } from './shift-dates';
 import { pickPrimaryField, renderFieldValue } from './slot-label';
 import { toDraft, type SignupStarter } from './signup-starters';
 
@@ -67,7 +67,7 @@ export function starterPreview(
       capacity: slot.capacity,
     });
   }
-  const dateRefs = fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+  const dateRefs = dateFieldRefs(fields);
   return {
     groups: [...groups.values()],
     hidden: template.slots.length - kept.length,

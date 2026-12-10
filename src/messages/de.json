@@ -1126,6 +1126,11 @@
           "summary": "Erstell eine Liste, füg Aufgaben zum Eintragen hinzu, veröffentliche sie und teil den Link.",
           "description": "Erstell deine erste Liste Schritt für Schritt: Gib ihr einen Titel, füg die Aufgaben hinzu, veröffentliche sie und teil den Link. Niemand braucht ein Konto."
         },
+        "putASignupOnYourWebsite": {
+          "title": "Eine Liste auf deiner Website zeigen",
+          "summary": "Verlink deine Liste auf deiner Website, zeig dort ihre Aufgaben oder poste einen kurzen Text dazu.",
+          "description": "Zeig deine Liste auf deiner eigenen Website: Verlink sie, zeig ihre Aufgaben und die freien Plätze auf einer Seite oder poste einen kurzen Text dazu."
+        },
         "takeSomeoneOffASlot": {
           "title": "Jemanden aus einer Aufgabe entfernen",
           "summary": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird.",
