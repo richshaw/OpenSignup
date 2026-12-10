@@ -1126,6 +1126,11 @@
           "summary": "Skapa en anmälningslista, lägg till passen som folk kan anmäla sig till, publicera den och dela länken.",
           "description": "Skapa din första anmälningslista steg för steg: ge den en titel, lägg till passen, publicera den och dela länken. Ingen behöver något konto."
         },
+        "putASignupOnYourWebsite": {
+          "title": "Lägg ut en anmälningslista på din webbplats",
+          "summary": "Länka till din anmälningslista från din webbplats, visa passen där eller lägg upp ett kort meddelande.",
+          "description": "Lägg ut din anmälningslista på din egen webbplats: länka till den, visa passen och platserna som är kvar på en sida eller lägg upp ett kort meddelande om den."
+        },
         "takeSomeoneOffASlot": {
           "title": "Ta bort någon från ett pass",
           "summary": "Ta bort en person från ett pass, så att platsen blir ledig för någon annan.",

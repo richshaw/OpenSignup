@@ -140,6 +140,16 @@ describe('signups service (db)', () => {
       expect(r.error.code).toBe('invalid_input');
     });
 
+    // Postgres can't store a NUL, so without the schema's check the insert
+    // failed and the caller got a 500.
+    it('refuses a NUL character in the title as invalid_input, with no reason', async () => {
+      const r = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput('Bake\u0000'));
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error).toMatchObject({ code: 'invalid_input', field: 'title' });
+      expect(r.error.details).toBeUndefined();
+    });
+
     it('stores every new signup as unlisted, whether or not the input says so', async () => {
       const sent = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput());
       const { visibility: _, ...withoutVisibility } = validCreateInput();
@@ -1236,6 +1246,15 @@ describe('signups service (db)', () => {
         .from(activity)
         .where(eq(activity.signupId, created.value.id));
       expect(acts.some((a) => a.eventType === 'signup.updated')).toBe(true);
+    });
+
+    it('refuses a NUL character in the description as invalid_input', async () => {
+      const created = await createSignup(fx.db, fx.actor, fx.workspaceId, validCreateInput('NUL'));
+      if (!created.ok) throw new Error('setup failed');
+      const r = await updateSignup(fx.db, fx.actor, created.value.id, { description: 'hi\u0000' });
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error).toMatchObject({ code: 'invalid_input', field: 'description' });
     });
 
     // The API and the MCP tools send the description as given; the Build tab

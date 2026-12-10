@@ -303,3 +303,37 @@ describe('configFor', () => {
     expect(configFor('enum', [' Snacks ', ''])).toEqual({ fieldType: 'enum', choices: ['Snacks'] });
   });
 });
+
+// Postgres stores a NUL neither in a text column nor in jsonb.
+describe('a NUL character in a field', () => {
+  it.each([
+    [
+      'label',
+      { ref: 'what', label: 'What\u0000', fieldType: 'text', config: { fieldType: 'text' } },
+    ],
+    [
+      'choice',
+      {
+        ref: 'size',
+        label: 'Size',
+        fieldType: 'enum',
+        config: { fieldType: 'enum', choices: ['S', 'M\u0000'] },
+      },
+    ],
+    [
+      'unit',
+      {
+        ref: 'n',
+        label: 'N',
+        fieldType: 'number',
+        config: { fieldType: 'number', unit: 'kg\u0000' },
+      },
+    ],
+  ])('is refused in a %s', (_label, input) => {
+    expect(SlotFieldInputSchema.safeParse(input).success).toBe(false);
+    expect(
+      SlotFieldInputSchema.safeParse(JSON.parse(JSON.stringify(input).replace('\\u0000', '')))
+        .success,
+    ).toBe(true);
+  });
+});

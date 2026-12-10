@@ -20,9 +20,10 @@ export const activity = pgTable(
     bySignupOccurred: index('activity_by_signup_occurred').on(t.signupId, t.occurredAt),
     byWorkspaceOccurred: index('activity_by_workspace_occurred').on(t.workspaceId, t.occurredAt),
     byEvent: index('activity_by_event').on(t.eventType),
-    // NOTE: two more indexes exist on this table that are not declared here:
+    // NOTE: three more indexes exist on this table that are not declared here:
     // `activity_commitment_lookup` and `activity_told_lookup`, partial
-    // expression indexes on (payload->>'commitmentId'). They are built with
+    // expression indexes on (payload->>'commitmentId'), and
+    // `activity_move_lookup`, one on (payload->>'slotId') for slot moves. They are built with
     // CONCURRENTLY so they never block writes to this table, which rules out
     // both a drizzle migration and this schema. They live in
     // src/db/concurrent-indexes.ts and are applied by `pnpm db:migrate`.

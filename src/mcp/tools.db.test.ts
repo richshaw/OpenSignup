@@ -988,6 +988,31 @@ describe('field and slot tools on Postgres', () => {
     ]);
   });
 
+  // Postgres can't store a NUL in jsonb: without the check the tool failed
+  // with an unstructured internal error.
+  it('update_slot refuses a NUL character in a text value as a structured invalid_input', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'No NUL in values',
+        fields: [{ ref: 'what', label: 'What', fieldType: 'text' }],
+        slots: [{ values: { what: 'a' } }],
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    const c = created.structuredContent as { slots: { id: string }[] };
+
+    const r = await client.callTool({
+      name: 'update_slot',
+      arguments: { slotId: c.slots[0]!.id, values: { what: 'a\u0000' } },
+    });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'what' },
+    });
+  });
+
   type ShownSlot = { id: string; values: Record<string, unknown>; capacity: number | null };
 
   async function createRota(
