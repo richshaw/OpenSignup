@@ -817,11 +817,6 @@
       "preview": "Förhandsgranska",
       "moreActions": "Fler åtgärder",
       "closeSheet": "Stäng",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} plats är upptagen} other {{taken, number} platser är upptagna}}",
-        "takenOf": "{taken, number} av {total, plural, one {{total, number} plats} other {{total, number} platser}} är {taken, plural, one {upptagen} other {upptagna}}",
-        "line": "{status, select, closed {Stängd · {spots}} archived {Arkiverad · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publicera och dela",
         "checking": "Kontrollerar…",
@@ -1169,8 +1164,8 @@
             "print": "Vill du sätta upp ett anslag, väljer du <ui>{printSheet}</ui>. Då öppnas en sida att skriva ut, i en ny flik. Sidan har anmälningslistans titel och pass. Den visar hur många platser som är kvar i varje pass med begränsat antal platser. Den har också en QR-kod för länken, men visar aldrig vem som har anmält sig. Välj <ui>{print}</ui> för att skriva ut den. På sidan står vilken dag siffrorna gäller, eftersom papper inte ändras när folk anmäler sig.",
             "website": "Vill du visa passen på din egen webbplats, letar du upp <ui>{putOnWebsite}</ui> och väljer <ui>{copyCode}</ui>. Klistra in koden på en sida på din webbplats. Där ser folk passen, och de anmäler sig på anmälningslistans egen sida.",
             "again": "Vill du skicka länken igen senare, väljer du <ui>{share}</ui>. Den finns högst upp på sidan, eller längst ner på skärmen på en telefon. Du kan också välja kopieringsknappen bredvid <ui>{publicLink}</ui>.",
-            "open": "Anmälningslistan är markerad som <ui>{open}</ui> högst upp på sidan. Bredvid länken ser du hur många platser som är upptagna. På en telefon står det bredvid <ui>{share}</ui>.",
-            "publishedAlt": "Överst på en anmälningslista som är markerad som {open}, med den offentliga länken, kopieringsknappen och hur många platser som är upptagna."
+            "open": "Anmälningslistan är markerad som <ui>{open}</ui> högst upp på sidan. Vid varje pass ser du hur många av platserna som är upptagna.",
+            "publishedAlt": "Överst på en anmälningslista som är markerad som {open}, med den offentliga länken och kopieringsknappen."
           },
           "next": {
             "heading": "Vad som händer sedan",

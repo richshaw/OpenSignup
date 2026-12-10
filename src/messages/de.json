@@ -817,11 +817,6 @@
       "preview": "Vorschau",
       "moreActions": "Weitere Aktionen",
       "closeSheet": "Schließen",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} Platz belegt} other {{taken, number} Plätze belegt}}",
-        "takenOf": "{taken, number} von {total, plural, one {{total, number} Platz} other {{total, number} Plätzen}} belegt",
-        "line": "{status, select, closed {Geschlossen · {spots}} archived {Archiviert · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Veröffentlichen und teilen",
         "checking": "Wird geprüft…",
@@ -1169,8 +1164,8 @@
             "print": "Für einen Aushang wählst du <ui>{printSheet}</ui>. In einem neuen Tab öffnet sich eine Seite zum Drucken. Darauf stehen der Titel deiner Liste und ihre Aufgaben. Bei jeder Aufgabe mit begrenzten Plätzen steht, wie viele noch frei sind. Auch ein QR-Code des Links ist darauf, aber nie, wer sich eingetragen hat. Wähl <ui>{print}</ui>, um sie zu drucken. Auf der Seite steht, von welchem Tag die Zahlen sind, denn Papier ändert sich nicht, wenn sich Leute eintragen.",
             "website": "Um deine Aufgaben auf deiner eigenen Website zu zeigen, such <ui>{putOnWebsite}</ui> und wähl <ui>{copyCode}</ui>. Füg den Code in eine Seite deiner Website ein. Leute sehen die Aufgaben dort und tragen sich auf der eigenen Seite deiner Liste ein.",
             "again": "Um den Link später noch einmal zu schicken, wähl <ui>{share}</ui>. Du findest die Schaltfläche oben auf der Seite, auf dem Handy unten auf dem Bildschirm. Oder wähl neben <ui>{publicLink}</ui> die Schaltfläche zum Kopieren.",
-            "open": "Deine Liste ist oben auf der Seite als <ui>{open}</ui> markiert. Neben dem Link siehst du, wie viele Plätze belegt sind. Auf dem Handy steht das neben <ui>{share}</ui>.",
-            "publishedAlt": "Der obere Teil einer Liste, markiert als {open}, mit dem öffentlichen Link, der Schaltfläche zum Kopieren und der Zahl der belegten Plätze."
+            "open": "Deine Liste ist oben auf der Seite als <ui>{open}</ui> markiert. Bei jeder Aufgabe steht, wie viele ihrer Plätze belegt sind.",
+            "publishedAlt": "Der obere Teil einer Liste, markiert als {open}, mit dem öffentlichen Link und der Schaltfläche zum Kopieren."
           },
           "next": {
             "heading": "Was danach passiert",

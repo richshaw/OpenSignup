@@ -23,7 +23,7 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
     newSignup: { width: 576, height: 356 },
     slot: { width: 520, height: 182 },
     sharePanel: { width: 420, height: 745 },
-    published: { width: 605, height: 110 },
+    published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 411 },
     signupLanguage: { width: 672, height: 371 },
   },
@@ -31,7 +31,7 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
     newSignup: { width: 576, height: 356 },
     slot: { width: 520, height: 182 },
     sharePanel: { width: 420, height: 755 },
-    published: { width: 658, height: 110 },
+    published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 431 },
     signupLanguage: { width: 672, height: 411 },
   },
@@ -39,7 +39,7 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
     newSignup: { width: 576, height: 356 },
     slot: { width: 520, height: 182 },
     sharePanel: { width: 420, height: 755 },
-    published: { width: 632, height: 110 },
+    published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 431 },
     signupLanguage: { width: 672, height: 411 },
   },
@@ -250,7 +250,7 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
             <p>
               {t.rich('publish.again', { ui, share: names.share, publicLink: names.publicLink })}
             </p>
-            <p>{t.rich('publish.open', { ui, open: names.open, share: names.share })}</p>
+            <p>{t.rich('publish.open', { ui, open: names.open })}</p>
             <Screenshot
               src={helpImagePath(locale, SLUG, 'published')}
               alt={t('publish.publishedAlt', { open: names.open })}

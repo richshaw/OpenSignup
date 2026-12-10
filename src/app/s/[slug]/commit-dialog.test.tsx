@@ -650,6 +650,34 @@ describe('<CommitDialog /> sheet', () => {
     expect(email).toHaveValue('pat@gmail.com');
   });
 
+  // The hint used to render inside the box's label, so while it showed the
+  // box was named "Email Did you mean …?" and a voice command for "Email"
+  // found nothing.
+  it('keeps the Email box named "Email" while it suggests a fix, and describes it with the hint', async () => {
+    openSheet();
+    const email = await screen.findByLabelText('Email', {}, settle);
+    fireEvent.change(email, { target: { value: 'pat@gmial.com' } });
+    const suggestion = await screen.findByRole('button', { name: 'pat@gmail.com' }, settle);
+    expect(screen.getByLabelText('Email')).toBe(email);
+    expect(email).toHaveAccessibleName('Email');
+    // The name computation pads the button with spaces, hence ` ?`.
+    expect(email).toHaveAccessibleDescription(/^Did you mean pat@gmail\.com ?\?$/);
+    expect(suggestion.closest('label')).toBeNull();
+    // Announced as it appears, for someone who has already left the box.
+    expect(suggestion.closest('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it('describes an optional Email box with both its help and the hint', async () => {
+    openSheet({ requireEmail: false });
+    const email = await screen.findByLabelText('Email (optional)', {}, settle);
+    fireEvent.change(email, { target: { value: 'pat@gmial.com' } });
+    await screen.findByRole('button', { name: 'pat@gmail.com' }, settle);
+    expect(email).toHaveAccessibleName('Email (optional)');
+    expect(email).toHaveAccessibleDescription(
+      /^Did you mean pat@gmail\.com ?\? We'll email you your link to change or cancel\./,
+    );
+  });
+
   it('checks an email against the domains of the signup language', async () => {
     const strict = {
       onError: (error: Error) => {

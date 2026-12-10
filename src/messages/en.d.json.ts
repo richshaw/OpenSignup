@@ -820,11 +820,6 @@ declare const messages: {
       "preview": "Preview",
       "moreActions": "More actions",
       "closeSheet": "Close",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number, ::group-off} spot taken} other {{taken, number, ::group-off} spots taken}}",
-        "takenOf": "{taken, number, ::group-off} of {total, plural, one {{total, number, ::group-off} spot taken} other {{total, number, ::group-off} spots taken}}",
-        "line": "{status, select, closed {Closed · {spots}} archived {Archived · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publish and share",
         "checking": "Checking…",
@@ -1172,8 +1167,8 @@ declare const messages: {
             "print": "To put up a notice, choose <ui>{printSheet}</ui>. It opens a page to print, in a new tab. The page has your signup's title and its slots. It shows how many spots are left in each slot with a limit. It has a QR code of the link too, but never shows who signed up. Choose <ui>{print}</ui> to print it. It says which day its counts are from, since paper doesn't change when people sign up.",
             "website": "To show your slots on your own website, find <ui>{putOnWebsite}</ui> and choose <ui>{copyCode}</ui>. Paste the code into a page on your website. People see the slots there, and sign up on your signup's own page.",
             "again": "To send the link again later, choose <ui>{share}</ui>. It's at the top of the page, or at the bottom of the screen on a phone. Or, next to <ui>{publicLink}</ui>, choose the copy button.",
-            "open": "Your signup is marked <ui>{open}</ui> at the top of the page. Next to the link, you can see how many spots are taken. On a phone, that's beside <ui>{share}</ui>.",
-            "publishedAlt": "The top of a signup marked {open}, with the public link, its copy button and how many spots are taken."
+            "open": "Your signup is marked <ui>{open}</ui> at the top of the page. Each slot shows how many of its spots are taken.",
+            "publishedAlt": "The top of a signup marked {open}, with the public link and its copy button."
           },
           "next": {
             "heading": "What happens next",

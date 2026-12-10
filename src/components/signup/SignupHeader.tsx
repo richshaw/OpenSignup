@@ -5,7 +5,7 @@ import { shareText } from '@/components/share/share-text';
 import { StatusPill } from '@/components/status-pill';
 import { langWhereDifferent, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
-import { closeSignupQuestion, spotsTakenLine, type SpotCounts } from '@/lib/spot-counts';
+import { closeSignupQuestion, type SpotCounts } from '@/lib/spot-counts';
 import type { SignupStatus } from '@/schemas/signups';
 import type { CloseQuestionAction } from './CloseSignupConfirm';
 import {
@@ -49,8 +49,8 @@ interface SignupHeaderProps {
    */
   embedUrl: string | null;
   /**
-   * Spots taken, in all and still open: the count by the public link, and
-   * what Close signup asks. Null for a draft, which shows neither.
+   * Spots taken, in all and still open, which Close signup's question starts
+   * from. Null for a draft, which can't be closed.
    */
   spots: SpotCounts | null;
   /** Asks the question again from the spots taken now, when ⋯ opens. */
@@ -100,9 +100,6 @@ export function SignupHeader({
   const closeQuestion = spots
     ? closeSignupQuestion(spots, getServerTranslator(locale, 'organizer.signup.close'))
     : '';
-  const spotsTaken = spots
-    ? spotsTakenLine(spots, status, getServerTranslator(locale, 'organizer.signup.spots'))
-    : null;
   // The Share buttons', the panel's and the public link's words.
   const share = shareText(getServerTranslator(locale, 'organizer.share'), title);
   // Rendered here for both headers: the phone's takes it as a node, so it
@@ -139,7 +136,6 @@ export function SignupHeader({
               status={status}
               publicUrl={publicUrl}
               chip={share.panel.chip}
-              spotsTaken={spotsTaken}
               draftLine={draftLine}
             />
           }
@@ -152,7 +148,6 @@ export function SignupHeader({
             </>
           }
           text={text}
-          spotsTaken={spotsTaken}
           closeQuestion={closeQuestion}
           closeQuestionAction={closeQuestionAction}
           closeAction={closeAction}
@@ -185,16 +180,15 @@ export function SignupHeader({
               {status === 'draft' ? (
                 <DraftLine text={draftLine} />
               ) : (
-                <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
+                // In a flex box, so the chip takes no line box's extra
+                // height under it, as an inline one would.
+                <div className="flex">
                   <PublicLinkChip
                     url={publicUrl}
                     text={share.panel.chip}
                     signupId={signupId}
                     className="inline-flex max-w-md"
                   />
-                  {spotsTaken ? (
-                    <span className="text-[13px] text-ink-muted">{spotsTaken}</span>
-                  ) : null}
                 </div>
               )}
             </div>

@@ -61,7 +61,6 @@ for (const locale of CATALOG_LOCALES) {
   const build = messagesIn(locale, 'organizer.build');
   const status = messagesIn(locale, 'organizer.status');
   const share = messagesIn(locale, 'organizer.share');
-  const spots = messagesIn(locale, 'organizer.signup.spots');
   const publishText = messagesIn(locale, 'organizer.signup.publish');
   const participantShare = messagesIn(locale, 'participant.share');
   const slotText = messagesIn(locale, 'participant.slot');
@@ -383,9 +382,11 @@ for (const locale of CATALOG_LOCALES) {
       // Marked open at the top of the page, where it said draft.
       const pill = header.getByText(ui.open, { exact: true });
       await expect(pill).toBeVisible();
-      // Next to the link, how many spots are taken: none of the two slots' four.
-      const count = header.getByText(spots('takenOf', { taken: 0, total: 4 }), { exact: true });
-      await expect(count).toBeVisible();
+      // Each slot says how many of its spots are taken: none of either's two.
+      const noneOfTwo = literal(build('slot.takenOf', { taken: 0, capacity: 2 }));
+      await expect(
+        page.getByRole('button', { name: new RegExp(`${noneOfTwo}$`) }).locator('visible=true'),
+      ).toHaveCount(2);
       await expect(header.getByText(ui.draftOnly, { exact: true })).toHaveCount(0);
       await expect(header.getByText(ui.draftHowPeopleSignUp, { exact: true })).toHaveCount(0);
       if (CAPTURE) {
@@ -397,21 +398,20 @@ for (const locale of CATALOG_LOCALES) {
             (el, url) => (el.textContent = url),
             `https://your-site.example/s/${toSlug(TITLE)}`,
           );
-        // Crop to the title, the link and the count beside it: the whole header
-        // is too wide to read once it is scaled into the article's column.
+        // Crop to the title and the link: the whole header is too wide to read
+        // once it is scaled into the article's column.
         const chip = header.getByRole('button', { name: ui.copyPublicLink }).locator('..');
         const title = header.getByRole('heading', { level: 1 });
-        const boxes = await Promise.all([title, pill, chip, count].map((l) => l.boundingBox()));
-        if (boxes.some((b) => !b)) throw new Error('title, status, link or count not on screen');
-        const [t, st, c, n] = boxes as [
-          NonNullable<(typeof boxes)[0]>,
+        const boxes = await Promise.all([title, pill, chip].map((l) => l.boundingBox()));
+        if (boxes.some((b) => !b)) throw new Error('title, status or link not on screen');
+        const [t, st, c] = boxes as [
           NonNullable<(typeof boxes)[0]>,
           NonNullable<(typeof boxes)[0]>,
           NonNullable<(typeof boxes)[0]>,
         ];
         const pad = 16;
         const left = Math.min(t.x, c.x) - pad;
-        const right = Math.max(st.x + st.width, c.x + c.width, n.x + n.width) + pad;
+        const right = Math.max(st.x + st.width, c.x + c.width) + pad;
         await page.waitForTimeout(300);
         await page.screenshot({
           path: `public${helpImagePath(locale, SLUG, 'published')}`,
@@ -686,9 +686,8 @@ for (const locale of CATALOG_LOCALES) {
         await page.keyboard.press('Escape');
         await expect(sheet).toBeHidden();
 
-        // The signup is marked open and the link is at the top now, and Share,
-        // beside the count, is where Publish and share was, with the focus back
-        // on it.
+        // The signup is marked open and the link is at the top now, and Share
+        // fills the bar where Publish and share was, with the focus back on it.
         await expect(
           page.getByText(ui.publicLink, { exact: true }).locator('visible=true'),
         ).toBeVisible();
@@ -697,9 +696,7 @@ for (const locale of CATALOG_LOCALES) {
         ).toBeVisible();
         await expect(publish).toHaveCount(0);
         const bar = page.locator('[data-phone-bar]');
-        await expect(
-          bar.getByText(spots('takenOf', { taken: 0, total: 1 }), { exact: true }),
-        ).toBeVisible();
+        await expect(bar).toHaveText(ui.share);
         await expect(bar.getByRole('button', { name: ui.share, exact: true })).toBeFocused();
       });
 
