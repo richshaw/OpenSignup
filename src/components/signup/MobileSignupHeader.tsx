@@ -26,8 +26,6 @@ interface MobileSignupHeaderProps {
   linkItems: ReactNode;
   /** The words of its buttons, the bar's and the sheet's, from the server. */
   text: SignupHeaderText;
-  /** From `spotsTakenLine`, for the bar; null for a draft. */
-  spotsTaken: string | null;
   closeQuestion: string;
   closeQuestionAction: CloseQuestionAction;
   closeAction: StatusChangeAction;
@@ -47,7 +45,6 @@ export function MobileSignupHeader({
   standing,
   linkItems,
   text,
-  spotsTaken,
   closeQuestion,
   closeQuestionAction,
   closeAction,
@@ -98,7 +95,7 @@ export function MobileSignupHeader({
         {standing}
       </header>
 
-      <PhoneBar status={status} spotsTaken={spotsTaken} text={text.publish} />
+      <PhoneBar status={status} text={text.publish} />
 
       <MobileMoreMenuSheet
         open={menuOpen}

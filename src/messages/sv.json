@@ -817,11 +817,6 @@
       "preview": "Förhandsgranska",
       "moreActions": "Fler åtgärder",
       "closeSheet": "Stäng",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} plats är upptagen} other {{taken, number} platser är upptagna}}",
-        "takenOf": "{taken, number} av {total, plural, one {{total, number} plats} other {{total, number} platser}} är {taken, plural, one {upptagen} other {upptagna}}",
-        "line": "{status, select, closed {Stängd · {spots}} archived {Arkiverad · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publicera och dela",
         "checking": "Kontrollerar…",

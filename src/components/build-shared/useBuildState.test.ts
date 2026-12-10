@@ -1556,14 +1556,43 @@ describe('useBuildState rail while an edit waits', () => {
         defaultSettings,
       ),
     );
+    let deleted: boolean | undefined;
     await act(async () => {
-      await result.current.deleteRow('r1');
+      deleted = await result.current.deleteRow('r1');
     });
     const deletes = fetchMock.mock.calls.filter(
       ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
     );
     expect(deletes.map(([url]) => String(url))).toEqual(['/api/slots/r1?force=true']);
     expect(result.current.state.rows).toEqual([]);
+    expect(deleted).toBe(true);
+  });
+
+  it('says it deleted nothing when the server refuses, and keeps the slot', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ error: { code: 'internal', message: 'boom' } }, { status: 500 }),
+        ),
+    );
+    const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [field],
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { name: 'A' } }],
+        defaultSettings,
+      ),
+    );
+    let deleted: boolean | undefined;
+    await act(async () => {
+      deleted = await result.current.deleteRow('r1');
+    });
+    expect(deleted).toBe(false);
+    expect(result.current.state.rows.map((r) => r.id)).toEqual(['r1']);
+    expect(result.current.state.saveStatus.kind).toBe('error');
   });
 
   it('does not stay on "Saving…" when the edited slot was deleted before its save', async () => {

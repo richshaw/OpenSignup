@@ -483,11 +483,6 @@ for (const stored of STORED) {
       const more = onScreen(page.getByRole('button', { name: signup('moreActions') }));
       await page.goto(`/app/signups/${organizer.open.id}/build`);
       await expect(onScreen(page.getByText(status('open'), { exact: true }))).toBeVisible();
-      // The slot a new signup starts with holds 1, and Cookies 5.
-      const spots = signup('spots.takenOf', { taken: 0, total: 6 });
-      await expect(
-        onScreen(page.getByText(signup('spots.line', { status: 'open', spots }))),
-      ).toBeVisible();
 
       await more.click();
       await onScreen(page.getByRole('button', { name: signup('close.action') })).click();
@@ -505,9 +500,6 @@ for (const stored of STORED) {
       await expect(page.getByText(signup('closed.title'))).toBeVisible();
       await expect(page.getByText(signup('closed.body'))).toBeVisible();
       await expect(page.getByRole('button', { name: signup('closed.dismiss') })).toBeVisible();
-      await expect(
-        onScreen(page.getByText(signup('spots.line', { status: 'closed', spots }))),
-      ).toBeVisible();
       await shot(page, 'build-closed');
 
       // Beside Preview on a computer; in the More actions sheet on a phone.

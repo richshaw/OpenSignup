@@ -267,9 +267,10 @@ test.describe('help: create and publish your first signup', () => {
     // Marked open at the top of the page, where it said draft.
     const pill = header.getByText(UI.open, { exact: true });
     await expect(pill).toBeVisible();
-    // Next to the link, how many spots are taken: none of the two slots' four.
-    const count = header.getByText('0 of 4 spots taken', { exact: true });
-    await expect(count).toBeVisible();
+    // Each slot says how many of its spots are taken: none of either's two.
+    await expect(
+      page.getByRole('button', { name: /^Edit slot .*, 0 of 2 taken$/ }).locator('visible=true'),
+    ).toHaveCount(2);
     await expect(header.getByText(UI.draftOnly, { exact: true })).toHaveCount(0);
     await expect(header.getByText(UI.draftHowPeopleSignUp, { exact: true })).toHaveCount(0);
     if (CAPTURE) {
@@ -280,21 +281,20 @@ test.describe('help: create and publish your first signup', () => {
         .evaluate(
           (el) => (el.textContent = 'https://your-site.example/s/snack-duty-spring-season'),
         );
-      // Crop to the title, the link and the count beside it: the whole header
-      // is too wide to read once it is scaled into the article's column.
+      // Crop to the title and the link: the whole header is too wide to read
+      // once it is scaled into the article's column.
       const chip = header.getByRole('button', { name: UI.copyPublicLink }).locator('..');
       const title = header.getByRole('heading', { level: 1 });
-      const boxes = await Promise.all([title, pill, chip, count].map((l) => l.boundingBox()));
-      if (boxes.some((b) => !b)) throw new Error('title, status, link or count not on screen');
-      const [t, st, c, n] = boxes as [
-        NonNullable<(typeof boxes)[0]>,
+      const boxes = await Promise.all([title, pill, chip].map((l) => l.boundingBox()));
+      if (boxes.some((b) => !b)) throw new Error('title, status or link not on screen');
+      const [t, st, c] = boxes as [
         NonNullable<(typeof boxes)[0]>,
         NonNullable<(typeof boxes)[0]>,
         NonNullable<(typeof boxes)[0]>,
       ];
       const pad = 16;
       const left = Math.min(t.x, c.x) - pad;
-      const right = Math.max(st.x + st.width, c.x + c.width, n.x + n.width) + pad;
+      const right = Math.max(st.x + st.width, c.x + c.width) + pad;
       await page.waitForTimeout(300);
       await page.screenshot({
         path: `${SHOT_DIR}/published.png`,
@@ -544,16 +544,15 @@ test.describe('help: create and publish your first signup', () => {
       await page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
 
-      // The signup is marked open and the link is at the top now, and Share,
-      // beside the count, is where Publish and share was, with the focus back
-      // on it.
+      // The signup is marked open and the link is at the top now, and Share
+      // fills the bar where Publish and share was, with the focus back on it.
       await expect(
         page.getByText(UI.publicLink, { exact: true }).locator('visible=true'),
       ).toBeVisible();
       await expect(page.getByText(UI.open, { exact: true }).locator('visible=true')).toBeVisible();
       await expect(publish).toHaveCount(0);
       const bar = page.locator('[data-phone-bar]');
-      await expect(bar.getByText('0 of 1 spot taken', { exact: true })).toBeVisible();
+      await expect(bar).toHaveText(UI.share);
       await expect(bar.getByRole('button', { name: UI.share, exact: true })).toBeFocused();
     });
 

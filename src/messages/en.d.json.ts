@@ -820,11 +820,6 @@ declare const messages: {
       "preview": "Preview",
       "moreActions": "More actions",
       "closeSheet": "Close",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number, ::group-off} spot taken} other {{taken, number, ::group-off} spots taken}}",
-        "takenOf": "{taken, number, ::group-off} of {total, plural, one {{total, number, ::group-off} spot taken} other {{total, number, ::group-off} spots taken}}",
-        "line": "{status, select, closed {Closed · {spots}} archived {Archived · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publish and share",
         "checking": "Checking…",

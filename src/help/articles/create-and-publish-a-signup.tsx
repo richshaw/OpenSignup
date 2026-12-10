@@ -235,13 +235,13 @@ export function CreateAndPublishASignup() {
               choose the copy button.
             </p>
             <p>
-              Your signup is marked <Ui>{UI.open}</Ui> at the top of the page. Next to the link, you
-              can see how many spots are taken. On a phone, that&apos;s beside <Ui>{UI.share}</Ui>.
+              Your signup is marked <Ui>{UI.open}</Ui> at the top of the page. Each slot shows how
+              many of its spots are taken.
             </p>
             <Screenshot
               src="/help/create-and-publish-a-signup/published.png"
-              alt="The top of a signup marked open, with the public link, its copy button and how many spots are taken."
-              width={605}
+              alt="The top of a signup marked open, with the public link and its copy button."
+              width={480}
               height={110}
             />
           </Step>
