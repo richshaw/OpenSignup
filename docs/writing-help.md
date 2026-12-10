@@ -131,12 +131,15 @@ page's `UI` list. Then the page changes when the code does.
 
 Help is translated like the rest of OpenSignup: by the `translate` skill,
 from messages in the catalog, never from a copy of the page per language.
-Every article is marked `translated` in `src/help/articles.ts` and keeps its
-whole text in the catalog, one message per sentence, so it reads in each
-language at `/<code>/help/<slug>` once that language ships to the site's
-pages. A new article is the same from the start: its text goes in the
-catalog, never typed into its `.tsx` (the lint fails on English there), and
-the same pull request translates it into every language with a catalog.
+An article marked `translated` in `src/help/articles.ts` keeps its whole
+text in the catalog, one message per sentence, so it reads in each language
+at `/<code>/help/<slug>` once that language ships to the site's pages. Every
+article is, but "Put a signup on your website", whose text is still English
+only. A new article is translated from the start: its text goes in the
+catalog, never typed into its `.tsx`, and the same pull request translates it
+into every language with a catalog. `new-article.mjs` adds its `.tsx` to
+`TRANSLATED` in `eslint.config.mjs`, beside the other translated articles, so
+the lint fails on English typed there.
 
 - Write the English in `src/messages/en.json`, and in the same pull request
   run the `translate` skill for every language (`--audience site`). The

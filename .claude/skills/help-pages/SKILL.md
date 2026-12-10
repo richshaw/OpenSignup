@@ -158,8 +158,9 @@ get wrong in code:
 Help is translated like the rest of the app: its words are messages in the
 catalog, never a copy of an article per language. Every article's title,
 summary, description and body are in `site.help.articles.<key>` (the `key`
-beside its slug in `articles.ts`), and every article is marked
-`translated: true`, a new one included. It reads in every language with a
+beside its slug in `articles.ts`), and every article but "Put a signup on
+your website" (still English only) is marked `translated: true`, a new one
+included. A translated article reads in every language with a
 catalog at `/<code>/help/<slug>` (once the language ships to `site`).
 `take-someone-off-a-slot.tsx` is the model:
 
@@ -181,8 +182,10 @@ catalog at `/<code>/help/<slug>` (once the language ships to `site`).
 
 A new article is translated in the same pull request that adds it: run the
 `translate` skill (`--audience site`) for every language with a catalog, and
-take each language's screenshots. `src/help/articles/` is in `TRANSLATED` in
-`eslint.config.mjs`, so English typed into an article's JSX fails the lint.
+take each language's screenshots. `new-article.mjs` adds the article's `.tsx`
+to `TRANSLATED` in `eslint.config.mjs`, beside the other translated articles,
+so English typed into its JSX fails the lint. Moving an English-only article
+over means adding its `.tsx` to that list yourself.
 
 ## Writing the walkthrough
 

@@ -10,7 +10,9 @@
 // (src/help/bodies.tsx) and the sitemap test's list of addresses
 // (src/lib/seo.test.ts). The article is `translated` from the start: its
 // whole text goes in the catalog too, under the same key, so the translate
-// skill puts it into every other language in the same pull request.
+// skill puts it into every other language in the same pull request, and its
+// body joins `TRANSLATED` in eslint.config.mjs, so English typed into its JSX
+// fails the lint.
 // The files hold
 // TODO markers on purpose: the style checks fail on "TODO" and the walkthrough
 // throws, so an unfinished page can't pass CI.
@@ -222,6 +224,18 @@ const translatedEnd = withAddress.indexOf('\n', lastTranslated);
 withAddress = `${withAddress.slice(0, translatedEnd)}\n      'https://example.test/sv/help/${slug}',${withAddress.slice(translatedEnd)}`;
 writes.set(seoTestPath, withAddress);
 
+// Its body is under the no-English lint, beside the other translated articles.
+const eslintPath = 'eslint.config.mjs';
+const eslint = readFileSync(eslintPath, 'utf8');
+const lastArticle = eslint.lastIndexOf("'src/help/articles/");
+if (lastArticle === -1)
+  throw new Error(`can't find the help articles in TRANSLATED in ${eslintPath}`);
+const articleEnd = eslint.indexOf('\n', lastArticle);
+writes.set(
+  eslintPath,
+  `${eslint.slice(0, articleEnd)}\n  ${quote(files.body)},${eslint.slice(articleEnd)}`,
+);
+
 for (const [f, contents] of writes) writeFileSync(f, contents);
 
 execFileSync(
@@ -235,6 +249,7 @@ execFileSync(
     enPath,
     bodiesPath,
     seoTestPath,
+    eslintPath,
   ],
   {
     stdio: 'ignore',
