@@ -24,6 +24,7 @@ import { copySignup } from '@/services/copy-signup';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { listFieldsForSignup } from '@/services/slot-fields';
 import { listSlotsForSignup, updateSlot } from '@/services/slots';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The instance's DEFAULT_LOCALE as a test sets it (getEnv() parses the
 // environment once): unset unless a test sets it.
@@ -129,7 +130,7 @@ const SNACKS: SignupTemplate = {
 
 /** The slots' values, in the order the signup shows them. */
 async function valuesOf(db: Db, signupId: string) {
-  return (await listSlotsForSignup(db, signupId)).map((slot) => slot.values);
+  return (await listSlotsForSignup(db, await signupRef(db, signupId))).map((slot) => slot.values);
 }
 
 async function createdPayload(db: Db, signupId: string) {
@@ -212,7 +213,7 @@ describe('copySignup (db)', () => {
     const id = created.value.id;
     const published = await publishSignup(fx.db, fx.actor, id);
     if (!published.ok) throw new Error(`setup failed: ${published.error.message}`);
-    const [first] = await listSlotsForSignup(fx.db, id);
+    const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, id));
     if (!first) throw new Error('setup failed: no slot');
     const signedUp = await commitToSlot(fx.db, first.id, { name: 'Pat Example', quantity: 1 });
     if (!signedUp.ok) throw new Error(`setup failed: ${signedUp.error.message}`);
@@ -222,7 +223,7 @@ describe('copySignup (db)', () => {
   it('makes a draft with the same description, fields, slots and settings, and nobody signed up', async () => {
     const source = await lastSeason();
     // A slot closed on its own (only the API can) starts open in the copy.
-    const [, second] = await listSlotsForSignup(fx.db, source.id);
+    const [, second] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
     expect((await updateSlot(fx.db, fx.actor, second!.id, { status: 'closed' })).ok).toBe(true);
 
     const r = await copySignup(fx.db, fx.actor, source.id, { title: 'Snack duty — Fall season' });
@@ -248,13 +249,13 @@ describe('copySignup (db)', () => {
     });
 
     const strip = ({ id: _id, ...field }: { id: string }) => field;
-    expect((await listFieldsForSignup(fx.db, copy.id)).map(strip)).toEqual(
-      (await listFieldsForSignup(fx.db, source.id)).map(strip),
+    expect((await listFieldsForSignup(fx.db, await signupRef(fx.db, copy.id))).map(strip)).toEqual(
+      (await listFieldsForSignup(fx.db, await signupRef(fx.db, source.id))).map(strip),
     );
 
     const [sourceSlots, copySlots] = await Promise.all([
-      listSlotsForSignup(fx.db, source.id),
-      listSlotsForSignup(fx.db, copy.id),
+      listSlotsForSignup(fx.db, await signupRef(fx.db, source.id)),
+      listSlotsForSignup(fx.db, await signupRef(fx.db, copy.id)),
     ]);
     const shape = (s: (typeof copySlots)[number]) => ({
       values: s.values,
@@ -293,12 +294,12 @@ describe('copySignup (db)', () => {
   it('leaves the original as it was, with its sign-up', async () => {
     const source = await lastSeason();
     const before = await fx.db.select().from(signups).where(eq(signups.id, source.id));
-    const slotsBefore = await listSlotsForSignup(fx.db, source.id);
+    const slotsBefore = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
 
     expect((await copySignup(fx.db, fx.actor, source.id, {})).ok).toBe(true);
 
     expect(await fx.db.select().from(signups).where(eq(signups.id, source.id))).toEqual(before);
-    expect(await listSlotsForSignup(fx.db, source.id)).toEqual(slotsBefore);
+    expect(await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id))).toEqual(slotsBefore);
     const signedUp = await fx.db
       .select({ id: commitments.id })
       .from(commitments)
@@ -331,8 +332,8 @@ describe('copySignup (db)', () => {
       { what: 'Fruit and water', date: '2027-04-03', servings: 12 },
       { what: 'Team photo snacks', date: '2027-04-17' },
     ]);
-    const instants = (await listSlotsForSignup(fx.db, r.value.id)).map((s) =>
-      s.slotAt?.toISOString(),
+    const instants = (await listSlotsForSignup(fx.db, await signupRef(fx.db, r.value.id))).map(
+      (s) => s.slotAt?.toISOString(),
     );
     expect(instants).toEqual([
       '2027-04-10T09:00:00.000Z',
@@ -623,7 +624,7 @@ describe('copySignup (db)', () => {
   describe('a row saved before today’s rules', () => {
     it('leaves blank a stored value its field now refuses, and copies the rest', async () => {
       const source = await lastSeason();
-      const [first] = await listSlotsForSignup(fx.db, source.id);
+      const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
       // Written straight to the row, as only an older version could have saved it.
       await fx.db
         .update(slots)
@@ -669,7 +670,7 @@ describe('copySignup (db)', () => {
         .update(slotFields)
         .set({ config: { fieldType: 'enum', choices: [' Small ', 'Large'] } })
         .where(and(eq(slotFields.signupId, source.id), eq(slotFields.ref, 'size')));
-      const [first] = await listSlotsForSignup(fx.db, source.id);
+      const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
       await fx.db
         .update(slots)
         .set({ values: sql`${slots.values} || '{"size": " Small "}'::jsonb` })

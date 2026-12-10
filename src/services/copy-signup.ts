@@ -79,8 +79,8 @@ export async function copySignup(
   if (refused) return err(refused);
 
   const [storedFields, storedSlots] = await Promise.all([
-    listFieldsForSignup(db, source.id),
-    listSlotsForSignup(db, source.id),
+    listFieldsForSignup(db, source),
+    listSlotsForSignup(db, source),
   ]);
   const fields = storedFields.map(copyOfField);
   let dropped = 0;

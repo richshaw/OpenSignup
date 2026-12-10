@@ -32,6 +32,7 @@ import {
   untilServiceBlockedOn,
   whileSigningUp,
 } from '@/services/testing/locks';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -189,7 +190,7 @@ describe('slot-fields service (db)', () => {
       const r = await second!;
       expect(r.ok, JSON.stringify(r)).toBe(false);
       if (!r.ok) expect(r.error).toMatchObject({ code: 'conflict', field: 'ref' });
-      const fields = await listFieldsForSignup(fx.db, sigId);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       expect(fields.map((f) => f.ref)).toEqual(['teacher']);
     });
 
@@ -219,7 +220,7 @@ describe('slot-fields service (db)', () => {
       // Checked before the lock, the old field was still there: a conflict.
       const r = await adding!;
       expect(r.ok, JSON.stringify(r)).toBe(true);
-      const fields = await listFieldsForSignup(fx.db, sigId);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       expect(fields.map((f) => f.label)).toEqual(['Teacher (new)']);
     });
 
@@ -604,7 +605,7 @@ describe('slot-fields service (db)', () => {
 
       // What the builder's Fields dialog sends for a rename: the new label,
       // with the type and config just as the server listed them.
-      const listed = await listFieldsForSignup(fx.db, sigId);
+      const listed = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       const saves = listed.map((f) => ({
         id: f.id,
         body: { label: `${f.label} (renamed)`, fieldType: f.config.fieldType, config: f.config },
@@ -636,7 +637,7 @@ describe('slot-fields service (db)', () => {
       await held.finally(() => Promise.all(pending));
       expect(outcomes).toEqual(['renamed', 'renamed']);
 
-      const after = await listFieldsForSignup(fx.db, sigId);
+      const after = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       expect(after.map((f) => [f.label, f.fieldType])).toEqual([
         ['day (renamed)', 'date'],
         ['start (renamed)', 'time'],
@@ -670,7 +671,7 @@ describe('slot-fields service (db)', () => {
 
       // What the builder's Fields dialog sends when it is opened and saved
       // without an edit: the label, type and config as the server listed them.
-      const [listed] = await listFieldsForSignup(fx.db, sigId);
+      const [listed] = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       if (!listed) throw new Error('field not listed');
       const asListed = {
         label: listed.label,
@@ -1267,7 +1268,7 @@ describe('slot-fields service (db)', () => {
       // A rename from the builder's Fields dialog, which sends the config back
       // as the server listed it: in jsonb's key order, not the schema's. Still
       // the config the field has, so still nothing to check.
-      const [asListed] = await listFieldsForSignup(fx.db, sigId);
+      const [asListed] = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       if (!asListed) throw new Error('field not listed');
       expect(Object.keys(asListed.config)).toEqual(['choices', 'fieldType']);
       const builderRename = await updateField(fx.db, fx.actor, created.value.id, {
@@ -1572,7 +1573,7 @@ describe('slot-fields service (db)', () => {
           sigId,
           fx.workspaceId,
           settings,
-          await listFieldsForSignup(tx, sigId),
+          await listFieldsForSignup(tx, await signupRef(tx, sigId)),
         );
       });
       expect(r).toEqual({ updated: 2 });
@@ -1610,7 +1611,7 @@ describe('slot-fields service (db)', () => {
           sigId,
           fx.workspaceId,
           { reminderFromFieldRef: 'day' },
-          await listFieldsForSignup(tx, sigId),
+          await listFieldsForSignup(tx, await signupRef(tx, sigId)),
         );
       });
       expect(r).toEqual({ updated: 0 });
@@ -1646,7 +1647,7 @@ describe('slot-fields service (db)', () => {
           sigId,
           fx.workspaceId,
           settings,
-          await listFieldsForSignup(tx, sigId),
+          await listFieldsForSignup(tx, await signupRef(tx, sigId)),
         );
       });
       expect(r).toEqual({ updated: 1 });
@@ -1888,7 +1889,7 @@ describe('slot-fields service (db)', () => {
           createdAt,
         })),
       );
-      const fields = await listFieldsForSignup(fx.db, sigId);
+      const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       expect(fields.map((f) => f.id)).toEqual(ids);
     });
   });
@@ -1912,7 +1913,10 @@ describe('slot-fields service (db)', () => {
     }
 
     const order = async (sigId: string) =>
-      (await listFieldsForSignup(fx.db, sigId)).map((f) => [f.ref, f.sortOrder]);
+      (await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId))).map((f) => [
+        f.ref,
+        f.sortOrder,
+      ]);
 
     it('addField with beforeFieldId goes in front of that field and renumbers the rest', async () => {
       const { sigId, ids } = await signupWith('Add before', ['what', 'who']);
@@ -1974,7 +1978,7 @@ describe('slot-fields service (db)', () => {
     it('addField with beforeFieldId unties fields that shared a sortOrder', async () => {
       const { sigId } = await signupWith('Add before a tie', ['what', 'who']);
       await fx.db.update(slotFields).set({ sortOrder: 0 }).where(eq(slotFields.signupId, sigId));
-      const tied = await listFieldsForSignup(fx.db, sigId);
+      const tied = await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId));
       const shown = tied.map((f) => f.ref);
       const r = await addField(fx.db, fx.actor, sigId, {
         ...textField('first'),
@@ -2000,7 +2004,7 @@ describe('slot-fields service (db)', () => {
         expect(foreign.error).toMatchObject({ code: 'invalid_input', field: 'beforeFieldId' });
       const both = await addField(fx.db, fx.actor, sigId, {
         ...textField('nope'),
-        beforeFieldId: (await listFieldsForSignup(fx.db, sigId))[0]!.id,
+        beforeFieldId: (await listFieldsForSignup(fx.db, await signupRef(fx.db, sigId)))[0]!.id,
         sortOrder: 0,
       });
       expect(both.ok).toBe(false);

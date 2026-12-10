@@ -59,7 +59,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // Spots taken, which a draft's header doesn't show. The Build tab reads
   // them through the same cached read.
   const [responsesCount, filled] = await Promise.all([
-    countActiveCommitmentsForSignup(getDb(), id),
+    countActiveCommitmentsForSignup(getDb(), sig),
     sig.status === 'draft' ? null : loadCommittedBySlotForOrganizer(actor, id),
   ]);
   if (filled && !filled.ok) {

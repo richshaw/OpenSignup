@@ -17,6 +17,7 @@ import {
 } from '@/services/signups';
 import { listFieldsForSignup, reorderFields, updateField } from '@/services/slot-fields';
 import { deleteSlot, listSlotsForSignup, reorderSlots, updateSlot } from '@/services/slots';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // Which refusals carry a `details.reason` for the organizer screens (see
 // `ErrorReason`): each one a screen words in a way of its own. Every other
@@ -64,7 +65,7 @@ async function makeDraft(fx: Fixture, title: string) {
   const created = await createSignup(fx.db, fx.actor, fx.workspaceId, { title });
   if (!created.ok) throw new Error(`createSignup failed: ${created.error.message}`);
   const signupId = created.value.id;
-  const [slot] = await listSlotsForSignup(fx.db, signupId);
+  const [slot] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
   if (!slot) throw new Error('the default template made no slot');
   return { signupId, slotId: slot.id };
 }
@@ -141,7 +142,7 @@ describe('the reason a refusal on an organizer screen names (db)', () => {
         details: expect.objectContaining({ reason: 'slot_ids_mismatch' }),
       }),
     });
-    const fields = await listFieldsForSignup(fx.db, signupId);
+    const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(await reorderFields(fx.db, fx.actor, signupId, { fieldIds: [fields[0]!.id] })).toEqual({
       ok: false,
       error: expect.objectContaining({
@@ -189,7 +190,9 @@ describe('the reason a refusal on an organizer screen names (db)', () => {
     if (!(await updateSlot(fx.db, fx.actor, slotId, { values: { what: 'Juice' } })).ok) {
       throw new Error('updateSlot failed');
     }
-    const what = (await listFieldsForSignup(fx.db, signupId)).find((f) => f.ref === 'what');
+    const what = (await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId))).find(
+      (f) => f.ref === 'what',
+    );
     expect(
       await updateField(fx.db, fx.actor, what!.id, {
         fieldType: 'number',
