@@ -131,10 +131,12 @@ const nextConfig = {
       },
       // A signup's embed may be framed by any site: the signup is public
       // anyway. Every link out of it opens a new tab (src/app/s/[slug]/new-tab.ts),
-      // so no other page loads inside the frame.
+      // so no other page loads inside the frame. It sends no frame-ancestors,
+      // not `frame-ancestors *`: `*` doesn't match a sandboxed frame's opaque
+      // origin, such as WordPress's Custom HTML preview.
       {
         source: '/s/:slug/embed',
-        headers: [{ key: 'Content-Security-Policy', value: `${CSP_BASE}; frame-ancestors *` }],
+        headers: [{ key: 'Content-Security-Policy', value: CSP_BASE }],
       },
       // Keep API answers out of every cache. Next gives dynamically rendered
       // pages `no-store` (static and ISR pages get `s-maxage`, so keep
