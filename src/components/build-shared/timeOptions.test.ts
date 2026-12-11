@@ -35,6 +35,19 @@ describe('timeOptions', () => {
     expect(timeOptions('08:00', '09:00')[0]).toBe('08:00');
   });
 
+  it('with after and wrap, goes round the clock from just after it', () => {
+    const options = timeOptions('', '22:00', true);
+    expect(options).toHaveLength(95);
+    expect(options.slice(0, 3)).toEqual(['22:15', '22:30', '22:45']);
+    expect(options.slice(6, 8)).toEqual(['23:45', '00:00']);
+    expect(options.at(-1)).toBe('21:45');
+  });
+
+  it('with wrap, lists after itself only when it is the value', () => {
+    expect(timeOptions('', '09:00', true)).not.toContain('09:00');
+    expect(timeOptions('09:00', '09:00', true).at(-1)).toBe('09:00');
+  });
+
   it('keeps a value that is not a time', () => {
     expect(timeOptions('noon')).toContain('noon');
   });

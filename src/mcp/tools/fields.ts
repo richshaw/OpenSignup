@@ -22,28 +22,35 @@ import { FIELD_CONFIGS_GUIDE, FIELD_GUIDE } from './guides';
  */
 const AddFieldSchema = DraftFieldSchema.extend({
   signupId: z.string(),
+  hasEnd: z
+    .boolean()
+    .optional()
+    .describe(
+      'For a time field: true lets each slot give an end time too, as HH:MM-HH:MM. Ignored for other types.',
+    ),
   beforeFieldId: z
     .string()
     .optional()
     .describe('Put the new field in front of this field. Leave out to add it at the end.'),
 }).strict(
-  'add_field takes signupId, ref, label, fieldType, choices and beforeFieldId. To place the field, pass beforeFieldId.',
+  'add_field takes signupId, ref, label, fieldType, choices, hasEnd and beforeFieldId. To place the field, pass beforeFieldId.',
 );
 
 export const addFieldTool = defineTool({
   name: 'add_field',
   scope: 'signups:write',
   title: 'Add field',
-  description: `Add a column that every slot in the signup has, in the same shape create_signup takes: ref (lowercase-kebab key used in slot values), label, fieldType, and choices for an enum. ${FIELD_GUIDE} The field goes last, unless you pass beforeFieldId: then it goes in front of that field, and that field and every one after it move along one. Existing slots have no value for a new field until one is set: update_slots sets it on many slots in one call.`,
+  description: `Add a column that every slot in the signup has, in the same shape create_signup takes: ref (lowercase-kebab key used in slot values), label, fieldType, and choices for an enum, plus hasEnd for a time field with an end time. ${FIELD_GUIDE} The field goes last, unless you pass beforeFieldId: then it goes in front of that field, and that field and every one after it move along one. Existing slots have no value for a new field until one is set: update_slots sets it on many slots in one call.`,
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: AddFieldSchema,
   handler: async (ctx, input) => {
-    const { signupId, ref, label, fieldType, choices, beforeFieldId } = input;
+    const { signupId, ref, label, fieldType, choices, hasEnd, beforeFieldId } = input;
     const r = await addField(ctx.db, ctx.actor, signupId, {
       ref,
       label,
       fieldType,
-      config: configFor(fieldType, choices),
+      config:
+        fieldType === 'time' && hasEnd ? { fieldType, hasEnd } : configFor(fieldType, choices),
       ...(beforeFieldId !== undefined ? { beforeFieldId } : {}),
     });
     return r.ok ? ok({ field: fieldOut(r.value) }) : r;

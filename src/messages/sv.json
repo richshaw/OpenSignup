@@ -371,6 +371,7 @@
       },
       "group": {
         "header": "Grupprubrik – {heading}",
+        "headerEnd": "Grupprubrik, sluttid – {heading}",
         "renameFailed": "Ändringen sparades inte, så rubriken är som förut. Försök igen.",
         "addSlot": "Lägg till ett pass"
       },
@@ -405,10 +406,13 @@
         "moved": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {taken, plural, one {personen som är anmäld} other {de {taken, number} som är anmälda}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.",
         "needsSpots": "{taken, plural, one {{taken, number} person är anmäld, så passet behöver minst {taken, number} plats.} other {{taken, number} personer är anmälda, så passet behöver minst {taken, number} platser.}}",
         "value": "Värde för {field}",
+        "startTime": "Start för {field}",
+        "endTime": "Slut för {field}",
         "spots": "Platser",
         "noLimit": "Obegränsat",
         "spotsHelp": "Hur många platser passet har. Lämna tomt för obegränsat antal.",
-        "noTime": "Ingen tid"
+        "noTime": "Ingen tid",
+        "noEndTime": "Ingen sluttid"
       },
       "placeholder": {
         "text": "t.ex. Ta med servetter",
@@ -457,6 +461,8 @@
         "namePlaceholder": "t.ex. Lärare, Ämne, Sak",
         "nameLabel": "Fältets namn",
         "type": "Typ",
+        "hasEnd": "Med sluttid",
+        "hasEndHelp": "Varje pass kan också ha en sluttid, till exempel 09:00 – 12:00.",
         "reminder": "Skicka ett påminnelsemejl före det här datumet",
         "reminderHelp": "Skickas {hours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Ett datumfält per anmälningslista styr påminnelserna, och deltagarna kan stänga av sina påminnelser.",
         "reminderTaken": "<field>{label}</field> är redan påminnelsefältet för den här anmälningslistan. Stäng av påminnelsen där om du vill använda det här fältet i stället.",

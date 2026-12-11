@@ -2194,4 +2194,110 @@ describe('slot-fields service (db)', () => {
       expect(r.value.slotAt?.toISOString()).toBe('2026-05-15T09:30:00.000Z');
     });
   });
+
+  describe('a time field with an end time', () => {
+    /** A signup with a date field and a time field, the time's end on or off. */
+    async function shiftSignup(title: string, hasEnd: boolean) {
+      const sigId = await createTestSignup(fx, title);
+      await addField(fx.db, fx.actor, sigId, {
+        ref: 'date',
+        label: 'Date',
+        fieldType: 'date',
+        config: { fieldType: 'date' },
+      });
+      const field = await addField(fx.db, fx.actor, sigId, {
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'time',
+        config: hasEnd ? { fieldType: 'time', hasEnd: true } : { fieldType: 'time' },
+      });
+      if (!field.ok) throw new Error('field setup failed');
+      return { sigId, fieldId: field.value.id };
+    }
+
+    it('takes a start and an end, and times the slot from its start', async () => {
+      const { sigId } = await shiftSignup('Shift range', true);
+      const ranged = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '09:30-12:00' },
+      });
+      const alone = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '09:30' },
+      });
+      expect(ranged.ok && alone.ok).toBe(true);
+      if (!ranged.ok || !alone.ok) return;
+      expect(ranged.value.values).toMatchObject({ shift: '09:30-12:00' });
+      expect(ranged.value.slotAt?.toISOString()).toBe('2026-05-15T09:30:00.000Z');
+      expect(ranged.value.slotAt).toEqual(alone.value.slotAt);
+    });
+
+    it('takes an end before the start, for a shift that runs past midnight', async () => {
+      const { sigId } = await shiftSignup('Night shift', true);
+      const r = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '22:00-02:00' },
+      });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.value.slotAt?.toISOString()).toBe('2026-05-15T22:00:00.000Z');
+    });
+
+    it('does not move the slot when only its end changes', async () => {
+      const { sigId } = await shiftSignup('Shift end change', true);
+      const slot = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '09:30-12:00' },
+      });
+      if (!slot.ok) throw new Error('slot setup failed');
+      const r = await updateSlot(fx.db, fx.actor, slot.value.id, {
+        values: { date: '2026-05-15', shift: '09:30-13:00' },
+      });
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.value.slotAt).toEqual(slot.value.slotAt);
+      const moved = await fx.db
+        .select()
+        .from(activity)
+        .where(and(eq(activity.signupId, sigId), eq(activity.eventType, 'slot.rescheduled')));
+      expect(moved).toHaveLength(0);
+    });
+
+    it('refuses a range in a time field with no end time, and an end that is not a time', async () => {
+      const { sigId } = await shiftSignup('Shift no end', false);
+      const range = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '09:30-12:00' },
+      });
+      expect(range.ok).toBe(false);
+      if (!range.ok) expect(range.error.code).toBe('invalid_input');
+
+      const ended = await shiftSignup('Shift bad end', true);
+      const bad = await addSlot(fx.db, fx.actor, ended.sigId, {
+        values: { date: '2026-05-15', shift: '09:30-25:00' },
+      });
+      expect(bad.ok).toBe(false);
+      if (!bad.ok) expect(bad.error.code).toBe('invalid_input');
+    });
+
+    it('turns the end time on with nothing to change, and refuses turning it off while a slot has one', async () => {
+      const { sigId, fieldId } = await shiftSignup('Shift toggle', false);
+      const plain = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '09:30' },
+      });
+      if (!plain.ok) throw new Error('slot setup failed');
+      const on = await updateField(fx.db, fx.actor, fieldId, {
+        config: { fieldType: 'time', hasEnd: true },
+      });
+      expect(on.ok).toBe(true);
+      const ranged = await addSlot(fx.db, fx.actor, sigId, {
+        values: { date: '2026-05-15', shift: '13:00-16:00' },
+      });
+      if (!ranged.ok) throw new Error('slot setup failed');
+
+      const off = await updateField(fx.db, fx.actor, fieldId, { config: { fieldType: 'time' } });
+      expect(off.ok).toBe(false);
+      if (!off.ok) {
+        expect(off.error).toMatchObject({
+          code: 'conflict',
+          details: { reason: 'invalidates_slot_values', slotIds: [ranged.value.id], count: 1 },
+        });
+      }
+      const [field] = await fx.db.select().from(slotFields).where(eq(slotFields.id, fieldId));
+      expect(field?.config).toEqual({ fieldType: 'time', hasEnd: true });
+    });
+  });
 });

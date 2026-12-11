@@ -156,7 +156,17 @@ describe('renderFieldValue for time fields', () => {
     expect(renderFieldValue(time, '18:30', 'sv')).toBe('18:30');
   });
 
+  it('formats a start and an end, joined by an en dash that never starts a line', () => {
+    expect(renderFieldValue(time, '09:00-12:00', 'en')).toBe('9:00\u00a0AM\u00a0– 12:00\u00a0PM');
+    expect(renderFieldValue(time, '09:00-12:00', 'sv')).toBe('09:00\u00a0– 12:00');
+  });
+
+  it('formats a night shift’s end as the clock reads it', () => {
+    expect(renderFieldValue(time, '22:00-02:00', 'en')).toBe('10:00\u00a0PM\u00a0– 2:00\u00a0AM');
+  });
+
   it('falls back to the raw string when the value does not parse', () => {
+    expect(renderFieldValue(time, '09:00-25:00', 'en')).toBe('09:00-25:00');
     expect(renderFieldValue(time, 'after the game', 'en')).toBe('after the game');
     expect(renderFieldValue(time, 'after the game', 'sv')).toBe('after the game');
   });

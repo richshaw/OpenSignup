@@ -12,8 +12,8 @@ import {
   byOrder,
   isCalendarDate,
   isRealDate,
-  isRealTime,
   MIN_DATE_YEAR,
+  parseTimeValue,
   resolveAnchorRef,
 } from '@/lib/reminder-fields';
 import { err, ok, type Result } from '@/lib/result';
@@ -816,9 +816,14 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
       return ok(undefined);
     }
     case 'time': {
-      if (typeof value !== 'string' || !isRealTime(value)) {
+      // A field with an end time takes a start alone too: a slot may not know
+      // when it ends.
+      const hasEnd = field.config.fieldType === 'time' && field.config.hasEnd === true;
+      const time = parseTimeValue(value);
+      if (!time || (time.end !== null && !hasEnd)) {
+        const shape = hasEnd ? 'HH:MM, or as HH:MM-HH:MM with its end' : 'HH:MM';
         return err(
-          serviceError('invalid_input', `"${field.ref}" must be a real time as HH:MM`, {
+          serviceError('invalid_input', `"${field.ref}" must be a real time as ${shape}`, {
             field: field.ref,
             received: value,
           }),

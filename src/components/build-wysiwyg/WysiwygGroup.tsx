@@ -9,6 +9,7 @@ import { prettyHeader, emptyHeaderCopy } from './prettyHeader';
 import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
+import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { TimeSelect } from '../build-shared/TimeSelect';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
@@ -192,9 +193,9 @@ function GroupHeader({
   onRenameGroup,
   onAddEnumOption,
 }: GroupHeaderProps) {
-  const t = useTranslations('organizer.build.group');
+  const t = useTranslations('organizer.build');
   const { lang, locale } = useSignupLanguage();
-  const ariaLabel = t('header', { heading: display });
+  const ariaLabel = t('group.header', { heading: display });
   const rename = (next: string) => onRenameGroup(group.key, next);
   const control = fieldValueControl(groupField.config);
 
@@ -211,6 +212,24 @@ function GroupHeader({
           if (next !== group.rawValue) rename(next);
         }}
         onAddOption={(v) => onAddEnumOption(groupField.id, v)}
+      />
+    );
+  }
+
+  if (control.kind === 'time' && control.hasEnd) {
+    return (
+      <TimeRangeSelect
+        value={group.rawValue}
+        // As below: a header is never cleared from here.
+        onChange={(next) => {
+          if (next !== '' && next !== group.rawValue) rename(next);
+        }}
+        startLabel={ariaLabel}
+        endLabel={t('group.headerEnd', { heading: display })}
+        noTimeLabel={placeholder}
+        noEndLabel={t('editor.noEndTime')}
+        locale={locale}
+        className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
       />
     );
   }

@@ -10,7 +10,14 @@ describe('fieldValueControl', () => {
   });
 
   it('offers the time list for a Time field', () => {
-    expect(fieldValueControl({ fieldType: 'time' })).toEqual({ kind: 'time' });
+    expect(fieldValueControl({ fieldType: 'time' })).toEqual({ kind: 'time', hasEnd: false });
+  });
+
+  it('offers a start and an end for a Time field with an end time', () => {
+    expect(fieldValueControl({ fieldType: 'time', hasEnd: true })).toEqual({
+      kind: 'time',
+      hasEnd: true,
+    });
   });
 
   it('types a Number field into a number input', () => {

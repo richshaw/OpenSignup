@@ -11,6 +11,8 @@ type TimeSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'value' | '
   onChange: (value: string) => void;
   /** List only times after this one. */
   after?: string;
+  /** With `after`, go on round the clock to the times before it (`timeOptions`). */
+  wrap?: boolean;
   /** Text after each listed time, in brackets, like its length from `after`. */
   note?: (time: string) => string;
   /** The choice for no time, in the reader's language. */
@@ -33,6 +35,7 @@ export function TimeSelect({
   value,
   onChange,
   after,
+  wrap = false,
   note,
   noTimeLabel,
   locale,
@@ -41,7 +44,7 @@ export function TimeSelect({
   return (
     <select {...rest} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{noTimeLabel}</option>
-      {timeOptions(value, after).map((t) => (
+      {timeOptions(value, after, wrap).map((t) => (
         <option key={t} value={t}>
           {formatSlotTime(t, locale) ?? t}
           {note && (!after || t > after) ? ` (${note(t)})` : ''}

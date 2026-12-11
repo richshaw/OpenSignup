@@ -10,6 +10,7 @@ import {
 } from '../build-shared/fieldTypes';
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
+import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { TimeSelect } from '../build-shared/TimeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
@@ -264,8 +265,11 @@ export function SlotEditor({
           // where the click came from, so the click reached the trigger too:
           // picking reopened the menu, and "Add to list" closed its input as
           // soon as it appeared. The trigger has its own aria-label.
+          // A time with an end is a div too: its two lists are named each on
+          // its own.
           const control = fieldValueControl(f.config);
-          const Cell = control.kind === 'enum' ? 'div' : 'label';
+          const ranged = control.kind === 'time' && control.hasEnd;
+          const Cell = control.kind === 'enum' || ranged ? 'div' : 'label';
           return (
             <Cell
               key={f.id}
@@ -284,6 +288,17 @@ export function SlotEditor({
                   lang={lang}
                   onChange={(v) => onCellChange(f.ref, v)}
                   onAddOption={(v) => onAddEnumOption(f.id, v)}
+                />
+              ) : ranged ? (
+                <TimeRangeSelect
+                  value={row.values[f.ref] ?? ''}
+                  onChange={(v) => onCellChange(f.ref, v)}
+                  startLabel={t('editor.startTime', { field: f.name })}
+                  endLabel={t('editor.endTime', { field: f.name })}
+                  noTimeLabel={t('editor.noTime')}
+                  noEndLabel={t('editor.noEndTime')}
+                  locale={locale}
+                  className={`${FIELD_VALUE_INPUT_CLASS} min-w-[6.5rem] flex-1`}
                 />
               ) : control.kind === 'time' ? (
                 <TimeSelect

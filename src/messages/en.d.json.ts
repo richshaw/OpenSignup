@@ -435,6 +435,7 @@ declare const messages: {
       },
       "group": {
         "header": "Group header — {heading}",
+        "headerEnd": "Group header end time — {heading}",
         "renameFailed": "That change didn't save, so this heading is back to what it was. Try again.",
         "addSlot": "Add a slot"
       },
@@ -469,10 +470,13 @@ declare const messages: {
         "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. Deleting it instead permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.",
         "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
+        "startTime": "{field} start",
+        "endTime": "{field} end",
         "spots": "Spots",
         "noLimit": "No limit",
         "spotsHelp": "How many spots this slot has. Leave blank for no limit.",
-        "noTime": "No time"
+        "noTime": "No time",
+        "noEndTime": "No end time"
       },
       "placeholder": {
         "text": "e.g. Bring napkins",
@@ -521,6 +525,8 @@ declare const messages: {
         "namePlaceholder": "e.g. Teacher, Subject, Item",
         "nameLabel": "Field name",
         "type": "Type",
+        "hasEnd": "Has an end time",
+        "hasEndHelp": "Each slot can have an end time too, like 9:00 AM – 12:00 PM.",
         "reminder": "Send a reminder email before this date",
         "reminderHelp": "Sent {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}. One date field per signup drives reminders, and participants can opt out of any reminder they get.",
         "reminderTaken": "<field>{label}</field> is already the reminder field for this signup. Turn it off there to use this one instead.",

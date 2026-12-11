@@ -299,6 +299,26 @@ describe('WysiwygGroup', () => {
     expect(set.onRenameGroup).not.toHaveBeenCalled();
   });
 
+  it('offers a start and an end for a header whose Time field has an end time', () => {
+    const { onRenameGroup } = renderGroup({
+      group: { key: '09:00-12:00', rawValue: '09:00-12:00', rows: [makeRow()] },
+      groupField: makeField({
+        ref: 'shift',
+        name: 'Shift',
+        config: { fieldType: 'time', hasEnd: true },
+      }),
+    });
+    // The heading reads as the slots do, start and end together.
+    const start = screen.getByRole('combobox', {
+      name: 'Group header — 9:00\u00a0AM\u00a0– 12:00\u00a0PM',
+    });
+    expect(start).toHaveValue('09:00');
+    const end = screen.getByRole('combobox', { name: /Group header end time/ });
+    expect(end).toHaveValue('12:00');
+    fireEvent.change(end, { target: { value: '13:00' } });
+    expect(onRenameGroup).toHaveBeenCalledWith('09:00-12:00', '09:00-13:00');
+  });
+
   it("stops a Short text header at its field's maxLength", () => {
     renderGroup({
       group: { key: 'Snacks', rawValue: 'Snacks', rows: [makeRow()] },

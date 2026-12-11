@@ -62,10 +62,15 @@ export function InlineFieldForm({
   const [name, setName] = useState(initialName);
   const [type, setType] = useState<FieldType>(initialType);
   const [reminder, setReminder] = useState(isEdit && reminderFieldRef === editingRef);
+  const [hasEnd, setHasEnd] = useState(
+    isEdit && formMode.field.config.fieldType === 'time' && formMode.field.config.hasEnd === true,
+  );
   const nameRef = useRef<HTMLInputElement>(null);
   const reminderTitleId = useId();
   const reminderHelpId = useId();
   const reminderNoteId = useId();
+  const hasEndTitleId = useId();
+  const hasEndHelpId = useId();
   const lengthHintId = useId();
 
   // Only one date field per signup carries the reminder. Creating a field
@@ -85,10 +90,14 @@ export function InlineFieldForm({
     // type's default. Enum options land via the inline EnumPicker, not here:
     // the server schema requires choices.min(1), so an enum field starts with
     // a placeholder option that the organizer renames (or replaces).
-    const config: SlotFieldConfig =
+    const kept: SlotFieldConfig =
       isEdit && formMode.field.config.fieldType === type
         ? formMode.field.config
         : configFor(type, [defaults.firstChoice]);
+    // Turning the end time off is refused while a slot has one, and the rail
+    // says so (`refusal.invalidatesSlotValues`).
+    const config: SlotFieldConfig =
+      kept.fieldType === 'time' ? { fieldType: 'time', ...(hasEnd ? { hasEnd } : {}) } : kept;
     onSave(showReminder ? { name: trimmed, config, reminder } : { name: trimmed, config });
   };
 
@@ -162,6 +171,30 @@ export function InlineFieldForm({
           })}
         </div>
       </div>
+
+      {type === 'time' && (
+        <div className="mb-2.5 border-t border-surface-sunk pt-2.5">
+          <label className="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              checked={hasEnd}
+              onChange={(e) => setHasEnd(e.target.checked)}
+              // Named by its title alone, as the reminder's box below is.
+              aria-labelledby={hasEndTitleId}
+              aria-describedby={hasEndHelpId}
+              className="mt-px h-3.5 w-3.5 shrink-0 rounded border-surface-sunk text-brand focus:ring-1 focus:ring-brand"
+            />
+            <span className="flex flex-col gap-0.5">
+              <span id={hasEndTitleId} className="text-[11px] font-medium text-ink">
+                {t('fieldForm.hasEnd')}
+              </span>
+              <span id={hasEndHelpId} className="text-[11px] leading-[1.35] text-ink-muted">
+                {t('fieldForm.hasEndHelp')}
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
 
       {showReminder && (
         <div className="mb-2.5 border-t border-surface-sunk pt-2.5">

@@ -32,6 +32,7 @@ describe('<CommitDialog /> trigger', () => {
         slotContext="Sat, May 16 · Vinland Elementary"
         slotAt={null}
         slotHasTime={false}
+        slotEndAt={null}
         spotsLeft={null}
         capacity={null}
         signupTitle="Snack duty"
@@ -74,6 +75,8 @@ describe('<CommitDialog /> sheet', () => {
     capacity = null,
     requireEmail = true,
     slotAt = null,
+    slotHasTime = false,
+    slotEndAt = null,
     sendsReminder = false,
     invite = true,
     wrapper = englishMessages(COMMIT_DIALOG_NAMESPACES),
@@ -85,6 +88,8 @@ describe('<CommitDialog /> sheet', () => {
     capacity?: number | null;
     requireEmail?: boolean;
     slotAt?: string | null;
+    slotHasTime?: boolean;
+    slotEndAt?: string | null;
     sendsReminder?: boolean;
     /** Whether "You're in." ends with the line under Done, as the page decides. */
     invite?: boolean;
@@ -101,7 +106,8 @@ describe('<CommitDialog /> sheet', () => {
         slotName="Sat, May 16 · Cookies · Vinland Elementary"
         slotContext="Sat, May 16 · Vinland Elementary"
         slotAt={slotAt}
-        slotHasTime={false}
+        slotHasTime={slotHasTime}
+        slotEndAt={slotEndAt}
         spotsLeft={spotsLeft}
         capacity={capacity}
         signupTitle="Snack duty"
@@ -130,6 +136,8 @@ describe('<CommitDialog /> sheet', () => {
     name: string | undefined;
     summary: string | undefined;
     description: string | undefined;
+    start: string | undefined;
+    end: string | undefined;
   }> {
     const blobs: Blob[] = [];
     const names: string[] = [];
@@ -160,6 +168,8 @@ describe('<CommitDialog /> sheet', () => {
         name: names[0],
         summary: property('SUMMARY'),
         description: property('DESCRIPTION'),
+        start: property('DTSTART'),
+        end: property('DTEND'),
       };
     } finally {
       URL.createObjectURL = createObjectURL;
@@ -719,7 +729,12 @@ describe('<CommitDialog /> sheet', () => {
 
     async function signUpWithEmail(
       email: string,
-      opts: { slotAt?: string | null; slotTitle?: string } = {},
+      opts: {
+        slotAt?: string | null;
+        slotHasTime?: boolean;
+        slotEndAt?: string | null;
+        slotTitle?: string;
+      } = {},
     ) {
       const fetchMock = vi.fn(async () => ({
         ok: true,
@@ -929,6 +944,22 @@ describe('<CommitDialog /> sheet', () => {
     it('calls the calendar event by the signup and the slot', async () => {
       await signUpWithEmail('', { slotAt: '2030-04-06T12:00:00.000Z' });
       expect((await savedCalendarFile('Add to calendar')).summary).toBe('Snack duty — Cookies');
+    });
+
+    it('ends a timed slot’s calendar event an hour after it starts', async () => {
+      await signUpWithEmail('', { slotAt: '2030-04-06T09:00:00.000Z', slotHasTime: true });
+      const file = await savedCalendarFile('Add to calendar');
+      expect([file.start, file.end]).toEqual(['20300406T090000', '20300406T100000']);
+    });
+
+    it('ends the calendar event when the slot ends, the next morning for a night shift', async () => {
+      await signUpWithEmail('', {
+        slotAt: '2030-04-06T22:00:00.000Z',
+        slotHasTime: true,
+        slotEndAt: '2030-04-07T02:00:00.000Z',
+      });
+      const file = await savedCalendarFile('Add to calendar');
+      expect([file.start, file.end]).toEqual(['20300406T220000', '20300407T020000']);
     });
 
     it('names the calendar file after the signup and the slot, in the slot’s own letters', async () => {
@@ -1716,6 +1747,7 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
           slotContext="Sat, May 16 · Vinland Elementary"
           slotAt={null}
           slotHasTime={false}
+          slotEndAt={null}
           spotsLeft={null}
           capacity={null}
           signupTitle="Snack duty"

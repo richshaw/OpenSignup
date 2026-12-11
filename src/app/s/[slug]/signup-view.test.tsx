@@ -61,6 +61,7 @@ const SLOTS: SignupViewSlot[] = [
     values: { date: '2026-05-17', team: 'Hawks' },
     slotAt: null,
     hasTime: false,
+    endAt: null,
     capacity: 2,
     status: 'open',
     committed: 0,

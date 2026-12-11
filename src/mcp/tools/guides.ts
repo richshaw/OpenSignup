@@ -10,7 +10,8 @@ import { FIELD_TYPES, type FieldType } from '@/schemas/slot-fields';
  */
 
 const DATE_VALUES = `ISO dates like 2026-10-03, in ${MIN_DATE_YEAR} or later`;
-const TIME_VALUES = 'HH:MM';
+const TIME_VALUES =
+  'HH:MM, or HH:MM-HH:MM for a start and end time where the field has hasEnd (add_field, update_field)';
 
 /** How slot values are keyed and what an omitted or null capacity means. */
 export const SLOT_VALUES_GUIDE =
@@ -29,7 +30,7 @@ export const FIELD_GUIDE = `Fields are columns the organizer fills in to describ
 const CONFIG_EXAMPLES: Record<FieldType, string> = {
   text: '{ fieldType: "text", maxLength }',
   date: '{ fieldType: "date" }',
-  time: '{ fieldType: "time" }',
+  time: '{ fieldType: "time", hasEnd }',
   number: '{ fieldType: "number" }',
   enum: '{ fieldType: "enum", choices: [...] }',
 };
