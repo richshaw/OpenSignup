@@ -35,6 +35,15 @@ export function newSignupLinks(signup: { id: string; slug: string }) {
   };
 }
 
+/**
+ * A signup's embed (`/s/[slug]/embed`), the address another website frames
+ * to show its slots, which the share panel's code points at. Whether embeds
+ * are on (`embedsEnabled`) is the caller's to ask.
+ */
+export function signupEmbedUrl(slug: string): string {
+  return absoluteUrl(`${publicSignupPath(slug)}/embed`);
+}
+
 /** The organizer's build page for a signup, absolute so an assistant can hand it to a person. */
 export function buildPageUrl(signupId: string): string {
   return absoluteUrl(signupTabPath(signupId, 'build'));

@@ -3,11 +3,13 @@ import { connectedAppsLines } from '@/app/(organizer)/app/(chrome)/settings/conn
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { statusRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/status-refusal';
 import { inputMessage } from '@/app/s/[slug]/input-message';
+import { limitMessage } from '@/app/s/[slug]/limit-message';
 import { saveErrorMessage } from '@/components/build-shared/save-error-message';
 import { explainDraftFailure } from '@/components/magic-compose/draft-errors';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
-import type { Namespace } from '@/i18n/translator';
+import type { Namespace, Translator } from '@/i18n/translator';
 import type { FollowUp } from '@/lib/magic-compose/questions';
+import { copyRefusal, copyRefusalPath } from './copy-refusal';
 import { httpStatusFor, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
 import { refusalFromQuery, refusalText } from './organizer-errors';
 import { ERROR_CODES } from './testing/error-codes';
@@ -23,9 +25,9 @@ import { ERROR_CODES } from './testing/error-codes';
  * for the code, which is what a refusal with no words of its own falls back
  * on, and never the server's `message`, which is English for API callers
  * (but for a `refusal`, whose message is the AI's own explanation). The
- * English is as each screen read before there were reasons, but for three
+ * English is as each screen read before there were reasons, but for two
  * Build tab lines worded for organizers rather than developers (#944):
- * `date_too_early`, `capacity_below_taken` and `invalidates_slot_values`.
+ * `date_too_early` and `invalidates_slot_values`.
  *
  * Every screen's words come from the catalog (`organizer.errors`,
  * `organizer.build`, `organizer.compose.errors`, `organizer.signup.refusal`),
@@ -42,13 +44,24 @@ const PARTICIPANT_REASONS = [
   'quantity_too_large',
   'quantity_not_whole',
 ] as const satisfies readonly ErrorReason[];
+/** The one participant reason on a `conflict`: a person's limit on spots. */
+const PARTICIPANT_CONFLICT_REASONS = [
+  'spots_per_participant',
+] as const satisfies readonly ErrorReason[];
 /**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
- * Build tab's Delete always forces (`DELETE /api/slots/[id]`), so only the AI
- * connector's `delete_slot` meets it.
+ * Build tab's Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
+ * only API callers and the AI connector's `delete_slot` meet it.
  */
 const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorReason[];
+/**
+ * Reasons the Build tab words beside the box it refused rather than in its
+ * rail: a Spots number below the spots taken, which the slot's editor explains
+ * with the server's count (SlotEditor.test.tsx) while the rail stays quiet
+ * (useBuildState.test.ts, #1281).
+ */
+const SLOT_EDITOR_REASONS = ['capacity_below_taken'] as const satisfies readonly ErrorReason[];
 /**
  * Reasons the sign-in pages word (`auth.login.code`), before anyone is signed
  * in, in the site's language: the login-code box's refusals (#948).
@@ -56,7 +69,11 @@ const API_ONLY_REASONS = ['slot_has_signups'] as const satisfies readonly ErrorR
 type SignInReason = Extract<ErrorReason, 'code_malformed' | 'code_invalid' | 'code_expired'>;
 type OrganizerReason = Exclude<
   ErrorReason,
-  (typeof PARTICIPANT_REASONS)[number] | (typeof API_ONLY_REASONS)[number] | SignInReason
+  | (typeof PARTICIPANT_REASONS)[number]
+  | (typeof PARTICIPANT_CONFLICT_REASONS)[number]
+  | (typeof API_ONLY_REASONS)[number]
+  | (typeof SLOT_EDITOR_REASONS)[number]
+  | SignInReason
 >;
 
 const t = getTestTranslator('organizer.errors');
@@ -78,6 +95,12 @@ const sent = (
 
 const buildTab = (error: ReturnType<typeof sent>) =>
   saveErrorMessage(error, { build: getTestTranslator('organizer.build'), errors: t });
+/** What the Run it again card says, back from the action's refusal (`copyRefusalPath`). */
+const runItAgain = (errors: Translator<'organizer.errors'>, error: ServiceError) => {
+  const path = copyRefusalPath('/app/signups/sig_1/settings#use-again', error);
+  const query = Object.fromEntries(new URL(path, 'https://your-site.example').searchParams);
+  return copyRefusal(errors, query)?.text ?? 'no refusal';
+};
 const answered: FollowUp = { what: { picked: ['Bake something'], added: [] } };
 const draftText = (status: number, error: ReturnType<typeof sent>, followUp?: FollowUp) => {
   const translators = { compose: getTestTranslator('organizer.compose.errors'), errors: t };
@@ -98,8 +121,17 @@ const CASES = {
     screens: {
       'New signup': (error) => refusalText(t, error),
       'Build tab': buildTab,
+      'Run it again': (error) => runItAgain(t, error),
     },
     english: 'Title must be at least 2 characters.',
+  },
+  first_date_passed: {
+    error: sent('invalid_input', 'first_date_passed', {
+      field: 'firstDate',
+      received: '2025-01-04',
+    }),
+    screens: { 'Run it again': (error) => runItAgain(t, error) },
+    english: 'That day has passed. Choose today or a later day.',
   },
   date_too_early: {
     error: sent('invalid_input', 'date_too_early', { field: 'date', received: '1899-12-31' }),
@@ -115,15 +147,6 @@ const CASES = {
     error: sent('invalid_input', 'field_ids_mismatch', { field: 'fieldIds' }),
     screens: { 'Build tab': buildTab },
     english: "The fields changed in another window, so your move wasn't saved. Drag it again.",
-  },
-  capacity_below_taken: {
-    error: sent('conflict', 'capacity_below_taken', {
-      field: 'capacity',
-      received: 1,
-      details: { taken: 2 },
-    }),
-    screens: { 'Build tab': buildTab },
-    english: '2 spots are already taken. Set this slot to 2 or more.',
   },
   invalidates_slot_values: {
     error: sent('conflict', 'invalidates_slot_values', { details: { count: 1 } }),
@@ -195,6 +218,10 @@ describe('every reason an organizer screen can receive', () => {
       const said = inputMessage({ code: 'invalid_input', details: { reason } }, participant);
       expect(said, reason).not.toEqual(general);
     }
+    for (const reason of PARTICIPANT_CONFLICT_REASONS) {
+      const error = { code: 'conflict', details: { reason, limit: 2, remaining: 0 } };
+      expect(limitMessage(error, 'join', participant), reason).not.toBeNull();
+    }
   });
 });
 
@@ -226,10 +253,16 @@ describe('every organizer refusal comes from the catalog', () => {
     Remove: (error) =>
       removeRefusal(error.code, { responses: inOther('organizer.responses'), errors }),
     'Build tab': (error) => saveErrorMessage(error, { build: inOther('organizer.build'), errors }),
+    'Run it again': (error) => runItAgain(errors, error),
     'Magic Compose': (error) => drafted(error),
     'Magic Compose questions': (error) => drafted(error, answered),
   };
-  const REASONS = [undefined, ...(Object.keys(CASES) as OrganizerReason[]), ...API_ONLY_REASONS];
+  const REASONS = [
+    undefined,
+    ...(Object.keys(CASES) as OrganizerReason[]),
+    ...API_ONLY_REASONS,
+    ...SLOT_EDITOR_REASONS,
+  ];
 
   it.each(Object.entries(SCREENS))('on %s, for every code and reason', (screen, words) => {
     for (const code of ERROR_CODES) {

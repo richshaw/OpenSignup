@@ -1,13 +1,22 @@
 'use client';
 
-import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useRouter } from 'next/navigation';
 import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import { useLocale, useTranslations } from 'next-intl';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
 import { buildIcs, calendarFileName } from '@/lib/ics';
-import { publicSignupPath } from '@/lib/participant-paths';
+import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -77,6 +86,13 @@ interface CommitDialogProps {
    * says yes only on a signup in one of them.
    */
   invite: boolean;
+  /**
+   * Open as the page loads, because its address named this slot
+   * (`SIGN_UP_SLOT_PARAM`): someone chose it on an embedded signup and came
+   * here to sign up for it. It opens once, and the address loses the
+   * parameter, so a reload, or Done's refresh, doesn't open it again.
+   */
+  openOnLoad?: boolean;
 }
 
 /** What the sheet says went wrong, and whether to offer other slots. */
@@ -140,6 +156,7 @@ export default function CommitDialog({
   requireEmail,
   sendsReminder,
   invite,
+  openOnLoad = false,
 }: CommitDialogProps) {
   const router = useRouter();
   // Its text, from the messages the page gives ClientMessages in the signup's
@@ -186,14 +203,32 @@ export default function CommitDialog({
 
   // Read before the sheet opens, so the form's first render already has the
   // remembered name and the autofocus below can go by it.
-  function handleOpen() {
+  const handleOpen = useCallback(() => {
     const stored = readPrefill();
     setPrefill(stored);
     // Where the email is optional the box starts blank, so someone who chose
     // to leave it out does not send a remembered one by accident.
     setEmailValue(requireEmail ? (stored?.email ?? '') : '');
     setOpen(true);
-  }
+  }, [requireEmail]);
+
+  // After hydration, since the remembered name and email are only in the
+  // browser. The ref keeps it to once: React runs effects twice in
+  // development, and a refresh can hand the same props back.
+  const openedOnLoad = useRef(false);
+  useEffect(() => {
+    if (!openOnLoad || openedOnLoad.current) return;
+    openedOnLoad.current = true;
+    handleOpen();
+    // In a task of its own: the router learns of a replaceState only once its
+    // own effect has run, after this one, and a router that missed it puts
+    // the old address back at its next refresh, such as the one after signing up.
+    window.setTimeout(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(SIGN_UP_SLOT_PARAM);
+      window.history.replaceState(null, '', url);
+    }, 0);
+  }, [openOnLoad, handleOpen]);
 
   // The sheet's body scrolls under an 85vh cap, and the alert renders below the
   // fields. A screen reader announces it either way, but on a short viewport a
@@ -249,6 +284,7 @@ export default function CommitDialog({
   const showSpotsLeft = left !== null && slotCapacity !== null && slotCapacity > 1;
   const spotsLeftId = useId();
   const emailHelpId = useId();
+  const emailHintId = useId();
 
   function handleAcceptSuggestion() {
     if (emailHint) setEmailValue(emailHint);
@@ -566,8 +602,8 @@ export default function CommitDialog({
               autoComplete="name"
               defaultValue={prefill?.name ?? ''}
             />
-            {/* The help text sits outside the label so that it describes the
-                box rather than becoming part of its name. */}
+            {/* The hint and the help text sit outside the label so that they
+                describe the box rather than becoming part of its name. */}
             <div>
               <Field
                 label={emailRequired ? tFields('email') : tFields('emailOptional')}
@@ -575,14 +611,21 @@ export default function CommitDialog({
                 type="email"
                 name="email"
                 required={emailRequired}
-                aria-describedby={emailRequired ? undefined : emailHelpId}
+                aria-describedby={
+                  [emailHint ? emailHintId : null, emailRequired ? null : emailHelpId]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 autoComplete="email"
                 inputMode="email"
                 value={emailValue}
                 onChange={(e) => setEmailValue(e.target.value)}
-              >
+              />
+              {/* Always there, so the hint is announced as it appears, to
+                  someone who has already moved on from the box too. */}
+              <div aria-live="polite">
                 {emailHint ? (
-                  <p className="mt-1 text-xs text-ink-muted">
+                  <p id={emailHintId} className="mt-1 text-xs text-ink-muted">
                     {t.rich('didYouMean', {
                       email: emailHint,
                       suggestion: (chunks) => (
@@ -597,7 +640,7 @@ export default function CommitDialog({
                     })}
                   </p>
                 ) : null}
-              </Field>
+              </div>
               {emailRequired ? null : (
                 <p id={emailHelpId} className="mt-1 text-xs text-ink-muted">
                   {t('emailHelp', { reminder: sendsReminder ? 'yes' : 'no' })}
@@ -624,12 +667,12 @@ export default function CommitDialog({
             {error ? (
               <FormError ref={errorRef}>
                 <p className="font-medium">{error.message}</p>
-                {error.suggestion ? <p className="text-xs">{error.suggestion}</p> : null}
+                {error.suggestion ? <p className="mt-1 text-xs">{error.suggestion}</p> : null}
                 {error.seeAlternatives ? (
-                  <div className="mt-2 space-y-1 text-xs">
+                  <div className="mt-1 text-xs">
                     <a
                       href={publicSignupPath(slug)}
-                      className="inline-block rounded bg-white px-2 py-1 underline"
+                      className="inline-flex items-center font-medium underline max-sm:-my-2.5 max-sm:min-h-11"
                     >
                       {t('seeAlternatives')}
                     </a>

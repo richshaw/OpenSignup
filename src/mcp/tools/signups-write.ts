@@ -112,7 +112,7 @@ export const copySignupTool = defineTool({
   scope: 'signups:write',
   title: 'Copy signup',
   description:
-    "Make a new signup from an existing one, to run it again: the same description, tags, fields, slots (their values and capacity, in the same order) and settings, in the original's workspace. Its participants get the language the original's participants get. Who signed up is never copied, nor the activity or the closing time, so every slot in the copy starts with no places filled, and the original does not change. title is the copy's title; without it the copy has the original's. firstDate, as YYYY-MM-DD, moves every date in the slots by the same whole number of days, so the earliest date falls on firstDate and the days between dates stay the same; times, and dates written in text fields, stay as they are. Without firstDate every date stays as it is. The result is the copy as get_signup returns it, with its own id, fields, slots and links. It starts as a draft that participants cannot see until publish_signup; links.public only says the signup is not ready yet until it is published. If the result has a note instead of fields and slots, the copy was still made, and get_signup with its id returns it.",
+    "Make a new signup from an existing one, to run it again: the same description, tags, fields, slots (their values and capacity, in the same order) and settings, in the original's workspace. Its participants get the language the original's participants get. Who signed up is never copied, nor the activity or the closing time, so every slot in the copy starts with no places filled, and the original does not change. title is the copy's title; without it the copy has the original's. firstDate, as YYYY-MM-DD, moves every date in the slots by the same whole number of days, so the earliest date falls on firstDate and the days between dates stay the same; times, and dates written in text fields, stay as they are. A firstDate before today (a UTC day) is refused with first_date_passed. Without firstDate every date stays as it is. The result is the copy as get_signup returns it, with its own id, fields, slots and links. It starts as a draft that participants cannot see until publish_signup; links.public only says the signup is not ready yet until it is published. If the result has a note instead of fields and slots, the copy was still made, and get_signup with its id returns it.",
   // Purely additive: it makes a new draft and leaves the original alone.
   annotations: { readOnlyHint: false, destructiveHint: false },
   inputSchema: SignupCopyInputSchema.extend({
@@ -121,7 +121,7 @@ export const copySignupTool = defineTool({
       "The copy's title. Defaults to the original's.",
     ),
     firstDate: SignupCopyInputSchema.shape.firstDate.describe(
-      'YYYY-MM-DD. The day the earliest date in the slots moves to; every other date moves by the same number of days. Without it the dates stay as they are.',
+      'YYYY-MM-DD, today or later (UTC). The day the earliest date in the slots moves to; every other date moves by the same number of days. Without it the dates stay as they are.',
     ),
   }),
   // The title's checks are the schema's, so its refusal needs the service's reasons.
@@ -144,10 +144,10 @@ export const copySignupTool = defineTool({
  * Settings arrive sparse: only the keys the model wants to change. The service
  * merges them over the row.
  *
- * Every setting in UNREAD_SETTINGS is left out until something reads it.
- * Accepting maxCommitmentsPerParticipant told the organizer a limit was in
- * place when anyone could still take every spot. The others would do the same
- * for a hidden notes box, names on the public page or a confirmation message.
+ * Every setting in UNREAD_SETTINGS is left out. maxSpotsPerParticipant is
+ * enforced now, but stays out until organizers and participants can see the
+ * limit too (#317). The others would tell the organizer about a hidden notes
+ * box, names on the public page or a confirmation message that never appear.
  * Strict, so a client that sends one anyway is refused rather than told the
  * change went through.
  *

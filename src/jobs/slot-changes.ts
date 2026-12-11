@@ -11,6 +11,7 @@ import {
   moveOfThisSlot,
   notifiableRules,
   slotSettled,
+  slotTimeAsLogged,
   slotTimeFromMove,
   toldDifferentTime,
 } from './notify-rules';
@@ -54,12 +55,12 @@ const slotChangeDueRules = {
   // The mail server refused this email for good for the slot's time now, so
   // another try would be refused again. Kept out of toldDifferentTime: the
   // participant never got it, so a reminder still says the time changed.
+  // Not scoped to the signup, for the reason `moveOfSlot` gives.
   'address refused for this time': sql`NOT EXISTS (
     SELECT 1 FROM activity r
     WHERE r.event_type = 'slot.change_refused'
-      AND r.signup_id = ${commitments.signupId}
       AND (r.payload->>'commitmentId') = ${commitments.id}
-      AND (r.payload->>'slotAt')::timestamptz = date_trunc('milliseconds', ${slots.slotAt})
+      AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged()}
   )`,
 } satisfies Record<string, SQL>;
 
@@ -89,7 +90,11 @@ export async function selectDueSlotChanges(db: Queryable): Promise<{ commitmentI
     );
   const slotIds = moved.flatMap((m) => (m.slotId ? [m.slotId] : []));
   if (slotIds.length === 0) return [];
+  return dueOnSlotsQuery(db, slotIds);
+}
 
+/** The scan's second step: the due commitments on the slots `slotIds`. */
+export function dueOnSlotsQuery(db: Queryable, slotIds: string[]) {
   return joinCommitmentTables(
     db.select({ commitmentId: commitments.id }).from(commitments).$dynamic(),
   ).where(and(inArray(slots.id, slotIds), slotChangeDueCondition));
@@ -121,16 +126,10 @@ export async function sendSlotChangeJob(payload: SlotChangeSendPayload): Promise
   // the same commitment finds the slot.change_sent row the first one recorded
   // and its time the slot's own. A check, not a lock, so it holds while the
   // instance runs one worker, as for reminders.
-  const due = await loadDueRow(
-    db,
-    payload.commitmentId,
-    slotChangeDueRules,
-    slotChangeDueCondition,
-    {
-      notFound: 'commitment not found for slot change',
-      notDue: 'slot-change email no longer due; skipping',
-    },
-  );
+  const due = await loadDueRow(db, payload.commitmentId, slotChangeDueRules, {
+    notFound: 'commitment not found for slot change',
+    notDue: 'slot-change email no longer due; skipping',
+  });
   if (!due) return;
   const { row, to, slotAt } = due;
 

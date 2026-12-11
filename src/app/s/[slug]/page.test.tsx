@@ -83,7 +83,10 @@ vi.mock('@/lib/view-tracker', () => ({
 
 const { default: PublicSignupPage, generateMetadata } = await import('./page');
 
-const params = { params: Promise.resolve({ slug: 'snack-duty' }) };
+const params = {
+  params: Promise.resolve({ slug: 'snack-duty' }),
+  searchParams: Promise.resolve({}),
+};
 
 function storeSignup(over: Record<string, unknown>) {
   request.row = {
@@ -292,7 +295,7 @@ describe('the organizer’s own text on the public signup page', () => {
 });
 
 describe('the public signup page’s metadata', () => {
-  const robots = { index: false, follow: false };
+  // No robots here: the layout sets them for every page under it.
   // The page writes the site name into its tab title itself, since it shares
   // its segment with its root layout and so misses the layout's template.
   const tabTitle = (title: string) => ({ absolute: `${title} · ${INSTANCE_NAME}` });
@@ -302,7 +305,6 @@ describe('the public signup page’s metadata', () => {
     expect(await generateMetadata(params)).toEqual({
       title: tabTitle('Snack duty'),
       description: 'Fruit for the team',
-      robots,
       openGraph: {
         title: 'Snack duty',
         description: 'Fruit for the team',
@@ -322,13 +324,13 @@ describe('the public signup page’s metadata', () => {
 
   it('gives a draft only the plain title, as before', async () => {
     storeSignup({ status: 'draft' });
-    expect(await generateMetadata(params)).toEqual({ title: tabTitle('Sign up'), robots });
+    expect(await generateMetadata(params)).toEqual({ title: tabTitle('Sign up') });
   });
 
   it(`gives a ${OTHER_LANGUAGE} draft the plain title in ${OTHER_LANGUAGE}`, async () => {
     ship('participant', ['en', OTHER_LOCALE]);
     storeSignup({ status: 'draft', settings: { locale: OTHER_LOCALE } });
-    expect(await generateMetadata(params)).toEqual({ title: tabTitle(inOther('title')), robots });
+    expect(await generateMetadata(params)).toEqual({ title: tabTitle(inOther('title')) });
   });
 
   it('describes a signup with no description of its own in its language', async () => {
@@ -341,7 +343,10 @@ describe('the public signup page’s metadata', () => {
 });
 
 describe('a signup link with punctuation after it', () => {
-  const at = (slug: string) => ({ params: Promise.resolve({ slug }) });
+  const at = (slug: string) => ({
+    params: Promise.resolve({ slug }),
+    searchParams: Promise.resolve({}),
+  });
 
   it.each(['snack-duty.', 'snack-duty,', 'snack-duty)', 'snack-duty%E2%80%A6', 'snack-duty…'])(
     'sends %s to the signup’s own address, page and metadata alike',
@@ -355,5 +360,30 @@ describe('a signup link with punctuation after it', () => {
   it('still says an unknown slug is gone, punctuation and all', async () => {
     await expect(PublicSignupPage(at('...'))).rejects.toThrow('NEXT_NOT_FOUND');
     await expect(PublicSignupPage(at('no-such-signup'))).rejects.toThrow('NEXT_NOT_FOUND');
+  });
+});
+
+describe('a signup link naming a slot, as an embedded signup’s Sign up sends', () => {
+  it('opens that slot’s sign-up form as the page loads', async () => {
+    storeSignup({});
+    render(
+      await PublicSignupPage({
+        params: Promise.resolve({ slug: 'snack-duty' }),
+        searchParams: Promise.resolve({ slot: 'slot_1' }),
+      }),
+    );
+    expect(await screen.findByRole('dialog', {}, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it('opens nothing when the parameter is repeated, rather than guess which', async () => {
+    storeSignup({});
+    render(
+      await PublicSignupPage({
+        params: Promise.resolve({ slug: 'snack-duty' }),
+        searchParams: Promise.resolve({ slot: ['slot_1', 'slot_1'] }),
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

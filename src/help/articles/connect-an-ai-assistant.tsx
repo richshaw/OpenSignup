@@ -1,273 +1,248 @@
-import Link from 'next/link';
-import { ACCESS_TOKEN_LIFETIME, CONNECTION_IDLE_LIMIT, GRANT_LIFETIME } from '@/lib/lifetimes';
+import type { CatalogLocale } from '@/i18n/config';
+import { getServerTranslator } from '@/i18n/server';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
-import { MCP_RESOURCE_PATH } from '@/oauth/config';
-import { CopyText, Screenshot, Step, Steps, Ui } from '../components';
-import { UI } from './connect-an-ai-assistant.ui';
+import { MCP_RESOURCE_PATH, OAUTH_TTL } from '@/oauth/config';
+import {
+  ArticleLink,
+  Bullets,
+  CopyText,
+  HelpSection,
+  OtherApp,
+  Screenshot,
+  Step,
+  Steps,
+  Ui,
+} from '../components';
+import { helpImagePath } from '../screenshots';
+import { uiNamesIn } from '../ui-names';
+import { FROM_CATALOG, OTHER_APPS, UI } from './connect-an-ai-assistant.ui';
 
 export { UI };
+
+const SLUG = 'connect-an-ai-assistant';
 
 // Every site has its own address, so this is built, never typed.
 const MCP_ADDRESS = `${APP_ORIGIN}${MCP_RESOURCE_PATH}`;
 
-export function ConnectAnAiAssistant() {
+/** What Claude Code runs to add it, which is the same in every language. */
+const CLAUDE_CODE_COMMAND = `claude mcp add --transport http ${OTHER_APPS.server} ${MCP_ADDRESS}`;
+
+/** `seconds` as a whole number of `unit`s, or a build error: the messages name the unit. */
+function whole(seconds: number, unit: number, name: string): number {
+  const count = seconds / unit;
+  if (!Number.isInteger(count)) {
+    throw new Error(`help: ${name} is no longer a whole number, so the article can't say it`);
+  }
+  return count;
+}
+
+/**
+ * How long a connection and its parts last, from the code that decides it,
+ * in the units the article's messages write them in.
+ */
+const LIFETIMES = {
+  // The longest an approval lasts, counted from the first Allow.
+  grantDays: whole(OAUTH_TTL.GRANT_MAX, 86_400, 'OAUTH_TTL.GRANT_MAX in days'),
+  // A connection nobody uses for this long has to be approved again.
+  idleDays: whole(OAUTH_TTL.REFRESH_TOKEN, 86_400, 'OAUTH_TTL.REFRESH_TOKEN in days'),
+  // How long an access token outlives a disconnect.
+  tokenMinutes: whole(OAUTH_TTL.ACCESS_TOKEN, 60, 'OAUTH_TTL.ACCESS_TOKEN in minutes'),
+  // How long a connection request waits for Allow.
+  requestMinutes: whole(OAUTH_TTL.INTERACTION, 60, 'OAUTH_TTL.INTERACTION in minutes'),
+};
+
+/**
+ * The screenshot's size in each language, in CSS pixels: half the file's,
+ * which `pnpm help:screenshots` takes at 2x.
+ */
+const SIZES: Record<CatalogLocale, { approve: { width: number; height: number } }> = {
+  en: { approve: { width: 704, height: 277 } },
+  sv: { approve: { width: 704, height: 277 } },
+  de: { approve: { width: 704, height: 297 } },
+};
+
+const quote = 'border-l-4 border-surface-sunk pl-4 italic';
+
+/** "Connect an AI assistant", in `locale`: its text is `site.help.articles.connectAnAiAssistant`. */
+export function ConnectAnAiAssistant({ locale }: { locale: CatalogLocale }) {
+  const t = getServerTranslator(locale, 'site.help.articles.connectAnAiAssistant');
+  const names = uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator);
+  const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
+  const app = (chunks: React.ReactNode) => <OtherApp>{chunks}</OtherApp>;
+  const instance = INSTANCE_NAME;
+  const runItAgain = (chunks: React.ReactNode) => (
+    <ArticleLink locale={locale} slug="run-a-signup-again">
+      {chunks}
+    </ArticleLink>
+  );
   return (
     <>
-      <p>
-        You can connect an AI assistant, like Claude or ChatGPT, to your {INSTANCE_NAME} account.
-        Then you can ask it to make a signup for you, or to change one you already have.
-      </p>
-      <p>You see what it asks to do before you allow it, and you can disconnect it at any time.</p>
+      <p>{t('intro', { instance })}</p>
+      <p>{t('control')}</p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">What an assistant can do</h2>
-        <p>
-          A slot is one thing people can sign up for. A spot is one place in a slot. With the
-          permissions you allow, an assistant can work on your signups the way you do:
-        </p>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>See your signups, their slots, and how many spots in each slot are taken.</li>
-          <li>
-            Make a new signup with all its slots. It starts as a draft, so nobody can sign up until
-            it&apos;s published.
-          </li>
-          <li>
-            Make a copy of a signup to{' '}
-            <Link href="/help/run-a-signup-again" className="text-brand underline">
-              run it again
-            </Link>
-            . It can move the copy&apos;s dates so they start on a day you choose. The copy is a new
-            draft, and nobody who signed up comes with it.
-          </li>
-          <li>
-            Change a signup&apos;s title, description, closing time, reminder emails, fields and
-            slots. A field is a detail every slot has, like its date.
-          </li>
-          <li>
-            Make the email address optional for people who sign up, or required again. Anyone who
-            leaves it out gets no emails.
-          </li>
-          <li>
-            Publish, close, reopen, archive or delete a signup. Archiving or deleting can&apos;t be
-            undone.
-          </li>
-        </ul>
-        <p>It can&apos;t see the names or email addresses of people who sign up.</p>
-        <p>
-          It acts as you, so it can&apos;t do anything you couldn&apos;t do yourself. What it reads
-          from your signups goes to whoever runs the assistant, the same as anything you type to it.
-        </p>
-      </section>
+      <HelpSection title={t('can.heading')}>
+        <p>{t('can.lead')}</p>
+        <Bullets>
+          <li>{t('can.see')}</li>
+          <li>{t('can.make')}</li>
+          <li>{t.rich('can.copy', { link: runItAgain })}</li>
+          <li>{t('can.change')}</li>
+          <li>{t('can.email')}</li>
+          <li>{t('can.status')}</li>
+        </Bullets>
+        <p>{t('can.noPeople')}</p>
+        <p>{t('can.actsAsYou')}</p>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Add {INSTANCE_NAME} to your assistant
-        </h2>
-        <p>Your assistant needs this address:</p>
+      <HelpSection title={t('add.heading', { instance })}>
+        <p>{t('add.address')}</p>
         <CopyText>{MCP_ADDRESS}</CopyText>
-        <p>
-          Assistants call what you&apos;re adding a connector, a plugin, or an MCP server. MCP is a
-          shared standard that lets AI assistants connect to other apps.
-        </p>
-        <p>
-          The steps below happen in your assistant, not in {INSTANCE_NAME}, and its menus change
-          from time to time. If a name doesn&apos;t match, look in its menus or settings for
-          connectors or plugins. You may need a computer: some assistants don&apos;t let you add a
-          connector from their phone app.
-        </p>
-        <ul className="list-disc space-y-3 pl-6">
+        <p>{t('add.names')}</p>
+        <p>{t('add.inYourAssistant', { instance })}</p>
+        <Bullets loose>
           <li className="space-y-3">
-            <p>
-              In Claude, on a Team or Enterprise plan, an owner adds {INSTANCE_NAME} for everyone
-              first. Then you go to Customize, then Connectors, and choose Connect next to it.
-            </p>
-            <p>On any other plan:</p>
+            <p>{t.rich('add.claude.team', { app, instance, ...OTHER_APPS })}</p>
+            <p>{t('add.claude.otherPlans')}</p>
             <Steps>
-              <Step>Go to Customize, then Connectors.</Step>
-              <Step>Choose Add, then Add custom connector.</Step>
-              <Step>
-                Give it a name, like {INSTANCE_NAME}, and paste the address. Then choose Continue.
-              </Step>
-              <Step>Keep the sign-in settings Claude suggests. Choose Continue, then Add.</Step>
+              <Step>{t.rich('add.claude.open', { app, ...OTHER_APPS })}</Step>
+              <Step>{t.rich('add.claude.addCustom', { app, ...OTHER_APPS })}</Step>
+              <Step>{t.rich('add.claude.name', { app, instance, ...OTHER_APPS })}</Step>
+              <Step>{t.rich('add.claude.signIn', { app, ...OTHER_APPS })}</Step>
             </Steps>
           </li>
           <li className="space-y-3">
-            <p>
-              In ChatGPT, use its website, not the phone app. If you use ChatGPT through work, your
-              admin may have to add {INSTANCE_NAME} for you.
-            </p>
+            <p>{t('add.chatgpt.lead', { instance })}</p>
             <Steps>
-              <Step>Go to Plugins.</Step>
-              <Step>
-                Choose the plus button, then Add custom MCP server. If you don&apos;t see it, turn
-                on developer mode in ChatGPT&apos;s settings first.
-              </Step>
-              <Step>Give it a name, like {INSTANCE_NAME}, and paste the address.</Step>
-              <Step>
-                For authentication, choose OAuth. That&apos;s how ChatGPT asks you to sign in to{' '}
-                {INSTANCE_NAME}.
-              </Step>
-              <Step>
-                ChatGPT warns you to add only servers you trust. Tick the box to say you understand.
-              </Step>
-              <Step>Choose Create as a plugin.</Step>
-              <Step>Install the plugin from Plugins.</Step>
+              <Step>{t.rich('add.chatgpt.plugins', { app, ...OTHER_APPS })}</Step>
+              <Step>{t.rich('add.chatgpt.plus', { app, ...OTHER_APPS })}</Step>
+              <Step>{t('add.chatgpt.name', { instance })}</Step>
+              <Step>{t.rich('add.chatgpt.oauth', { app, instance, ...OTHER_APPS })}</Step>
+              <Step>{t('add.chatgpt.warning')}</Step>
+              <Step>{t.rich('add.chatgpt.create', { app, ...OTHER_APPS })}</Step>
+              <Step>{t.rich('add.chatgpt.install', { app, ...OTHER_APPS })}</Step>
             </Steps>
           </li>
           <li className="space-y-3">
-            <p>In Claude Code, run this command:</p>
-            <CopyText>{`claude mcp add --transport http opensignup ${MCP_ADDRESS}`}</CopyText>
-            <p>Then type /mcp in Claude Code, and choose opensignup to sign in.</p>
+            <p>{t('add.claudeCode.lead')}</p>
+            <CopyText>{CLAUDE_CODE_COMMAND}</CopyText>
+            <p>
+              {t.rich('add.claudeCode.signIn', {
+                app,
+                command: OTHER_APPS.mcpCommand,
+                server: OTHER_APPS.server,
+              })}
+            </p>
           </li>
-          <li>
-            In another assistant, look for a way to add a connector, a plugin or an MCP server.
-          </li>
-        </ul>
-      </section>
+          <li>{t('add.other')}</li>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Approve the connection</h2>
+      <HelpSection title={t('approve.heading')}>
         <Steps>
           <Step>
-            <p>
-              When you add {INSTANCE_NAME}, or the first time you use it, your assistant opens{' '}
-              {INSTANCE_NAME} in your browser. If you aren&apos;t signed in, sign in first.
-            </p>
-            <p>
-              If the page says <Ui>{UI.expired}</Ui>, go back to your assistant and start again.
-            </p>
+            <p>{t('approve.opens', { instance })}</p>
+            <p>{t.rich('approve.otherDevice', { ui, signInWithCode: names.signInWithCode })}</p>
+            <p>{t.rich('approve.expired', { ui, expired: names.expired })}</p>
           </Step>
           <Step>
-            <p>
-              The page calls your assistant an app. It asks if you want to let a website, like
-              claude.ai, use your account.
-            </p>
-            <p>
-              {INSTANCE_NAME} gets the app&apos;s details from that website. The app picks its own
-              name, so go by the website. Only allow it if you trust that website.
-            </p>
-            <p>
-              If the people who run your site set the app up for you, the page says so instead of
-              naming a website.
-            </p>
+            <p>{t('approve.callsItAnApp')}</p>
+            <p>{t('approve.website', { instance })}</p>
+            <p>{t('approve.setUpBySite')}</p>
           </Step>
           <Step>
-            <p>
-              Under <Ui>{UI.willBeAbleTo}</Ui>, read what your assistant is asking for. It can ask
-              for:
-            </p>
-            <ul className="list-disc space-y-2 pl-6">
-              <li>
-                <Ui>{UI.seeSignups}</Ui>, including how many spots are taken.
-              </li>
-              <li>
-                <Ui>{UI.editSignups}</Ui>. This covers everything that changes a signup, including
-                publishing and deleting it.
-              </li>
-              <li>
-                <Ui>{UI.seePeople}</Ui>. Assistants aren&apos;t offered this, so most don&apos;t ask
-                for it. Even if you allow it, no assistant can read these details. If one asks
-                anyway, the page shows it in amber with a warning.
-              </li>
-            </ul>
-            <p>You allow everything on the list, or nothing.</p>
+            <p>{t.rich('approve.permissions', { ui, willBeAbleTo: names.willBeAbleTo })}</p>
+            <Bullets>
+              <li>{t.rich('approve.seeSignups', { ui, seeSignups: names.seeSignups })}</li>
+              <li>{t.rich('approve.editSignups', { ui, editSignups: names.editSignups })}</li>
+              <li>{t.rich('approve.seePeople', { ui, seePeople: names.seePeople })}</li>
+            </Bullets>
+            <p>{t('approve.allOrNothing')}</p>
             <Screenshot
-              src="/help/connect-an-ai-assistant/approve.png"
-              alt="The approval page, listing what the app will be able to do, with Allow and Don't allow buttons below."
-              width={704}
-              height={277}
+              src={helpImagePath(locale, SLUG, 'approve')}
+              alt={t('approve.pageAlt', { allow: names.allow, dontAllow: names.dontAllow })}
+              {...SIZES[locale].approve}
             />
           </Step>
           <Step>
-            <p>
-              Choose <Ui>{UI.allow}</Ui>. If you choose <Ui>{UI.dontAllow}</Ui> instead, nothing new
-              is connected.
-            </p>
+            <p>{t.rich('approve.allow', { ui, allow: names.allow, dontAllow: names.dontAllow })}</p>
           </Step>
           <Step>
-            <p>
-              Go back to your assistant and finish any steps above that are left. Then it can work
-              on your signups.
-            </p>
+            <p>{t('approve.finish')}</p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Try it</h2>
-        <p>
-          In ChatGPT, type @ in your message and choose the plugin. Do it again in each later
-          message that needs {INSTANCE_NAME}.
-        </p>
-        <p>Ask for a signup in your own words. For example:</p>
-        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
-          Make a snack duty signup for six Saturday games, starting 3 October. Two families bring
-          snacks to each game.
-        </blockquote>
-        <p>
-          The assistant makes it as a draft. You&apos;ll find it on the <Ui>{UI.yourSignups}</Ui>{' '}
-          page, marked draft. Check every slot there before you publish.
-        </p>
-        <p>
-          When it looks right, publish it yourself or ask the assistant to. Then it&apos;s open, and
-          anyone with the link can sign up.
-        </p>
-        <p>To run the same signup again, like next season, ask the assistant for a copy:</p>
-        <blockquote className="border-l-4 border-surface-sunk pl-4 italic">
-          Copy my snack duty signup for the spring games, starting 6 March.
-        </blockquote>
-        <p>
-          The copy is a new draft, also on the <Ui>{UI.yourSignups}</Ui> page. The signup you copied
-          stays as it is.
-        </p>
-      </section>
+      <HelpSection title={t('try.heading')}>
+        <p>{t('try.chatgpt', { instance })}</p>
+        <p>{t('try.ask')}</p>
+        <blockquote className={quote}>{t('try.snacks')}</blockquote>
+        <blockquote className={quote}>{t('try.conferences')}</blockquote>
+        <p>{t.rich('try.draft', { ui, yourSignups: names.yourSignups })}</p>
+        <p>{t('try.publish')}</p>
+        <p>{t('try.later')}</p>
+        <blockquote className={quote}>{t('try.foodDrive')}</blockquote>
+        <p>{t('try.again')}</p>
+        <blockquote className={quote}>{t('try.copy')}</blockquote>
+        <p>{t.rich('try.copyDraft', { ui, yourSignups: names.yourSignups })}</p>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">How long a connection lasts</h2>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>
-            A connection lasts up to {GRANT_LIFETIME} from the first time you choose{' '}
-            <Ui>{UI.allow}</Ui>. After that, you need to approve it again.
-          </li>
-          <li>
-            If your assistant doesn&apos;t work on your signups for {CONNECTION_IDLE_LIMIT}, you
-            need to approve it again sooner.
-          </li>
-          <li>
-            If you approve the same assistant again, it keeps the connection you have. It
-            doesn&apos;t add a second one, or restart the {GRANT_LIFETIME}.
-          </li>
-        </ul>
-      </section>
+      <HelpSection title={t('lasts.heading')}>
+        <Bullets>
+          <li>{t.rich('lasts.max', { ui, allow: names.allow, days: LIFETIMES.grantDays })}</li>
+          <li>{t('lasts.idle', { days: LIFETIMES.idleDays })}</li>
+          <li>{t('lasts.again', { days: LIFETIMES.grantDays })}</li>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Disconnect an assistant</h2>
-        <p>
-          Disconnecting stops an assistant from working on your signups. You can connect it again
-          later.
-        </p>
+      <HelpSection title={t('disconnect.heading')}>
+        <p>{t('disconnect.lead')}</p>
         <Steps>
           <Step>
-            <p>
-              Choose your email address at the top of any page in your account. On a phone, it says{' '}
-              <Ui>{UI.account}</Ui>.
-            </p>
+            <p>{t.rich('disconnect.account', { ui, account: names.account })}</p>
+          </Step>
+          <Step>
+            <p>{t.rich('disconnect.connectedApps', { ui, connectedApps: names.connectedApps })}</p>
           </Step>
           <Step>
             <p>
-              Choose <Ui>{UI.connectedApps}</Ui>. Each assistant shows its website or name, what you
-              allowed it to do, and when it was last used.
-            </p>
-          </Step>
-          <Step>
-            <p>
-              An assistant can keep working for up to {ACCESS_TOKEN_LIFETIME} after you disconnect
-              it, and nobody can cut that short. Next to the assistant, choose{' '}
-              <Ui>{UI.disconnect}</Ui>.
+              {t.rich('disconnect.button', {
+                ui,
+                disconnect: names.disconnect,
+                minutes: LIFETIMES.tokenMinutes,
+              })}
             </p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
+
+      <HelpSection title={t('trouble.heading')}>
+        <Bullets loose>
+          <li className="space-y-2">
+            <p>
+              {t.rich('trouble.expired', {
+                ui,
+                expired: names.expired,
+                minutes: LIFETIMES.requestMinutes,
+              })}
+            </p>
+            <p>{t.rich('trouble.expiredFix', { ui, signInWithCode: names.signInWithCode })}</p>
+          </li>
+          <li>{t.rich('trouble.wrongAccount', { ui, switchAccount: names.switchAccount })}</li>
+          <li className="space-y-2">
+            <p>
+              {t.rich('trouble.askedAgain', {
+                ui,
+                allow: names.allow,
+                grantDays: LIFETIMES.grantDays,
+                idleDays: LIFETIMES.idleDays,
+              })}
+            </p>
+            <p>{t('trouble.askedForMore')}</p>
+          </li>
+          <li>{t('trouble.team', { instance })}</li>
+          <li>{t.rich('trouble.notReady', { ui, notReady: names.notReady })}</li>
+        </Bullets>
+      </HelpSection>
     </>
   );
 }

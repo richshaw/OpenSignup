@@ -1,22 +1,36 @@
 import { describe, expect, it } from 'vitest';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { serviceError } from '@/lib/errors';
+import { RateLimits } from '@/lib/rate-limit';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 import { copyRefusal, copyRefusalPath, copyTyped } from './copy-refusal';
 
+const windowMinutes = RateLimits.signupCreatePerOrganizer.windowSeconds / 60;
+
 const t = getTestTranslator('organizer.errors');
 const SETTINGS = '/app/signups/sig_1/settings';
+const CARD = `${SETTINGS}#use-again`;
 
-/** What the card says after the action refused with `error`. */
-function said(error: Parameters<typeof copyRefusalPath>[1]) {
-  const url = new URL(copyRefusalPath(SETTINGS, error), 'https://your-site.example');
+/** What the card says, and where, after the action refused with `error`. */
+function refused(error: Parameters<typeof copyRefusalPath>[1]) {
+  const url = new URL(copyRefusalPath(CARD, error), 'https://your-site.example');
   return copyRefusal(t, Object.fromEntries(url.searchParams));
 }
+
+/** What the card says after the action refused with `error`. */
+const said = (error: Parameters<typeof copyRefusalPath>[1]) => refused(error)?.text ?? null;
+
+/** What the card words a first date that has passed with, as the service sends it. */
+const PASSED = serviceError('invalid_input', 'firstDate must be today or later', {
+  field: 'firstDate',
+  received: '2025-01-04',
+  details: { reason: 'first_date_passed' },
+});
 
 describe('copyRefusalPath', () => {
   it('goes back to the Run it again card with the code, never the message', () => {
     const path = copyRefusalPath(
-      SETTINGS,
+      CARD,
       serviceError('forbidden', 'your role cannot modify this workspace'),
     );
     expect(path).toBe(`${SETTINGS}?copyError=forbidden#use-again`);
@@ -25,32 +39,61 @@ describe('copyRefusalPath', () => {
   it('keeps a too-short title’s reason, and the minutes the quota says to wait', () => {
     expect(
       copyRefusalPath(
-        SETTINGS,
+        CARD,
         serviceError('invalid_input', 'too short', { details: { reason: 'title_too_short' } }),
       ),
     ).toBe(`${SETTINGS}?copyError=invalid_input&copyReason=title_too_short#use-again`);
     expect(
       copyRefusalPath(
-        SETTINGS,
+        CARD,
         serviceError('rate_limited', 'too many requests', {
           details: { retryAfterSeconds: 1500, bucket: 'signup.create' },
         }),
       ),
     ).toBe(`${SETTINGS}?copyError=rate_limited&copyWait=25#use-again`);
   });
+
+  it('keeps the reason a first date is refused when it has passed, and no other', () => {
+    expect(copyRefusalPath(CARD, PASSED)).toBe(
+      `${SETTINGS}?copyError=invalid_input&copyReason=first_date_passed#use-again`,
+    );
+    const tooEarly = serviceError('invalid_input', 'firstDate must be a date in 1900 or later', {
+      field: 'firstDate',
+      details: { reason: 'date_too_early' },
+    });
+    expect(copyRefusalPath(CARD, tooEarly)).toBe(`${SETTINGS}?copyError=invalid_input#use-again`);
+  });
+
+  it('keeps the query the page had, and replaces an earlier refusal', () => {
+    const back =
+      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=forbidden&copyWait=9&copyTitle=Old&copyFirstDate=2027-03-06';
+    expect(copyRefusalPath(back, serviceError('internal', 'boom'))).toBe(
+      '/app/signups/new?starter=bake-sale&from=%2Fbake-sale&copyError=internal',
+    );
+  });
+
+  // So a copy made after the refusal still says where Run it again was chosen.
+  it('keeps where the organizer came from', () => {
+    expect(copyRefusalPath(CARD, serviceError('forbidden', 'no'), {}, 'menu')).toBe(
+      `${SETTINGS}?copyError=forbidden&via=menu#use-again`,
+    );
+    expect(
+      copyRefusalPath(CARD, serviceError('forbidden', 'no'), { title: 'Spring' }, 'menu'),
+    ).toBe(`${SETTINGS}?copyError=forbidden&copyTitle=Spring&via=menu#use-again`);
+  });
 });
 
 describe('copyRefusalPath and copyTyped', () => {
   /** What the card's boxes show after the action refused `typed`. */
   function shownAgain(typed: Parameters<typeof copyRefusalPath>[2]) {
-    const path = copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), typed);
+    const path = copyRefusalPath(CARD, serviceError('forbidden', 'no'), typed);
     const url = new URL(path, 'https://your-site.example');
     return copyTyped(Object.fromEntries(url.searchParams));
   }
 
   it('carries what was typed back to the card, as typed', () => {
     expect(
-      copyRefusalPath(SETTINGS, serviceError('forbidden', 'no'), {
+      copyRefusalPath(CARD, serviceError('forbidden', 'no'), {
         title: 'Snacks & drinks — 2027',
         firstDate: '2027-03-06',
       }),
@@ -113,6 +156,17 @@ describe('copyRefusal', () => {
     ).toBe("Some values weren't accepted.");
   });
 
+  it('words a first date that has passed for the date box', () => {
+    expect(refused(PASSED)).toEqual({
+      text: 'That day has passed. Choose today or a later day.',
+      box: 'firstDate',
+    });
+    // Every other refusal is about the whole copy.
+    expect(refused(serviceError('forbidden', 'no'))).toEqual({
+      text: "You don't have edit access.",
+    });
+  });
+
   it('says how long to wait when the create quota is used up', () => {
     const refused = serviceError('rate_limited', 'too many requests', {
       details: { retryAfterSeconds: 61 },
@@ -122,20 +176,31 @@ describe('copyRefusal', () => {
     );
   });
 
+  it('gives the wait for any whole number of minutes up to the create window', () => {
+    expect(
+      copyRefusal(t, { copyError: 'rate_limited', copyWait: String(windowMinutes) })?.text,
+    ).toBe(
+      `You've created a lot of signups in the last hour. Try again in about ${windowMinutes} minutes.`,
+    );
+  });
+
   it('ignores anything a link could put there that the action doesn’t', () => {
     for (const copyError of ['Your account is locked.', 'toString', '']) {
       expect(copyRefusal(t, { copyError })).toBeNull();
     }
-    for (const copyWait of ['0', '61', '2.5', 'soon', '']) {
-      expect(copyRefusal(t, { copyError: 'rate_limited', copyWait })).toBe(
-        'Slow down — try again in a moment.',
-      );
+    for (const copyWait of ['0', String(windowMinutes + 1), '2.5', 'soon', '']) {
+      expect(copyRefusal(t, { copyError: 'rate_limited', copyWait })).toEqual({
+        text: 'Slow down — try again in a moment.',
+      });
     }
-    expect(copyRefusal(t, { copyError: 'forbidden', copyReason: 'title_too_short' })).toBe(
-      "You don't have edit access.",
-    );
-    expect(copyRefusal(t, { copyError: 'invalid_input', copyReason: 'toString' })).toBe(
-      "Some values weren't accepted.",
-    );
+    expect(copyRefusal(t, { copyError: 'forbidden', copyReason: 'title_too_short' })).toEqual({
+      text: "You don't have edit access.",
+    });
+    expect(copyRefusal(t, { copyError: 'forbidden', copyReason: 'first_date_passed' })).toEqual({
+      text: "You don't have edit access.",
+    });
+    expect(copyRefusal(t, { copyError: 'invalid_input', copyReason: 'toString' })).toEqual({
+      text: "Some values weren't accepted.",
+    });
   });
 });

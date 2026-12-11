@@ -37,7 +37,9 @@
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
-      "closed": "Gesperrt"
+      "closed": "Gesperrt",
+      "opensInNewTab": "Öffnet sich in einem neuen Tab",
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
     },
     "slot": {
       "noValue": "(ohne {label})",
@@ -113,6 +115,12 @@
         "message": "Du bist hier schon eingetragen.",
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
+      },
+      "limit": {
+        "reached": "Du hast die Grenze von {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person erreicht.",
+        "giveBack": "Um dich hier einzutragen, gib über den Link in deiner Bestätigungs-E-Mail einen Platz frei.",
+        "more": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst also noch {remaining, number} dazunehmen.",
+        "atMost": "Die Grenze liegt bei {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person, du kannst hier also höchstens {remaining, number} haben."
       },
       "gone": {
         "message": "Leider ist das nicht mehr verfügbar.",
@@ -357,6 +365,7 @@
         "internal": "Speichern hat nicht geklappt."
       },
       "titleTooShort": "Der Titel muss mindestens {min, number} Zeichen lang sein.",
+      "firstDatePassed": "Dieser Tag liegt in der Vergangenheit. Wähl heute oder einen späteren Tag.",
       "tooManySignups": "Du hast in der letzten Stunde viele Listen erstellt. Versuch es in etwa {minutes, plural, one {{minutes, number} Minute} other {{minutes, number} Minuten}} noch einmal.",
       "disconnectFailed": "Die App konnte nicht getrennt werden. Versuch es noch einmal.",
       "alreadyDisconnected": "Diese App ist schon getrennt."
@@ -440,7 +449,8 @@
         "delete": "{kind, select, time {Aufgabe um {name} Uhr} named {Aufgabe „{name}“} other {Aufgabe}} löschen",
         "editing": "Du bearbeitest {kind, select, time {die Aufgabe um {name} Uhr} named {die Aufgabe „{name}“} other {die Aufgabe}}",
         "taken": "{taken, number} belegt",
-        "takenOf": "{taken, number} von {capacity, number} belegt"
+        "takenOf": "{taken, number} von {capacity, number} belegt",
+        "deleteDisabled": "{taken, plural, one {{taken, number} Person ist eingetragen.} other {{taken, number} Personen sind eingetragen.}} Öffne die Aufgabe, um sie zu löschen."
       },
       "editor": {
         "title": "Aufgabe",
@@ -452,8 +462,9 @@
         "duplicate": "Duplizieren",
         "delete": "Löschen",
         "done": "Fertig",
-        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu.} other {Die Erinnerungen sind abgestellt, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail, wenn du Datum oder Uhrzeit änderst.}}",
-        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben.",
+        "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.} other {Die Erinnerungen sind ausgeschaltet, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht.}}",
+        "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.",
+        "needsSpots": "{taken, plural, one {Hier ist {taken, number} Person eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {Hier sind {taken, number} Personen eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
@@ -519,7 +530,6 @@
         "dateTooEarly": "Das Datum muss im Jahr {year, number, ::group-off} oder später liegen.",
         "slotsMoved": "Die Aufgaben wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh die Aufgabe noch einmal.",
         "fieldsMoved": "Die Felder wurden in einem anderen Fenster geändert, die neue Reihenfolge wurde also nicht gespeichert. Zieh das Feld noch einmal.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number} Platz ist schon belegt. Gib der Aufgabe mindestens {taken, number} Platz.} other {{taken, number} Plätze sind schon belegt. Gib der Aufgabe mindestens {taken, number} Plätze.}}",
         "invalidatesSlotValues": "Einige Aufgaben haben Werte, die nicht zu dieser Änderung passen. Bearbeite diese Aufgaben zuerst."
       }
     },
@@ -775,6 +785,26 @@
         "descriptionCut": "Die Beschreibung der KI war länger als {max, number} Zeichen, deshalb wurde das Ende abgeschnitten. Prüf sie unten."
       }
     },
+    "starter": {
+      "signedIn": "Angemeldet als {email}",
+      "heading": "Mit dem Beispiel „<example>{title}</example>“ starten",
+      "intro": "Du bekommst einen eigenen Entwurf, den du ändern kannst. Wenn er fertig ist, veröffentlichst du ihn und teilst den Link. Die Teilnehmenden tragen sich ein, ohne ein Konto anzulegen.",
+      "make": "Meine Kopie erstellen",
+      "making": "Deine Kopie wird erstellt…",
+      "scratch": "Stattdessen ohne das Beispiel starten",
+      "preview": {
+        "caption": "So beginnt deine Kopie",
+        "dates": "Die Datumsangaben beginnen am {date} und sind nur Beispiele. Deine eigenen legst du in deiner Kopie fest.",
+        "spots": "{count, plural, one {{count, number} Platz} other {{count, number} Plätze}}",
+        "noLimit": "Unbegrenzt",
+        "more": "{count, plural, one {und {count, number} weitere Aufgabe} other {und {count, number} weitere Aufgaben}}"
+      },
+      "notice": {
+        "title": "Mach den Entwurf jetzt zu deinem eigenen",
+        "body": "Die Aufgaben stammen noch aus dem Beispiel. Wähl eine aus, um sie zu ändern, und prüf alle, bevor du die Liste veröffentlichst.",
+        "dismiss": "Ausblenden"
+      }
+    },
     "status": {
       "draft": "Entwurf",
       "open": "offen",
@@ -787,11 +817,6 @@
       "preview": "Vorschau",
       "moreActions": "Weitere Aktionen",
       "closeSheet": "Schließen",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} Platz belegt} other {{taken, number} Plätze belegt}}",
-        "takenOf": "{taken, number} von {total, plural, one {{total, number} Platz} other {{total, number} Plätzen}} belegt",
-        "line": "{status, select, closed {Geschlossen · {spots}} archived {Archiviert · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Veröffentlichen und teilen",
         "checking": "Wird geprüft…",
@@ -831,6 +856,7 @@
         "action": "Liste wieder öffnen",
         "reopening": "Wird wieder geöffnet…"
       },
+      "runAgain": "Noch einmal durchführen",
       "announce": {
         "closed": "Geschlossen. Zurzeit kann sich niemand eintragen.",
         "reopened": "Wieder geöffnet. Man kann sich wieder eintragen."
@@ -872,6 +898,8 @@
       "messageCopied": "Text kopiert",
       "linkRefused": "Kopieren hat nicht geklappt. Markiere den Link und kopiere ihn selbst.",
       "messageRefused": "Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn selbst.",
+      "codeCopied": "Code kopiert",
+      "codeRefused": "Kopieren hat nicht geklappt. Markiere den Code und kopiere ihn selbst.",
       "messageLabel": "Ein Text zum Mitschicken",
       "copyMessage": "Text kopieren",
       "emailIt": "Per E-Mail schicken",
@@ -889,6 +917,11 @@
         "save": "Bild speichern",
         "saved": "Gespeichert",
         "savedNotice": "QR-Code gespeichert"
+      },
+      "website": {
+        "heading": "Auf deiner Website zeigen",
+        "lead": "Füge diesen Code in eine Seite deiner Website ein, um die Aufgaben dort zu zeigen. Eingetragen wird auf der eigenen Seite der Liste.",
+        "copy": "Code kopieren"
       },
       "print": {
         "lead": "Ein Aushang zum Ausdrucken, mit dem QR-Code und den noch freien Plätzen.",
@@ -1041,6 +1074,349 @@
       "noDescription": "Die Anfrage konnte nicht abgeschlossen werden.",
       "nothingConnected": "Mit deinem Konto wurde nichts verbunden. Schließ dieses Fenster und versuch es in der App noch einmal, oder <home>geh zur Startseite</home>.",
       "tooManyRequests": "Zu viele Versuche. Warte {wait} und versuch es dann noch einmal."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – kostenlose Listen zum Eintragen, ohne Werbung",
+      "description": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Werbefrei, Open Source, kein Konto für Teilnehmende – nur ein Link.",
+      "languages": "Sprachen",
+      "signIn": "Zum Organisieren anmelden",
+      "badge": "Ohne Werbung · Kein Konto für Teilnehmende",
+      "headline": {
+        "first": "Listen zum Eintragen,",
+        "second": "neu gedacht."
+      },
+      "lead": "Organisiere Snack-Dienste, Mitbring-Buffets, Helferschichten und Fahrgemeinschaften. Für Schuleltern, Trainerinnen und Trainer und alle, die im Verein oder in der Nachbarschaft etwas organisieren.",
+      "start": "Liste erstellen",
+      "watchDemo": "Demo ansehen",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Video schließen",
+      "smallPrint": "Kostenlos · in Minuten online · keine Kreditkarte.",
+      "example": {
+        "badge": "Beispiel",
+        "runBy": "Ohne Werbung · Betrieben von {instance}",
+        "title": "Snack-Dienst U9-Fußball",
+        "description": "Zwei Familien pro Spiel bringen Snacks und Getränke mit. Bitte nur nussfreie Snacks.",
+        "date": "Datum",
+        "team": "Mannschaft",
+        "teams": {
+          "hawks": "Habichte",
+          "foxes": "Füchse",
+          "bears": "Bären",
+          "otters": "Fischotter",
+          "wolves": "Wölfe",
+          "lions": "Löwen"
+        }
+      }
+    },
+    "help": {
+      "title": "Hilfe",
+      "intro": "Kurze Anleitungen für alle, die Listen erstellen. Wenn dir jemand einen Link zum Eintragen geschickt hat, brauchst du kein Konto. Öffne den Link und wähl aus, wofür du dich eintragen möchtest.",
+      "description": "Anleitungen für alle, die Listen erstellen: veröffentlichen, schließen, wieder öffnen, kopieren, jemanden entfernen und einen KI-Assistenten verbinden.",
+      "contact": "Nicht gefunden, was du suchst? Schreib eine E-Mail an <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Deine erste Liste erstellen und veröffentlichen",
+          "summary": "Erstell eine Liste, füg Aufgaben zum Eintragen hinzu, veröffentliche sie und teil den Link.",
+          "description": "Erstell deine erste Liste Schritt für Schritt: Gib ihr einen Titel, füg die Aufgaben hinzu, veröffentliche sie und teil den Link. Niemand braucht ein Konto.",
+          "intro": "Eine Liste ist eine Seite, auf der Leute etwas wählen, das sie übernehmen oder mitbringen. Jede Sache, die sie wählen können, ist eine Aufgabe. Am Ende ist deine Liste offen, sodass sich Leute eintragen können, und du hast einen Link, den du ihnen schicken kannst.",
+          "noAccount": "Wer sich einträgt, braucht kein Konto. Es reicht der Link.",
+          "create": {
+            "heading": "Die Liste erstellen",
+            "signIn": "<signIn>Meld dich bei {instance} an</signIn>. Beim ersten Mal wird dabei dein Konto eingerichtet.",
+            "newSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> ganz oben <ui>{newSignup}</ui>.",
+            "compose": "Manche Websites können eine Liste für dich ausfüllen. Wenn dort <ui>{composeHeading}</ui> steht, schreib, wofür man sich eintragen kann, wann und mit wie vielen Plätzen jeweils. Wähl dann <ui>{draftCompose}</ui> und prüf jede Aufgabe, bevor du veröffentlichst.",
+            "questions": "Siehst du <ui>{questionsHeading}</ui>, stellt deine Website ein paar Fragen, bevor sie deine Liste ausfüllt. Wähl aus, was passt, entferne, was nicht passt, und füg Eigenes hinzu. Wähl dann <ui>{draftCompose}</ui>. Alles, was du auslässt, wird zu einem Platzhalter, den du später ausfüllen kannst.",
+            "skip": "Willst du stattdessen den Schritten hier folgen, wähl <ui>{skipCompose}</ui>. Was du schon eingegeben hast, wird übernommen.",
+            "example": "Manche Websites haben Beispiellisten, mit denen du anfangen kannst. Ein Link zu einer davon zeigt dir, wie deine Kopie anfängt, zusammen mit <ui>{makeMyCopy}</ui>. Wählst du das, bekommst du einen eigenen Entwurf mit den Aufgaben und Feldern des Beispiels, in den noch niemand eingetragen ist.",
+            "exampleDates": "Die Datumsangaben sind nur Beispiele. Die erste liegt mindestens eine Woche nach heute, und alle fallen auf dieselben Wochentage wie im Beispiel. Ändere sie und die anderen Angaben so, dass sie für dich stimmen, bevor du veröffentlichst. Willst du ohne das Beispiel anfangen, wähl <ui>{startFromScratch}</ui>.",
+            "title": "Gib im Feld <ui>{title}</ui> einen Namen ein, z. B. „{example}“. Im Feld <ui>{description}</ui> kannst du ein paar Zeilen dazu schreiben.",
+            "titleAlt": "Die Seite {newSignup} mit dem eingegebenen Titel {example}.",
+            "createSignup": "Wähl <ui>{createSignup}</ui>. Deine Liste wird als Entwurf gespeichert. Unter ihrem Titel steht <ui>{draftOnly}</ui> Außerdem steht dort <ui>{draftHowPeopleSignUp}</ui> Einen Link zum Verschicken gibt es noch nicht."
+          },
+          "slots": {
+            "heading": "Aufgaben hinzufügen",
+            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Jede Aufgabe hat einen oder mehrere Plätze. Eine Person kann einen Platz nehmen oder mehrere. Eine neue Liste beginnt mit einer leeren Aufgabe.",
+            "open": "Wähl die Aufgabe, auf der <ui>{emptySlot}</ui> steht, um sie zu öffnen.",
+            "what": "Gib im Feld <ui>{what}</ui> ein, wofür die Aufgabe da ist, z. B. „{example}“.",
+            "date": "Leg das <ui>{date}</ui> fest.",
+            "spots": "Gib im Feld <ui>{spots}</ui> ein, wie viele Plätze diese Aufgabe hat. Bringen zu jedem Spiel zwei Familien Snacks mit, gib 2 ein. Lass das Feld leer, wenn es keine Grenze geben soll.",
+            "slotAlt": "Eine Aufgabe in Bearbeitung, mit {example} im Feld {what}, einem festgelegten Datum und 2 im Feld {spots}.",
+            "done": "Wähl <ui>{done}</ui>, um die Aufgabe zuzuklappen. Deine Änderungen werden laufend gespeichert.",
+            "addSlot": "Für die nächste Aufgabe wählst du <ui>{addSlot}</ui>. Die neue Aufgabe öffnet sich, und du kannst sie genauso ausfüllen.",
+            "duplicate": "Um eine Aufgabe zu duplizieren, öffne sie und wähl <ui>{duplicate}</ui>. Die neue Aufgabe öffnet sich darunter, und du kannst ihr Datum ändern.",
+            "order": "Leute sehen deine Aufgaben in der Reihenfolge, in der du sie anordnest. Um sie zu ändern, öffne eine Aufgabe und wähl <ui>{moveUp}</ui> oder <ui>{moveDown}</ui>. Auf dem Handy sind das die Pfeile nach oben und unten. Du kannst eine Aufgabe auch an den Punkten links davon ziehen. Sind deine Aufgaben nach Datum gruppiert, verschiebt sich eine Aufgabe nur innerhalb ihres Datums.",
+            "delete": "Das Löschen einer Aufgabe lässt sich nicht rückgängig machen. Um eine Aufgabe zu löschen, die du nicht brauchst, öffne sie und wähl <ui>{delete}</ui>. Haben sich Leute dafür eingetragen, werden ihre Einträge ebenfalls endgültig gelöscht. Die Einträge verschwinden aus dem Tab <ui>{responses}</ui>, und wir schicken den Leuten keine E-Mail dazu. Lass keine Aufgabe leer: Leute sehen sie als <ui>{untitledSlot}</ui>."
+          },
+          "publish": {
+            "heading": "Veröffentlichen und den Link teilen",
+            "preview": "Du kannst deine Liste vorher prüfen. Wähl oben auf der Seite <ui>{preview}</ui>. Auf dem Handy wählst du oben die drei Punkte und dann <ui>{preview}</ui>. Die Vorschau öffnet sich in einem neuen Tab und zeigt, was Leute sehen werden.",
+            "publish": "Sobald du veröffentlichst, kann sich jede Person mit dem Link eintragen. Wähl oben auf der Seite <ui>{publish}</ui>. Auf dem Handy findest du die Schaltfläche unten auf dem Bildschirm.",
+            "nothingYet": "Sind alle Aufgaben leer, siehst du <ui>{nothingYet}</ui>, und deine Liste wird nicht veröffentlicht. Wähl <ui>{fillItIn}</ui>, um die erste Aufgabe zu öffnen. Füll sie aus und wähl dann noch einmal <ui>{publish}</ui>.",
+            "sendTheLink": "Sobald die Liste veröffentlicht ist, siehst du <ui>{sendTheLink}</ui>. Niemand hat den Link, bis du ihn verschickst.",
+            "panelAlt": "Das Feld, das sich nach dem Veröffentlichen öffnet, mit dem Link, {copyLink}, einem Text zum Verschicken, {copyMessage}, {emailIt}, einem QR-Code, {printSheet} und Code für eine Website mit {copyCode}.",
+            "chooseWay": "Wähl, wie du ihn verschickst:",
+            "copyLink": "<ui>{copyLink}</ui> kopiert den Link. Füg ihn in eine E-Mail oder einen Gruppenchat ein.",
+            "message": "Zum Link gehört ein Text, den du mitschicken kannst. Er nennt deine Liste. Haben die Aufgaben ein Datum, nennt er die Datumsangaben. Haben alle Aufgaben dieselbe Uhrzeit, nennt er auch die. Ist die Zahl der Plätze bei jeder Aufgabe begrenzt, sagt er, wie viele Plätze frei sind. Außerdem sagt er, dass man sich ohne Konto eintragen kann. Du kannst den Text ändern. <ui>{copyMessage}</ui> kopiert ihn zusammen mit dem Link. <ui>{emailIt}</ui> öffnet deine E-Mail-App mit dem Text.",
+            "shareMenu": "Auf den meisten Handys gibt es statt dieser beiden Schaltflächen <ui>{shareOnPhone}</ui>. Das öffnet das Teilen-Menü deines Handys, mit dem Text und dem Link.",
+            "qr": "Für einen Flyer oder einen Infostand wählst du <ui>{downloadQr}</ui> und speicherst so einen QR-Code des Links, mit dem Titel deiner Liste darunter. Auf dem Handy wählst du <ui>{qrOnPhone}</ui>, um den Code anzuzeigen, und dann <ui>{saveImage}</ui>. Die meisten Handys öffnen dann ihr Teilen-Menü, in dem du das Bild speichern oder verschicken kannst. Wähl <ui>{hideQrCode}</ui>, um den Code wieder auszublenden.",
+            "print": "Für einen Aushang wählst du <ui>{printSheet}</ui>. In einem neuen Tab öffnet sich eine Seite zum Drucken. Darauf stehen der Titel deiner Liste und ihre Aufgaben. Bei jeder Aufgabe mit begrenzten Plätzen steht, wie viele noch frei sind. Auch ein QR-Code des Links ist darauf, aber nie, wer sich eingetragen hat. Wähl <ui>{print}</ui>, um sie zu drucken. Auf der Seite steht, von welchem Tag die Zahlen sind, denn Papier ändert sich nicht, wenn sich Leute eintragen.",
+            "website": "Um deine Aufgaben auf deiner eigenen Website zu zeigen, such <ui>{putOnWebsite}</ui> und wähl <ui>{copyCode}</ui>. Füg den Code in eine Seite deiner Website ein. Leute sehen die Aufgaben dort und tragen sich auf der eigenen Seite deiner Liste ein.",
+            "again": "Um den Link später noch einmal zu schicken, wähl <ui>{share}</ui>. Du findest die Schaltfläche oben auf der Seite, auf dem Handy unten auf dem Bildschirm. Oder wähl neben <ui>{publicLink}</ui> die Schaltfläche zum Kopieren.",
+            "open": "Deine Liste ist oben auf der Seite als <ui>{open}</ui> markiert. Bei jeder Aufgabe steht, wie viele ihrer Plätze belegt sind.",
+            "publishedAlt": "Der obere Teil einer Liste, markiert als {open}, mit dem öffentlichen Link und der Schaltfläche zum Kopieren."
+          },
+          "next": {
+            "heading": "Was danach passiert",
+            "signUp": "Leute öffnen den Link, wählen bei einer Aufgabe <ui>{signUp}</ui>, geben ihren Namen und ihre E-Mail-Adresse ein und können eine Anmerkung hinzufügen. Du kannst die E-Mail-Adresse optional machen, wie unten beschrieben.",
+            "left": "Eine Aufgabe mit mehr als einem Platz zeigt, wie viele noch frei sind, z. B. {left}. Man kann mehrere Plätze auf einmal nehmen. Ist eine Aufgabe voll, kann sie niemand mehr wählen.",
+            "confirmation": "Jede Person, die eine E-Mail-Adresse angibt, bekommt eine E-Mail, die ihren Eintrag bestätigt. Darin ist ein Link, mit dem sie ihn ändern oder sich austragen kann. Nach dem Eintragen sehen alle den Link auf dem Bildschirm, und wer keine E-Mail-Adresse angegeben hat, muss ihn sich speichern.",
+            "search": "Suchmaschinen werden gebeten, die Seiten von Listen nicht in ihren Ergebnissen aufzuführen. Jede Person mit dem Link kann deine öffnen, also teil ihn nur mit den Leuten, die ihn bekommen sollen."
+          },
+          "reminders": {
+            "heading": "Erinnerungen",
+            "lead": "Hat eine Aufgabe ein Datum, bekommen alle, die sich dafür eintragen und eine E-Mail-Adresse angeben, {leadHours, plural, =24 {am Vortag} one {# Stunde vorher} other {# Stunden vorher}} eine Erinnerung per E-Mail. Wer sich weniger als {cutoffHours, plural, one {# Stunde} other {# Stunden}} vor der Aufgabe einträgt, bekommt keine, denn die Bestätigungs-E-Mail enthält schon alle Angaben. Jede Erinnerung hat einen Link, mit dem man sie abbestellen kann.",
+            "moved": "Änderst du Datum oder Uhrzeit einer Aufgabe, für die sich schon Leute eingetragen haben, bekommen sie eine E-Mail. Die E-Mail kommt etwa {minutes, plural, one {# Minute} other {# Minuten}} nach deiner letzten Änderung, mit den neuen Angaben. Das gehört zu den Erinnerungen: Schaltest du die Erinnerungen aus, erfährt niemand, wenn du eine Aufgabe verschiebst.",
+            "onByDefault": "Bei jeder neuen Liste sind Erinnerungen eingeschaltet. So schaltest du sie aus:",
+            "fields": "Wähl oben in deiner Liste <ui>{fields}</ui>.",
+            "date": "Wähl <ui>{date}</ui>.",
+            "clear": "Entferne das Häkchen bei <ui>{reminderToggle}</ui> und wähl dann <ui>{save}</ui>.",
+            "check": "Ob Erinnerungen eingeschaltet sind, siehst du im Tab <ui>{settings}</ui> deiner Liste unter <ui>{reminders}</ui>."
+          },
+          "noEmail": {
+            "heading": "Eintragen ohne E-Mail-Adresse zulassen",
+            "lead": "Eine Liste fragt nach der E-Mail-Adresse, außer du machst sie optional. Wer sie weglässt, bekommt überhaupt keine E-Mails, auch keine Erinnerungen. Die Person muss sich den Link speichern, den sie nach dem Eintragen sieht. Nur der Browser, den sie dabei benutzt hat, merkt ihn sich.",
+            "toMakeOptional": "So machst du die E-Mail-Adresse optional:",
+            "settingsTab": "Wähl unter dem Titel deiner Liste den Tab <ui>{settings}</ui>.",
+            "optional": "Wähl im Bereich <ui>{signupForm}</ui> bei <ui>{askForEmail}</ui> die Einstellung <ui>{emailOptional}</ui>. Sobald du speicherst, steht im E-Mail-Feld deiner Liste <ui>{emailBoxOptional}</ui>.",
+            "save": "Wähl <ui>{save}</ui>. Du siehst <ui>{saved}</ui>.",
+            "settingAlt": "Der Tab {settings}: Bei {askForEmail} ist {emailOptional} gewählt, darunter die Sprache der Liste, und {saved} steht neben der Schaltfläche {save}.",
+            "lostLink": "Hat jemand ohne E-Mail-Adresse den Link verloren, bitte die Person, sich noch einmal einzutragen. Ist ihre Aufgabe voll, entferne die Person zuerst im Tab <ui>{responses}</ui>, damit ein Platz frei wird. Sonst taucht die Person dort zweimal auf, und der alte Eintrag steht weiter oben. Entferne den alten.",
+            "switchBack": "Du kannst später wieder auf <ui>{emailRequired}</ui> umstellen. Nur wer sich danach einträgt, wird nach einer E-Mail-Adresse gefragt. Alle, die sich ohne E-Mail-Adresse eingetragen haben, behalten ihren Platz."
+          },
+          "language": {
+            "heading": "Die Sprache deiner Liste ändern",
+            "lead": "Die Seite deiner Liste und die E-Mails, die Leute dazu bekommen, verwenden eine Sprache für die Wörter, die {instance} schreibt: Schaltflächen, Meldungen und Datumsangaben. Dein Titel, deine Aufgaben und Felder bleiben so, wie du sie eingegeben hast, also schreib sie in derselben Sprache.",
+            "own": "Eine neue Liste beginnt in deiner eigenen Sprache, die auch deine eigenen Seiten verwenden. Um sie anzusehen oder zu ändern, wähl auf einer beliebigen Seite deines Kontos oben deine E-Mail-Adresse, auf dem Handy <ui>{account}</ui>. Du findest sie unter <ui>{language}</ui>.",
+            "toChange": "So änderst du die Sprache einer einzelnen Liste:",
+            "settingsTab": "Wähl unter dem Titel deiner Liste den Tab <ui>{settings}</ui>.",
+            "choose": "Wähl unter <ui>{signupLanguage}</ui> eine Sprache.",
+            "ownWords": "Jede ist in ihrer eigenen Sprache geschrieben, z. B. {other} für {otherInThisLanguage}.",
+            "save": "Wähl <ui>{save}</ui>. Du siehst <ui>{saved}</ui>.",
+            "languageAlt": "Der Tab {settings}: Unter {signupLanguage} ist {other} gewählt, und {saved} steht neben der Schaltfläche {save}.",
+            "already": "Auch wer schon eingetragen ist, sieht die neue Sprache: auf der Seite der Liste und in den E-Mails, die ab dann kommen."
+          }
+        },
+        "putASignupOnYourWebsite": {
+          "title": "Eine Liste auf deiner Website zeigen",
+          "summary": "Verlink deine Liste auf deiner Website, zeig dort ihre Aufgaben oder poste einen kurzen Text dazu.",
+          "description": "Zeig deine Liste auf deiner eigenen Website: Verlink sie, zeig ihre Aufgaben und die freien Plätze auf einer Seite oder poste einen kurzen Text dazu."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Jemanden aus einer Aufgabe entfernen",
+          "summary": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird.",
+          "description": "Entferne eine Person aus einer Aufgabe, damit ihr Platz für jemand anderen frei wird. Alle anderen bleiben eingetragen, und die Person bekommt keine E-Mail.",
+          "intro": "Du kannst eine Person aus einer Aufgabe entfernen, etwa wenn jemand nicht kommen kann und sich nicht ausgetragen hat. Der Platz wird frei, und alle anderen bleiben eingetragen.",
+          "remove": {
+            "heading": "So entfernst du jemanden",
+            "lead": "Entfernen lässt sich nicht rückgängig machen, also prüf zuerst den Namen und die Aufgabe. Die Person bekommt keine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseResponses": "Wähl unter dem Titel deiner Liste den Tab <ui>{responses}</ui>. Dort stehen alle, die sich eingetragen haben.",
+            "chooseRemove": "Such die Person und wähl am Ende ihrer Zeile <ui>{remove}</ui>. Auf dem Handy hat jede Person eine Karte, und <ui>{remove}</ui> steht neben ihrer E-Mail-Adresse.",
+            "onlySignedUp": "Diese Schaltfläche gibt es nur bei Personen, die noch eingetragen sind. Wer für mehrere Aufgaben eingetragen ist, taucht für jede einmal auf, also prüf die Aufgabe.",
+            "confirm": "Du siehst eine Frage mit dem Namen der Person und ihrer Aufgabe. Wähl <ui>{yesRemove}</ui>. Soll die Person eingetragen bleiben, wähl stattdessen <ui>{keep}</ui>.",
+            "confirmAlt": "Die Frage „Sam Example aus Obst und Wasser · Sa., 6. Apr. entfernen“, darunter zwei Schaltflächen: {keep} und {yesRemove}."
+          },
+          "next": {
+            "heading": "Was danach passiert",
+            "spotOpens": "Der Platz wird frei. Solange die Liste offen ist, kann sich jemand anderes dafür eintragen. Hatte die Person mehrere Plätze, werden alle frei.",
+            "staysListed": "Die Person bleibt im Tab <ui>{responses}</ui>, markiert als <ui>{removed}</ui>. Die Zahl am Tab sinkt um eins.",
+            "noEmail": "Die Person bekommt keine E-Mail dazu. Auch keine Erinnerung, es sei denn, diese wurde schon vor dem Entfernen verschickt.",
+            "theirLink": "Öffnet die Person ihren Link zum Ändern oder Austragen, steht dort <ui>{removedPage}</ui>, mit dem Namen der Aufgabe."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Eine Liste schließen oder wieder öffnen",
+          "summary": "Pausier oder beende das Eintragen, und lass Leute sich wieder über denselben Link eintragen, wenn du so weit bist.",
+          "description": "Pausier oder schließ deine Liste, damit sich niemand Neues eintragen kann. Wer eingetragen ist, behält den Platz. Öffne sie später wieder, unter demselben Link.",
+          "intro": "Solange deine Liste offen ist, kann sich jede Person mit dem Link eintragen. Du kannst sie schließen, wenn du genug Leute hast oder wenn es zu spät zum Eintragen ist. Du kannst sie auch schließen, um das Eintragen eine Weile zu pausieren. Ist sie geschlossen, kann sich niemand Neues eintragen, und du kannst sie später unter demselben Link wieder öffnen.",
+          "slots": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Jede Aufgabe hat einen oder mehrere Plätze.",
+          "close": {
+            "heading": "Deine Liste schließen",
+            "lead": "Wer den Link öffnet, sieht, dass sie geschlossen ist. Niemand bekommt eine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseDots": "Wähl oben auf der Seite die drei Punkte neben <ui>{share}</ui>. Auf dem Handy stehen sie neben dem Titel deiner Liste.",
+            "chooseClose": "Wähl <ui>{closeSignup}</ui>.",
+            "confirm": "Du siehst, wie viele Plätze belegt oder noch frei sind und dass sich niemand eintragen kann, bis du die Liste wieder öffnest. Wähl noch einmal <ui>{closeSignup}</ui>, um sie zu schließen. Soll sie offen bleiben, wähl stattdessen <ui>{notYet}</ui>.",
+            "questionAlt": "Das Feld unter den drei Punkten: 3 von 4 Plätzen sind noch frei. Bis du die Liste wieder öffnest, kann sich niemand eintragen. Alle, die schon eingetragen sind, behalten ihren Platz. Darunter {notYet} und eine rote Schaltfläche {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "Solange sie geschlossen ist",
+            "marked": "Deine Liste ist oben auf der Seite als <ui>{closed}</ui> markiert. Direkt nach dem Schließen steht unter ihrem Titel ein graues Feld mit <ui>{signupClosed}</ui>.",
+            "peopleSee": "Wer den Link öffnet, sieht oben auf der Seite <ui>{closedForPeople}</ui> und bei jeder Aufgabe, die nicht voll ist, <ui>{closedOnSlot}</ui>. Niemand Neues kann sich eintragen.",
+            "keepSpot": "Alle, die schon eingetragen sind, behalten ihren Platz. Sie können über den Link, den sie beim Eintragen bekommen haben, ihre Angaben noch ändern oder sich austragen, aber keine weiteren Plätze nehmen.",
+            "reminders": "Das Schließen ändert nichts an den Erinnerungs-E-Mails. Wer eine bekommen hätte, bekommt sie trotzdem.",
+            "nothingDeleted": "Nichts wird gelöscht, und der Link bleibt gleich.",
+            "peopleSeeAlt": "Die Seite der Liste, wie Leute sie sehen, wenn sie geschlossen ist: oben {closedForPeople} mit dem Hinweis, dass man sich nicht mehr eintragen kann, und {closedOnSlot} bei beiden Aufgaben, {first} und {second}."
+          },
+          "reopen": {
+            "heading": "Deine Liste wieder öffnen",
+            "lead": "Öffnest du sie wieder, können sich Leute sofort wieder eintragen, unter demselben Link. <ui>{reopenSignup}</ui> fragt nicht nach, und niemand bekommt eine E-Mail dazu.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseReopen": "Wähl oben auf der Seite <ui>{reopenSignup}</ui>, neben <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
+            "buttonAlt": "{preview} und eine blaue Schaltfläche {reopenSignup}, oben rechts auf der Seite einer geschlossenen Liste.",
+            "markedOpen": "Deine Liste ist wieder als <ui>{open}</ui> markiert. Du musst den Link nicht noch einmal schicken, denn er hat sich nicht geändert.",
+            "closingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, schließt sie sich zu dieser Zeit von selbst und ist dann als <ui>{closed}</ui> markiert. Öffnest du sie wieder, wird diese Zeit entfernt. Eine Schließzeit, die noch in der Zukunft liegt, bleibt, und danach kann sich niemand mehr eintragen."
+          }
+        },
+        "runASignupAgain": {
+          "title": "Eine Liste noch einmal durchführen",
+          "summary": "Kopier eine Liste, die du schon einmal durchgeführt hast, mit ihren Aufgaben und Feldern, und verschieb die Datumsangaben auf das nächste Mal.",
+          "description": "Kopier eine frühere Liste in einen neuen Entwurf mit denselben Aufgaben, Feldern und Einstellungen. Verschieb die Datumsangaben; noch ist niemand eingetragen.",
+          "intro": "Wenn du dieselbe Liste noch einmal brauchst, z. B. jede Saison einen Snackdienst, kannst du sie kopieren, statt von vorn anzufangen. Du bekommst einen neuen Entwurf mit denselben Aufgaben und Feldern und kannst die Datumsangaben auf das nächste Mal verschieben.",
+          "terms": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
+          "copy": {
+            "heading": "Eine Kopie erstellen",
+            "lead": "Die Liste, die du kopierst, bleibt, wie sie ist, und niemand bekommt eine E-Mail zur Kopie.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> die Liste aus, die du noch einmal durchführen willst.",
+            "chooseSettings": "Wähl den Tab <ui>{settings}</ui>. Weiter unten, über <ui>{deleteThisSignup}</ui>, siehst du <ui>{runItAgain}</ui>.",
+            "title": "Gib der Kopie im Feld <ui>{title}</ui> einen eigenen Titel, z. B. den Namen der nächsten Saison. Am Anfang steht dort der Titel deiner Liste.",
+            "firstDate": "Wähl im Feld <ui>{firstDate}</ui> den Tag, an dem die Kopie beginnt. Das kann heute oder ein späterer Tag sein. Unter dem Feld siehst du, an welchem Tag deine Datumsangaben jetzt beginnen. Sollen sie bleiben, wie sie sind, lass das Feld leer.",
+            "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
+            "makeACopy": "Wähl <ui>{makeACopy}</ui>.",
+            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen.",
+            "assistant": "Hast du <link>einen KI-Assistenten verbunden</link>, kannst du ihn stattdessen bitten, die Kopie zu erstellen."
+          },
+          "over": {
+            "heading": "Wenn deine Liste vorbei ist",
+            "lead": "Ist deine Liste geschlossen, siehst du <ui>{runItAgainLink}</ui>. Das bringt dich direkt zu <ui>{runItAgain}</ui> im Tab <ui>{settings}</ui>, sodass du bei Schritt 3 anfangen kannst. Du siehst es nur, wenn du die Liste ändern darfst.",
+            "signupPage": "Auf der Seite deiner Liste steht es oben, vor <ui>{preview}</ui>. Auf dem Handy wählst du zuerst die drei Punkte neben dem Titel deiner Liste.",
+            "afterLastSlot": "Haben alle Aufgaben ein Datum, siehst du es auch {hours, plural, =24 {einen Tag} one {eine Stunde} other {{hours, number} Stunden}} nach der letzten Aufgabe, selbst wenn du deine Liste nie schließt.",
+            "assistant": "Du siehst es auch, sobald ein KI-Assistent deine Liste archiviert hat oder eine Schließzeit, die er ihr gesetzt hat, abgelaufen ist."
+          },
+          "dates": {
+            "heading": "Wie sich die Datumsangaben verschieben",
+            "earliest": "Das früheste Datum deiner Aufgaben rückt auf den Tag, den du wählst. Alle anderen Datumsangaben rücken um genauso viele Tage, die Abstände bleiben also gleich.",
+            "weekday": "Soll jede Aufgabe auf demselben Wochentag bleiben, wähl denselben Wochentag wie beim bisherigen Startdatum. Die Zeile unter dem Feld nennt ihn.",
+            "passed": "Sind alle deine Datumsangaben vorbei, steht das in der Zeile unter dem Feld. Wähl ein neues Startdatum, sonst behält die Kopie die alten Datumsangaben.",
+            "passedRefused": "Wählst du einen Tag, der schon vorbei ist, wird keine Kopie erstellt. Eine Meldung unter dem Feld bittet dich, heute oder einen späteren Tag zu wählen. Ändere das Datum und wähl wieder <ui>{makeACopy}</ui>.",
+            "onlyDateFields": "Nur Datumsangaben in einem Datumsfeld verschieben sich. Uhrzeiten bleiben gleich, ebenso ein Datum, das du in ein Textfeld geschrieben hast, wie „Sa. 9 Uhr“.",
+            "onlyWithDates": "<ui>{firstDate}</ui> siehst du nur, wenn deine Aufgaben Datumsangaben haben.",
+            "reminders": "Schickt deine Liste Erinnerungs-E-Mails, richten sie sich nach den neuen Datumsangaben."
+          },
+          "copyHas": {
+            "heading": "Was die Kopie hat",
+            "slots": "Dieselbe Beschreibung, dieselben Felder und Aufgaben, in derselben Reihenfolge, mit gleich vielen Plätzen in jeder Aufgabe.",
+            "settings": "Dieselben Einstellungen, z. B. ob man eine E-Mail-Adresse angeben muss.",
+            "nobody": "Niemand ist eingetragen. Alle auf deiner alten Liste behalten dort ihren Platz.",
+            "noClosingTime": "Hat ein KI-Assistent deiner Liste eine Schließzeit gegeben, hat die Kopie keine.",
+            "original": "Die Liste, die du kopiert hast, ändert sich nicht. Sie behält ihren Link und die Leute, die sich eingetragen haben, und bleibt offen oder geschlossen, wie sie war."
+          }
+        },
+        "connectAnAiAssistant": {
+          "title": "Einen KI-Assistenten verbinden",
+          "summary": "Lass Claude, ChatGPT oder einen anderen KI-Assistenten Listen für dich erstellen und ändern, und trenn ihn, wann du willst.",
+          "description": "Verbinde Claude, ChatGPT oder einen anderen KI-Assistenten mit deinem Konto, damit er Listen für dich erstellt und ändert. Sieh, was er kann, und trenn ihn.",
+          "intro": "Du kannst einen KI-Assistenten wie Claude oder ChatGPT mit deinem Konto bei {instance} verbinden. Dann kannst du ihn bitten, eine Liste für dich zu erstellen oder eine bestehende zu ändern.",
+          "control": "Du siehst, was er tun möchte, bevor du es zulässt, und du kannst ihn jederzeit trennen.",
+          "can": {
+            "heading": "Was ein Assistent tun kann",
+            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist eine Stelle in einer Aufgabe, die eine Person belegen kann. Mit den Berechtigungen, die du zulässt, kann ein Assistent so mit deinen Listen arbeiten wie du:",
+            "see": "Deine Listen und ihre Aufgaben ansehen und wie viele Plätze in jeder Aufgabe belegt sind.",
+            "make": "Eine neue Liste mit allen Aufgaben erstellen. Sie ist zuerst ein Entwurf, deshalb kann sich niemand eintragen, bis sie veröffentlicht ist.",
+            "copy": "Eine Liste kopieren, um sie <link>noch einmal durchzuführen</link>. Er kann die Datumsangaben der Kopie so verschieben, dass sie an einem Tag deiner Wahl beginnen. Die Kopie ist ein neuer Entwurf, in dem niemand eingetragen ist.",
+            "change": "Titel, Beschreibung, Schließzeit, Erinnerungen, Felder und Aufgaben einer Liste ändern. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
+            "email": "Die E-Mail-Adresse für alle, die sich eintragen, optional machen oder wieder zur Pflicht machen. Wer sie weglässt, bekommt keine E-Mails.",
+            "status": "Eine Liste veröffentlichen, schließen, wieder öffnen, archivieren oder löschen. Archivieren und Löschen lassen sich nicht rückgängig machen.",
+            "noPeople": "Er kann die Namen und E-Mail-Adressen der Teilnehmenden nicht sehen.",
+            "actsAsYou": "Er handelt in deinem Namen und kann deshalb nichts tun, was du nicht auch selbst tun könntest. Was er aus deinen Listen liest, geht an das Unternehmen, das den Assistenten betreibt, genau wie alles, was du ihm schreibst."
+          },
+          "add": {
+            "heading": "{instance} zu deinem Assistenten hinzufügen",
+            "address": "Dein Assistent braucht diese Adresse:",
+            "names": "Je nach Assistent heißt das, was du hinzufügst, Connector, Plugin oder MCP-Server. MCP ist ein gemeinsamer Standard, über den sich KI-Assistenten mit anderen Apps verbinden.",
+            "inYourAssistant": "Die folgenden Schritte machst du in deinem Assistenten, nicht bei {instance}, und seine Menüs ändern sich ab und zu. Wenn ein Name nicht passt, such in seinen Menüs oder Einstellungen nach Connectors oder Plugins. Eventuell brauchst du einen Computer: In manchen Assistenten kannst du in der Handy-App keinen Connector hinzufügen.",
+            "claude": {
+              "team": "In Claude fügt bei einem Team- oder Enterprise-Tarif zuerst eine Person mit Inhaberrechten {instance} für alle hinzu. Dann gehst du zu <app>{customize}</app>, dann zu <app>{connectors}</app>, und wählst daneben <app>{connect}</app>.",
+              "otherPlans": "Bei jedem anderen Tarif:",
+              "open": "Geh zu <app>{customize}</app>, dann zu <app>{connectors}</app>.",
+              "addCustom": "Wähl <app>{add}</app>, dann <app>{addCustomConnector}</app>.",
+              "name": "Gib ihm einen Namen, z. B. {instance}, und füg die Adresse ein. Wähl dann <app>{continue}</app>.",
+              "signIn": "Behalt die Anmeldeeinstellungen, die Claude vorschlägt. Wähl <app>{continue}</app>, dann <app>{add}</app>."
+            },
+            "chatgpt": {
+              "lead": "Nutz ChatGPT auf der Website, nicht in der Handy-App. Wenn du ChatGPT über deine Arbeit nutzt, muss eventuell dein Admin-Team {instance} für dich hinzufügen.",
+              "plugins": "Geh zu <app>{plugins}</app>.",
+              "plus": "Wähl die Plus-Schaltfläche, dann <app>{addCustomMcpServer}</app>. Wenn du das nicht siehst, schalt zuerst in den Einstellungen von ChatGPT den Entwicklermodus ein.",
+              "name": "Gib ihm einen Namen, z. B. {instance}, und füg die Adresse ein.",
+              "oauth": "Wähl als Authentifizierung <app>{oauth}</app>. So bittet ChatGPT dich, dich bei {instance} anzumelden.",
+              "warning": "ChatGPT warnt dich davor, Server hinzuzufügen, denen du nicht vertraust. Setz das Häkchen, um zu bestätigen, dass du das verstehst.",
+              "create": "Wähl <app>{createAsPlugin}</app>.",
+              "install": "Installier das Plugin unter <app>{plugins}</app>."
+            },
+            "claudeCode": {
+              "lead": "Führ in Claude Code diesen Befehl aus:",
+              "signIn": "Gib dann in Claude Code <app>{command}</app> ein und wähl <app>{server}</app>, um dich anzumelden."
+            },
+            "other": "Such in einem anderen Assistenten nach einer Möglichkeit, einen Connector, ein Plugin oder einen MCP-Server hinzuzufügen."
+          },
+          "approve": {
+            "heading": "Die Verbindung zulassen",
+            "opens": "Wenn du {instance} hinzufügst oder zum ersten Mal nutzt, öffnet dein Assistent {instance} in deinem Browser. Wenn du nicht angemeldet bist, melde dich zuerst an.",
+            "otherDevice": "Wenn du dich per E-Mail anmeldest und die E-Mail auf einem anderen Gerät oder in einem anderen Browser liest, nutz nicht den Link darin. Gib stattdessen den Code in dem Fenster ein, in dem du angefangen hast, und wähl <ui>{signInWithCode}</ui>.",
+            "expired": "Wenn auf der Seite <ui>{expired}</ui> steht, geh zurück zu deinem Assistenten und fang neu an.",
+            "callsItAnApp": "Die Seite nennt deinen Assistenten eine App. Sie fragt, ob du zulassen willst, dass eine Website wie claude.ai dein Konto verwendet.",
+            "website": "{instance} bekommt die Angaben zur App von dieser Website. Die App wählt ihren Namen selbst, also richte dich nach der Website. Lass es nur zu, wenn du dieser Website vertraust.",
+            "setUpBySite": "Wurde die App für dich von dieser Website eingerichtet, steht das auf der Seite statt des Namens einer Website.",
+            "permissions": "Lies unter <ui>{willBeAbleTo}</ui>, worum dein Assistent bittet. Er kann um Folgendes bitten:",
+            "seeSignups": "<ui>{seeSignups}</ui>, auch wie viele Plätze belegt sind.",
+            "editSignups": "<ui>{editSignups}</ui>. Das umfasst alles, was eine Liste ändert, auch das Veröffentlichen und Löschen.",
+            "seePeople": "<ui>{seePeople}</ui>. Das wird Assistenten nicht angeboten, deshalb bitten die meisten nicht darum. Auch wenn du es zulässt, kann kein Assistent diese Angaben lesen. Wenn doch einer darum bittet, markiert die Seite es orange und warnt davor.",
+            "allOrNothing": "Du lässt entweder alles zu, was aufgeführt ist, oder nichts.",
+            "pageAlt": "Die Seite mit der Verbindungsanfrage: was die App tun kann, und darunter die Schaltflächen {allow} und {dontAllow}.",
+            "allow": "Wähl <ui>{allow}</ui>. Wenn du stattdessen <ui>{dontAllow}</ui> wählst, wird nichts Neues verbunden.",
+            "finish": "Geh zurück zu deinem Assistenten und erledige die Schritte oben, die noch fehlen. Dann kann er mit deinen Listen arbeiten."
+          },
+          "try": {
+            "heading": "Ausprobieren",
+            "chatgpt": "Gib in ChatGPT in deiner Nachricht @ ein und wähl das Plugin. Mach das in jeder weiteren Nachricht, die {instance} braucht, noch einmal.",
+            "ask": "Bitte mit deinen eigenen Worten um eine Liste. Zum Beispiel:",
+            "snacks": "Erstell eine Liste für den Snackdienst bei sechs Samstagsspielen, ab dem 3. Oktober. Zu jedem Spiel bringen zwei Familien Snacks mit.",
+            "conferences": "Leg einen Elternsprechtag am 11. März an: 15-Minuten-Termine von 15:30 bis 17:00 Uhr, eine Familie pro Termin.",
+            "draft": "Der Assistent erstellt sie als Entwurf. Du findest sie auf der Seite <ui>{yourSignups}</ui>, als Entwurf markiert. Prüf dort jede Aufgabe, bevor du veröffentlichst.",
+            "publish": "Wenn alles passt, veröffentliche sie selbst oder bitte den Assistenten darum. Dann ist sie offen, und alle mit dem Link können sich eintragen.",
+            "later": "Später kannst du fragen, wie es bei einer Liste läuft, oder sie ändern. Zum Beispiel:",
+            "foodDrive": "Welche Aufgaben auf meiner Liste für die Lebensmittelsammlung haben noch freie Plätze? Füg am 17. April eine Schicht von 15 bis 18 Uhr für sechs Personen hinzu.",
+            "again": "Wenn du dieselbe Liste noch einmal brauchst, z. B. in der nächsten Saison, bitte den Assistenten um eine Kopie:",
+            "copy": "Kopier meine Snackdienst-Liste für die Frühjahrsspiele, ab dem 6. März.",
+            "copyDraft": "Die Kopie ist ein neuer Entwurf und steht ebenfalls auf der Seite <ui>{yourSignups}</ui>. Die Liste, die du kopiert hast, bleibt, wie sie ist."
+          },
+          "lasts": {
+            "heading": "Wie lange eine Verbindung hält",
+            "max": "Eine Verbindung hält bis zu {days, plural, one {# Tag} other {# Tage}}, ab dem Moment, in dem du zum ersten Mal <ui>{allow}</ui> wählst. Danach musst du sie wieder zulassen.",
+            "idle": "Wenn dein Assistent {days, plural, one {# Tag} other {# Tage}} lang nicht mit deinen Listen arbeitet, musst du ihn schon früher wieder zulassen.",
+            "again": "Wenn du denselben Assistenten noch einmal zulässt, behält er die Verbindung, die du hast. Es kommt keine zweite dazu, und die {days, plural, one {# Tag} other {# Tage}} beginnen nicht von vorn."
+          },
+          "disconnect": {
+            "heading": "Einen Assistenten trennen",
+            "lead": "Wenn du einen Assistenten trennst, kann er nicht mehr mit deinen Listen arbeiten. Du kannst ihn später wieder verbinden.",
+            "account": "Wähl oben auf einer beliebigen Seite deines Kontos deine E-Mail-Adresse. Auf dem Handy steht dort <ui>{account}</ui>.",
+            "connectedApps": "Wähl <ui>{connectedApps}</ui>. Bei jedem Assistenten stehen seine Website oder sein Name, was du ihm freigegeben hast und wann er zuletzt genutzt wurde.",
+            "button": "Ein Assistent kann nach dem Trennen noch bis zu {minutes, plural, one {# Minute} other {# Minuten}} weiterarbeiten, und niemand kann das verkürzen. Wähl neben dem Assistenten <ui>{disconnect}</ui>."
+          },
+          "trouble": {
+            "heading": "Wenn es nicht klappt",
+            "expired": "Auf der Seite steht <ui>{expired}</ui>. Eine Anfrage gilt {minutes, plural, one {# Minute} other {# Minuten}} lang und nur in dem Browser, in dem sie gestartet wurde. Das siehst du also auch, wenn du den Link aus der Anmelde-E-Mail in einem anderen Browser öffnest.",
+            "expiredFix": "Geh zurück zu deinem Assistenten und fang neu an. Wenn du dich per E-Mail anmeldest, bekommst du eine neue E-Mail. Gib den Code aus der neuen ein und wähl <ui>{signInWithCode}</ui>.",
+            "wrongAccount": "Auf der Seite mit der Verbindungsanfrage steht die falsche E-Mail-Adresse. Wähl unter den Schaltflächen <ui>{switchAccount}</ui> und melde dich mit der richtigen an.",
+            "askedAgain": "Dein Assistent bittet dich, ihn wieder zu verbinden. Das passiert {grantDays, plural, one {# Tag} other {# Tage}}, nachdem du zum ersten Mal <ui>{allow}</ui> gewählt hast, nach {idleDays, plural, one {# Tag} other {# Tagen}}, in denen er nicht mit deinen Listen gearbeitet hat, oder nachdem du ihn getrennt hast. Lass ihn wieder zu, wie beim ersten Mal.",
+            "askedForMore": "Er kann auch fragen, wenn er etwas tun möchte, das du noch nicht zugelassen hast. Die Seite mit der Verbindungsanfrage zeigt, worum er bittet.",
+            "team": "Bei einem Team- oder Enterprise-Tarif lässt Claude dich {instance} eventuell nicht selbst hinzufügen. Das ist eine Regel von Claude: Bei diesen Tarifen fügt eine Person mit Inhaberrechten in eurer Claude-Organisation Connectors für alle hinzu. Bitte eine solche Person, es hinzuzufügen.",
+            "notReady": "Wer den Link zu deiner Liste öffnet, sieht <ui>{notReady}</ui>. Was dein Assistent erstellt, ist ein Entwurf. Veröffentliche ihn oder bitte deinen Assistenten darum."
+          }
+        }
+      }
     }
   }
 }

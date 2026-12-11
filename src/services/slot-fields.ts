@@ -28,9 +28,11 @@ import {
   type SlotFieldUpdateInput,
   SlotFieldUpdateInputSchema,
 } from '@/schemas/slot-fields';
+import { hasNul, NUL_MESSAGE } from '@/schemas/common';
 import type { StoredSignupSettings } from '@/schemas/signups';
 import {
   getSignupRowForOrganizer,
+  inWorkspace,
   lockSignupForWrite,
   lockSlotsForSignup,
   withLockedSignup,
@@ -67,12 +69,17 @@ function inSignup(field: FieldRow, expectedSignupId: string | undefined): boolea
 
 export async function listFieldsForSignup(
   db: Queryable,
-  signupId: string,
+  signup: { id: string; workspaceId: string | null },
 ): Promise<SlotFieldDefinition[]> {
   const rows = await db
     .select()
     .from(slotFields)
-    .where(eq(slotFields.signupId, signupId))
+    .where(
+      and(
+        eq(slotFields.signupId, signup.id),
+        inWorkspace(slotFields.workspaceId, signup.workspaceId),
+      ),
+    )
     // The id is the last word. Fields made in one transaction (every field
     // `createSignup` writes) share a `createdAt`, so two of them on one
     // sortOrder had no fixed order and Postgres could return them either way
@@ -208,7 +215,7 @@ export async function addField(
     // keeps every other field write out, so the position found here holds.
     let shown: SlotFieldDefinition[] | undefined;
     if (beforeFieldId !== undefined) {
-      shown = await listFieldsForSignup(tx, signupId);
+      shown = await listFieldsForSignup(tx, signupRow);
       sortOrder = shown.findIndex((f) => f.id === beforeFieldId);
       if (sortOrder < 0) {
         return err(
@@ -323,7 +330,7 @@ export async function reorderFields(
   // Every field write takes the signup lock, so the list read under it is the
   // list the renumbering writes over.
   return withSignupWriteLock(db, actor, signupId, async (tx, signupRow) => {
-    const current = await listFieldsForSignup(tx, signupId);
+    const current = await listFieldsForSignup(tx, signupRow);
     const bad = everyIdOnceError(
       fieldIds,
       current.map((f) => f.id),
@@ -332,7 +339,7 @@ export async function reorderFields(
     if (bad) return err(bad);
 
     await writeOrder(tx, slotFields, signupId, fieldIds);
-    const next = await listFieldsForSignup(tx, signupId);
+    const next = await listFieldsForSignup(tx, signupRow);
 
     // Which time field pairs with the date, and which date field takes over
     // the anchor, go by the order of the date and time fields, as in
@@ -661,7 +668,7 @@ export async function listFields(
 ): Promise<Result<SlotFieldDefinition[], ServiceError>> {
   const loaded = await getSignupRowForOrganizer(db, actor, signupId);
   if (!loaded.ok) return loaded;
-  return ok(await listFieldsForSignup(db, signupId));
+  return ok(await listFieldsForSignup(db, loaded.value));
 }
 
 /**
@@ -779,6 +786,13 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
           }),
         );
       }
+      if (hasNul(value)) {
+        return err(
+          serviceError('invalid_input', `"${field.ref}" ${NUL_MESSAGE}`, {
+            field: field.ref,
+          }),
+        );
+      }
       return ok(undefined);
     }
     case 'date': {
@@ -864,7 +878,7 @@ async function syncAnchorAndSlotAt(
   // Every caller has found the signup and holds its lock, so a miss is a wrong
   // id or workspace passed in. Carrying on would rewrite nothing and say so.
   if (!signupRow) throw new Error('anchor sync: signup not found under the lock');
-  const fields = await listFieldsForSignup(tx, signupId);
+  const fields = await listFieldsForSignup(tx, signupRow);
   let settings = signupRow.settings;
   const next = resolveAnchorRef(settings, fields);
   let moved: string | null | undefined;

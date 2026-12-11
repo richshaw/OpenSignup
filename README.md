@@ -67,7 +67,7 @@ The easiest way to run your own OpenSignup is Docker Compose. It runs the web ap
    - The branding values in [Branding your instance](#branding-your-instance).
    - The email settings. Organizers sign in with a link that we email to them, so you need working email to sign in. For most email providers, set `EMAIL_TRANSPORT=smtp`, fill in the `SMTP_` values, and set `EMAIL_FROM` to an address your provider lets you send from. To use Resend instead, set `EMAIL_TRANSPORT=resend` and `RESEND_API_KEY`.
 
-   You do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
+   With Compose, you do not need to change `DATABASE_URL`. Compose connects the app to its own database. To use a Postgres database you already run instead, set `EXTERNAL_DATABASE_URL`. Compose still starts its own database, which the app then does not use, so you still need `POSTGRES_PASSWORD`.
 
 3. Start OpenSignup:
 
@@ -101,11 +101,13 @@ These are off until you set them:
 
 ### Other ways to run it
 
-You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, you run three parts:
+You can run the image from the `Dockerfile` on any container host, or run the app directly with **Node 22.12 or later** and your own Postgres. Either way, set `DATABASE_URL` to your database, for example `postgres://signup:password@localhost:5432/signup`. A role that owns an empty database is enough. From the source code, run `pnpm install` first.
+
+Then you run three parts:
 
 - `pnpm db:migrate`, before the first start and after each update. It prepares the database.
-- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code.
-- `pnpm worker`, which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
+- The web app: `node server.js` in the image, or `pnpm build` and then `pnpm start` from the source code. `pnpm start` doesn't read `PORT` from `.env`, so for a port other than 3000 run `PORT=8080 pnpm start`.
+- `pnpm worker` (from the source code, `NODE_ENV=production pnpm worker`), which sends reminders and the emails about moved slots, and deletes expired data such as old sign-in codes. It runs next to the web app, as a second process. Run exactly one: two workers can send the same email twice. To give it background jobs of your own, see [`src/jobs/extensions/`](src/jobs/extensions/README.md).
 
 All settings are environment variables, listed in `.env.example`. For Fly.io, start from `fly.example.toml`.
 
@@ -137,7 +139,11 @@ Unlike the values above, `DEFAULT_LOCALE` is read when the app starts, so changi
 - **Other container hosts**: pass it when the container starts, for example with `docker run -e DEFAULT_LOCALE=…`.
 - **Local development** (`pnpm dev`): put it in `.env.local`.
 
+`EMBEDS_ENABLED` decides whether other websites may show a signup inside their own pages. Each signup has an address for that, `/s/<slug>/embed`, which is the only page on your instance another site may put in an `<iframe>`. It shows the slots and the places left, and its Sign up buttons open the signup's own page in a new tab, so nobody signs up inside the frame. It's on unless you set `EMBEDS_ENABLED=false`, which makes those addresses show "not found". Like `DEFAULT_LOCALE`, it's read when the app starts.
+
 To link pages of your own from the footer of every page, list them in `src/lib/footer-links.ts`. This one is a code change, not an environment variable. The file holds only that list, so your copy merges cleanly when you update.
+
+To offer example signups that organizers can start from, list them in `src/lib/site-starters.ts` (a `SignupStarter` each: a key, the language its words are in, a title, its fields and its slots), and link to `/app/signups/new?starter=<key>` from your own pages. That page then shows the example with **Make my copy**, which makes the organizer a draft of their own from it, with nobody signed up and its dates moved to at least a week ahead, on the same days of the week. OpenSignup lists none, so until you do, nothing changes. `pnpm test src/lib/site-starters.test.ts` checks each one makes a signup every check accepts. Like the footer list, the file holds only that list, so your copy merges cleanly.
 
 If your site does more than the OpenSignup software does, such as sending an email of its own, say so on the privacy page by filling in `src/lib/privacy-additions.ts`: the date your sections last changed, written YYYY-MM-DD, and one or more sections, each with a heading, paragraphs of plain text saying what you collect or send, an item for "Why we use your data" (what it's for, and what allows it), and one for "How long we keep it". The page shows the sections under "Added on this site", lists each section's reason and retention with its own, points to the sections wherever it would otherwise read as the whole story, and shows the later of its own date and yours as "Last updated". A date that isn't a real day stops the build. Like the footer list, the file holds only that value, so your copy merges cleanly. It covers the privacy page only: the cookies page has no place for cookies of your own. Anything you add is something you, as the site's operator, decide to do and are responsible for. Like any change to the code, it also means pointing `NEXT_PUBLIC_SOURCE_URL` at where your copy's code can be read, if your site is open to other people.
 

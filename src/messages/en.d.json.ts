@@ -40,7 +40,9 @@ declare const messages: {
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
-      "closed": "Closed"
+      "closed": "Closed",
+      "opensInNewTab": "Opens in a new tab",
+      "embedHint": "Pick a slot to sign up for it in a new tab."
     },
     "slot": {
       "noValue": "(no {label})",
@@ -116,6 +118,12 @@ declare const messages: {
         "message": "You're already signed up for this slot.",
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
+      },
+      "limit": {
+        "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
+        "giveBack": "To take this one, free up a spot using the link in your confirmation email.",
+        "more": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can take {remaining, number, ::group-off} more.",
+        "atMost": "The limit is {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person, so you can have at most {remaining, number, ::group-off} here."
       },
       "gone": {
         "message": "Sorry, this is no longer available.",
@@ -360,6 +368,7 @@ declare const messages: {
         "internal": "Save failed."
       },
       "titleTooShort": "Title must be at least {min, number, ::group-off} characters.",
+      "firstDatePassed": "That day has passed. Choose today or a later day.",
       "tooManySignups": "You've created a lot of signups in the last hour. Try again in about {minutes, plural, one {{minutes, number, ::group-off} minute} other {{minutes, number, ::group-off} minutes}}.",
       "disconnectFailed": "Couldn't disconnect. Try again.",
       "alreadyDisconnected": "That app is already disconnected."
@@ -443,7 +452,8 @@ declare const messages: {
         "delete": "Delete {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "editing": "Editing {kind, select, time {slot at {name}} named {slot — {name}} other {slot}}",
         "taken": "{taken, number, ::group-off} taken",
-        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken"
+        "takenOf": "{taken, number, ::group-off} of {capacity, number, ::group-off} taken",
+        "deleteDisabled": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. Open the slot to delete it."
       },
       "editor": {
         "title": "Editing slot",
@@ -455,8 +465,9 @@ declare const messages: {
         "duplicate": "Duplicate",
         "delete": "Delete",
         "done": "Done",
-        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up for this slot. {reminders, select, on {If you change its date or time, we'll email them to let them know.} other {Reminders are off, so we won't email them if you change it.}}",
-        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details.",
+        "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.} other {Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}.}}",
+        "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. Deleting it instead permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.",
+        "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
         "spots": "Spots",
         "noLimit": "No limit",
@@ -522,7 +533,6 @@ declare const messages: {
         "dateTooEarly": "Dates must be in {year, number, ::group-off} or later.",
         "slotsMoved": "The slots changed in another window, so your move wasn't saved. Drag it again.",
         "fieldsMoved": "The fields changed in another window, so your move wasn't saved. Drag it again.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number, ::group-off} spot is already taken} other {{taken, number, ::group-off} spots are already taken}}. Set this slot to {taken, number, ::group-off} or more.",
         "invalidatesSlotValues": "Some slots have values that don't fit this change. Change those first."
       }
     },
@@ -778,6 +788,26 @@ declare const messages: {
         "descriptionCut": "The AI's description was longer than {max, number} characters, so the end was cut off. Check it below."
       }
     },
+    "starter": {
+      "signedIn": "Signed in as {email}",
+      "heading": "Use the “<example>{title}</example>” example",
+      "intro": "You'll get a draft of your own to change. When it's ready, publish it and share its link. People sign up without making an account.",
+      "make": "Make my copy",
+      "making": "Making your copy…",
+      "scratch": "Start from scratch instead",
+      "preview": {
+        "caption": "Your copy starts like this",
+        "dates": "The dates are examples, starting {date}. You'll set your own in your copy.",
+        "spots": "{count, plural, one {{count, number, ::group-off} spot} other {{count, number, ::group-off} spots}}",
+        "noLimit": "No limit",
+        "more": "and {count, plural, one {{count, number, ::group-off} more slot} other {{count, number, ::group-off} more slots}}"
+      },
+      "notice": {
+        "title": "Now make it your own",
+        "body": "The slots are still the example's. Choose one to change it, and check them all before you publish.",
+        "dismiss": "Dismiss"
+      }
+    },
     "status": {
       "draft": "draft",
       "open": "open",
@@ -790,11 +820,6 @@ declare const messages: {
       "preview": "Preview",
       "moreActions": "More actions",
       "closeSheet": "Close",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number, ::group-off} spot taken} other {{taken, number, ::group-off} spots taken}}",
-        "takenOf": "{taken, number, ::group-off} of {total, plural, one {{total, number, ::group-off} spot taken} other {{total, number, ::group-off} spots taken}}",
-        "line": "{status, select, closed {Closed · {spots}} archived {Archived · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publish and share",
         "checking": "Checking…",
@@ -834,6 +859,7 @@ declare const messages: {
         "action": "Reopen signup",
         "reopening": "Reopening…"
       },
+      "runAgain": "Run it again",
       "announce": {
         "closed": "Closed. People can't sign up now.",
         "reopened": "Reopened. People can sign up again."
@@ -875,6 +901,8 @@ declare const messages: {
       "messageCopied": "Message copied",
       "linkRefused": "Couldn't copy. Select the link and copy it.",
       "messageRefused": "Couldn't copy. Select the message and copy it.",
+      "codeCopied": "Code copied",
+      "codeRefused": "Couldn't copy. Select the code and copy it.",
       "messageLabel": "A message to send with it",
       "copyMessage": "Copy message",
       "emailIt": "Email it",
@@ -892,6 +920,11 @@ declare const messages: {
         "save": "Save image",
         "saved": "Saved",
         "savedNotice": "QR code saved"
+      },
+      "website": {
+        "heading": "Put it on your website",
+        "lead": "Paste this code into a page on your website to show the slots there. People sign up on the signup's own page.",
+        "copy": "Copy code"
       },
       "print": {
         "lead": "A sheet to print and put up, with the QR code and the spots left.",
@@ -1044,6 +1077,349 @@ declare const messages: {
       "noDescription": "The request could not be completed.",
       "nothingConnected": "Nothing was connected to your account. Close this window and try again from the application, or <home>go to the home page</home>.",
       "tooManyRequests": "Too many requests. Wait {wait} and try again."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} — free, ad-free sign-up sheets",
+      "description": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Ad-free, open-source, and no accounts for participants — just share a link.",
+      "languages": "Languages",
+      "signIn": "Organizer sign in",
+      "badge": "Ad-free · No accounts for participants",
+      "headline": {
+        "first": "Sign-up sheets,",
+        "second": "redone."
+      },
+      "lead": "Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for school parents, coaches, and community organizers.",
+      "start": "Start a signup",
+      "watchDemo": "Watch demo",
+      "demoVideo": "Product demo video",
+      "closeVideo": "Close video",
+      "smallPrint": "Free · publish in minutes · no credit card.",
+      "example": {
+        "badge": "Example",
+        "runBy": "Ad-free · Run by {instance}",
+        "title": "U9 Soccer Snack Duty",
+        "description": "Two families per game to bring snacks and drinks. Please ensure all snacks are nut-free.",
+        "date": "Date",
+        "team": "Team",
+        "teams": {
+          "hawks": "Hawks",
+          "foxes": "Foxes",
+          "bears": "Bears",
+          "otters": "Otters",
+          "wolves": "Wolves",
+          "lions": "Lions"
+        }
+      }
+    },
+    "help": {
+      "title": "Help",
+      "intro": "Short guides for people who make signups. If someone sent you a link to sign up, you don't need an account. Open the link and choose a slot.",
+      "description": "Step-by-step guides for people who make signups: create, publish, close, reopen and copy one, take someone off a slot, and let an AI assistant help.",
+      "contact": "Can't find what you need? Email <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Create and publish your first signup",
+          "summary": "Create a signup, add the slots people can take, then publish it and share the link.",
+          "description": "Make your first signup step by step: give it a title, add the slots people can take, then publish it and share the link. People need no account.",
+          "intro": "A signup is a page where people choose something to do or bring. Each thing they can choose is a slot. By the end, your signup will be open for people to sign up, and you'll have a link to send them.",
+          "noAccount": "People who sign up don't need an account. All they need is the link.",
+          "create": {
+            "heading": "Create the signup",
+            "signIn": "<signIn>Sign in</signIn> to {instance}. The first time you sign in, this creates your account.",
+            "newSignup": "On the <ui>{yourSignups}</ui> page, choose <ui>{newSignup}</ui> at the top.",
+            "compose": "Some sites can fill in a signup for you. If you see <ui>{composeHeading}</ui>, say what people sign up for, when, and how many of each. Then choose <ui>{draftCompose}</ui>, and check every slot before you publish.",
+            "questions": "If you see <ui>{questionsHeading}</ui>, your site is asking a few questions before it fills in your signup. Pick what fits, remove what doesn't and add your own. Then choose <ui>{draftCompose}</ui>. Anything you skip becomes a placeholder you can fill in later.",
+            "skip": "To follow the steps here instead, choose <ui>{skipCompose}</ui>. Anything you've already typed comes with you.",
+            "example": "Some sites have example signups to start from. A link to one shows how your copy will start, with <ui>{makeMyCopy}</ui>. Choose it to get a draft of your own with the example's slots and fields, and nobody signed up.",
+            "exampleDates": "Its dates are only examples. They start at least a week from today, on the same days of the week as the example's. Change them and the other details to yours before you publish. To start without the example, choose <ui>{startFromScratch}</ui>.",
+            "title": "Type a name in <ui>{title}</ui>, like “{example}”. You can add a few lines about it in <ui>{description}</ui>.",
+            "titleAlt": "The {newSignup} page, with {example} typed in as the title.",
+            "createSignup": "Choose <ui>{createSignup}</ui>. Your signup is saved as a draft. Under its title, it says <ui>{draftOnly}</ui> It also says <ui>{draftHowPeopleSignUp}</ui> There's no link to send yet."
+          },
+          "slots": {
+            "heading": "Add slots",
+            "lead": "A slot is one thing people can sign up for, like snacks for one game. Each slot has one or more spots. A person can take one spot or several. A new signup starts with one empty slot.",
+            "open": "Choose the slot marked <ui>{emptySlot}</ui> to open it.",
+            "what": "In <ui>{what}</ui>, type what the slot is for, like “{example}”.",
+            "date": "Set the <ui>{date}</ui>.",
+            "spots": "In <ui>{spots}</ui>, type how many spots this slot has. If two families bring snacks to each game, type 2. Leave it blank for no limit.",
+            "slotAlt": "A slot being edited, with {what} set to {example}, a date set, and {spots} set to 2.",
+            "done": "Choose <ui>{done}</ui> to close the slot. Your changes save as you go.",
+            "addSlot": "For the next slot, choose <ui>{addSlot}</ui>. The new slot opens, ready for you to fill in the same way.",
+            "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date.",
+            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. You can also drag a slot by the dots at its left. If your slots are grouped by date, a slot moves only within its date.",
+            "delete": "You can't undo deleting a slot. To remove one you don't need, open it and choose <ui>{delete}</ui>. If people have signed up for it, their sign-ups are permanently deleted too. They're gone from the <ui>{responses}</ui> tab, and we don't email them about it. Don't leave a slot empty: people see it as <ui>{untitledSlot}</ui>."
+          },
+          "publish": {
+            "heading": "Publish and share the link",
+            "preview": "You can check your signup first. Choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots at the top, then <ui>{preview}</ui>. It opens in a new tab and shows what people will see.",
+            "publish": "When you publish, anyone with the link can sign up. Choose <ui>{publish}</ui> at the top of the page. On a phone, it's at the bottom of the screen.",
+            "nothingYet": "If every slot is empty, you'll see <ui>{nothingYet}</ui>, and your signup isn't published. Choose <ui>{fillItIn}</ui> to open the first slot. Fill it in, then choose <ui>{publish}</ui> again.",
+            "sendTheLink": "Once it's published, you'll see <ui>{sendTheLink}</ui>. Nobody has the link until you send it.",
+            "panelAlt": "The panel that opens after publishing, with the link, {copyLink}, a message to send, {copyMessage}, {emailIt}, a QR code, {printSheet}, and code for a website with {copyCode}.",
+            "chooseWay": "Choose a way to send it:",
+            "copyLink": "<ui>{copyLink}</ui> copies the link. Paste it into an email or a group chat.",
+            "message": "There's a message to send with the link. It names your signup. If the slots have dates, it gives them. If every slot has the same time, it gives that too. If every slot has a limit, it says how many spots are open. It also says that nobody needs an account to sign up. You can change the message. <ui>{copyMessage}</ui> copies it, with the link. <ui>{emailIt}</ui> opens your email app with it.",
+            "shareMenu": "On most phones, <ui>{shareOnPhone}</ui> is there instead of those two. It opens your phone's share menu, with the message and the link.",
+            "qr": "For a flyer or a sign-up table, choose <ui>{downloadQr}</ui> to save a QR code of the link, with your signup's title under it. On a phone, choose <ui>{qrOnPhone}</ui> to show the code, then <ui>{saveImage}</ui>. Most phones then open their share menu, where you can save the picture or send it. Choose <ui>{hideQrCode}</ui> to put the code away.",
+            "print": "To put up a notice, choose <ui>{printSheet}</ui>. It opens a page to print, in a new tab. The page has your signup's title and its slots. It shows how many spots are left in each slot with a limit. It has a QR code of the link too, but never shows who signed up. Choose <ui>{print}</ui> to print it. It says which day its counts are from, since paper doesn't change when people sign up.",
+            "website": "To show your slots on your own website, find <ui>{putOnWebsite}</ui> and choose <ui>{copyCode}</ui>. Paste the code into a page on your website. People see the slots there, and sign up on your signup's own page.",
+            "again": "To send the link again later, choose <ui>{share}</ui>. It's at the top of the page, or at the bottom of the screen on a phone. Or, next to <ui>{publicLink}</ui>, choose the copy button.",
+            "open": "Your signup is marked <ui>{open}</ui> at the top of the page. Each slot shows how many of its spots are taken.",
+            "publishedAlt": "The top of a signup marked {open}, with the public link and its copy button."
+          },
+          "next": {
+            "heading": "What happens next",
+            "signUp": "People open the link and choose <ui>{signUp}</ui> on a slot. They type their name and email address, and can add a note. You can make the email address optional, as shown below.",
+            "left": "A slot with more than one spot shows how many are left, like {left}. People can take more than one spot at a time. When a slot is full, nobody else can choose it.",
+            "confirmation": "Each person who gives an email address gets an email saying they're signed up. It has a link they can use to change or cancel. Everyone sees the link on screen after signing up, and people who gave no email address need to save it.",
+            "search": "Search engines are asked not to list signup pages. Anyone with the link can open yours, so share it only with the people you want."
+          },
+          "reminders": {
+            "heading": "Reminders",
+            "lead": "If a slot has a date, people who take it and gave an email address get a reminder email {leadHours, plural, =24 {the day before} one {# hour before} other {# hours before}}. Someone who signs up less than {cutoffHours, plural, one {# hour} other {# hours}} before their slot doesn't get one, because their confirmation email already has the details. Each reminder has a link to stop them.",
+            "moved": "If you change the date or time of a slot people have taken, they get an email. It comes about {minutes, plural, one {# minute} other {# minutes}} after your last change, with the new details. This goes with reminders: if you turn reminders off, nobody is told when you move a slot.",
+            "onByDefault": "Reminders are on for every new signup. To turn them off:",
+            "fields": "Choose <ui>{fields}</ui> at the top of your signup.",
+            "date": "Choose <ui>{date}</ui>.",
+            "clear": "Clear <ui>{reminderToggle}</ui>, then choose <ui>{save}</ui>.",
+            "check": "To check whether reminders are on, look under <ui>{reminders}</ui> on your signup's <ui>{settings}</ui> tab."
+          },
+          "noEmail": {
+            "heading": "Let people sign up without an email",
+            "lead": "A signup asks people for their email address unless you make it optional. Someone who leaves it blank gets no emails at all, not even reminders. They need to save the link they see after signing up. Only the browser they used remembers it.",
+            "toMakeOptional": "To make the email address optional:",
+            "settingsTab": "Under your signup's title, choose the <ui>{settings}</ui> tab.",
+            "optional": "In <ui>{signupForm}</ui>, under <ui>{askForEmail}</ui>, choose <ui>{emailOptional}</ui>. Once you save, the email box on your signup says <ui>{emailBoxOptional}</ui>.",
+            "save": "Choose <ui>{save}</ui>. You'll see <ui>{saved}</ui>.",
+            "settingAlt": "The {settings} tab, with {emailOptional} chosen for {askForEmail}, the signup's language below it, and {saved} next to the {save} button.",
+            "lostLink": "If someone who left it blank loses their link, ask them to sign up again. If their slot is full, remove them on the <ui>{responses}</ui> tab first, so there's room. Otherwise they show up there twice, and the old one is higher up the list. Remove that one.",
+            "switchBack": "You can switch back to <ui>{emailRequired}</ui> later. Only people who sign up after that are asked for an email address. Anyone who signed up without one keeps their spot."
+          },
+          "language": {
+            "heading": "Change your signup's language",
+            "lead": "Your signup's page and the emails people get from it use one language for the words {instance} writes: buttons, messages and dates. Your title, slots and fields stay as you typed them, so write them in the same language.",
+            "own": "A new signup starts in your own language, which your own screens use too. To see or change it, choose your email address at the top of any page in your account, or <ui>{account}</ui> on a phone. It's under <ui>{language}</ui>.",
+            "toChange": "To change one signup's language:",
+            "settingsTab": "Under your signup's title, choose the <ui>{settings}</ui> tab.",
+            "choose": "Under <ui>{signupLanguage}</ui>, choose a language.",
+            "ownWords": "Each one is written in its own words, like {other} for {otherInThisLanguage}.",
+            "save": "Choose <ui>{save}</ui>. You'll see <ui>{saved}</ui>.",
+            "languageAlt": "The {settings} tab, with {other} chosen under {signupLanguage}, and {saved} next to the {save} button.",
+            "already": "People who already signed up see the new language too: on the signup page, and in the emails they get from then on."
+          }
+        },
+        "putASignupOnYourWebsite": {
+          "title": "Put a signup on your website",
+          "summary": "Link to your signup from your website, show its slots there, or post a short message.",
+          "description": "Put your signup on your own website: link to it, show its slots and the spots left on a page, or post a short message about it."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Take someone off a slot",
+          "summary": "Remove one person from a slot, so their spot opens up for someone else.",
+          "description": "Remove one person from a slot on your signup, so their spot opens up for someone else. Everyone else stays signed up, and the person you remove gets no email.",
+          "intro": "You can take one person off a slot, such as someone who can't come and hasn't cancelled. Their spot opens up, and everyone else stays signed up.",
+          "remove": {
+            "heading": "Remove someone from a slot",
+            "lead": "Removing someone can't be undone, so check the name and the slot first. They don't get an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseResponses": "Under your signup's title, choose the <ui>{responses}</ui> tab. It lists everyone who has signed up.",
+            "chooseRemove": "Find the person, and choose <ui>{remove}</ui> at the end of their row. On a phone, each person has a card, and <ui>{remove}</ui> is next to their email.",
+            "onlySignedUp": "Only people who are still signed up have this button. Someone signed up for more than one slot shows up once for each, so check the slot.",
+            "confirm": "You'll see a question naming them and their slot. Choose <ui>{yesRemove}</ui>. To leave them on the slot, choose <ui>{keep}</ui> instead.",
+            "confirmAlt": "The question Remove Sam Example from Fruit and water · Sat, Apr 6, with two buttons under it: {keep}, and {yesRemove}."
+          },
+          "next": {
+            "heading": "What happens next",
+            "spotOpens": "Their spot opens up. While the signup is open, someone else can sign up for it. If they took more than one spot, all of them open up.",
+            "staysListed": "They stay on the <ui>{responses}</ui> tab, marked <ui>{removed}</ui>. The number on the tab goes down by one.",
+            "noEmail": "They get no email about it. They get no reminder either, unless it went out before you removed them.",
+            "theirLink": "If they open their link to change or cancel, it says <ui>{removedPage}</ui>, and names the slot."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Close or reopen a signup",
+          "summary": "Pause or stop sign-ups, and let people sign up again at the same link when you're ready.",
+          "description": "Pause or close your signup so nobody new can sign up, and everyone already signed up keeps their spot. Reopen it later, at the same link.",
+          "intro": "While your signup is open, anyone with the link can sign up. You can close it when you have enough people, or when it's too late to sign up. You can also close it to pause sign-ups for a while. Once it's closed, nobody new can sign up, and you can reopen it later at the same link.",
+          "slots": "A slot is one thing people can sign up for, like snacks for one game. Each slot has one or more spots for people to take.",
+          "close": {
+            "heading": "Close your signup",
+            "lead": "People who open the link will see that it's closed. Nobody gets an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseDots": "At the top of the page, choose the three dots next to <ui>{share}</ui>. On a phone, they're next to your signup's title.",
+            "chooseClose": "Choose <ui>{closeSignup}</ui>.",
+            "confirm": "You'll see how many spots are taken or still open, and that nobody can sign up until you reopen it. Choose <ui>{closeSignup}</ui> again to close it. To leave it open, choose <ui>{notYet}</ui> instead.",
+            "questionAlt": "The panel under the three dots, saying 3 of 4 spots are still open, people can't sign up until you reopen it, and everyone already signed up keeps their spot. Under it are {notYet} and a red {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "While it's closed",
+            "marked": "Your signup is marked <ui>{closed}</ui> at the top of the page. Right after you close it, a grey box under its title says <ui>{signupClosed}</ui>.",
+            "peopleSee": "People who open the link see <ui>{closedForPeople}</ui> at the top of the page, and <ui>{closedOnSlot}</ui> on each slot that isn't full. Nobody new can sign up.",
+            "keepSpot": "Everyone already signed up keeps their spot. They can still change their details or cancel with the link they got when they signed up, but they can't take more spots.",
+            "reminders": "Closing doesn't change reminder emails. Anyone who would have got one still does.",
+            "nothingDeleted": "Nothing is deleted, and the link stays the same.",
+            "peopleSeeAlt": "The signup page people see once it's closed: {closedForPeople} at the top, saying the signup is no longer collecting responses, and {closedOnSlot} on both slots, {first} and {second}."
+          },
+          "reopen": {
+            "heading": "Reopen your signup",
+            "lead": "When you reopen it, people can sign up again straight away, at the same link. <ui>{reopenSignup}</ui> doesn't ask first, and nobody gets an email about it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseReopen": "At the top of the page, choose <ui>{reopenSignup}</ui>, next to <ui>{preview}</ui>. On a phone, choose the three dots next to your signup's title first.",
+            "buttonAlt": "{preview} and a blue {reopenSignup} button, at the top right of a closed signup's page.",
+            "markedOpen": "Your signup is marked <ui>{open}</ui> again. You don't need to send the link again, since it hasn't changed.",
+            "closingTime": "If an AI assistant gave your signup a closing time, it closes by itself when that time passes, and is marked <ui>{closed}</ui>. Reopening it removes that time. A closing time still to come stays, and nobody can sign up after it."
+          }
+        },
+        "runASignupAgain": {
+          "title": "Run a signup again",
+          "summary": "Copy a signup you've run before, with its slots and fields, and move its dates to the next time.",
+          "description": "Copy a signup you've run before into a new draft with the same slots, fields and settings. Move its dates to the next time, and nobody is signed up yet.",
+          "intro": "If you run the same signup again, like snack duty every season, you can copy it instead of starting over. You get a new draft with the same slots and fields, and you can move its dates to the next time.",
+          "terms": "A slot is one thing people can sign up for, like snacks for one game. A field is a detail every slot has, like its date.",
+          "copy": {
+            "heading": "Make a copy",
+            "lead": "The signup you copy stays as it is, and nobody gets an email about the copy.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose the signup you want to run again.",
+            "chooseSettings": "Choose the <ui>{settings}</ui> tab. Near the bottom, above <ui>{deleteThisSignup}</ui>, you'll see <ui>{runItAgain}</ui>.",
+            "title": "In the <ui>{title}</ui> box, give the copy its own title, like the next season's name. It starts with your signup's title.",
+            "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. It can be today or a later day. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
+            "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
+            "makeACopy": "Choose <ui>{makeACopy}</ui>.",
+            "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one.",
+            "assistant": "If you've <link>connected an AI assistant</link>, you can ask it to make the copy instead."
+          },
+          "over": {
+            "heading": "Once your signup is over",
+            "lead": "When your signup is closed, you'll see <ui>{runItAgainLink}</ui>. It takes you straight to <ui>{runItAgain}</ui> on the <ui>{settings}</ui> tab, so you can start at step 3. You'll see it only if you can change the signup.",
+            "signupPage": "On your signup's page, it's at the top, before <ui>{preview}</ui>. On a phone, choose the three dots next to your signup's title first.",
+            "afterLastSlot": "If every slot has a date, you'll also see it {hours, plural, =24 {a day} one {an hour} other {{hours, number, ::group-off} hours}} after the last slot, even if you never close your signup.",
+            "assistant": "You'll see it too once an AI assistant has archived your signup, or once a closing time it gave your signup has passed."
+          },
+          "dates": {
+            "heading": "How the dates move",
+            "earliest": "The earliest date in your slots moves to the day you choose. Every other date moves by the same number of days, so the gaps between them stay the same.",
+            "weekday": "To keep each slot on the same day of the week, choose the same day of the week as your first date. The line under the box names it.",
+            "passed": "If all your dates have passed, the line under the box says so. Choose a new first date, or the copy keeps the old dates.",
+            "passedRefused": "If you choose a day that has passed, no copy is made. A message under the box asks for today or a later day. Change the date and choose <ui>{makeACopy}</ui> again.",
+            "onlyDateFields": "Only dates in a date field move. Times stay the same, and so does a date typed into a text field, like “Sat 9am”.",
+            "onlyWithDates": "You'll see <ui>{firstDate}</ui> only when your slots have dates.",
+            "reminders": "If your signup sends reminder emails, they follow the new dates."
+          },
+          "copyHas": {
+            "heading": "What the copy has",
+            "slots": "The same description, fields and slots, in the same order, with the same number of spots in each slot.",
+            "settings": "The same settings, like whether people have to give an email.",
+            "nobody": "Nobody signed up. Everyone on your old signup keeps their spot there.",
+            "noClosingTime": "If an AI assistant gave your signup a closing time, the copy doesn't have one.",
+            "original": "The signup you copied doesn't change. It keeps its link, its people and whether it's open or closed."
+          }
+        },
+        "connectAnAiAssistant": {
+          "title": "Connect an AI assistant",
+          "summary": "Let Claude, ChatGPT or another AI assistant make and change signups for you, and disconnect it when you want.",
+          "description": "Connect Claude, ChatGPT or another AI assistant to your account so it can make and change signups for you. See what it can do, and disconnect it.",
+          "intro": "You can connect an AI assistant, like Claude or ChatGPT, to your {instance} account. Then you can ask it to make a signup for you, or to change one you already have.",
+          "control": "You see what it asks to do before you allow it, and you can disconnect it at any time.",
+          "can": {
+            "heading": "What an assistant can do",
+            "lead": "A slot is one thing people can sign up for. A spot is one place in a slot. With the permissions you allow, an assistant can work on your signups the way you do:",
+            "see": "See your signups, their slots, and how many spots in each slot are taken.",
+            "make": "Make a new signup with all its slots. It starts as a draft, so nobody can sign up until it's published.",
+            "copy": "Make a copy of a signup to <link>run it again</link>. It can move the copy's dates so they start on a day you choose. The copy is a new draft, and nobody who signed up comes with it.",
+            "change": "Change a signup's title, description, closing time, reminder emails, fields and slots. A field is a detail every slot has, like its date.",
+            "email": "Make the email address optional for people who sign up, or required again. Anyone who leaves it out gets no emails.",
+            "status": "Publish, close, reopen, archive or delete a signup. Archiving or deleting can't be undone.",
+            "noPeople": "It can't see the names or email addresses of people who sign up.",
+            "actsAsYou": "It acts as you, so it can't do anything you couldn't do yourself. What it reads from your signups goes to whoever runs the assistant, the same as anything you type to it."
+          },
+          "add": {
+            "heading": "Add {instance} to your assistant",
+            "address": "Your assistant needs this address:",
+            "names": "Assistants call what you're adding a connector, a plugin, or an MCP server. MCP is a shared standard that lets AI assistants connect to other apps.",
+            "inYourAssistant": "The steps below happen in your assistant, not in {instance}, and its menus change from time to time. If a name doesn't match, look in its menus or settings for connectors or plugins. You may need a computer: some assistants don't let you add a connector from their phone app.",
+            "claude": {
+              "team": "In Claude, on a Team or Enterprise plan, an owner adds {instance} for everyone first. Then you go to <app>{customize}</app>, then <app>{connectors}</app>, and choose <app>{connect}</app> next to it.",
+              "otherPlans": "On any other plan:",
+              "open": "Go to <app>{customize}</app>, then <app>{connectors}</app>.",
+              "addCustom": "Choose <app>{add}</app>, then <app>{addCustomConnector}</app>.",
+              "name": "Give it a name, like {instance}, and paste the address. Then choose <app>{continue}</app>.",
+              "signIn": "Keep the sign-in settings Claude suggests. Choose <app>{continue}</app>, then <app>{add}</app>."
+            },
+            "chatgpt": {
+              "lead": "In ChatGPT, use its website, not the phone app. If you use ChatGPT through work, your admin may have to add {instance} for you.",
+              "plugins": "Go to <app>{plugins}</app>.",
+              "plus": "Choose the plus button, then <app>{addCustomMcpServer}</app>. If you don't see it, turn on developer mode in ChatGPT's settings first.",
+              "name": "Give it a name, like {instance}, and paste the address.",
+              "oauth": "For authentication, choose <app>{oauth}</app>. That's how ChatGPT asks you to sign in to {instance}.",
+              "warning": "ChatGPT warns you to add only servers you trust. Tick the box to say you understand.",
+              "create": "Choose <app>{createAsPlugin}</app>.",
+              "install": "Install the plugin from <app>{plugins}</app>."
+            },
+            "claudeCode": {
+              "lead": "In Claude Code, run this command:",
+              "signIn": "Then type <app>{command}</app> in Claude Code, and choose <app>{server}</app> to sign in."
+            },
+            "other": "In another assistant, look for a way to add a connector, a plugin or an MCP server."
+          },
+          "approve": {
+            "heading": "Approve the connection",
+            "opens": "When you add {instance}, or the first time you use it, your assistant opens {instance} in your browser. If you aren't signed in, sign in first.",
+            "otherDevice": "If you sign in by email and read the email on another device, or in another browser, don't use its link. Type its code in the window you started in instead, then choose <ui>{signInWithCode}</ui>.",
+            "expired": "If the page says <ui>{expired}</ui>, go back to your assistant and start again.",
+            "callsItAnApp": "The page calls your assistant an app. It asks if you want to let a website, like claude.ai, use your account.",
+            "website": "{instance} gets the app's details from that website. The app picks its own name, so go by the website. Only allow it if you trust that website.",
+            "setUpBySite": "If the people who run your site set the app up for you, the page says so instead of naming a website.",
+            "permissions": "Under <ui>{willBeAbleTo}</ui>, read what your assistant is asking for. It can ask for:",
+            "seeSignups": "<ui>{seeSignups}</ui>, including how many spots are taken.",
+            "editSignups": "<ui>{editSignups}</ui>. This covers everything that changes a signup, including publishing and deleting it.",
+            "seePeople": "<ui>{seePeople}</ui>. Assistants aren't offered this, so most don't ask for it. Even if you allow it, no assistant can read these details. If one asks anyway, the page shows it in amber with a warning.",
+            "allOrNothing": "You allow everything on the list, or nothing.",
+            "pageAlt": "The approval page, listing what the app will be able to do, with {allow} and {dontAllow} buttons below.",
+            "allow": "Choose <ui>{allow}</ui>. If you choose <ui>{dontAllow}</ui> instead, nothing new is connected.",
+            "finish": "Go back to your assistant and finish any steps above that are left. Then it can work on your signups."
+          },
+          "try": {
+            "heading": "Try it",
+            "chatgpt": "In ChatGPT, type @ in your message and choose the plugin. Do it again in each later message that needs {instance}.",
+            "ask": "Ask for a signup in your own words. For example:",
+            "snacks": "Make a snack duty signup for six Saturday games, starting 3 October. Two families bring snacks to each game.",
+            "conferences": "Set up parent-teacher conferences on 11 March: 15-minute slots from 3:30pm to 5pm, one family per slot.",
+            "draft": "The assistant makes it as a draft. You'll find it on the <ui>{yourSignups}</ui> page, marked draft. Check every slot there before you publish.",
+            "publish": "When it looks right, publish it yourself or ask the assistant to. Then it's open, and anyone with the link can sign up.",
+            "later": "Later, ask how a signup is going, or change it. For example:",
+            "foodDrive": "Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on 17 April, for six people.",
+            "again": "To run the same signup again, like next season, ask the assistant for a copy:",
+            "copy": "Copy my snack duty signup for the spring games, starting 6 March.",
+            "copyDraft": "The copy is a new draft, also on the <ui>{yourSignups}</ui> page. The signup you copied stays as it is."
+          },
+          "lasts": {
+            "heading": "How long a connection lasts",
+            "max": "A connection lasts up to {days, plural, one {# day} other {# days}} from the first time you choose <ui>{allow}</ui>. After that, you need to approve it again.",
+            "idle": "If your assistant doesn't work on your signups for {days, plural, one {# day} other {# days}}, you need to approve it again sooner.",
+            "again": "If you approve the same assistant again, it keeps the connection you have. It doesn't add a second one, or restart the {days, plural, one {# day} other {# days}}."
+          },
+          "disconnect": {
+            "heading": "Disconnect an assistant",
+            "lead": "Disconnecting stops an assistant from working on your signups. You can connect it again later.",
+            "account": "Choose your email address at the top of any page in your account. On a phone, it says <ui>{account}</ui>.",
+            "connectedApps": "Choose <ui>{connectedApps}</ui>. Each assistant shows its website or name, what you allowed it to do, and when it was last used.",
+            "button": "An assistant can keep working for up to {minutes, plural, one {# minute} other {# minutes}} after you disconnect it, and nobody can cut that short. Next to the assistant, choose <ui>{disconnect}</ui>."
+          },
+          "trouble": {
+            "heading": "If it doesn't work",
+            "expired": "The page says <ui>{expired}</ui>. A request lasts {minutes, plural, one {# minute} other {# minutes}}, and works only in the browser that started it. So you also see this if you open the sign-in email's link in another browser.",
+            "expiredFix": "Go back to your assistant and start again. If you sign in by email, you get a new email. Type the code from the new one, and choose <ui>{signInWithCode}</ui>.",
+            "wrongAccount": "The approval page names the wrong email address. Choose <ui>{switchAccount}</ui>, below the buttons, and sign in with the right one.",
+            "askedAgain": "Your assistant asks you to connect again. That happens {grantDays, plural, one {# day} other {# days}} after you first choose <ui>{allow}</ui>, after {idleDays, plural, one {# day} other {# days}} without working on your signups, or after you disconnect it. Approve it again as you did the first time.",
+            "askedForMore": "It can also ask when it wants to do something you haven't allowed yet. The approval page lists what it's asking for.",
+            "team": "On a Team or Enterprise plan, Claude may not let you add {instance} yourself. That's Claude's rule: on those plans, an owner of your Claude organization adds connectors for everyone. Ask one to add it.",
+            "notReady": "People who open your signup's link see <ui>{notReady}</ui>. What your assistant makes is a draft. Publish it, or ask your assistant to."
+          }
+        }
+      }
     }
   }
 };

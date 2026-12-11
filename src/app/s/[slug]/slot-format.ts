@@ -54,6 +54,25 @@ export function buildMetaSegments({
 }
 
 /**
+ * Why a slot's row takes no sign-up, as the word its button shows instead:
+ * `'closed'`, `'full'`, or null when it takes one. The page's rows, an
+ * embed's links and the printed sheet all ask this, so they agree.
+ *
+ * A closed slot reads "Closed" even with no spots left, as the server has it
+ * (it refuses a closed slot before it counts): "Full" would suggest a spot may
+ * free up when someone cancels, and a closed slot won't take it. A full slot
+ * in a signup that isn't open still reads "Full".
+ */
+export function slotRefusal(
+  slot: Pick<SignupViewSlot, 'status' | 'capacity' | 'committed'>,
+  signupOpen: boolean,
+): 'closed' | 'full' | null {
+  if (slot.status !== 'open') return 'closed';
+  if (spotsLeft(slot.capacity, slot.committed) === 0) return 'full';
+  return signupOpen ? null : 'closed';
+}
+
+/**
  * What the count column shows for a slot, and what a screen reader hears.
  *
  * A capped slot counts the spots left ("1 left"), the same direction as the

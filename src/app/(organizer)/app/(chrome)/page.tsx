@@ -10,7 +10,6 @@ import { shownSignupStatus } from '@/lib/signup-closing';
 import { countSignupsForWorkspace, listSignupSummaryPageForWorkspace } from '@/services/signups';
 import { StatusPill } from '@/components/status-pill';
 import { signupStatusLabel } from '@/components/signup/status-label';
-import type { SignupStatus } from '@/schemas/signups';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { DashboardPager } from './dashboard-pager';
 import { newerSignupsHref, olderSignupsHref, parseCursor, signupRange } from './dashboard-paging';
@@ -89,40 +88,40 @@ export default async function DashboardPage({ searchParams }: PageProps) {
       ) : (
         <div className="overflow-hidden rounded-xl border border-surface-sunk bg-white">
           <ul className="divide-y divide-surface-sunk">
-            {rows.map((r) => (
-              <li key={r.id}>
-                <Link
-                  href={signupTabPath(r.id, 'build')}
-                  className="block px-5 py-4 transition hover:bg-surface"
-                >
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      {/* A title is in its signup's language, which may not be the organizer's. */}
-                      <p
-                        lang={langWhereDifferent(localeOfSignup(r.locale), locale)}
-                        className="truncate font-medium"
-                      >
-                        {r.title}
-                      </p>
-                      {/* A draft's address only says it isn't ready yet, so there's
-                          nothing to send until it's published. */}
-                      {r.status === 'draft' ? (
-                        <p className="truncate text-sm text-ink-muted">{t('draftOnlyYou')}</p>
-                      ) : (
-                        <p className="truncate font-mono text-sm text-ink-muted">
-                          {publicSignupPath(r.slug)}
+            {rows.map((r) => {
+              const status = shownSignupStatus(r);
+              return (
+                <li key={r.id}>
+                  <Link
+                    href={signupTabPath(r.id, 'build')}
+                    className="block px-5 py-4 transition hover:bg-surface"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="min-w-0">
+                        {/* A title is in its signup's language, which may not be the organizer's. */}
+                        <p
+                          lang={langWhereDifferent(localeOfSignup(r.locale), locale)}
+                          className="truncate font-medium"
+                        >
+                          {r.title}
                         </p>
-                      )}
+                        {/* A draft's address only says it isn't ready yet, so there's
+                          nothing to send until it's published. */}
+                        {r.status === 'draft' ? (
+                          <p className="truncate text-sm text-ink-muted">{t('draftOnlyYou')}</p>
+                        ) : (
+                          <p className="truncate font-mono text-sm text-ink-muted">
+                            {publicSignupPath(r.slug)}
+                          </p>
+                        )}
+                      </div>
+                      {/* Closed once its closing time has passed, as its page says. */}
+                      <StatusPill status={status} label={signupStatusLabel(status, tStatus)} />
                     </div>
-                    {/* Closed once its closing time has passed, as its page says. */}
-                    <StatusPill
-                      status={shownSignupStatus(r)}
-                      label={signupStatusLabel(shownSignupStatus(r) as SignupStatus, tStatus)}
-                    />
-                  </div>
-                </Link>
-              </li>
-            ))}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
           {paged ? (
             <DashboardPager

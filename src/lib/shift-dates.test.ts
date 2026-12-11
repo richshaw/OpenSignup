@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { addDays, dateRange, daysBetween, earliestDate, shiftSlotDates } from './shift-dates';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  addDays,
+  dateFieldRefs,
+  dateRange,
+  daysBetween,
+  earliestDate,
+  shiftSlotDates,
+  todayUtc,
+} from './shift-dates';
 
 describe('daysBetween', () => {
   it('counts whole days from one date to the next', () => {
@@ -173,5 +181,43 @@ describe('shiftSlotDates', () => {
     const slots = [{ date: '2026-09-12' }];
     shiftSlotDates(slots, ['date'], '2027-01-01');
     expect(slots).toEqual([{ date: '2026-09-12' }]);
+  });
+});
+
+describe('dateFieldRefs', () => {
+  it('names the date fields, in their order, and no others', () => {
+    const fields = [
+      { ref: 'what', fieldType: 'text' },
+      { ref: 'day', fieldType: 'date' },
+      { ref: 'start', fieldType: 'time' },
+      { ref: 'spots', fieldType: 'number' },
+      { ref: 'kind', fieldType: 'enum' },
+      { ref: 'until', fieldType: 'date' },
+    ];
+    expect(dateFieldRefs(fields)).toEqual(['day', 'until']);
+  });
+
+  it('is empty when no field is a date', () => {
+    expect(dateFieldRefs([])).toEqual([]);
+    expect(dateFieldRefs([{ ref: 'what', fieldType: 'text' }])).toEqual([]);
+  });
+});
+
+describe('todayUtc', () => {
+  it("is the UTC day of the moment it's given, whatever the hour", () => {
+    expect(todayUtc(new Date('2026-09-12T00:00:00Z'))).toBe('2026-09-12');
+    expect(todayUtc(new Date('2026-09-12T23:59:59.999Z'))).toBe('2026-09-12');
+    // Late evening west of UTC is already tomorrow in UTC.
+    expect(todayUtc(new Date('2026-09-12T20:30:00-07:00'))).toBe('2026-09-13');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('is the UTC day now when given nothing', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2027-01-31T23:30:00Z'));
+    expect(todayUtc()).toBe('2027-01-31');
   });
 });

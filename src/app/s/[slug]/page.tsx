@@ -1,5 +1,4 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { permanentRedirect } from 'next/navigation';
 import { getOrganizerSession, toActor } from '@/auth/session';
@@ -9,7 +8,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { homePath } from '@/lib/landing-cta';
 import { commitmentEditUrl } from '@/lib/links';
-import { publicSignupPath } from '@/lib/participant-paths';
+import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
 import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
 import { shortenToLimit } from '@/lib/shorten';
 import { INSTANCE_NAME } from '@/lib/site-config';
@@ -26,6 +25,9 @@ import { toSignupViewProps } from './public-signup';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
+type PageProps = PageParams & {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 // The tab title, with the site name after it. Next applies the root layout's
 // title template only to the segments below the layout's own, and this page
@@ -55,12 +57,10 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   const { slug } = await params;
   redirectPunctuatedSlug(slug);
   const result = await loadPublicSignup(slug);
-  // Private share links: keep these out of the search index. They stay
-  // crawlable (not robots-disallowed) so the noindex directive is honored.
-  const robots = { index: false, follow: false } as const;
+  // The layout keeps every page here out of the search index (./layout.tsx).
   if (!result.ok) {
     const t = getServerTranslator(await signupLocaleForSlug(slug), 'participant.signupPage');
-    return { title: tabTitle(t('title')), robots };
+    return { title: tabTitle(t('title')) };
   }
   const sig = result.value;
   const locale = localeOfSignup(sig.settings.locale);
@@ -73,7 +73,6 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   return {
     title: tabTitle(sig.title),
     description,
-    robots,
     // Next replaces the root layout's openGraph rather than merging it, so
     // this one names its own language: link previews read og:locale.
     openGraph: {
@@ -90,7 +89,7 @@ export async function generateMetadata({ params }: PageParams): Promise<Metadata
   };
 }
 
-export default async function PublicSignupPage({ params }: PageParams) {
+export default async function PublicSignupPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   redirectPunctuatedSlug(slug);
   const result = await loadPublicSignup(slug);
@@ -121,6 +120,10 @@ export default async function PublicSignupPage({ params }: PageParams) {
     session && organizerSignupId ? (
       <OrganizerStrip signupId={organizerSignupId} locale={localeOfOrganizer(session)} />
     ) : null;
+  // A slot to open the sign-up form for, as an embedded signup's Sign up
+  // asks. The sheet ignores an id that isn't one of this signup's open slots.
+  const opening = (await searchParams)[SIGN_UP_SLOT_PARAM];
+  const openSlotId = typeof opening === 'string' ? opening : null;
   const tokenById = new Map(candidates.map((c) => [c.commitmentId, c.token]));
   const ownCommitments = found.map((c) => ({
     slotId: c.slotId,
@@ -145,33 +148,33 @@ export default async function PublicSignupPage({ params }: PageParams) {
           Sign-up buttons already say what the page is. "Public" was also
           ambiguous: it is true in the sense the product means it (no account,
           anyone with the link), but a reader can just as easily take it as
-          "publicly listed", which these pages are not — `generateMetadata`
-          above sets `robots: noindex` precisely because they are unlisted.
+          "publicly listed", which these pages are not — the layout's
+          `generateMetadata` sets `robots: noindex` precisely because they
+          are unlisted.
 
-          `prefetch={false}`: `/` writes a `landing.viewed` activity row on
-          render (src/app/(site)/page.tsx) with no rate limit of its own. Nothing
-          renders it on prefetch today — that needs a `loading.tsx` in the tree
-          or PPR, and the repo has neither — but this link is a one-off brand
-          mark nobody races to follow, so there is no reason to leave the
-          coupling in place.
+          A plain <a>, not next/link: `/` is under another root layout
+          ((site)), and a next/link click there has Next render `/` for the
+          client router (recording `landing.viewed`, src/app/(site)/page.tsx),
+          then load the whole page and render it again: two rows per click.
+          A plain link loads it once, and nothing prefetches it.
 
           The ref tells the home page which of this site's links led there
           (`INVITE_REFS`): this one is the baseline the sign-up sheet's line
           under Done is measured against. */}
         <div className="container-tight mb-7 text-[13px]">
-          <Link
+          <a
             href={homePath('signup_brand')}
-            prefetch={false}
             className="font-semibold tracking-tight text-ink hover:underline"
           >
             {INSTANCE_NAME}
-          </Link>
+          </a>
         </div>
         <SignupView
           {...toSignupViewProps(sig, sig.committedBySlot)}
           locale={locale}
           mode="live"
           ownCommitments={ownCommitments}
+          openSlotId={openSlotId}
         />
       </main>
     </>

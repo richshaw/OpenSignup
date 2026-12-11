@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useRegisterBuildTab, useReportSlotCount } from '@/components/signup/BuildBridge';
 import {
   useBuildState,
@@ -137,9 +138,11 @@ function BuildSheet({
 }: BuildWysiwygProps) {
   const t = useTranslations('organizer.build.sheet');
   const { lang } = useSignupLanguage();
+  const router = useRouter();
   const {
     state,
     slotMoved,
+    capacityRefusal,
     updateSignupMeta,
     addField,
     updateField,
@@ -420,6 +423,7 @@ function BuildSheet({
                 takenBySlot={committedBySlot}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
+                capacityRefusal={capacityRefusal}
                 expandedRowId={expandedRowId}
                 focusRowId={focusRowId}
                 onRowFocused={clearFocusRow}
@@ -456,7 +460,13 @@ function BuildSheet({
                 }}
                 onDeleteRow={(rowId) => {
                   if (expandedRowId === rowId) expandRow(null);
-                  void deleteRow(rowId);
+                  // The people who held it go with it, and the Responses
+                  // tab's count is the layout's, so it loads again to stop
+                  // counting them; this tab's state stays as it is (#1312).
+                  const held = (committedBySlot[rowId] ?? 0) > 0;
+                  void deleteRow(rowId).then((deleted) => {
+                    if (deleted && held) router.refresh();
+                  });
                 }}
                 onAddSlot={handleAddSlot}
                 onRenameGroup={handleRenameGroup}

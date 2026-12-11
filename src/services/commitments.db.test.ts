@@ -15,6 +15,7 @@ import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { getEnv } from '@/lib/env';
+import { ServiceException } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import { QUANTITY_MAX } from '@/lib/participant-limits';
 import type { Actor } from '@/lib/policy';
@@ -47,9 +48,11 @@ import {
   publishSignup,
   updateSignup,
 } from '@/services/signups';
-import { addSlot, deleteSlot, updateSlot } from '@/services/slots';
+import { addSlot, deleteSlot, listSlotsForSignup, updateSlot } from '@/services/slots';
+import { listFieldsForSignup } from '@/services/slot-fields';
 import { settle, untilServiceBlockedOn } from '@/services/testing/locks';
 import { removeParticipantEmail } from '@/services/testing/participants';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -1254,7 +1257,7 @@ describe('removeCommitment (db)', () => {
 
   it('cancels the commitment, frees its places, and logs who removed it', async () => {
     const s = await signedUp('Remove', 2);
-    expect((await committedBySlot(fx.db, s.signupId))[s.slotId]).toBe(2);
+    expect((await committedBySlot(fx.db, await signupRef(fx.db, s.signupId)))[s.slotId]).toBe(2);
 
     const r = await removeCommitment(fx.db, fx.actor, s.commitment.id, s.signupId);
     expect(r).toEqual({ ok: true, value: { cancelled: true } });
@@ -1262,7 +1265,7 @@ describe('removeCommitment (db)', () => {
     const row = await commitmentRow(s.commitment.id);
     expect(row?.status).toBe('cancelled');
     expect(row?.cancelledAt).toBeInstanceOf(Date);
-    expect(await committedBySlot(fx.db, s.signupId)).toEqual({});
+    expect(await committedBySlot(fx.db, await signupRef(fx.db, s.signupId))).toEqual({});
 
     const events = await removedRows(s.signupId);
     expect(events).toHaveLength(1);
@@ -1428,14 +1431,14 @@ describe('one email signing up under two names (db)', () => {
   }
 
   async function namesOn(signupId: string) {
-    const rows = await listCommitmentsForSignup(fx.db, signupId);
+    const rows = await listCommitmentsForSignup(fx.db, await signupRef(fx.db, signupId));
     return Object.fromEntries(rows.map((r) => [r.id, r.participantName]));
   }
 
   it('keeps the name each sign-up was made under', async () => {
     const { signupId, slotIds, alex, sam } = await twoNamesOneEmail('Two names');
 
-    const rows = await listCommitmentsForSignup(fx.db, signupId);
+    const rows = await listCommitmentsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(await namesOn(signupId)).toEqual({
       [alex.commitment.id]: 'Alex Example',
       [sam.commitment.id]: 'Sam Example',
@@ -2112,7 +2115,7 @@ describe("getOwnCommitment and its signup's language (db)", () => {
       locale: OTHER_LOCALE,
       sendReminders: false,
       lockoutHoursBeforeSlot: 6,
-      maxCommitmentsPerParticipant: 2,
+      maxSpotsPerParticipant: 2,
       confirmationMessage: 'Organizers only: the gate code is 4321',
     });
     const own = await getOwnCommitment(fx.db, commitmentId, editToken);
@@ -2131,7 +2134,7 @@ describe("getOwnCommitment and its signup's language (db)", () => {
       ].sort(),
     );
     expect(JSON.stringify(own.value)).not.toMatch(
-      /"(settings|locale|sendReminders|lockoutHoursBeforeSlot|maxCommitmentsPerParticipant|confirmationMessage)"|gate code/,
+      /"(settings|locale|sendReminders|lockoutHoursBeforeSlot|maxSpotsPerParticipant|confirmationMessage)"|gate code/,
     );
   });
 
@@ -2575,7 +2578,9 @@ describe('the Responses tab: its count and its Status (db)', () => {
       people.push(r.value);
     }
     const [cancels, removed, moves] = people as [CommitResult, CommitResult, CommitResult];
-    expect(await countActiveCommitmentsForSignup(fx.db, a.signupId)).toBe(3);
+    expect(await countActiveCommitmentsForSignup(fx.db, await signupRef(fx.db, a.signupId))).toBe(
+      3,
+    );
 
     const own = await cancelOwnCommitment(fx.db, cancels.commitment.id, cancels.editToken);
     expect(own.ok).toBe(true);
@@ -2592,7 +2597,9 @@ describe('the Responses tab: its count and its Status (db)', () => {
   it('counts only the sign-ups still active', async () => {
     const s = await threeWaysOut();
     // Only the one the move made.
-    expect(await countActiveCommitmentsForSignup(fx.db, s.signupId)).toBe(1);
+    expect(await countActiveCommitmentsForSignup(fx.db, await signupRef(fx.db, s.signupId))).toBe(
+      1,
+    );
   });
 
   it('says which cancelled sign-ups were removed and which moved', async () => {
@@ -3059,5 +3066,392 @@ describe('the reason a refused sign-up or edit names (db)', () => {
     expect(
       await updateOwnCommitment(fx.db, first.value.commitment.id, 'not-the-token', { notes: 'x' }),
     ).toEqual({ ok: false, error: { code: 'forbidden', message: 'invalid edit token' } });
+  });
+});
+
+describe('a limit on the spots one person can take (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  /** An open signup with `slotCount` slots of 5 spots, and these settings. */
+  async function limitedSignup(title: string, settings: StoredSignupSettings, slotCount = 3) {
+    const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
+      title,
+      description: '',
+      tags: [],
+      settings,
+    });
+    if (!created.ok) throw new Error(`createSignup failed: ${created.error.message}`);
+    const slotIds: string[] = [];
+    for (let i = 0; i < slotCount; i++) {
+      const slot = await addSlot(fx.db, fx.actor, created.value.id, { values: {}, capacity: 5 });
+      if (!slot.ok) throw new Error(`addSlot failed: ${slot.error.message}`);
+      slotIds.push(slot.value.id);
+    }
+    const pub = await publishSignup(fx.db, fx.actor, created.value.id);
+    if (!pub.ok) throw new Error(`publishSignup failed: ${pub.error.message}`);
+    return { signupId: created.value.id, slotIds: slotIds as [string, string, string] };
+  }
+
+  async function signUp(slotId: string, email: string, quantity = 1, name = 'Pat Example') {
+    return commitToSlot(fx.db, slotId, { name, email, quantity });
+  }
+
+  async function signedUp(slotId: string, email: string, quantity = 1, name = 'Pat Example') {
+    const r = await signUp(slotId, email, quantity, name);
+    if (!r.ok) throw new Error(`commitToSlot failed: ${r.error.message}`);
+    return r.value;
+  }
+
+  function expectOverLimit(
+    r: { ok: true } | { ok: false; error: { code: string; details?: unknown } },
+    limit: number,
+    remaining: number,
+  ) {
+    expect(r.ok, JSON.stringify(r)).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('conflict');
+    expect(r.error.details).toEqual({ reason: 'spots_per_participant', limit, remaining });
+  }
+
+  async function attemptsFailed(signupId: string) {
+    return fx.db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(
+        and(eq(activity.signupId, signupId), eq(activity.eventType, 'commitment.attempt_failed')),
+      );
+  }
+
+  it('takes sign-ups within the limit and refuses the one that would pass it', async () => {
+    const s = await limitedSignup('Limit of 2', { maxSpotsPerParticipant: 2 });
+    await signedUp(s.slotIds[0], 'pat@example.com');
+    await signedUp(s.slotIds[1], 'pat@example.com');
+    const [participant] = await fx.db
+      .select({ id: participants.id })
+      .from(participants)
+      .where(eq(participants.signupId, s.signupId));
+    const before = await fx.db
+      .select({ id: activity.id })
+      .from(activity)
+      .where(eq(activity.signupId, s.signupId));
+
+    const third = await signUp(s.slotIds[2], 'pat@example.com', 1, 'Someone Else');
+    expectOverLimit(third, 2, 0);
+
+    // Only the attempt_failed row is written, and the name is left alone.
+    const after = await fx.db
+      .select({ id: activity.id, eventType: activity.eventType })
+      .from(activity)
+      .where(eq(activity.signupId, s.signupId));
+    expect(after.length).toBe(before.length + 1);
+    expect(await attemptsFailed(s.signupId)).toEqual([
+      {
+        payload: {
+          slotId: s.slotIds[2],
+          reason: 'spots_per_participant',
+          requested: 1,
+          remaining: 0,
+        },
+      },
+    ]);
+    const names = await fx.db
+      .select({ name: participants.name })
+      .from(participants)
+      .where(eq(participants.id, participant!.id));
+    expect(names).toEqual([{ name: 'Pat Example' }]);
+    const held = await fx.db
+      .select({ id: commitments.id })
+      .from(commitments)
+      .where(eq(commitments.slotId, s.slotIds[2]));
+    expect(held).toEqual([]);
+  });
+
+  it('says how many more a first sign-up and a returning one can take', async () => {
+    const s = await limitedSignup('Limit of 3', { maxSpotsPerParticipant: 3 });
+    // A first sign-up for more than the limit: nothing held, so 3 remain.
+    expectOverLimit(await signUp(s.slotIds[0], 'pat@example.com', 4), 3, 3);
+    const none = await fx.db
+      .select({ id: participants.id })
+      .from(participants)
+      .where(eq(participants.signupId, s.signupId));
+    expect(none).toEqual([]);
+
+    await signedUp(s.slotIds[0], 'pat@example.com', 2);
+    expectOverLimit(await signUp(s.slotIds[1], 'pat@example.com', 2), 3, 1);
+    await signedUp(s.slotIds[1], 'pat@example.com', 1);
+  });
+
+  it('counts emails that differ only by case as one person', async () => {
+    const s = await limitedSignup('Limit by case', { maxSpotsPerParticipant: 1 });
+    await signedUp(s.slotIds[0], 'Pat@Example.com');
+    expectOverLimit(await signUp(s.slotIds[1], 'pat@example.com'), 1, 0);
+  });
+
+  it('frees the spots of a cancelled, moved or removed sign-up', async () => {
+    const s = await limitedSignup('Limit freed', { maxSpotsPerParticipant: 1 });
+
+    const cancelled = await signedUp(s.slotIds[0], 'pat@example.com');
+    expect(
+      (await cancelOwnCommitment(fx.db, cancelled.commitment.id, cancelled.editToken)).ok,
+    ).toBe(true);
+    const moving = await signedUp(s.slotIds[0], 'pat@example.com');
+    // A move cancels the old sign-up first, so it doesn't count against the new.
+    const moved = await updateOwnCommitment(fx.db, moving.commitment.id, moving.editToken, {
+      swapToSlotId: s.slotIds[1],
+    });
+    expect(moved.ok, JSON.stringify(moved)).toBe(true);
+    if (!moved.ok) return;
+    const removed = await removeCommitment(fx.db, fx.actor, moved.value.id, s.signupId);
+    expect(removed.ok).toBe(true);
+
+    await signedUp(s.slotIds[2], 'pat@example.com');
+  });
+
+  it('checks a move to another slot', async () => {
+    const s = await limitedSignup('Limit on a move', { maxSpotsPerParticipant: 3 });
+    const kept = await signedUp(s.slotIds[0], 'pat@example.com', 2);
+    const moving = await signedUp(s.slotIds[1], 'pat@example.com', 1);
+
+    // Moving the 1-spot sign-up and asking for 2 there: 2 are held elsewhere.
+    // A refused move throws, to roll back its cancel, as every refused move does.
+    const thrown = await updateOwnCommitment(fx.db, moving.commitment.id, moving.editToken, {
+      swapToSlotId: s.slotIds[2],
+      quantity: 2,
+    }).catch((e: unknown) => e);
+    expect(thrown).toBeInstanceOf(ServiceException);
+    expectOverLimit({ ok: false, error: (thrown as ServiceException).serviceError }, 3, 1);
+    // Rolled back: the sign-up stays where it was.
+    const [still] = await fx.db
+      .select({ status: commitments.status })
+      .from(commitments)
+      .where(eq(commitments.id, moving.commitment.id));
+    expect(still?.status).toBe('confirmed');
+    expect(await attemptsFailed(s.signupId)).toEqual([
+      {
+        payload: {
+          slotId: s.slotIds[2],
+          reason: 'spots_per_participant',
+          requested: 2,
+          remaining: 1,
+          source: 'move',
+        },
+      },
+    ]);
+
+    const ok = await updateOwnCommitment(fx.db, moving.commitment.id, moving.editToken, {
+      swapToSlotId: s.slotIds[2],
+    });
+    expect(ok.ok, JSON.stringify(ok)).toBe(true);
+    expect(kept.commitment.quantity).toBe(2);
+  });
+
+  it('checks raising the quantity, with the most this sign-up may hold', async () => {
+    const s = await limitedSignup('Limit on a raise', { maxSpotsPerParticipant: 4 });
+    await signedUp(s.slotIds[0], 'pat@example.com', 1);
+    const mine = await signedUp(s.slotIds[1], 'pat@example.com', 1);
+
+    const r = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: 4,
+    });
+    expectOverLimit(r, 4, 3);
+    expect(await attemptsFailed(s.signupId)).toEqual([
+      {
+        payload: {
+          slotId: s.slotIds[1],
+          reason: 'spots_per_participant',
+          source: 'update',
+          requested: 4,
+          remaining: 3,
+        },
+      },
+    ]);
+
+    const raised = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: 3,
+    });
+    expect(raised.ok, JSON.stringify(raised)).toBe(true);
+    // Lowering is never refused, even below a limit lowered since.
+    const lowered = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: 2,
+    });
+    expect(lowered.ok).toBe(true);
+  });
+
+  it('caps the edit page’s maximum at the person’s spots left', async () => {
+    const s = await limitedSignup('Limit on the edit page', { maxSpotsPerParticipant: 3 });
+    await signedUp(s.slotIds[0], 'pat@example.com', 2);
+    const mine = await signedUp(s.slotIds[1], 'pat@example.com', 1);
+    const limits = await editLimitsForCommitment(fx.db, mine.commitment, 'en');
+    // The slot has 4 more spots, but the person only 1 more, so this holds 1.
+    expect(limits.maxQuantity).toBe(1);
+
+    // On an unlimited slot too.
+    const open = await addSlot(fx.db, fx.actor, s.signupId, { values: {}, capacity: null });
+    if (!open.ok) throw new Error(`addSlot failed: ${open.error.message}`);
+    const other = await signedUp(open.value.id, 'sam@example.com', 1, 'Sam Example');
+    expect((await editLimitsForCommitment(fx.db, other.commitment, 'en')).maxQuantity).toBe(3);
+  });
+
+  it('agrees with the edit guard: the max is accepted and one more is refused', async () => {
+    const s = await limitedSignup('Limit max and guard', { maxSpotsPerParticipant: 4 });
+    await signedUp(s.slotIds[0], 'pat@example.com', 1);
+    const mine = await signedUp(s.slotIds[1], 'pat@example.com', 1);
+    // The slot has 4 more spots, the person 3 more, so the limit decides.
+    const { maxQuantity: max } = await editLimitsForCommitment(fx.db, mine.commitment, 'en');
+    expect(max).toBe(3);
+
+    const over = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: max! + 1,
+    });
+    expectOverLimit(over, 4, max!);
+
+    const atMax = await updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      quantity: max!,
+    });
+    expect(atMax.ok, JSON.stringify(atMax)).toBe(true);
+  });
+
+  it('lets only one of two sign-ups at once by someone who has signed up before', async () => {
+    const s = await limitedSignup('Limit race, returning', { maxSpotsPerParticipant: 2 });
+    await signedUp(s.slotIds[0], 'pat@example.com');
+
+    let second: ReturnType<typeof commitToSlot> | undefined;
+    let first: Awaited<ReturnType<typeof commitToSlot>> | undefined;
+    const held = fx.db.transaction(async (tx) => {
+      first = await commitToSlot(tx as unknown as Db, s.slotIds[1], {
+        name: 'Pat Example',
+        email: 'pat@example.com',
+        quantity: 1,
+      });
+      second = signUp(s.slotIds[2], 'pat@example.com');
+      await untilServiceBlockedOn(fx.db, tx, second);
+    });
+    await held.finally(() => settle(second));
+
+    expect(first?.ok, JSON.stringify(first)).toBe(true);
+    expectOverLimit(await second!, 2, 0);
+  });
+
+  it('lets only one of two first sign-ups at once by the same new email', async () => {
+    const s = await limitedSignup('Limit race, new', { maxSpotsPerParticipant: 1 });
+
+    let second: ReturnType<typeof commitToSlot> | undefined;
+    let first: Awaited<ReturnType<typeof commitToSlot>> | undefined;
+    const held = fx.db.transaction(async (tx) => {
+      first = await commitToSlot(tx as unknown as Db, s.slotIds[0], {
+        name: 'Pat Example',
+        email: 'pat@example.com',
+        quantity: 1,
+      });
+      second = signUp(s.slotIds[1], 'Pat@example.com');
+      await untilServiceBlockedOn(fx.db, tx, second);
+    });
+    await held.finally(() => settle(second));
+
+    expect(first?.ok, JSON.stringify(first)).toBe(true);
+    expectOverLimit(await second!, 1, 0);
+    const people = await fx.db
+      .select({ id: participants.id })
+      .from(participants)
+      .where(eq(participants.signupId, s.signupId));
+    expect(people).toHaveLength(1);
+  });
+
+  it('with no limit, takes two first sign-ups at once by one email under one participant', async () => {
+    const s = await limitedSignup('No limit race', {});
+
+    let second: ReturnType<typeof commitToSlot> | undefined;
+    let first: Awaited<ReturnType<typeof commitToSlot>> | undefined;
+    const held = fx.db.transaction(async (tx) => {
+      first = await commitToSlot(tx as unknown as Db, s.slotIds[0], {
+        name: 'Pat Example',
+        email: 'pat@example.com',
+        quantity: 1,
+      });
+      second = signUp(s.slotIds[1], 'pat@example.com', 1, 'Pat Renamed');
+      await untilServiceBlockedOn(fx.db, tx, second);
+    });
+    await held.finally(() => settle(second));
+
+    expect(first?.ok, JSON.stringify(first)).toBe(true);
+    const r = await second!;
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (!first?.ok || !r.ok) return;
+    expect(r.value.commitment.participantId).toBe(first.value.commitment.participantId);
+    const people = await fx.db
+      .select({ name: participants.name })
+      .from(participants)
+      .where(eq(participants.signupId, s.signupId));
+    // Found and renamed as any returning participant is, and created once.
+    expect(people).toEqual([{ name: 'Pat Renamed' }]);
+    const created = await fx.db
+      .select({ id: activity.id })
+      .from(activity)
+      .where(and(eq(activity.signupId, s.signupId), eq(activity.eventType, 'participant.created')));
+    expect(created).toHaveLength(1);
+  });
+
+  it('limits nothing with a value stored under the old name', async () => {
+    const s = await limitedSignup('Old name', {});
+    await fx.db
+      .update(signups)
+      .set({ settings: sql`${signups.settings} || '{"maxCommitmentsPerParticipant": 1}'::jsonb` })
+      .where(eq(signups.id, s.signupId));
+    await signedUp(s.slotIds[0], 'pat@example.com', 3);
+    await signedUp(s.slotIds[1], 'pat@example.com', 3);
+  });
+
+  it('changes nothing with no limit set', async () => {
+    const s = await limitedSignup('No limit', {});
+    const mine = await signedUp(s.slotIds[0], 'pat@example.com', 5);
+    await signedUp(s.slotIds[1], 'pat@example.com', 5);
+    expect((await editLimitsForCommitment(fx.db, mine.commitment, 'en')).maxQuantity).toBe(5);
+    expect(await attemptsFailed(s.signupId)).toEqual([]);
+  });
+});
+
+describe("a signup's read helpers stay in the workspace they're given (db)", () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  it('returns nothing for the right signup id with another workspace', async () => {
+    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Workspace scope');
+    const signed = await commitToSlot(fx.db, slotId, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 1,
+    });
+    if (!signed.ok) throw new Error(`commit failed: ${signed.error.message}`);
+
+    const own = { id: signupId, workspaceId: fx.workspaceId };
+    expect((await listSlotsForSignup(fx.db, own)).length).toBeGreaterThan(0);
+    expect((await listFieldsForSignup(fx.db, own)).length).toBeGreaterThan(0);
+    expect(await listCommitmentsForSignup(fx.db, own)).toHaveLength(1);
+    expect(await countActiveCommitmentsForSignup(fx.db, own)).toBe(1);
+    expect(await committedBySlot(fx.db, own)).toEqual({ [slotId]: 1 });
+
+    for (const workspaceId of [makeId('ws'), null]) {
+      const other = { id: signupId, workspaceId };
+      expect(await listSlotsForSignup(fx.db, other)).toEqual([]);
+      expect(await listFieldsForSignup(fx.db, other)).toEqual([]);
+      expect(await listCommitmentsForSignup(fx.db, other)).toEqual([]);
+      expect(await countActiveCommitmentsForSignup(fx.db, other)).toBe(0);
+      expect(await committedBySlot(fx.db, other)).toEqual({});
+    }
   });
 });

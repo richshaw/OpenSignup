@@ -141,6 +141,14 @@ export function findReminderFields(
 export const MIN_DATE_YEAR = 1900;
 
 /**
+ * The bounds a browser date box is given, so it offers only dates the server
+ * takes: from the first day of `MIN_DATE_YEAR` to the last day of the last
+ * four-digit year, since `isCalendarDate` reads the year as exactly four digits.
+ */
+export const DATE_INPUT_MIN = `${MIN_DATE_YEAR}-01-01`;
+export const DATE_INPUT_MAX = '9999-12-31';
+
+/**
  * A YYYY-MM-DD string naming a day that exists, in any year.
  *
  * The shape regex alone accepts 2026-13-45 and 2026-02-30, which reach

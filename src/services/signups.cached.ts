@@ -37,7 +37,7 @@ export const loadSignupForOrganizer = cache(async (actor: Actor, signupId: strin
 export const loadCommittedBySlotForOrganizer = cache(async (actor: Actor, signupId: string) => {
   const loaded = await loadSignupForOrganizer(actor, signupId);
   if (!loaded.ok) return loaded;
-  return ok(await committedBySlot(getDb(), loaded.value.id));
+  return ok(await committedBySlot(getDb(), loaded.value));
 });
 
 /**
@@ -52,7 +52,7 @@ export const loadResponsesForOrganizer = cache(async (actor: Actor, signupId: st
   if (!loaded.ok) return loaded;
   const signup = loaded.value;
   const [commitments, ended] = await Promise.all([
-    listCommitmentsForSignup(getDb(), signup.id),
+    listCommitmentsForSignup(getDb(), signup),
     howCommitmentsEnded(getDb(), signup),
   ]);
   return ok({ signup, commitments, ended });

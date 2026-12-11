@@ -15,7 +15,14 @@ import { rootMetadata } from '../../root-shell';
 const request = vi.hoisted(() => ({
   rows: {} as Record<string, Record<string, unknown>>,
   defaultLocale: undefined as string | undefined,
+  path: '/s/snack-duty' as string,
 }));
+// The path the middleware copies into a header, which says whether this is
+// a signup's embed.
+vi.mock('next/headers', async () => {
+  const { SIGNUP_PATH_HEADER } = await import('@/lib/signup-path');
+  return { headers: async () => new Headers({ [SIGNUP_PATH_HEADER]: request.path }) };
+});
 const loadSignupRowBySlug = vi.hoisted(() =>
   vi.fn(async (slug: string) => request.rows[slug] ?? null),
 );
@@ -100,7 +107,21 @@ afterEach(() => {
   loadSignupRowBySlug.mockClear();
 });
 
+// What every page under the layout gets: the root layouts' shared metadata,
+// kept out of search engines.
+const signupMetadata = { ...rootMetadata, robots: { index: false, follow: false } };
+
 describe('the layout of a signup’s pages', () => {
+  it.each([
+    ['found', 'open'],
+    ['found', 'draft'],
+    ['not found', null],
+  ])('keeps a signup’s pages out of search engines (%s, %s)', async (_, status) => {
+    if (status !== null) storeSignup({ status });
+    const meta = await generateMetadata(params);
+    expect(meta.robots).toEqual({ index: false, follow: false });
+  });
+
   it.each([{}, { locale: 'en' }])(
     'is English for an English signup (settings %j), as before',
     async (settings) => {
@@ -110,7 +131,7 @@ describe('the layout of a signup’s pages', () => {
       expect(within(body).getByRole('main')).toHaveTextContent('The page');
       expectFooterIn(body, 'en');
       // og:locale en_US, and everything else the root layouts share.
-      expect(await generateMetadata(params)).toEqual(rootMetadata);
+      expect(await generateMetadata(params)).toEqual(signupMetadata);
     },
   );
 
@@ -123,7 +144,7 @@ describe('the layout of a signup’s pages', () => {
     expect(footerIn(locale).links).not.toEqual(footerIn('en').links);
     // Only the language changes: the share image, site name and words stay.
     expect(await generateMetadata(params)).toEqual({
-      ...rootMetadata,
+      ...signupMetadata,
       openGraph: { ...rootMetadata.openGraph, locale: openGraphLocale(locale) },
     });
   });
@@ -148,7 +169,7 @@ describe('the layout of a signup’s pages', () => {
     const english = await renderLayout();
     expect(english.lang).toBe('en');
     expectFooterIn(english.body, 'en');
-    expect(await generateMetadata(params)).toEqual(rootMetadata);
+    expect(await generateMetadata(params)).toEqual(signupMetadata);
 
     for (const locale of TEST_LOCALES) {
       ship('participant', ['en', locale]);
@@ -168,7 +189,7 @@ describe('the layout of a signup’s pages', () => {
     const { lang, body } = await renderLayout();
     expect(lang).toBe('en');
     expectFooterIn(body, 'en');
-    expect(await generateMetadata(params)).toEqual(rootMetadata);
+    expect(await generateMetadata(params)).toEqual(signupMetadata);
   });
 
   it.each(['draft', 'archived'])(
@@ -182,4 +203,17 @@ describe('the layout of a signup’s pages', () => {
       expect(JSON.stringify(await generateMetadata(params))).not.toMatch(/Snack duty|Bring fruit/);
     },
   );
+
+  it('leaves the footer off a signup’s embed, shown inside another website', async () => {
+    storeSignup();
+    request.path = '/s/snack-duty/embed';
+    try {
+      const { lang, body } = await renderLayout();
+      expect(lang).toBe('en');
+      expect(within(body).queryByRole('navigation', { name: footerIn('en').label })).toBeNull();
+      expect(within(body).getByRole('main')).toHaveTextContent('The page');
+    } finally {
+      request.path = '/s/snack-duty';
+    }
+  });
 });

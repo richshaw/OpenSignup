@@ -7,9 +7,10 @@ import { getServerTranslator } from '@/i18n/server';
 import type { Translator } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/locale';
 import { refusalFromQuery } from '@/lib/organizer-errors';
-import { findReminderFields } from '@/lib/reminder-fields';
+import { DATE_INPUT_MAX, DATE_INPUT_MIN, findReminderFields } from '@/lib/reminder-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
-import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { requiresEmail, sendsReminders } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
@@ -18,17 +19,23 @@ import { FormError } from '@/components/ui/form-error';
 import { RefusalInView } from '@/components/ui/refusal-in-view';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
 import { copyDates, type CopyDates } from './copy-dates';
-import { copyRefusal, copyTyped, type CopyRefusalQuery, type CopyTyped } from './copy-refusal';
+import {
+  copyRefusal,
+  copyTyped,
+  type CopyRefusal,
+  type CopyRefusalQuery,
+  type CopyTyped,
+} from '@/lib/copy-refusal';
 import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string } & CopyRefusalQuery>;
+  searchParams: Promise<{ error?: string; saved?: string; via?: string } & CopyRefusalQuery>;
 };
 
 export default async function SettingsTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { error, saved, ...copyQuery } = await searchParams;
+  const { error, saved, via: viaQuery, ...copyQuery } = await searchParams;
   const session = await requireOrganizerSession();
   const result = await loadSignupForOrganizer(toActor(session), id);
   if (!result.ok) return null;
@@ -37,13 +44,6 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   // The field reminders count from, or null when the slots have no date.
   const { dateField } = findReminderFields(sig.settings, sig.fields);
   const reminders = dateField ? { on: sendsReminders(sig.settings), label: dateField.label } : null;
-  await trackOrganizerView({
-    actor: toActor(session),
-    signupId: sig.id,
-    workspaceId: sig.workspaceId,
-    eventType: 'signup.editor_opened',
-    payload: { section: 'settings' },
-  });
 
   // The tab is in the organizer's language. A refused save or delete comes
   // back as its code, worded here.
@@ -52,6 +52,19 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   const savedText = getServerTranslator(locale, 'organizer.saveNotice')('saved');
   const errors = getServerTranslator(locale, 'organizer.errors');
   const refusal = refusalFromQuery(errors, error);
+  const copyRefused = copyRefusal(errors, copyQuery);
+  // Where Run it again was chosen, on a finished signup (`runAgainPath`), if
+  // the organizer came that way: the card sends it with the copy. The view
+  // records it too, so the visits it brings can be set against the copies
+  // made, but not again on the way back from a refused copy.
+  const via = runAgainEntryPoint(viaQuery);
+  await trackOrganizerView({
+    actor: toActor(session),
+    signupId: sig.id,
+    workspaceId: sig.workspaceId,
+    eventType: 'signup.editor_opened',
+    payload: { section: 'settings', ...(via && !copyRefused ? { via } : {}) },
+  });
 
   // Reminders are configured on the date field itself, in the Build tab's
   // field editor, so there's one switch (#200). This tab only says whether
@@ -161,9 +174,10 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
       <CopySignupCard
         signupId={id}
         title={sig.title}
-        dates={copyDates(sig.slots, sig.fields, locale, new Date().toISOString().slice(0, 10))}
-        refusal={copyRefusal(errors, copyQuery)}
+        dates={copyDates(sig.slots, sig.fields, locale, todayUtc())}
+        refusal={copyRefused}
         typed={copyTyped(copyQuery)}
+        via={via}
         t={t}
       />
       <section
@@ -252,19 +266,26 @@ const BOX =
  * shows only when a slot has a date to move (`dates`), with where the dates
  * start now and their weekday under it, to pick against; left blank, the
  * dates stay. When every date has passed, that line says so in the warning
- * colour, since a copy left as it is would open with last time's dates.
+ * colour, since a copy left as it is would open with last time's dates. A day
+ * before today is refused (`copySignup`).
  *
  * A refused copy comes back here with its code, worded in `refusal`, and
  * with what was typed (`typed`), which the boxes show again. The form is
  * keyed on both, so it's built afresh with them rather than keeping, or
- * resetting to, what it showed before. The refusal line is the card's one
- * bit of script (`RefusalInView`): the card is far down the tab, and after
- * the action's redirect in the browser the address has lost its
- * `#use-again`, so the line brings the card into view and takes the focus
- * itself.
+ * resetting to, what it showed before. A first date that has passed is said
+ * under its box, which it describes; any other refusal at the top of the
+ * card. The refusal line is the card's one bit of script (`RefusalInView`):
+ * the card is far down the tab, and after the action's redirect in the
+ * browser the address has lost its `#use-again`, so the line brings the card
+ * into view and takes the focus itself.
  *
  * A viewer sees it as they see the rest of the tab, and is refused on
  * pressing it, with the line every screen gives a viewer.
+ *
+ * Reached by Run it again (`via`), the New title box takes the focus, since
+ * the organizer came here to make a copy, and the form sends `via` with it.
+ * Back from a refused copy, the refusal line takes the focus instead
+ * (`RefusalInView`), so it is read first.
  */
 function CopySignupCard({
   signupId,
@@ -272,15 +293,19 @@ function CopySignupCard({
   dates,
   refusal,
   typed,
+  via,
   t,
 }: {
   signupId: string;
   title: string;
   dates: CopyDates | null;
-  refusal: string | null;
+  refusal: CopyRefusal | null;
   typed: CopyTyped;
+  via: RunAgainEntryPoint | undefined;
   t: Translator<'organizer.signupSettings'>;
 }) {
+  // A refusal about the first date goes under its box, while there is one.
+  const atFirstDate = refusal?.box === 'firstDate' && dates !== null;
   return (
     <section
       id="use-again"
@@ -293,24 +318,36 @@ function CopySignupCard({
         </h2>
         <p className="mt-1 text-sm text-ink-muted">{t('copy.body')}</p>
       </div>
-      {refusal ? (
+      {refusal && !atFirstDate ? (
         <RefusalInView anchorId="use-again">
-          <FormError>{refusal}</FormError>
+          <FormError>{refusal.text}</FormError>
         </RefusalInView>
       ) : null}
       <form
-        key={`${refusal ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
+        key={`${refusal?.text ?? ''}|${typed.title ?? ''}|${typed.firstDate ?? ''}`}
         action={copySignupAction.bind(null, signupId)}
         className="flex flex-col gap-4"
       >
+        {via ? <input type="hidden" name="via" value={via} /> : null}
         <label className="block">
           <span className="mb-1 block text-sm font-medium">{t('copy.titleLabel')}</span>
+          {/* React focuses it as it mounts it in the browser, which it does
+              on the way in from another page or tab, as every Run it again
+              is a link within the app. Keyed on `via`, so choosing Run it
+              again on this tab mounts it again too. Best effort: on a full
+              page load (a new tab, a reload) the browser scrolls to the card
+              but leaves the focus where it was, since it skips autofocus on
+              an address with a #fragment and React doesn't focus while
+              hydrating; and the same Run it again chosen twice in a row
+              mounts nothing new. */}
           <input
+            key={via ?? ''}
             name="title"
             required
             minLength={TITLE_MIN_LENGTH}
             maxLength={TITLE_MAX_LENGTH}
             defaultValue={typed.title ?? title}
+            autoFocus={via !== undefined && refusal === null}
             className={BOX}
           />
         </label>
@@ -323,12 +360,26 @@ function CopySignupCard({
               id="copy-first-date"
               type="date"
               name="firstDate"
-              min={`${MIN_DATE_YEAR}-01-01`}
-              max="9999-12-31"
+              min={DATE_INPUT_MIN}
+              max={DATE_INPUT_MAX}
               defaultValue={typed.firstDate ?? ''}
-              aria-describedby="copy-first-date-help"
+              aria-invalid={atFirstDate || undefined}
+              aria-describedby={
+                atFirstDate
+                  ? 'copy-first-date-refusal copy-first-date-help'
+                  : 'copy-first-date-help'
+              }
               className={`${BOX} sm:w-auto`}
             />
+            {atFirstDate ? (
+              <div className="mt-2">
+                <RefusalInView anchorId="use-again">
+                  <FormError>
+                    <span id="copy-first-date-refusal">{refusal.text}</span>
+                  </FormError>
+                </RefusalInView>
+              </div>
+            ) : null}
             <p
               id="copy-first-date-help"
               className={`mt-2 text-sm ${dates.passed ? 'text-warn' : 'text-ink-muted'}`}

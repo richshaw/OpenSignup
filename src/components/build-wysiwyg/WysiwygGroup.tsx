@@ -36,6 +36,8 @@ type WysiwygGroupProps = {
   remindersOn: boolean;
   /** Whether a save has moved a slot, so its people are to be emailed (`slotMoved`). */
   slotMoved?: (rowId: string) => boolean;
+  /** The spots taken a slot's refused Spots number was below (`capacityRefusal`). */
+  capacityRefusal?: (rowId: string) => number | undefined;
   expandedRowId: string | null;
   /** The row whose editor takes focus when it opens: a copy just made by Duplicate. */
   focusRowId?: string | null;
@@ -70,6 +72,7 @@ export function WysiwygGroup({
   takenBySlot,
   remindersOn,
   slotMoved,
+  capacityRefusal,
   expandedRowId,
   focusRowId = null,
   onRowFocused,
@@ -127,6 +130,7 @@ export function WysiwygGroup({
             taken={takenBySlot[row.id] ?? 0}
             remindersOn={remindersOn}
             moved={slotMoved?.(row.id) ?? false}
+            refusedTaken={capacityRefusal?.(row.id)}
             fields={fields}
             displayFields={displayFields}
             expanded={expandedRowId === row.id}
@@ -166,7 +170,7 @@ export function WysiwygGroup({
 }
 
 const HEADER_CLASSES =
-  'rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft';
+  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
@@ -228,7 +232,7 @@ function GroupHeader({
     );
   }
 
-  // Plain text keeps the header's own small-caps box; a typed value is edited
+  // Plain text keeps the header's own box; a typed value is edited
   // in the slot editor's input for its type.
   const typed = control.fieldType !== 'text';
   return (

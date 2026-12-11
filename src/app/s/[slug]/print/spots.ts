@@ -1,6 +1,7 @@
 import type { Translator } from '@/i18n/translator';
 import { spotsLeft } from '@/lib/spot-counts';
 import type { SignupViewSlot } from '../signup-view-types';
+import { slotRefusal } from '../slot-format';
 
 /**
  * What the printed sheet says beside a slot, in the signup's page's own
@@ -19,12 +20,13 @@ export function printedSpots(
   tSlot: Translator<'participant.slot'>,
   tView: Translator<'participant.signupView'>,
 ): string {
-  if (slot.status !== 'open') return tView('closed');
+  // The sheet prints only while the signup is open.
+  const refusal = slotRefusal(slot, true);
+  if (refusal !== null) return tView(refusal);
   if (slot.capacity === null) {
     return slot.committed > 0 ? tSlot('signedUp', { count: slot.committed }) : '';
   }
   const left = spotsLeft(slot.capacity, slot.committed);
-  if (left === 0) return tView('full');
   if (slot.capacity === 1) return tSlot('left', { left });
   return tSlot('leftOf', { left, capacity: slot.capacity });
 }

@@ -9,6 +9,26 @@ import { isRealDate } from './reminder-fields';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * The fields whose values a copy moves: every date field, by ref, in the
+ * order given. Run it again's Settings card and the copy it makes, and a
+ * site's examples and their preview, all ask this, so they agree on what
+ * moves.
+ */
+export function dateFieldRefs(fields: readonly { ref: string; fieldType: string }[]): string[] {
+  return fields.filter((f) => f.fieldType === 'date').map((f) => f.ref);
+}
+
+/**
+ * Today as a YYYY-MM-DD day in UTC, the day a copy's dates are measured
+ * from: the server knows no other zone. The page that shows a copy's dates
+ * and the service that makes it both ask this, so they agree on whether a
+ * date has passed.
+ */
+export function todayUtc(now: Date = new Date()): string {
+  return now.toISOString().slice(0, 10);
+}
+
 /** Midnight UTC on `date` (YYYY-MM-DD), in milliseconds. */
 function utcDay(date: string): number {
   const [y, m, d] = date.split('-').map(Number);

@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { ok } from '@/lib/result';
@@ -21,8 +21,8 @@ const request = vi.hoisted(() => ({
     title: string;
     slug: string;
     status: string;
-    closesAt?: Date | null;
     locale?: string | null;
+    closesAt?: Date | null;
   }[],
   // Where the page sits when the workspace runs to more than one.
   paging: { offset: 0, nextBefore: null as string | null, prevAfter: null as string | null },
@@ -31,11 +31,21 @@ const request = vi.hoisted(() => ({
 vi.mock('@/auth/session', () => ({
   getOrganizerSession: async () => request.session,
   requireOrganizerSession: async () => request.session,
-  toActor: () => ({ kind: 'organizer', id: 'org_1' }),
+  toActor: () => ({
+    kind: 'organizer',
+    id: 'org_1',
+    workspaceIds: ['ws_1'],
+    workspaceRoles: { ws_1: 'owner' },
+  }),
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/services/signups', () => ({
-  listSignupSummaryPageForWorkspace: async () => ok({ rows: request.rows, ...request.paging }),
+  // Every row has a closing time, null unless set.
+  listSignupSummaryPageForWorkspace: async () =>
+    ok({
+      rows: request.rows.map((row) => ({ closesAt: null, ...row })),
+      ...request.paging,
+    }),
   countSignupsForWorkspace: async () => ok(request.total),
 }));
 // English from the catalog; any other language answers with the key it was
@@ -223,5 +233,19 @@ describe('Your signups', () => {
     expect(screen.getByRole('navigation', { name: ask('label') })).toHaveTextContent(ask('range'));
     expect(screen.getByRole('link', { name: ask('newer') })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: ask('older') })).toBeInTheDocument();
+  });
+
+  // Run it again is on a finished signup's own page, not on its row here.
+  it('gives a finished signup’s row only its link to Build', async () => {
+    request.rows = [
+      { id: 'sig_1', title: 'Bake Sale', slug: 'bake-sale', status: 'closed' },
+      { id: 'sig_2', title: 'Car wash', slug: 'car-wash', status: 'archived' },
+    ];
+    await renderPage();
+    const links = within(screen.getByRole('list')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/app/signups/sig_1/build',
+      '/app/signups/sig_2/build',
+    ]);
   });
 });

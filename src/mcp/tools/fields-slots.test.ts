@@ -12,6 +12,10 @@ import {
   updateSlotTool,
 } from './slots';
 
+// runTool records each failed call; the record has its own tests
+// (failed-calls.test.ts), and these calls fail on purpose with no database.
+vi.mock('@/mcp/failed-calls', () => ({ recordFailedCall: async () => {} }));
+
 const fields = {
   addField: vi.fn(),
   updateField: vi.fn(),

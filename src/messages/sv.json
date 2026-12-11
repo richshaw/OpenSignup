@@ -37,7 +37,9 @@
       "edit": "Ändra",
       "editFor": "Ändra din anmälan till {slot}",
       "full": "Fullt",
-      "closed": "Stängt"
+      "closed": "Stängt",
+      "opensInNewTab": "Öppnas i en ny flik",
+      "embedHint": "Välj ett pass så öppnas anmälan i en ny flik."
     },
     "slot": {
       "noValue": "(utan {label})",
@@ -113,6 +115,12 @@
         "message": "Du är redan anmäld till det här.",
         "suggestion": "Använd länken i bekräftelsemejlet för att ändra eller avboka.",
         "change": "Din anmälan går inte att ändra längre."
+      },
+      "limit": {
+        "reached": "Du har nått gränsen på {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person.",
+        "giveBack": "Vill du ha det här? Frigör en plats via länken i bekräftelsemejlet.",
+        "more": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha {remaining, number} till.",
+        "atMost": "Gränsen är {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person, så du kan ha högst {remaining, number} här."
       },
       "gone": {
         "message": "Tyvärr, det här finns inte längre.",
@@ -296,6 +304,7 @@
         "internal": "Det gick inte att spara."
       },
       "titleTooShort": "Titeln måste ha minst {min, number} tecken.",
+      "firstDatePassed": "Den dagen har passerat. Välj i dag eller en senare dag.",
       "tooManySignups": "Du har skapat många anmälningslistor den senaste timmen. Försök igen om ungefär {minutes, plural, one {{minutes, number} minut} other {{minutes, number} minuter}}.",
       "disconnectFailed": "Det gick inte att koppla från. Försök igen.",
       "alreadyDisconnected": "Appen är redan frånkopplad."
@@ -379,7 +388,8 @@
         "delete": "Radera {kind, select, time {passet kl. {name}} named {passet – {name}} other {passet}}",
         "editing": "Du ändrar {kind, select, time {passet kl. {name}} named {passet – {name}} other {passet}}",
         "taken": "{taken, plural, one {{taken, number} upptagen} other {{taken, number} upptagna}}",
-        "takenOf": "{taken, plural, one {{taken, number} av {capacity, number} upptagen} other {{taken, number} av {capacity, number} upptagna}}"
+        "takenOf": "{taken, plural, one {{taken, number} av {capacity, number} upptagen} other {{taken, number} av {capacity, number} upptagna}}",
+        "deleteDisabled": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} Öppna passet för att radera det."
       },
       "editor": {
         "title": "Ändra pass",
@@ -391,8 +401,9 @@
         "duplicate": "Duplicera",
         "delete": "Radera",
         "done": "Klart",
-        "signedUp": "{taken, plural, one {{taken, number} person är anmäld till det här passet.} other {{taken, number} personer är anmälda till det här passet.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om du ändrar datum eller tid.}}",
-        "moved": "Du har flyttat passet. {taken, plural, one {Personen som är anmäld får} other {De {taken, number} som är anmälda får}} ett mejl med de nya uppgifterna om ungefär {minutes, plural, one {# minut} other {# minuter}}.",
+        "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent.}}",
+        "moved": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {taken, plural, one {personen som är anmäld} other {de {taken, number} som är anmälda}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.",
+        "needsSpots": "{taken, plural, one {{taken, number} person är anmäld, så passet behöver minst {taken, number} plats.} other {{taken, number} personer är anmälda, så passet behöver minst {taken, number} platser.}}",
         "value": "Värde för {field}",
         "spots": "Platser",
         "noLimit": "Obegränsat",
@@ -458,7 +469,6 @@
         "dateTooEarly": "Datum kan inte vara före år {year, number, ::group-off}.",
         "slotsMoved": "Passen har ändrats i ett annat fönster, så flytten sparades inte. Dra passet igen.",
         "fieldsMoved": "Fälten har ändrats i ett annat fönster, så flytten sparades inte. Dra fältet igen.",
-        "capacityBelowTaken": "{taken, plural, one {{taken, number} plats är redan upptagen. Ge passet minst {taken, number} plats.} other {{taken, number} platser är redan upptagna. Ge passet minst {taken, number} platser.}}",
         "invalidatesSlotValues": "Vissa pass har värden som inte fungerar med den här ändringen. Ändra dem först."
       }
     },
@@ -714,6 +724,26 @@
         "descriptionCut": "Beskrivningen som AI:n skrev var längre än {max, number} tecken, så slutet klipptes bort. Kontrollera den nedan."
       }
     },
+    "starter": {
+      "signedIn": "Inloggad som {email}",
+      "heading": "Utgå från exemplet ”<example>{title}</example>”",
+      "intro": "Du får ett eget utkast som du kan ändra. När det är klart publicerar du det och delar länken. Deltagarna anmäler sig utan att skapa något konto.",
+      "make": "Skapa min kopia",
+      "making": "Skapar din kopia…",
+      "scratch": "Börja utan exemplet i stället",
+      "preview": {
+        "caption": "Så här börjar din kopia",
+        "dates": "Datumen, med start {date}, är bara exempel. Du väljer dina egna i din kopia.",
+        "spots": "{count, plural, one {{count, number} plats} other {{count, number} platser}}",
+        "noLimit": "Obegränsat",
+        "more": "och {count, number} pass till"
+      },
+      "notice": {
+        "title": "Gör utkastet till ditt eget",
+        "body": "Passen kommer fortfarande från exemplet. Välj ett för att ändra det, och gå igenom alla innan du publicerar.",
+        "dismiss": "Dölj"
+      }
+    },
     "publicPage": {
       "strip": {
         "label": "Arrangör",
@@ -787,11 +817,6 @@
       "preview": "Förhandsgranska",
       "moreActions": "Fler åtgärder",
       "closeSheet": "Stäng",
-      "spots": {
-        "taken": "{taken, plural, one {{taken, number} plats är upptagen} other {{taken, number} platser är upptagna}}",
-        "takenOf": "{taken, number} av {total, plural, one {{total, number} plats} other {{total, number} platser}} är {taken, plural, one {upptagen} other {upptagna}}",
-        "line": "{status, select, closed {Stängd · {spots}} archived {Arkiverad · {spots}} other {{spots}}}"
-      },
       "publish": {
         "label": "Publicera och dela",
         "checking": "Kontrollerar…",
@@ -831,6 +856,7 @@
         "action": "Öppna anmälan igen",
         "reopening": "Öppnar igen…"
       },
+      "runAgain": "Kör den igen",
       "announce": {
         "closed": "Stängd. Det går inte att anmäla sig nu.",
         "reopened": "Öppen igen. Nu går det att anmäla sig."
@@ -872,6 +898,8 @@
       "messageCopied": "Meddelandet är kopierat",
       "linkRefused": "Det gick inte att kopiera. Markera länken och kopiera den.",
       "messageRefused": "Det gick inte att kopiera. Markera meddelandet och kopiera det.",
+      "codeCopied": "Koden är kopierad",
+      "codeRefused": "Det gick inte att kopiera. Markera koden och kopiera den.",
       "messageLabel": "Ett meddelande att skicka med länken",
       "copyMessage": "Kopiera texten",
       "emailIt": "Mejla det",
@@ -889,6 +917,11 @@
         "save": "Spara bilden",
         "saved": "Sparat",
         "savedNotice": "QR-koden är sparad"
+      },
+      "website": {
+        "heading": "Lägg ut den på din webbplats",
+        "lead": "Klistra in den här koden på en sida på din webbplats, så visas passen där. Anmälan görs på anmälningslistans egen sida.",
+        "copy": "Kopiera kod"
       },
       "print": {
         "lead": "Ett anslag att skriva ut och sätta upp, med QR-koden och hur många platser som är kvar.",
@@ -1041,6 +1074,349 @@
       "noDescription": "Begäran kunde inte slutföras.",
       "nothingConnected": "Inget har anslutits till ditt konto. Stäng det här fönstret och försök igen från appen, eller <home>gå till startsidan</home>.",
       "tooManyRequests": "För många försök. Vänta {wait} och försök igen."
+    }
+  },
+  "site": {
+    "home": {
+      "title": "{instance} – gratis anmälningslistor utan reklam",
+      "description": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Utan reklam, med öppen källkod och utan konton för deltagare – dela bara en länk.",
+      "languages": "Språk",
+      "signIn": "Logga in som arrangör",
+      "badge": "Utan reklam · Inga konton för deltagare",
+      "headline": {
+        "first": "Anmälningslistor,",
+        "second": "i ny tappning."
+      },
+      "lead": "Samordna fruktlistor, knytkalas, volontärpass och samåkning. Gjort för skolföräldrar, tränare och eldsjälar i föreningslivet.",
+      "start": "Skapa en anmälningslista",
+      "watchDemo": "Se demo",
+      "demoVideo": "Demovideo",
+      "closeVideo": "Stäng videon",
+      "smallPrint": "Gratis · publicera på några minuter · inget kreditkort.",
+      "example": {
+        "badge": "Exempel",
+        "runBy": "Utan reklam · Drivs av {instance}",
+        "title": "Frukt och dricka – U9 fotboll",
+        "description": "Två familjer per match tar med frukt och dricka. Se till att allt är nötfritt.",
+        "date": "Datum",
+        "team": "Lag",
+        "teams": {
+          "hawks": "Hökarna",
+          "foxes": "Rävarna",
+          "bears": "Björnarna",
+          "otters": "Uttrarna",
+          "wolves": "Vargarna",
+          "lions": "Lejonen"
+        }
+      }
+    },
+    "help": {
+      "title": "Hjälp",
+      "intro": "Korta guider för dig som skapar anmälningslistor. Har någon skickat en länk till dig för att anmäla dig, behöver du inget konto. Öppna länken och välj vad du vill anmäla dig till.",
+      "description": "Steg-för-steg-guider för dig som skapar anmälningslistor: skapa, publicera, stäng, öppna igen, kopiera, ta bort någon från ett pass och ta hjälp av AI.",
+      "contact": "Hittar du inte det du söker? Mejla <link>{email}</link>.",
+      "articles": {
+        "createAndPublishASignup": {
+          "title": "Skapa och publicera din första anmälningslista",
+          "summary": "Skapa en anmälningslista, lägg till passen som folk kan anmäla sig till, publicera den och dela länken.",
+          "description": "Skapa din första anmälningslista steg för steg: ge den en titel, lägg till passen, publicera den och dela länken. Ingen behöver något konto.",
+          "intro": "En anmälningslista är en sida där folk väljer något att göra eller ta med. Varje sak de kan välja är ett pass. När du är klar är din anmälningslista öppen för anmälningar, och du har en länk att skicka till dem.",
+          "noAccount": "De som anmäler sig behöver inget konto. Allt de behöver är länken.",
+          "create": {
+            "heading": "Skapa anmälningslistan",
+            "signIn": "<signIn>Logga in</signIn> på {instance}. Första gången du loggar in skapas ditt konto.",
+            "newSignup": "Välj <ui>{newSignup}</ui> högst upp på sidan <ui>{yourSignups}</ui>.",
+            "compose": "Vissa webbplatser kan fylla i en anmälningslista åt dig. Om du ser <ui>{composeHeading}</ui> skriver du vad folk ska anmäla sig till, när och hur många av varje. Välj sedan <ui>{draftCompose}</ui> och kontrollera varje pass innan du publicerar.",
+            "questions": "Om du ser <ui>{questionsHeading}</ui> ställer webbplatsen några frågor innan den fyller i din anmälningslista. Välj det som passar, ta bort det som inte gör det och lägg till egna. Välj sedan <ui>{draftCompose}</ui>. Det du hoppar över blir en platshållare som du kan fylla i senare.",
+            "skip": "Vill du följa stegen här i stället, väljer du <ui>{skipCompose}</ui>. Det du redan har skrivit följer med.",
+            "example": "Vissa webbplatser har exempel på anmälningslistor att utgå från. En länk till ett exempel visar hur din kopia kommer att se ut från början, och knappen <ui>{makeMyCopy}</ui>. Välj den så får du ett eget utkast med exemplets pass och fält, där ingen är anmäld.",
+            "exampleDates": "Datumen i utkastet är bara exempel. De börjar tidigast en vecka från i dag, på samma veckodagar som i exemplet. Ändra dem och de andra uppgifterna till dina egna innan du publicerar. Vill du inte utgå från exemplet, väljer du <ui>{startFromScratch}</ui>.",
+            "title": "Skriv ett namn i rutan <ui>{title}</ui>, till exempel ”{example}”. I rutan <ui>{description}</ui> kan du skriva några rader om anmälningslistan.",
+            "titleAlt": "Sidan {newSignup}, med titeln {example} ifylld.",
+            "createSignup": "Välj <ui>{createSignup}</ui>. Anmälningslistan sparas som ett utkast. Under titeln står det <ui>{draftOnly}</ui> Där står också <ui>{draftHowPeopleSignUp}</ui> Det finns ingen länk att skicka än."
+          },
+          "slots": {
+            "heading": "Lägg till pass",
+            "lead": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser. En person kan ta en plats eller flera. En ny anmälningslista börjar med ett tomt pass.",
+            "open": "Öppna passet genom att välja det där det står <ui>{emptySlot}</ui>.",
+            "what": "I rutan <ui>{what}</ui> skriver du vad passet gäller, till exempel ”{example}”.",
+            "date": "Ange ett datum i rutan <ui>{date}</ui>.",
+            "spots": "I rutan <ui>{spots}</ui> skriver du hur många platser passet har. Om två familjer tar med fika till varje match skriver du 2. Lämna rutan tom för obegränsat antal.",
+            "slotAlt": "Ett pass som håller på att ändras, där {what} är {example}, ett datum är valt och {spots} är 2.",
+            "done": "Välj <ui>{done}</ui> för att stänga passet. Ändringarna sparas medan du arbetar.",
+            "addSlot": "Välj <ui>{addSlot}</ui> för nästa pass. Det nya passet öppnas, så att du kan fylla i det på samma sätt.",
+            "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under det, så att du kan ändra datumet.",
+            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. Du kan också dra i punkterna till vänster om passet. Om passen är grupperade efter datum kan ett pass bara flyttas inom sitt datum.",
+            "delete": "Du kan inte ångra att du raderar ett pass. Vill du ta bort ett pass du inte behöver, öppnar du det och väljer <ui>{delete}</ui>. Har folk anmält sig till det, raderas deras anmälningar också för gott. De försvinner från fliken <ui>{responses}</ui>, och vi mejlar dem inte om det. Lämna inte ett pass tomt: folk ser det som <ui>{untitledSlot}</ui>."
+          },
+          "publish": {
+            "heading": "Publicera och dela länken",
+            "preview": "Du kan kontrollera anmälningslistan först. Välj <ui>{preview}</ui> högst upp på sidan. På en telefon väljer du de tre punkterna högst upp och sedan <ui>{preview}</ui>. Den öppnas i en ny flik och visar det som folk kommer att se.",
+            "publish": "När du publicerar kan alla som har länken anmäla sig. Välj <ui>{publish}</ui> högst upp på sidan. På en telefon finns den längst ner på skärmen.",
+            "nothingYet": "Är alla pass tomma, ser du <ui>{nothingYet}</ui>, och anmälningslistan publiceras inte. Välj <ui>{fillItIn}</ui> för att öppna det första passet. Fyll i det och välj sedan <ui>{publish}</ui> igen.",
+            "sendTheLink": "När den är publicerad ser du <ui>{sendTheLink}</ui>. Ingen har länken förrän du skickar den.",
+            "panelAlt": "Rutan som öppnas när du har publicerat, med länken, {copyLink}, ett meddelande att skicka, {copyMessage}, {emailIt}, en QR-kod, {printSheet} och kod för en webbplats med {copyCode}.",
+            "chooseWay": "Välj hur du vill skicka den:",
+            "copyLink": "<ui>{copyLink}</ui> kopierar länken. Klistra in den i ett mejl eller en gruppchatt.",
+            "message": "Det finns ett meddelande att skicka med länken. Där står anmälningslistans namn. Har passen datum, står de med. Har alla pass samma tid, står den också med. Har alla pass ett begränsat antal platser, står det hur många som är lediga. Det står också att ingen behöver något konto för att anmäla sig. Du kan ändra meddelandet. <ui>{copyMessage}</ui> kopierar det tillsammans med länken. <ui>{emailIt}</ui> öppnar din e-postapp med det.",
+            "shareMenu": "På de flesta telefoner finns <ui>{shareOnPhone}</ui> i stället för de två knapparna. Den öppnar telefonens delningsmeny med meddelandet och länken.",
+            "qr": "Till en affisch eller ett bord där folk anmäler sig väljer du <ui>{downloadQr}</ui> för att spara en QR-kod för länken, med anmälningslistans titel under. På en telefon väljer du <ui>{qrOnPhone}</ui> för att visa koden och sedan <ui>{saveImage}</ui>. De flesta telefoner öppnar då delningsmenyn, där du kan spara bilden eller skicka den. Välj <ui>{hideQrCode}</ui> för att dölja koden igen.",
+            "print": "Vill du sätta upp ett anslag, väljer du <ui>{printSheet}</ui>. Då öppnas en sida att skriva ut, i en ny flik. Sidan har anmälningslistans titel och pass. Den visar hur många platser som är kvar i varje pass med begränsat antal platser. Den har också en QR-kod för länken, men visar aldrig vem som har anmält sig. Välj <ui>{print}</ui> för att skriva ut den. På sidan står vilken dag siffrorna gäller, eftersom papper inte ändras när folk anmäler sig.",
+            "website": "Vill du visa passen på din egen webbplats, letar du upp <ui>{putOnWebsite}</ui> och väljer <ui>{copyCode}</ui>. Klistra in koden på en sida på din webbplats. Där ser folk passen, och de anmäler sig på anmälningslistans egen sida.",
+            "again": "Vill du skicka länken igen senare, väljer du <ui>{share}</ui>. Den finns högst upp på sidan, eller längst ner på skärmen på en telefon. Du kan också välja kopieringsknappen bredvid <ui>{publicLink}</ui>.",
+            "open": "Anmälningslistan är markerad som <ui>{open}</ui> högst upp på sidan. Vid varje pass ser du hur många av platserna som är upptagna.",
+            "publishedAlt": "Överst på en anmälningslista som är markerad som {open}, med den offentliga länken och kopieringsknappen."
+          },
+          "next": {
+            "heading": "Vad som händer sedan",
+            "signUp": "Folk öppnar länken och väljer <ui>{signUp}</ui> vid ett pass. De skriver sitt namn och sin e-postadress och kan lägga till en kommentar. Du kan göra e-postadressen valfri, som beskrivs nedan.",
+            "left": "Ett pass med mer än en plats visar hur många som är kvar, till exempel {left}. Folk kan ta mer än en plats åt gången. När ett pass är fullt kan ingen annan välja det.",
+            "confirmation": "Alla som anger en e-postadress får ett mejl om att de är anmälda. I mejlet finns en länk för att ändra eller avboka. Alla ser länken på skärmen när de har anmält sig, och de som inte angav någon e-postadress behöver spara den.",
+            "search": "Sökmotorer ombeds att inte visa anmälningslistor i sina resultat. Alla som har länken kan öppna din, så dela den bara med dem du vill ha med."
+          },
+          "reminders": {
+            "heading": "Påminnelser",
+            "lead": "Har ett pass ett datum, får de som anmäler sig till det och anger en e-postadress ett påminnelsemejl {leadHours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Den som anmäler sig mindre än {cutoffHours, plural, one {# timme} other {# timmar}} innan passet får ingen påminnelse, eftersom bekräftelsemejlet redan har alla uppgifter. I varje påminnelse finns en länk för att stänga av dem.",
+            "moved": "Ändrar du datum eller tid för ett pass som folk har anmält sig till, får de ett mejl. Det kommer ungefär {minutes, plural, one {# minut} other {# minuter}} efter din senaste ändring, med de nya uppgifterna. Det hör ihop med påminnelserna: stänger du av påminnelserna, får ingen veta när du flyttar ett pass.",
+            "onByDefault": "Påminnelser är påslagna för varje ny anmälningslista. Så stänger du av dem:",
+            "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
+            "date": "Välj <ui>{date}</ui>.",
+            "clear": "Avmarkera <ui>{reminderToggle}</ui> och välj sedan <ui>{save}</ui>.",
+            "check": "Vill du se om påminnelserna är påslagna, tittar du under <ui>{reminders}</ui> på anmälningslistans flik <ui>{settings}</ui>."
+          },
+          "noEmail": {
+            "heading": "Låt folk anmäla sig utan e-postadress",
+            "lead": "En anmälningslista ber om en e-postadress om du inte gör den valfri. Den som lämnar rutan tom får inga mejl alls, inte ens påminnelser. Personen behöver spara länken som visas efter anmälan. Bara webbläsaren som personen använde kommer ihåg den.",
+            "toMakeOptional": "Så gör du e-postadressen valfri:",
+            "settingsTab": "Välj fliken <ui>{settings}</ui> under anmälningslistans titel.",
+            "optional": "Under <ui>{askForEmail}</ui> i <ui>{signupForm}</ui> väljer du <ui>{emailOptional}</ui>. När du har sparat står det <ui>{emailBoxOptional}</ui> vid e-postrutan på anmälningslistan.",
+            "save": "Välj <ui>{save}</ui>. Du ser då <ui>{saved}</ui>.",
+            "settingAlt": "Fliken {settings}, med {emailOptional} valt för {askForEmail}, anmälningslistans språk under och {saved} bredvid knappen {save}.",
+            "lostLink": "Om någon som lämnade rutan tom tappar bort sin länk, ber du personen att anmäla sig igen. Är passet fullt, tar du först bort personen på fliken <ui>{responses}</ui>, så att det finns plats. Annars finns personen där två gånger, och den gamla anmälan står högre upp i listan. Ta bort den.",
+            "switchBack": "Du kan byta tillbaka till <ui>{emailRequired}</ui> senare. Bara de som anmäler sig efter det blir ombedda att ange en e-postadress. Den som har anmält sig utan e-postadress behåller sin plats."
+          },
+          "language": {
+            "heading": "Ändra anmälningslistans språk",
+            "lead": "Anmälningslistans sida och mejlen som folk får från den använder ett och samma språk för det som {instance} skriver: knappar, meddelanden och datum. Din titel, dina pass och fält står kvar som du skrev dem, så skriv dem på samma språk.",
+            "own": "En ny anmälningslista börjar på ditt eget språk, som dina egna sidor också använder. Vill du se eller ändra det, väljer du din e-postadress högst upp på någon av sidorna i ditt konto, eller <ui>{account}</ui> på en telefon. Det finns under <ui>{language}</ui>.",
+            "toChange": "Så ändrar du språket för en anmälningslista:",
+            "settingsTab": "Välj fliken <ui>{settings}</ui> under anmälningslistans titel.",
+            "choose": "Välj ett språk under <ui>{signupLanguage}</ui>.",
+            "ownWords": "Varje språk står med sitt eget namn, till exempel {other} för {otherInThisLanguage}.",
+            "save": "Välj <ui>{save}</ui>. Du ser då <ui>{saved}</ui>.",
+            "languageAlt": "Fliken {settings}, med {other} valt under {signupLanguage} och {saved} bredvid knappen {save}.",
+            "already": "De som redan har anmält sig ser också det nya språket: på anmälningslistans sida och i de mejl de får från och med nu."
+          }
+        },
+        "putASignupOnYourWebsite": {
+          "title": "Lägg ut en anmälningslista på din webbplats",
+          "summary": "Länka till din anmälningslista från din webbplats, visa passen där eller lägg upp ett kort meddelande.",
+          "description": "Lägg ut din anmälningslista på din egen webbplats: länka till den, visa passen och platserna som är kvar på en sida eller lägg upp ett kort meddelande om den."
+        },
+        "takeSomeoneOffASlot": {
+          "title": "Ta bort någon från ett pass",
+          "summary": "Ta bort en person från ett pass, så att platsen blir ledig för någon annan.",
+          "description": "Ta bort en person från ett pass på din anmälningslista, så att platsen blir ledig för någon annan. Alla andra är kvar, och personen du tar bort får inget mejl.",
+          "intro": "Du kan ta bort en person från ett pass, till exempel någon som inte kan komma men inte har avbokat. Platsen blir ledig, och alla andra är fortfarande anmälda.",
+          "remove": {
+            "heading": "Så tar du bort någon",
+            "lead": "Det går inte att ångra, så kontrollera namnet och passet först. Personen får inget mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseResponses": "Välj fliken <ui>{responses}</ui> under anmälningslistans titel. Där finns alla som har anmält sig.",
+            "chooseRemove": "Leta upp personen och välj <ui>{remove}</ui> i slutet av raden. På en telefon har varje person ett kort, och <ui>{remove}</ui> finns bredvid personens e-postadress.",
+            "onlySignedUp": "Bara de som fortfarande är anmälda har den knappen. Den som är anmäld till flera pass visas en gång för varje, så kontrollera passet.",
+            "confirm": "En fråga visas med personens namn och pass. Välj <ui>{yesRemove}</ui>. Ska personen vara kvar, väljer du <ui>{keep}</ui> i stället.",
+            "confirmAlt": "Frågan Ta bort Sam Example från Frukt och vatten · lör 6 apr., med två knappar under: {keep} och {yesRemove}."
+          },
+          "next": {
+            "heading": "Vad som händer sedan",
+            "spotOpens": "Platsen blir ledig. Så länge anmälningslistan är öppen kan någon annan anmäla sig till platsen. Hade personen flera platser, blir alla lediga.",
+            "staysListed": "Personen finns kvar på fliken <ui>{responses}</ui>, markerad som <ui>{removed}</ui>. Antalet på fliken minskar med ett.",
+            "noEmail": "Personen får inget mejl om det. Ingen påminnelse heller, utom om den redan hade skickats när du tog bort personen.",
+            "theirLink": "Öppnar personen sin länk för att ändra eller avboka, står det <ui>{removedPage}</ui>, med passets namn."
+          }
+        },
+        "closeOrReopenASignup": {
+          "title": "Stäng eller öppna en anmälningslista igen",
+          "summary": "Pausa eller stoppa anmälningar, och låt folk anmäla sig igen via samma länk när du är redo.",
+          "description": "Pausa eller stäng din anmälningslista så att ingen ny kan anmäla sig. Alla som redan är anmälda behåller sin plats. Öppna den igen senare, via samma länk.",
+          "intro": "Så länge din anmälningslista är öppen kan alla som har länken anmäla sig. Du kan stänga den när du har tillräckligt många, eller när det är för sent att anmäla sig. Du kan också stänga den för att pausa anmälningarna en tid. När den är stängd kan ingen ny anmäla sig, och du kan öppna den igen senare via samma länk.",
+          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser som folk kan ta.",
+          "close": {
+            "heading": "Stäng din anmälningslista",
+            "lead": "De som öppnar länken ser att den är stängd. Ingen får något mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseDots": "Välj de tre punkterna bredvid <ui>{share}</ui> högst upp på sidan. På en telefon finns de bredvid anmälningslistans titel.",
+            "chooseClose": "Välj <ui>{closeSignup}</ui>.",
+            "confirm": "Du ser hur många platser som är upptagna eller fortfarande lediga, och att ingen kan anmäla sig förrän du öppnar igen. Välj <ui>{closeSignup}</ui> en gång till för att stänga. Vill du låta den vara öppen, väljer du <ui>{notYet}</ui> i stället.",
+            "questionAlt": "Rutan under de tre punkterna, som säger att 3 av 4 platser fortfarande är lediga, att det inte går att anmäla sig förrän du öppnar igen och att alla som redan är anmälda behåller sin plats. Under den finns {notYet} och en röd knapp, {closeSignup}."
+          },
+          "whileClosed": {
+            "heading": "Medan den är stängd",
+            "marked": "Anmälningslistan är markerad som <ui>{closed}</ui> högst upp på sidan. Direkt efter att du har stängt den står det <ui>{signupClosed}</ui> i en grå ruta under titeln.",
+            "peopleSee": "De som öppnar länken ser <ui>{closedForPeople}</ui> högst upp på sidan, och <ui>{closedOnSlot}</ui> på varje pass som inte är fullt. Ingen ny kan anmäla sig.",
+            "keepSpot": "Alla som redan är anmälda behåller sin plats. De kan fortfarande ändra sina uppgifter eller avboka via länken de fick när de anmälde sig, men de kan inte ta fler platser.",
+            "reminders": "Påminnelsemejlen påverkas inte när du stänger. Den som skulle ha fått en påminnelse får den ändå.",
+            "nothingDeleted": "Inget tas bort, och länken är densamma.",
+            "peopleSeeAlt": "Anmälningslistan som folk ser när den är stängd: {closedForPeople} högst upp, med texten att den inte längre tar emot anmälningar, och {closedOnSlot} på båda passen, {first} och {second}."
+          },
+          "reopen": {
+            "heading": "Öppna din anmälningslista igen",
+            "lead": "När du öppnar den igen kan folk anmäla sig direkt, via samma länk. <ui>{reopenSignup}</ui> frågar inte först, och ingen får något mejl om det.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseReopen": "Välj <ui>{reopenSignup}</ui> högst upp på sidan, bredvid <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
+            "buttonAlt": "{preview} och en blå knapp, {reopenSignup}, högst upp till höger på en stängd anmälningslistas sida.",
+            "markedOpen": "Anmälningslistan är markerad som <ui>{open}</ui> igen. Du behöver inte skicka länken på nytt, eftersom den inte har ändrats.",
+            "closingTime": "Har en AI-assistent gett din anmälningslista en stängningstid, stängs den av sig själv när tiden har passerat och markeras som <ui>{closed}</ui>. När du öppnar den igen tas den tiden bort. En stängningstid som ännu inte har passerat finns kvar, och efter den kan ingen anmäla sig."
+          }
+        },
+        "runASignupAgain": {
+          "title": "Kör en anmälningslista igen",
+          "summary": "Kopiera en anmälningslista du har kört förut, med pass och fält, och flytta datumen till nästa gång.",
+          "description": "Kopiera en anmälningslista du har kört förut till ett nytt utkast med samma pass, fält och inställningar. Flytta datumen till nästa gång – ingen är anmäld än.",
+          "intro": "Kör du samma anmälningslista igen, till exempel fikaansvar varje säsong, kan du kopiera den i stället för att börja om. Du får ett nytt utkast med samma pass och fält, och du kan flytta datumen till nästa gång.",
+          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som varje pass har, till exempel datum.",
+          "copy": {
+            "heading": "Gör en kopia",
+            "lead": "Anmälningslistan du kopierar ändras inte, och ingen får något mejl om kopian.",
+            "chooseSignup": "Välj den anmälningslista du vill köra igen på sidan <ui>{yourSignups}</ui>.",
+            "chooseSettings": "Välj fliken <ui>{settings}</ui>. Längst ner, ovanför <ui>{deleteThisSignup}</ui>, finns <ui>{runItAgain}</ui>.",
+            "title": "Ge kopian en egen titel i rutan <ui>{title}</ui>, till exempel nästa säsongs namn. Från början står anmälningslistans titel där.",
+            "firstDate": "I rutan <ui>{firstDate}</ui> väljer du dagen då kopian börjar. Det kan vara i dag eller en senare dag. Under rutan ser du vilken dag datumen börjar nu. Vill du behålla datumen som de är, lämnar du rutan tom.",
+            "formAlt": "{runItAgain} på fliken {settings}, med den nya titeln {newTitle}, ett nytt startdatum, {newDate}, raden under som visar startdatumet nu, {oldDate}, och knappen {makeACopy}.",
+            "makeACopy": "Välj <ui>{makeACopy}</ui>.",
+            "afterwards": "Kopian öppnas på fliken <ui>{build}</ui>, markerad som <ui>{draft}</ui>. Ingen annan kan se den än. Kontrollera passen och publicera den sedan på samma sätt som <link>din första anmälningslista</link>. Kopian har en ny länk, så det är den du ska dela.",
+            "assistant": "Har du <link>anslutit en AI-assistent</link> kan du be den göra kopian i stället."
+          },
+          "over": {
+            "heading": "När anmälningslistan är över",
+            "lead": "När anmälningslistan är stängd ser du <ui>{runItAgainLink}</ui>. Den tar dig direkt till <ui>{runItAgain}</ui> på fliken <ui>{settings}</ui>, så att du kan börja på steg 3. Du ser den bara om du får ändra anmälningslistan.",
+            "signupPage": "På anmälningslistans sida finns den högst upp, före <ui>{preview}</ui>. På en telefon väljer du först de tre punkterna bredvid anmälningslistans titel.",
+            "afterLastSlot": "Har alla pass ett datum, ser du den också {hours, plural, =24 {ett dygn} one {en timme} other {{hours, number} timmar}} efter det sista passet, även om du aldrig stänger anmälningslistan.",
+            "assistant": "Du ser den också när en AI-assistent har arkiverat anmälningslistan, eller när en stängningstid som assistenten har satt har passerat."
+          },
+          "dates": {
+            "heading": "Så flyttas datumen",
+            "earliest": "Det tidigaste datumet bland passen flyttas till dagen du väljer. Alla andra datum flyttas lika många dagar, så avstånden mellan dem blir desamma.",
+            "weekday": "Vill du att varje pass ska ligga på samma veckodag, väljer du samma veckodag som ditt startdatum. Raden under rutan visar vilken det är.",
+            "passed": "Har alla datum passerat, står det på raden under rutan. Välj ett nytt startdatum, annars behåller kopian de gamla datumen.",
+            "passedRefused": "Väljer du en dag som har passerat, skapas ingen kopia. Ett meddelande under rutan ber dig välja i dag eller en senare dag. Ändra datumet och välj <ui>{makeACopy}</ui> igen.",
+            "onlyDateFields": "Bara datum i ett datumfält flyttas. Tiderna ändras inte, och det gör inte heller ett datum som har skrivits i ett textfält, som ”lör 9:00”.",
+            "onlyWithDates": "Du ser <ui>{firstDate}</ui> bara när passen har datum.",
+            "reminders": "Skickar anmälningslistan påminnelsemejl, följer påminnelserna de nya datumen."
+          },
+          "copyHas": {
+            "heading": "Vad kopian har",
+            "slots": "Samma beskrivning, fält och pass, i samma ordning, med lika många platser i varje pass.",
+            "settings": "Samma inställningar, till exempel om folk måste ange e-post.",
+            "nobody": "Ingen är anmäld. Alla på den gamla anmälningslistan behåller sin plats där.",
+            "noClosingTime": "Har en AI-assistent gett anmälningslistan en stängningstid, har kopian ingen.",
+            "original": "Anmälningslistan du kopierade ändras inte. Den behåller sin länk, sina anmälda och sin status, öppen eller stängd."
+          }
+        },
+        "connectAnAiAssistant": {
+          "title": "Anslut en AI-assistent",
+          "summary": "Låt Claude, ChatGPT eller en annan AI-assistent skapa och ändra anmälningslistor åt dig, och koppla från den när du vill.",
+          "description": "Anslut Claude, ChatGPT eller en annan AI-assistent till ditt konto så att den kan skapa och ändra anmälningslistor åt dig. Se vad den kan, och koppla från den.",
+          "intro": "Du kan ansluta en AI-assistent, till exempel Claude eller ChatGPT, till ditt konto på {instance}. Sedan kan du be den skapa en anmälningslista åt dig, eller ändra en som du redan har.",
+          "control": "Du ser vad den ber om att få göra innan du tillåter det, och du kan koppla från den när som helst.",
+          "can": {
+            "heading": "Vad en assistent kan göra",
+            "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är en plats i ett pass. Med de behörigheter du tillåter kan en assistent arbeta med dina anmälningslistor på samma sätt som du:",
+            "see": "Se dina anmälningslistor, deras pass och hur många platser i varje pass som är tagna.",
+            "make": "Skapa en ny anmälningslista med alla dess pass. Den börjar som ett utkast, så ingen kan anmäla sig förrän den är publicerad.",
+            "copy": "Kopiera en anmälningslista för att <link>köra den igen</link>. Assistenten kan flytta kopians datum så att de börjar en dag som du väljer. Kopian är ett nytt utkast, och ingen som har anmält sig följer med.",
+            "change": "Ändra en anmälningslistas titel, beskrivning, stängningstid, påminnelsemejl, fält och pass. Ett fält är en uppgift som varje pass har, till exempel datum.",
+            "email": "Göra e-postadressen valfri för dem som anmäler sig, eller obligatorisk igen. Den som inte fyller i den får inga mejl.",
+            "status": "Publicera, stänga, öppna igen, arkivera eller radera en anmälningslista. Att arkivera eller radera går inte att ångra.",
+            "noPeople": "Den kan inte se namn eller e-postadresser för dem som anmäler sig.",
+            "actsAsYou": "Den agerar i ditt namn, så den kan inte göra något som du inte kan göra själv. Det den läser i dina anmälningslistor går till den som driver assistenten, precis som allt du skriver till den."
+          },
+          "add": {
+            "heading": "Lägg till {instance} i din assistent",
+            "address": "Din assistent behöver den här adressen:",
+            "names": "Det du lägger till kallas i olika assistenter för en connector, ett plugin eller en MCP-server. MCP är en gemensam standard som låter AI-assistenter ansluta till andra appar.",
+            "inYourAssistant": "Stegen nedan görs i din assistent, inte i {instance}, och dess menyer ändras då och då. Om ett namn inte stämmer kan du leta efter connectors eller plugins i dess menyer eller inställningar. Du kan behöva en dator: i vissa assistenter går det inte att lägga till en connector från mobilappen.",
+            "claude": {
+              "team": "Har du en Team- eller Enterprise-plan i Claude lägger en ägare först till {instance} åt alla. Sedan går du till <app>{customize}</app> och sedan <app>{connectors}</app>, och väljer <app>{connect}</app> bredvid {instance}.",
+              "otherPlans": "Med någon annan plan gör du så här:",
+              "open": "Gå till <app>{customize}</app> och sedan <app>{connectors}</app>.",
+              "addCustom": "Välj <app>{add}</app> och sedan <app>{addCustomConnector}</app>.",
+              "name": "Ge den ett namn, till exempel {instance}, och klistra in adressen. Välj sedan <app>{continue}</app>.",
+              "signIn": "Behåll de inloggningsinställningar som Claude föreslår. Välj <app>{continue}</app> och sedan <app>{add}</app>."
+            },
+            "chatgpt": {
+              "lead": "I ChatGPT använder du webbplatsen, inte mobilappen. Om du använder ChatGPT via jobbet kan din administratör behöva lägga till {instance} åt dig.",
+              "plugins": "Gå till <app>{plugins}</app>.",
+              "plus": "Välj plusknappen och sedan <app>{addCustomMcpServer}</app>. Om du inte ser det slår du först på utvecklarläget i ChatGPT:s inställningar.",
+              "name": "Ge den ett namn, till exempel {instance}, och klistra in adressen.",
+              "oauth": "Välj <app>{oauth}</app> som autentisering. Det är så ChatGPT ber dig logga in på {instance}.",
+              "warning": "ChatGPT uppmanar dig att bara lägga till servrar som du litar på. Kryssa i rutan för att bekräfta att du förstår.",
+              "create": "Välj <app>{createAsPlugin}</app>.",
+              "install": "Installera pluginet från <app>{plugins}</app>."
+            },
+            "claudeCode": {
+              "lead": "Kör det här kommandot i Claude Code:",
+              "signIn": "Skriv sedan <app>{command}</app> i Claude Code och välj <app>{server}</app> för att logga in."
+            },
+            "other": "I en annan assistent letar du efter ett sätt att lägga till en connector, ett plugin eller en MCP-server."
+          },
+          "approve": {
+            "heading": "Godkänn anslutningen",
+            "opens": "När du lägger till {instance}, eller första gången du använder det, öppnar din assistent {instance} i webbläsaren. Logga in först om du inte är inloggad.",
+            "otherDevice": "Om du loggar in via mejl och läser mejlet på en annan enhet, eller i en annan webbläsare, ska du inte använda länken i mejlet. Skriv i stället in koden i fönstret där du började, och välj <ui>{signInWithCode}</ui>.",
+            "expired": "Om sidan säger <ui>{expired}</ui> går du tillbaka till din assistent och börjar om.",
+            "callsItAnApp": "Sidan kallar din assistent för en app. Den frågar om du vill tillåta en webbplats, till exempel claude.ai, att använda ditt konto.",
+            "website": "{instance} hämtar appens uppgifter från den webbplatsen. Appen väljer sitt namn själv, så gå efter webbplatsen. Tillåt bara om du litar på den webbplatsen.",
+            "setUpBySite": "Om de som driver din webbplats har lagt till appen åt dig står det på sidan i stället för namnet på en webbplats.",
+            "permissions": "Läs vad din assistent ber om under <ui>{willBeAbleTo}</ui>. Den kan be om att få:",
+            "seeSignups": "<ui>{seeSignups}</ui>, inklusive hur många platser som är tagna.",
+            "editSignups": "<ui>{editSignups}</ui>. Det gäller allt som ändrar en anmälningslista, också att publicera och radera den.",
+            "seePeople": "<ui>{seePeople}</ui>. Assistenter erbjuds inte det här, så de flesta ber inte om det. Även om du tillåter det kan ingen assistent läsa de här uppgifterna. Om någon ändå ber om det visar sidan det i orange med en varning.",
+            "allOrNothing": "Du tillåter allt i listan, eller inget.",
+            "pageAlt": "Sidan där du godkänner, med det appen kommer att kunna göra och knapparna {allow} och {dontAllow} nedanför.",
+            "allow": "Välj <ui>{allow}</ui>. Om du i stället väljer <ui>{dontAllow}</ui> ansluts inget nytt.",
+            "finish": "Gå tillbaka till din assistent och gör klart de steg ovan som är kvar. Sedan kan den arbeta med dina anmälningslistor."
+          },
+          "try": {
+            "heading": "Prova",
+            "chatgpt": "Skriv @ i ditt meddelande i ChatGPT och välj pluginet. Gör det igen i varje senare meddelande som behöver {instance}.",
+            "ask": "Be om en anmälningslista med dina egna ord. Till exempel:",
+            "snacks": "Skapa en anmälningslista för fikaansvar till sex lördagsmatcher, med start den 3 oktober. Två familjer tar med fika till varje match.",
+            "conferences": "Lägg upp utvecklingssamtal den 11 mars: pass på 15 minuter från 15.30 till 17.00, en familj per pass.",
+            "draft": "Assistenten skapar den som ett utkast. Du hittar den på sidan <ui>{yourSignups}</ui>, markerad som utkast. Kontrollera alla pass där innan du publicerar.",
+            "publish": "När den ser rätt ut publicerar du den själv eller ber assistenten göra det. Då är den öppen, och alla som har länken kan anmäla sig.",
+            "later": "Senare kan du fråga hur det går för en anmälningslista, eller ändra den. Till exempel:",
+            "foodDrive": "Vilka pass på min anmälningslista för matinsamlingen har fortfarande lediga platser? Lägg till ett pass från 15.00 till 18.00 den 17 april, för sex personer.",
+            "again": "Vill du köra samma anmälningslista igen, till exempel nästa säsong, ber du assistenten om en kopia:",
+            "copy": "Kopiera min anmälningslista för fikaansvar till vårens matcher, med start den 6 mars.",
+            "copyDraft": "Kopian är ett nytt utkast, och du hittar den också på sidan <ui>{yourSignups}</ui>. Anmälningslistan du kopierade ändras inte."
+          },
+          "lasts": {
+            "heading": "Hur länge en anslutning gäller",
+            "max": "En anslutning gäller i högst {days, plural, one {# dag} other {# dagar}} från första gången du väljer <ui>{allow}</ui>. Efter det behöver du godkänna den igen.",
+            "idle": "Om din assistent inte arbetar med dina anmälningslistor under {days, plural, one {# dag} other {# dagar}} behöver du godkänna den igen tidigare än så.",
+            "again": "Godkänner du samma assistent igen behåller assistenten anslutningen du har. Det läggs inte till någon anslutning till, och tiden på {days, plural, one {# dag} other {# dagar}} börjar inte om."
+          },
+          "disconnect": {
+            "heading": "Koppla från en assistent",
+            "lead": "När du kopplar från en assistent kan den inte längre arbeta med dina anmälningslistor. Du kan ansluta den igen senare.",
+            "account": "Välj din e-postadress högst upp på valfri sida i ditt konto. På en mobil står det <ui>{account}</ui>.",
+            "connectedApps": "Välj <ui>{connectedApps}</ui>. Vid varje assistent står dess webbplats eller namn, vad du har tillåtit den att göra och när den senast användes.",
+            "button": "En assistent kan fortsätta arbeta i högst {minutes, plural, one {# minut} other {# minuter}} efter att du har kopplat från den, och det går inte att korta. Välj <ui>{disconnect}</ui> bredvid assistenten."
+          },
+          "trouble": {
+            "heading": "Om det inte fungerar",
+            "expired": "Sidan säger <ui>{expired}</ui>. En begäran gäller i {minutes, plural, one {# minut} other {# minuter}}, och bara i den webbläsare där den startades. Därför ser du också det här om du öppnar länken i inloggningsmejlet i en annan webbläsare.",
+            "expiredFix": "Gå tillbaka till din assistent och börja om. Om du loggar in via mejl får du ett nytt mejl. Skriv in koden från det nya mejlet och välj <ui>{signInWithCode}</ui>.",
+            "wrongAccount": "Sidan där du godkänner visar fel e-postadress. Välj <ui>{switchAccount}</ui> under knapparna och logga in med rätt adress.",
+            "askedAgain": "Din assistent ber dig ansluta igen. Det händer {grantDays, plural, one {# dag} other {# dagar}} efter att du först valde <ui>{allow}</ui>, efter {idleDays, plural, one {# dag} other {# dagar}} utan att den har arbetat med dina anmälningslistor, eller efter att du har kopplat från den. Godkänn den igen på samma sätt som första gången.",
+            "askedForMore": "Den kan också fråga när den vill göra något som du inte har tillåtit än. Sidan där du godkänner visar vad den ber om.",
+            "team": "Har du en Team- eller Enterprise-plan kanske Claude inte låter dig lägga till {instance} själv. Det är Claudes regel: på de planerna är det en ägare i din Claude-organisation som lägger till connectors åt alla. Be en ägare att lägga till {instance}.",
+            "notReady": "De som öppnar länken till din anmälningslista ser <ui>{notReady}</ui>. Det din assistent skapar är ett utkast. Publicera det, eller be din assistent göra det."
+          }
+        }
+      }
     }
   }
 }

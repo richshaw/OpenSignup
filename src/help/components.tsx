@@ -1,4 +1,8 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import type { CatalogLocale } from '@/i18n/config';
+import { helpPathIn } from '@/lib/seo';
+import { findHelpArticle, type HelpSlug } from './articles';
 
 /**
  * Building blocks for help articles. The `data-help-*` attributes are what
@@ -9,13 +13,28 @@ import Image from 'next/image';
 /**
  * A button, link or box, named exactly as the screen names it. Pass a value
  * from the article's `UI` list, never a literal: the walkthrough test clicks
- * the same names.
+ * the same names. In an article whose text is in the catalog, a message's
+ * `<ui>` tag renders one, around a name passed in as a value (`uiNamesIn`).
  */
-export function Ui({ children }: { children: string }) {
+export function Ui({ children }: { children: React.ReactNode }) {
   return (
     <strong data-help-ui="" className="font-semibold">
       {children}
     </strong>
+  );
+}
+
+/**
+ * A name from another app's screen, like Claude's Connectors, which that app
+ * shows in English whatever language the article is in. It reads as the
+ * article's text does, and is marked as English for screen readers and for
+ * the e2e check that a translated page has no English left.
+ */
+export function OtherApp({ children }: { children: React.ReactNode }) {
+  return (
+    <span lang="en" data-help-other-app="">
+      {children}
+    </span>
   );
 }
 
@@ -25,6 +44,28 @@ export function Steps({ children }: { children: React.ReactNode }) {
 
 export function Step({ children }: { children: React.ReactNode }) {
   return <li className="space-y-3 pl-1">{children}</li>;
+}
+
+/**
+ * A link to another article, for a message's `<link>` tag, from an article
+ * read in `locale`: to that article in the same language when it's
+ * translated, else to its English page.
+ */
+export function ArticleLink({
+  locale,
+  slug,
+  children,
+}: {
+  locale: CatalogLocale;
+  slug: HelpSlug;
+  children: React.ReactNode;
+}) {
+  const shown = findHelpArticle(slug)?.translated ? locale : 'en';
+  return (
+    <Link href={helpPathIn(shown, slug)} className="text-brand underline">
+      {children}
+    </Link>
+  );
 }
 
 /** A side note that doesn't belong in a step, such as a different path on some sites. */
@@ -79,5 +120,28 @@ export function Screenshot({
         className="block h-auto max-w-full"
       />
     </figure>
+  );
+}
+
+/** A section with its heading, so articles stop repeating the same classes. */
+export function HelpSection({
+  title,
+  children,
+}: {
+  title: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** A bullet list. Pass `loose` for the wider spacing one article uses. */
+export function Bullets({ loose, children }: { loose?: boolean; children: React.ReactNode }) {
+  return (
+    <ul className={loose ? 'list-disc space-y-3 pl-6' : 'list-disc space-y-2 pl-6'}>{children}</ul>
   );
 }

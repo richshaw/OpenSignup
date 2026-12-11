@@ -61,7 +61,7 @@ export async function commitmentEmailProps(db: Db, row: CommitmentRow, editToken
     participantName: row.name,
     signupTitle: row.signup.title,
     manageUrl: commitmentEditUrl(row.signup.slug, row.commitment.id, editToken),
-    ...(await slotText(db, row.signup.id, row.slot.values, locale)),
+    ...(await slotText(db, row.signup, row.slot.values, locale)),
     notes: row.commitment.notes,
     quantity: row.commitment.quantity,
   };
@@ -75,11 +75,11 @@ export async function commitmentEmailProps(db: Db, row: CommitmentRow, editToken
  */
 async function slotText(
   db: Db,
-  signupId: string,
+  signup: { id: string; workspaceId: string | null },
   values: unknown,
   locale: CatalogLocale,
 ): Promise<{ slotDetails: SlotDetail[]; slotSummary: string }> {
-  const fields = await listFieldsForSignup(db, signupId);
+  const fields = await listFieldsForSignup(db, signup);
   const slotValues = (values as Record<string, unknown>) ?? {};
   return {
     slotDetails: slotDetails(fields, slotValues, locale),

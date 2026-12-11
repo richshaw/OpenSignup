@@ -22,6 +22,8 @@ type WysiwygSlotProps = {
   remindersOn: boolean;
   /** A save has moved the slot since the page loaded, so its people are to be emailed. */
   moved?: boolean;
+  /** The spots taken the server refused this slot's Spots number below, while that stands. */
+  refusedTaken?: number | undefined;
   fields: BuildField[];
   /**
    * All non-group fields in organizer-chosen order. `displayFields[0]` becomes
@@ -66,6 +68,7 @@ export function WysiwygSlot({
   taken,
   remindersOn,
   moved = false,
+  refusedTaken,
   fields,
   displayFields,
   expanded,
@@ -144,6 +147,7 @@ export function WysiwygSlot({
           taken={taken}
           remindersOn={remindersOn}
           moved={moved}
+          {...(refusedTaken !== undefined ? { refusedTaken } : {})}
           onCellChange={onEditCell}
           onCapacity={onSetCapacity}
           onAddEnumOption={onAddEnumOption}
@@ -247,7 +251,15 @@ export function WysiwygSlot({
         <ToolbarButton label={actions.duplicate} onClick={onDuplicate}>
           <Copy size={11} />
         </ToolbarButton>
-        <ToolbarButton label={actions.delete} danger onClick={onDelete}>
+        {/* Disabled while anyone holds a spot, so a slot people signed up for
+            is deleted from its open editor, under the note that says what
+            deleting does. Still focusable, so the reason can be read. */}
+        <ToolbarButton
+          label={actions.delete}
+          danger
+          onClick={onDelete}
+          {...(taken > 0 ? { disabledReason: t('slot.deleteDisabled', { taken }) } : {})}
+        >
           <Trash2 size={11} />
         </ToolbarButton>
       </div>
@@ -259,25 +271,39 @@ function ToolbarButton({
   label,
   danger,
   onClick,
+  disabledReason,
   children,
 }: {
   label: string;
   danger?: boolean;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /**
+   * Why the button can't be used now. It then does nothing, looks disabled,
+   * and stays focusable (`aria-disabled`, not `disabled`), with the reason as
+   * its tooltip and its accessible description.
+   */
+  disabledReason?: string;
   children: React.ReactNode;
 }) {
+  const disabled = disabledReason !== undefined;
   return (
     <button
       type="button"
       aria-label={label}
+      {...(disabled ? { 'aria-disabled': true, title: disabledReason } : {})}
       onClick={(e) => {
         // Don't bubble into the parent expand-on-click button.
         e.stopPropagation();
-        onClick(e);
+        if (!disabled) onClick(e);
       }}
       className={
-        'inline-flex h-6 w-6 items-center justify-center rounded border-none bg-transparent text-ink-soft transition-colors duration-180 ' +
-        (danger ? 'hover:bg-danger/10 hover:text-danger' : 'hover:bg-surface-raised hover:text-ink')
+        'inline-flex h-6 w-6 items-center justify-center rounded border-none bg-transparent transition-colors duration-180 ' +
+        (disabled
+          ? 'cursor-not-allowed text-ink-soft/40'
+          : 'text-ink-soft ' +
+            (danger
+              ? 'hover:bg-danger/10 hover:text-danger'
+              : 'hover:bg-surface-raised hover:text-ink'))
       }
     >
       {children}

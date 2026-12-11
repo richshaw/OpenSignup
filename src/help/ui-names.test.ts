@@ -1,20 +1,29 @@
 import { describe, expect, it } from 'vitest';
+import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import type { Namespace } from '@/i18n/translator';
+import de from '@/messages/de.json';
+import en from '@/messages/en.json';
+import sv from '@/messages/sv.json';
 import { HELP_ARTICLES } from './articles';
-import { HELP_BODIES, type HelpBody } from './bodies';
+import { HELP_BODIES } from './bodies';
+import { catalogText, type FromCatalog } from './ui-names';
 
-type FromCatalog = Exclude<HelpBody['fromCatalog'][string], readonly unknown[] | null>;
+const CATALOGS: Record<CatalogLocale, unknown> = { en, sv, de };
 
-/** The message at `source`'s full key in English, formatted with its values. */
-function englishOf(source: FromCatalog): { key: string; text: string } {
-  const { key, values } = typeof source === 'string' ? { key: source, values: {} } : source;
-  const cut = key.lastIndexOf('.');
-  const t = getTestTranslator(key.slice(0, cut) as Namespace) as unknown as (
-    key: string,
-    values: Readonly<Record<string, string>>,
-  ) => string;
-  return { key, text: t(key.slice(cut + 1), values) };
+/** Every source a name lists, one per message. */
+function sourcesOf(sources: FromCatalog | readonly FromCatalog[] | null): readonly FromCatalog[] {
+  if (sources === null) return [];
+  return Array.isArray(sources) ? sources : [sources as FromCatalog];
+}
+
+/** Whether `locale`'s own catalog has the message at `key`, rather than falling back to English. */
+function hasOwn(locale: CatalogLocale, key: string): boolean {
+  let at: unknown = CATALOGS[locale];
+  for (const part of key.split('.')) {
+    at = typeof at === 'object' && at !== null ? (at as Record<string, unknown>)[part] : undefined;
+  }
+  return typeof at === 'string';
 }
 
 /**
@@ -34,12 +43,10 @@ describe.each(HELP_ARTICLES.map(({ slug }) => slug))('the help article %s', (slu
 
     const differ: string[] = [];
     for (const [name, sources] of Object.entries(fromCatalog)) {
-      if (sources === null) continue;
-      const list: readonly FromCatalog[] = Array.isArray(sources)
-        ? sources
-        : [sources as FromCatalog];
-      for (const source of list) {
-        const { key, text } = englishOf(source);
+      for (const source of sourcesOf(sources)) {
+        const { key, text } = catalogText('en', source, (_locale, namespace: Namespace) =>
+          getTestTranslator(namespace),
+        );
         if (text !== ui[name]) differ.push(`UI.${name} is "${ui[name]}", but ${key} is "${text}"`);
       }
     }
@@ -47,5 +54,30 @@ describe.each(HELP_ARTICLES.map(({ slug }) => slug))('the help article %s', (slu
       differ,
       `change these in src/help/articles/${slug}.ui.ts, and reread the article`,
     ).toEqual([]);
+  });
+});
+
+/**
+ * A translated article prints each name as the screen in its language shows
+ * it, from the same messages (`uiNamesIn`), and its walkthrough in that
+ * language finds the controls by them. So every name needs a message, in each
+ * language's own catalog: one left to English would put English in the
+ * article, and the walkthrough would look for a button that isn't there.
+ */
+describe.each(
+  HELP_ARTICLES.filter((a) => a.translated).flatMap(({ slug }) =>
+    CATALOG_LOCALES.filter((l) => l !== 'en').map((locale) => [slug, locale] as const),
+  ),
+)('the translated help article %s in %s', (slug, locale) => {
+  it('has each control’s name in the language’s own catalog', () => {
+    const { fromCatalog } = HELP_BODIES[slug];
+    const lacking = Object.entries(fromCatalog).flatMap(([name, sources]) => {
+      if (sources === null) return [`UI.${name} has no message: give it one`];
+      return sourcesOf(sources)
+        .map((source) => (typeof source === 'string' ? source : source.key))
+        .filter((key) => !hasOwn(locale, key))
+        .map((key) => `UI.${name}: ${key} isn't in src/messages/${locale}.json`);
+    });
+    expect(lacking).toEqual([]);
   });
 });

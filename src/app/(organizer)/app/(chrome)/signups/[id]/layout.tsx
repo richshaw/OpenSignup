@@ -2,7 +2,10 @@ import { getDb } from '@/db/client';
 import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/session';
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { countActiveCommitmentsForSignup } from '@/services/commitments';
-import { publicSignupUrl } from '@/lib/links';
+import { embedsEnabled } from '@/lib/env';
+import { publicSignupUrl, signupEmbedUrl } from '@/lib/links';
+import { canWriteWorkspace } from '@/lib/policy';
+import { lastSlotAt, signupFinished } from '@/lib/run-again';
 import { shownSignupStatus } from '@/lib/signup-closing';
 import { shareMessage } from '@/lib/share-message';
 import { spotCounts } from '@/lib/spot-counts';
@@ -18,9 +21,9 @@ import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/Signup
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import type { SignupStatus } from '@/schemas/signups';
 import { closeAction, closeQuestionAction, publishAction, reopenAction } from './actions';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { helpArticleLinkFor } from '@/lib/seo';
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -56,7 +59,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // Spots taken, which a draft's header doesn't show. The Build tab reads
   // them through the same cached read.
   const [responsesCount, filled] = await Promise.all([
-    countActiveCommitmentsForSignup(getDb(), id),
+    countActiveCommitmentsForSignup(getDb(), sig),
     sig.status === 'draft' ? null : loadCommittedBySlotForOrganizer(actor, id),
   ]);
   if (filled && !filled.ok) {
@@ -67,10 +70,23 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
     );
   }
   const publicUrl = publicSignupUrl(sig.slug);
+  // What the share panel's website code frames; none while this site
+  // serves no embeds, and then the panel offers no code.
+  const embedUrl = embedsEnabled() ? signupEmbedUrl(sig.slug) : null;
   // The status people see (`shownSignupStatus`, the public page's rule): an
   // open signup whose closing time has passed takes no sign-ups, so its header
   // says closed and offers Reopen signup.
-  const status = shownSignupStatus(sig) as SignupStatus;
+  const status = shownSignupStatus(sig);
+  // Run it again, by Preview, once the signup has run its course, for anyone
+  // who can make a copy of it: a viewer would only be refused. Read from the
+  // slots already loaded.
+  const runAgain =
+    canWriteWorkspace(actor, sig.workspaceId) &&
+    signupFinished({
+      status: sig.status,
+      closesAt: sig.closesAt,
+      lastSlotAt: lastSlotAt(sig.slots),
+    });
   const aiDraft = getServerTranslator(locale, 'organizer.aiDraft');
   const slots = {
     count: sig.slots.length,
@@ -114,18 +130,20 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             title={sig.title}
             status={status}
             publicUrl={publicUrl}
+            embedUrl={embedUrl}
             spots={filled ? spotCounts(sig.slots, filled.value) : null}
             closeQuestionAction={closeQuestionAction.bind(null, id)}
             shareMessage={message}
             publishAction={publishAction.bind(null, id)}
             closeAction={closeAction.bind(null, id)}
             reopenAction={reopenAction.bind(null, id)}
+            runAgain={runAgain}
           />
           {/* Once, after Close signup on this page; see ClosedNotice. */}
           <ClosedNotice
             status={status}
             text={text.closedNotice}
-            help="/help/close-or-reopen-a-signup"
+            help={helpArticleLinkFor(locale, 'close-or-reopen-a-signup')}
           />
         </HeaderAnnouncer>
         <AiDraftBanner
@@ -142,7 +160,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             status === 'draft' ? messagesFor(locale, 'organizer.aiDraft.warnings') : null
           }
         />
-        <TabsNav signupId={id} counts={{ slots, responses: responsesCount }} labels={text.tabs} />
+        <TabsNav signupId={id} counts={{ responses: responsesCount }} labels={text.tabs} />
         <div>{children}</div>
       </div>
     </BuildBridge>

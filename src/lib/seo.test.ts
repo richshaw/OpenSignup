@@ -1,10 +1,19 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { HELP_ARTICLES } from '@/help/articles';
+import { OTHER_LOCALE } from '@/i18n/testing/locales';
+import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import {
   buildLandingJsonLd,
   buildRobots,
   buildSitemap,
+  helpAlternates,
+  helpArticleLinkFor,
+  helpLinkFor,
+  helpPathIn,
+  homeAlternates,
+  homePathIn,
   INDEXABLE_ROUTES,
   pageMetadata,
   serializeJsonLd,
@@ -23,6 +32,7 @@ describe('buildSitemap', () => {
       'https://example.test/cookies',
       'https://example.test/help',
       'https://example.test/help/create-and-publish-a-signup',
+      'https://example.test/help/put-a-signup-on-your-website',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
       'https://example.test/help/run-a-signup-again',
@@ -42,6 +52,128 @@ describe('buildSitemap', () => {
     const home = buildSitemap(ORIGIN)[0];
     expect(home?.url).toBe('https://example.test/');
     expect(home?.priority).toBe(1);
+  });
+
+  it('lists the home page in each language shipped to site, after English’s, at top priority', () => {
+    const entries = buildSitemap(ORIGIN, ['en', 'sv', 'de']);
+    expect(entries.slice(0, 4).map((e) => [e.url, e.priority])).toEqual([
+      ['https://example.test/', 1],
+      ['https://example.test/sv', 1],
+      ['https://example.test/de', 1],
+      ['https://example.test/privacy', 0.5],
+    ]);
+  });
+
+  it('lists help in each language shipped to site, after English’s: the index and each translated article', () => {
+    const urls = buildSitemap(ORIGIN, ['en', 'sv']).map((e) => e.url);
+    const after = (url: string) => urls[urls.indexOf(url) + 1];
+    expect(urls.filter((u) => u.startsWith('https://example.test/sv'))).toEqual([
+      'https://example.test/sv',
+      'https://example.test/sv/help',
+      'https://example.test/sv/help/create-and-publish-a-signup',
+      'https://example.test/sv/help/take-someone-off-a-slot',
+      'https://example.test/sv/help/close-or-reopen-a-signup',
+      'https://example.test/sv/help/run-a-signup-again',
+      'https://example.test/sv/help/connect-an-ai-assistant',
+    ]);
+    // Built from ORIGIN, so new-article.mjs, which adds each new article's
+    // address after the last one written out, adds it to the list above.
+    expect(after(`${ORIGIN}/help`)).toBe(`${ORIGIN}/sv/help`);
+    const article = `${ORIGIN}/help/take-someone-off-a-slot`;
+    expect(after(article)).toBe(`${ORIGIN}/sv/help/take-someone-off-a-slot`);
+  });
+
+  it('lists no other home page while only English has shipped to site', () => {
+    expect(buildSitemap(ORIGIN, ['en'])).toHaveLength(INDEXABLE_ROUTES.length);
+  });
+});
+
+describe('homePathIn', () => {
+  it('keeps English at / and gives every other language its code', () => {
+    expect(homePathIn('en')).toBe('/');
+    expect(homePathIn('sv')).toBe('/sv');
+    expect(homePathIn('de')).toBe('/de');
+  });
+});
+
+describe('helpPathIn', () => {
+  it('keeps English help at /help and puts every other language’s under its code', () => {
+    expect(helpPathIn('en')).toBe('/help');
+    expect(helpPathIn('en', 'take-someone-off-a-slot')).toBe('/help/take-someone-off-a-slot');
+    expect(helpPathIn('sv')).toBe('/sv/help');
+    expect(helpPathIn('de', 'take-someone-off-a-slot')).toBe('/de/help/take-someone-off-a-slot');
+  });
+});
+
+describe('helpLinkFor', () => {
+  beforeEach(shipOnlyEnglish);
+
+  it('sends a Swedish reader to English help until Swedish ships to site', () => {
+    ship('organizer', ['en', 'sv']);
+    expect(helpLinkFor('sv')).toBe('/help');
+  });
+
+  it('sends a Swedish reader to Swedish help once it has', () => {
+    ship('site', ['en', 'sv']);
+    expect(helpLinkFor('sv')).toBe('/sv/help');
+    expect(helpLinkFor('en')).toBe('/help');
+  });
+});
+
+describe('helpArticleLinkFor', () => {
+  beforeEach(shipOnlyEnglish);
+
+  it('sends an English reader to the English article', () => {
+    expect(helpArticleLinkFor('en', 'close-or-reopen-a-signup')).toBe(
+      '/help/close-or-reopen-a-signup',
+    );
+  });
+
+  it('sends a reader to the English article until their language ships to site', () => {
+    ship('organizer', ['en', OTHER_LOCALE]);
+    expect(helpArticleLinkFor(OTHER_LOCALE, 'close-or-reopen-a-signup')).toBe(
+      '/help/close-or-reopen-a-signup',
+    );
+  });
+
+  it.each(HELP_ARTICLES.map((a) => [a.slug, a.translated] as const))(
+    'once the language ships to site, sends a reader to %s in it only if it is translated (%s)',
+    (slug, translated) => {
+      ship('site', ['en', OTHER_LOCALE]);
+      expect(helpArticleLinkFor(OTHER_LOCALE, slug)).toBe(
+        translated ? `/${OTHER_LOCALE}/help/${slug}` : `/help/${slug}`,
+      );
+      expect(helpArticleLinkFor('en', slug)).toBe(`/help/${slug}`);
+    },
+  );
+});
+
+describe('helpAlternates', () => {
+  it('names a help page in each language, with English’s for any other', () => {
+    expect(helpAlternates(['en', 'sv'], 'take-someone-off-a-slot')).toEqual({
+      en: '/help/take-someone-off-a-slot',
+      sv: '/sv/help/take-someone-off-a-slot',
+      'x-default': '/help/take-someone-off-a-slot',
+    });
+    expect(helpAlternates(['en', 'sv'])).toEqual({
+      en: '/help',
+      sv: '/sv/help',
+      'x-default': '/help',
+    });
+  });
+
+  it('names none for one language', () => {
+    expect(helpAlternates(['en'])).toBeUndefined();
+  });
+});
+
+describe('homeAlternates', () => {
+  it('names the home page in each language, with / for any other', () => {
+    expect(homeAlternates(['en', 'sv'])).toEqual({ en: '/', sv: '/sv', 'x-default': '/' });
+  });
+
+  it('names none for one language', () => {
+    expect(homeAlternates(['en'])).toBeUndefined();
   });
 });
 
@@ -137,6 +269,27 @@ describe('pageMetadata', () => {
     expect(absolute.title).toEqual({ absolute: 'Acme Signups' });
     expect(absolute.openGraph?.title).toBe('Acme Signups');
     expect(absolute.twitter?.title).toBe('Acme Signups');
+  });
+
+  it('is English with no alternates unless told otherwise', () => {
+    expect(meta.openGraph).toMatchObject({ locale: 'en_US' });
+    expect(meta.alternates).toEqual({ canonical: '/help' });
+  });
+
+  it('tells previews the page’s language, and names its alternates', () => {
+    const swedish = pageMetadata({
+      path: '/sv',
+      title: 'Acme',
+      description: 'Kort.',
+      siteName: 'Acme',
+      locale: 'sv',
+      languages: { en: '/', sv: '/sv', 'x-default': '/' },
+    });
+    expect(swedish.openGraph).toMatchObject({ locale: 'sv_SE', url: '/sv' });
+    expect(swedish.alternates).toEqual({
+      canonical: '/sv',
+      languages: { en: '/', sv: '/sv', 'x-default': '/' },
+    });
   });
 
   it('keeps the share image, which a page-level openGraph would drop', () => {

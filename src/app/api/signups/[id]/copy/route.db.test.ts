@@ -162,7 +162,9 @@ describe('POST /api/signups/[id]/copy (db)', () => {
       publish: { href: `/api/signups/${made.id}/publish`, method: 'POST' },
       public: { href: expect.stringMatching(new RegExp(`/s/${made.slug}$`)), method: 'GET' },
     });
-    expect((await listSlotsForSignup(db, made.id)).map((s) => s.values)).toEqual([
+    expect(
+      (await listSlotsForSignup(db, { id: made.id, workspaceId })).map((s) => s.values),
+    ).toEqual([
       { what: 'Fruit', date: '2030-09-07' },
       { what: 'Crackers', date: '2030-09-14' },
     ]);
@@ -188,10 +190,11 @@ describe('POST /api/signups/[id]/copy (db)', () => {
       const { res, json } = await send(sourceId, raw);
       expect(res.status).toBe(200);
       expect(json.data?.title).toBe('Snack duty — Spring season');
-      expect((await listSlotsForSignup(db, json.data!.id)).map((s) => s.values.date)).toEqual([
-        '2030-04-06',
-        '2030-04-13',
-      ]);
+      expect(
+        (await listSlotsForSignup(db, { id: json.data!.id, workspaceId })).map(
+          (s) => s.values.date,
+        ),
+      ).toEqual(['2030-04-06', '2030-04-13']);
     },
   );
 
@@ -213,6 +216,12 @@ describe('POST /api/signups/[id]/copy (db)', () => {
       { firstDate: '1850-01-01' },
       'firstDate',
       { reason: 'date_too_early' },
+    ],
+    [
+      'a first date that has passed',
+      { firstDate: '2001-01-06' },
+      'firstDate',
+      { reason: 'first_date_passed' },
     ],
     ['a first date that is no day', { firstDate: '2030-02-30' }, 'firstDate', undefined],
     [

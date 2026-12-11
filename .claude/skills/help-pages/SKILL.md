@@ -9,13 +9,15 @@ Organizer help lives in the app at `/help` and ships with the code, so every
 OpenSignup site has it. Each article is a small bundle that has to stay in step
 with the product:
 
-| file                                          | what it is                                                              |
-| --------------------------------------------- | ----------------------------------------------------------------------- |
-| `src/help/articles/<slug>.tsx`                | the article                                                             |
-| `src/help/articles/<slug>.ui.ts`              | every on-screen name the article prints, and its key in `en.json`       |
-| `tests/e2e/help/<slug>.spec.ts`               | the walkthrough: clicks through the article's steps by those same names |
-| `public/help/<slug>/*.png`                    | screenshots, taken by the walkthrough                                   |
-| `src/help/articles.ts`, `src/help/bodies.tsx` | where it's registered                                                   |
+| file                                          | what it is                                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `src/help/articles/<slug>.tsx`                | the article                                                                               |
+| `src/help/articles/<slug>.ui.ts`              | every on-screen name the article prints, and its key in `en.json`                         |
+| `tests/e2e/help/<slug>.spec.ts`               | the walkthrough: clicks through the article's steps by those same names                   |
+| `public/help/<slug>/*.png`                    | screenshots, taken by the walkthrough                                                     |
+| `public/help/<code>/<slug>/*.png`             | a translated article's screenshots in each other language                                 |
+| `src/help/articles.ts`, `src/help/bodies.tsx` | where it's registered                                                                     |
+| `site.help` in `src/messages/en.json`         | the index, each article's title, summary and description, and a translated article's text |
 
 Three things keep an article true, and your job is to keep all three working:
 facts the code decides are **imported**, not typed (`REMINDER_LEAD_HOURS`);
@@ -113,9 +115,12 @@ the plain `pnpm test:e2e` / `pnpm help:screenshots` work.
    node .claude/skills/help-pages/scripts/new-article.mjs close-a-signup "Close a signup" "Stop new sign-ups and keep the ones you have."
    ```
 
-   This creates the three files, registers the article in `articles.ts` and
-   `bodies.tsx`, and adds its address to the sitemap test
-   (`src/lib/seo.test.ts`). The files contain TODOs on purpose:
+   This creates the three files, registers the article in `articles.ts`
+   (`translated: true`) and `bodies.tsx`, puts its title, summary and a first
+   few messages in `en.json`, and adds its addresses to the sitemap test
+   (`src/lib/seo.test.ts`). Its text goes in the catalog from the start (see
+   "Translated articles"), and its walkthrough loops over the languages. The
+   files contain TODOs on purpose:
    `pnpm test src/help` fails on "TODO" and the walkthrough throws, so a
    half-written page can't pass CI.
 
@@ -144,6 +149,43 @@ get wrong in code:
   words and not bolded. Their accessible name still goes in `.ui.ts` so the
   walkthrough can find them.
 - **Bold only through `<Ui>`**, and only names that are in the `.ui.ts` list.
+- **Sections and bullet lists through `<HelpSection>` and `<Bullets>`.** Write
+  `<HelpSection title="…">` and `<Bullets>` (`<Bullets loose>` for the wider
+  spacing), not a hand-written `<section>`, `<h2>` or `<ul>` with its classes.
+
+## Translated articles
+
+Help is translated like the rest of the app: its words are messages in the
+catalog, never a copy of an article per language. Every article's title,
+summary, description and body are in `site.help.articles.<key>` (the `key`
+beside its slug in `articles.ts`), and every article but "Put a signup on
+your website" (still English only) is marked `translated: true`, a new one
+included. A translated article reads in every language with a
+catalog at `/<code>/help/<slug>` (once the language ships to `site`).
+`take-someone-off-a-slot.tsx` is the model:
+
+- Each sentence is a message, with `<ui>` tags around the on-screen names,
+  which come in as values: `t.rich('remove.confirm', { ui, keep: names.keep })`.
+  `names` is `uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator)`,
+  English's `UI` and every other language's from the message each
+  `FROM_CATALOG` key points at, so the article says exactly what that
+  screen says. A name with no key needs one before the article is translated.
+- Facts the code decides go in as values too, never typed into a message.
+- Screenshots come from `helpImagePath(locale, slug, name)`, with each
+  language's own width and height, and alt text from the catalog.
+- The walkthrough runs once per language with a catalog, as an organizer who
+  stores that language (`createOrganizerIn`), finding controls by the same
+  `uiNamesIn` names, and passes `locale` to `helpShot`.
+- Changing an article's English means changing `en.json` and running the
+  `translate` skill with `--audience site` for every language, as for any
+  other English text, then re-taking each language's screenshots.
+
+A new article is translated in the same pull request that adds it: run the
+`translate` skill (`--audience site`) for every language with a catalog, and
+take each language's screenshots. `new-article.mjs` adds the article's `.tsx`
+to `TRANSLATED` in `eslint.config.mjs`, beside the other translated articles,
+so English typed into its JSX fails the lint. Moving an English-only article
+over means adding its `.tsx` to that list yourself.
 
 ## Writing the walkthrough
 

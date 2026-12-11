@@ -35,6 +35,8 @@ describe('printedSpots', () => {
   it('says Closed for a slot the organizer closed, whatever its count', () => {
     expect(spots({ status: 'closed', capacity: 5, committed: 1 })).toBe('Closed');
     expect(spots({ status: 'closed', capacity: null, committed: 0 })).toBe('Closed');
+    // Closed wins over full, as on the page.
+    expect(spots({ status: 'closed', capacity: 2, committed: 2 })).toBe('Closed');
   });
 
   it('writes large counts without a thousands separator, as the page does', () => {

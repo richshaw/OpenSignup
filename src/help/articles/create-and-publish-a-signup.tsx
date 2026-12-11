@@ -1,393 +1,393 @@
-import { languageName, SHIPPED } from '@/i18n/config';
-import { SLOT_CHANGE_DELAY } from '@/lib/lifetimes';
-import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
+import { type CatalogLocale, languageName, SHIPPED } from '@/i18n/config';
+import { getServerTranslator } from '@/i18n/server';
+import { REMINDER_CUTOFF_HOURS, SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
+import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { INSTANCE_NAME } from '@/lib/site-config';
-import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
-import { Note, Screenshot, Step, Steps, Ui } from '../components';
-import { UI } from './create-and-publish-a-signup.ui';
+import { Bullets, HelpSection, Note, Screenshot, Step, Steps, Ui } from '../components';
+import { helpImagePath } from '../screenshots';
+import { uiNamesIn } from '../ui-names';
+import { FROM_CATALOG, PICTURED, UI } from './create-and-publish-a-signup.ui';
 
 export { UI };
 
-// A sign-up made closer to its slot than this gets no reminder (src/jobs/reminders.ts).
-const CUTOFF = `${REMINDER_CUTOFF_HOURS} hours`;
+const SLUG = 'create-and-publish-a-signup';
 
-// A language besides English that signups can be in, to show how the choice
-// names each one: in its own words, as Svenska for Swedish.
-const OTHER_LANGUAGE = SHIPPED.participant.find((locale) => locale !== 'en');
+/**
+ * Each screenshot's size in each language, in CSS pixels: half the file's,
+ * which `pnpm help:screenshots` takes at 2x.
+ */
+type Size = { width: number; height: number };
+type Shot = 'newSignup' | 'slot' | 'sharePanel' | 'published' | 'emailSetting' | 'signupLanguage';
+const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
+  en: {
+    newSignup: { width: 576, height: 356 },
+    slot: { width: 520, height: 182 },
+    sharePanel: { width: 420, height: 745 },
+    published: { width: 480, height: 110 },
+    emailSetting: { width: 672, height: 411 },
+    signupLanguage: { width: 672, height: 371 },
+  },
+  sv: {
+    newSignup: { width: 576, height: 356 },
+    slot: { width: 520, height: 182 },
+    sharePanel: { width: 420, height: 755 },
+    published: { width: 480, height: 110 },
+    emailSetting: { width: 672, height: 431 },
+    signupLanguage: { width: 672, height: 411 },
+  },
+  de: {
+    newSignup: { width: 576, height: 356 },
+    slot: { width: 520, height: 182 },
+    sharePanel: { width: 420, height: 755 },
+    published: { width: 480, height: 110 },
+    emailSetting: { width: 672, height: 431 },
+    signupLanguage: { width: 672, height: 411 },
+  },
+};
 
-export function CreateAndPublishASignup() {
+/**
+ * The language the article names as an example of the choice, besides its
+ * own: the first one signups can be in that isn't the reader's. None while
+ * only English has shipped and the reader reads English.
+ */
+function otherLanguageFor(locale: CatalogLocale): CatalogLocale | undefined {
+  return SHIPPED.participant.find((other) => other !== locale);
+}
+
+/** "Create and publish your first signup", in `locale`: its text is `site.help.articles.createAndPublishASignup`. */
+export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
+  const t = getServerTranslator(locale, 'site.help.articles.createAndPublishASignup');
+  const names = uiNamesIn(locale, UI, FROM_CATALOG, getServerTranslator);
+  const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
+  const signIn = (chunks: React.ReactNode) => (
+    <a href="/login" className="text-brand underline">
+      {chunks}
+    </a>
+  );
+  const size = SIZES[locale];
+  const pictured = PICTURED[locale];
+  const instance = INSTANCE_NAME;
+  const other = otherLanguageFor(locale);
   return (
     <>
-      <p>
-        A signup is a page where people choose something to do or bring. Each thing they can choose
-        is a slot. By the end, your signup will be open for people to sign up, and you&apos;ll have
-        a link to send them.
-      </p>
-      <p>People who sign up don&apos;t need an account. All they need is the link.</p>
+      <p>{t('intro')}</p>
+      <p>{t('noAccount')}</p>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Create the signup</h2>
+      <HelpSection title={t('create.heading')}>
         <Steps>
           <Step>
-            <p>
-              <a href="/login" className="text-brand underline">
-                Sign in
-              </a>{' '}
-              to {INSTANCE_NAME}. The first time you sign in, this creates your account.
-            </p>
+            <p>{t.rich('create.signIn', { signIn, instance })}</p>
           </Step>
           <Step>
             <p>
-              On the <Ui>{UI.yourSignups}</Ui> page, choose <Ui>{UI.newSignup}</Ui> at the top.
+              {t.rich('create.newSignup', {
+                ui,
+                yourSignups: names.yourSignups,
+                newSignup: names.newSignup,
+              })}
             </p>
             <Note>
               <p>
-                Some sites can fill in a signup for you. If you see <Ui>{UI.composeHeading}</Ui>,
-                say what people sign up for, when, and how many of each. Then choose{' '}
-                <Ui>{UI.draftCompose}</Ui>, and check every slot before you publish.
+                {t.rich('create.compose', {
+                  ui,
+                  composeHeading: names.composeHeading,
+                  draftCompose: names.draftCompose,
+                })}
               </p>
               <p>
-                If you see <Ui>{UI.questionsHeading}</Ui>, your site is asking a few questions
-                before it fills in your signup. Pick what fits, remove what doesn&apos;t and add
-                your own. Then choose <Ui>{UI.draftCompose}</Ui>. Anything you skip becomes a
-                placeholder you can fill in later.
+                {t.rich('create.questions', {
+                  ui,
+                  questionsHeading: names.questionsHeading,
+                  draftCompose: names.draftCompose,
+                })}
               </p>
+              <p>{t.rich('create.skip', { ui, skipCompose: names.skipCompose })}</p>
+            </Note>
+            <Note>
+              <p>{t.rich('create.example', { ui, makeMyCopy: names.makeMyCopy })}</p>
               <p>
-                To follow the steps here instead, choose <Ui>{UI.skipCompose}</Ui>. Anything
-                you&apos;ve already typed comes with you.
+                {t.rich('create.exampleDates', { ui, startFromScratch: names.startFromScratch })}
               </p>
             </Note>
           </Step>
           <Step>
             <p>
-              Type a name in <Ui>{UI.title}</Ui>, like &ldquo;Snack duty &mdash; Spring
-              season&rdquo;. You can add a few lines about it in <Ui>{UI.description}</Ui>.
+              {t.rich('create.title', {
+                ui,
+                title: names.title,
+                description: names.description,
+                example: pictured.title,
+              })}
             </p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/new-signup.png"
-              alt="The New signup page, with Snack duty — Spring season typed in as the title."
-              width={576}
-              height={356}
+              src={helpImagePath(locale, SLUG, 'new-signup')}
+              alt={t('create.titleAlt', { newSignup: names.newSignup, example: pictured.title })}
+              {...size.newSignup}
             />
           </Step>
           <Step>
             <p>
-              Choose <Ui>{UI.createSignup}</Ui>. Your signup is saved as a draft. Under its title,
-              it says <Ui>{UI.draftOnly}</Ui> It also says <Ui>{UI.draftHowPeopleSignUp}</Ui>{' '}
-              There&apos;s no link to send yet.
+              {t.rich('create.createSignup', {
+                ui,
+                createSignup: names.createSignup,
+                draftOnly: names.draftOnly,
+                draftHowPeopleSignUp: names.draftHowPeopleSignUp,
+              })}
             </p>
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Add slots</h2>
-        <p>
-          A slot is one thing people can sign up for, like snacks for one game. Each slot has one or
-          more spots. A person can take one spot or several. A new signup starts with one empty
-          slot.
-        </p>
+      <HelpSection title={t('slots.heading')}>
+        <p>{t('slots.lead')}</p>
         <Steps>
           <Step>
-            <p>
-              Choose the slot marked <Ui>{UI.emptySlot}</Ui> to open it.
-            </p>
+            <p>{t.rich('slots.open', { ui, emptySlot: names.emptySlot })}</p>
           </Step>
           <Step>
-            <p>
-              In <Ui>{UI.what}</Ui>, type what the slot is for, like &ldquo;Fruit and water&rdquo;.
-            </p>
+            <p>{t.rich('slots.what', { ui, what: names.what, example: pictured.what })}</p>
           </Step>
           <Step>
-            <p>
-              Set the <Ui>{UI.date}</Ui>.
-            </p>
+            <p>{t.rich('slots.date', { ui, date: names.date })}</p>
           </Step>
           <Step>
-            <p>
-              In <Ui>{UI.spots}</Ui>, type how many spots this slot has. If two families bring
-              snacks to each game, type 2. Leave it blank for no limit.
-            </p>
+            <p>{t.rich('slots.spots', { ui, spots: names.spots })}</p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/slot.png"
-              alt="A slot being edited, with What set to Fruit and water, a date set, and Spots set to 2."
-              width={520}
-              height={182}
+              src={helpImagePath(locale, SLUG, 'slot')}
+              alt={t('slots.slotAlt', {
+                what: names.what,
+                example: pictured.what,
+                spots: names.spots,
+              })}
+              {...size.slot}
             />
           </Step>
           <Step>
-            <p>
-              Choose <Ui>{UI.done}</Ui> to close the slot. Your changes save as you go.
-            </p>
+            <p>{t.rich('slots.done', { ui, done: names.done })}</p>
           </Step>
           <Step>
-            <p>
-              For the next slot, choose <Ui>{UI.addSlot}</Ui>. The new slot opens, ready for you to
-              fill in the same way.
-            </p>
+            <p>{t.rich('slots.addSlot', { ui, addSlot: names.addSlot })}</p>
           </Step>
           <Step>
-            <p>
-              To copy a slot, open it and choose <Ui>{UI.duplicate}</Ui>. The copy opens below it,
-              ready for you to change its date.
-            </p>
+            <p>{t.rich('slots.duplicate', { ui, duplicate: names.duplicate })}</p>
           </Step>
         </Steps>
+        <p>{t.rich('slots.order', { ui, moveUp: names.moveUp, moveDown: names.moveDown })}</p>
         <p>
-          People see your slots in the order you put them in. To change it, open a slot and choose{' '}
-          <Ui>{UI.moveUp}</Ui> or <Ui>{UI.moveDown}</Ui>. On a phone, they&apos;re the up and down
-          arrows. You can also drag a slot by the dots at its left. If your slots are grouped by
-          date, a slot moves only within its date.
+          {t.rich('slots.delete', {
+            ui,
+            delete: names.delete,
+            responses: names.responses,
+            untitledSlot: names.untitledSlot,
+          })}
         </p>
-        <p>
-          You can&apos;t undo deleting a slot. To remove one you don&apos;t need, open it and choose{' '}
-          <Ui>{UI.delete}</Ui>. Don&apos;t leave a slot empty: people see it as{' '}
-          <Ui>{UI.untitledSlot}</Ui>.
-        </p>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Publish and share the link</h2>
+      <HelpSection title={t('publish.heading')}>
         <Steps>
           <Step>
-            <p>
-              You can check your signup first. Choose <Ui>{UI.preview}</Ui> at the top of the page.
-              On a phone, choose the three dots at the top, then <Ui>{UI.preview}</Ui>. It opens in
-              a new tab and shows what people will see.
-            </p>
+            <p>{t.rich('publish.preview', { ui, preview: names.preview })}</p>
           </Step>
           <Step>
-            <p>
-              When you publish, anyone with the link can sign up. Choose <Ui>{UI.publish}</Ui> at
-              the top of the page. On a phone, it&apos;s at the bottom of the screen.
-            </p>
+            <p>{t.rich('publish.publish', { ui, publish: names.publish })}</p>
             <Note>
               <p>
-                If every slot is empty, you&apos;ll see <Ui>{UI.nothingYet}</Ui>, and your signup
-                isn&apos;t published. Choose <Ui>{UI.fillItIn}</Ui> to open the first slot. Fill it
-                in, then choose <Ui>{UI.publish}</Ui> again.
+                {t.rich('publish.nothingYet', {
+                  ui,
+                  nothingYet: names.nothingYet,
+                  fillItIn: names.fillItIn,
+                  publish: names.publish,
+                })}
               </p>
             </Note>
-            <p>
-              Once it&apos;s published, you&apos;ll see <Ui>{UI.sendTheLink}</Ui>. Nobody has the
-              link until you send it.
-            </p>
+            <p>{t.rich('publish.sendTheLink', { ui, sendTheLink: names.sendTheLink })}</p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/share-panel.png"
-              alt="The panel that opens after publishing, with the link, Copy link, a message to send, Copy message, Email it, a QR code and Print sheet."
-              width={420}
-              height={527}
+              src={helpImagePath(locale, SLUG, 'share-panel')}
+              alt={t('publish.panelAlt', {
+                copyLink: names.copyLink,
+                copyMessage: names.copyMessage,
+                emailIt: names.emailIt,
+                printSheet: names.printSheet,
+                copyCode: names.copyCode,
+              })}
+              {...size.sharePanel}
             />
           </Step>
           <Step>
-            <p>Choose a way to send it:</p>
-            <ul className="list-disc space-y-2 pl-6">
+            <p>{t('publish.chooseWay')}</p>
+            <Bullets>
+              <li>{t.rich('publish.copyLink', { ui, copyLink: names.copyLink })}</li>
               <li>
-                <Ui>{UI.copyLink}</Ui> copies the link. Paste it into an email or a group chat.
+                {t.rich('publish.message', {
+                  ui,
+                  copyMessage: names.copyMessage,
+                  emailIt: names.emailIt,
+                })}
+              </li>
+              <li>{t.rich('publish.shareMenu', { ui, shareOnPhone: names.shareOnPhone })}</li>
+              <li>
+                {t.rich('publish.qr', {
+                  ui,
+                  downloadQr: names.downloadQr,
+                  qrOnPhone: names.qrOnPhone,
+                  saveImage: names.saveImage,
+                  hideQrCode: names.hideQrCode,
+                })}
               </li>
               <li>
-                There&apos;s a message to send with the link. It names your signup. If the slots
-                have dates, it gives them. If every slot has the same time, it gives that too. If
-                every slot has a limit, it says how many spots are open. It also says that nobody
-                needs an account to sign up. You can change the message. <Ui>{UI.copyMessage}</Ui>{' '}
-                copies it, with the link. <Ui>{UI.emailIt}</Ui> opens your email app with it.
+                {t.rich('publish.print', { ui, printSheet: names.printSheet, print: names.print })}
               </li>
               <li>
-                On most phones, <Ui>{UI.shareOnPhone}</Ui> is there instead of those two. It opens
-                your phone&apos;s share menu, with the message and the link.
+                {t.rich('publish.website', {
+                  ui,
+                  putOnWebsite: names.putOnWebsite,
+                  copyCode: names.copyCode,
+                })}
               </li>
-              <li>
-                For a flyer or a sign-up table, choose <Ui>{UI.downloadQr}</Ui> to save a QR code of
-                the link, with your signup&apos;s title under it. On a phone, choose{' '}
-                <Ui>{UI.qrOnPhone}</Ui> to show the code, then <Ui>{UI.saveImage}</Ui>. Most phones
-                then open their share menu, where you can save the picture or send it. Choose{' '}
-                <Ui>{UI.hideQrCode}</Ui> to put the code away.
-              </li>
-              <li>
-                To put up a notice, choose <Ui>{UI.printSheet}</Ui>. It opens a page to print, in a
-                new tab. The page has your signup&apos;s title and its slots. It shows how many
-                spots are left in each slot with a limit. It has a QR code of the link too, but
-                never shows who signed up. Choose <Ui>{UI.print}</Ui> to print it. It says which day
-                its counts are from, since paper doesn&apos;t change when people sign up.
-              </li>
-            </ul>
+            </Bullets>
           </Step>
           <Step>
             <p>
-              To send the link again later, choose <Ui>{UI.share}</Ui>. It&apos;s at the top of the
-              page, or at the bottom of the screen on a phone. Or, next to <Ui>{UI.publicLink}</Ui>,
-              choose the copy button.
+              {t.rich('publish.again', { ui, share: names.share, publicLink: names.publicLink })}
             </p>
-            <p>
-              Your signup is marked <Ui>{UI.open}</Ui> at the top of the page. Next to the link, you
-              can see how many spots are taken. On a phone, that&apos;s beside <Ui>{UI.share}</Ui>.
-            </p>
+            <p>{t.rich('publish.open', { ui, open: names.open })}</p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/published.png"
-              alt="The top of a signup marked open, with the public link, its copy button and how many spots are taken."
-              width={605}
-              height={110}
+              src={helpImagePath(locale, SLUG, 'published')}
+              alt={t('publish.publishedAlt', { open: names.open })}
+              {...size.published}
             />
           </Step>
         </Steps>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">What happens next</h2>
-        <ul className="list-disc space-y-2 pl-6">
+      <HelpSection title={t('next.heading')}>
+        <Bullets>
+          <li>{t.rich('next.signUp', { ui, signUp: names.signUp })}</li>
           <li>
-            People open the link and choose <Ui>{UI.signUp}</Ui> on a slot. They type their name and
-            email address, and can add a note. You can make the email address optional, as shown
-            below.
+            {t('next.left', {
+              left: getServerTranslator(locale, 'participant.slot')('left', { left: 1 }),
+            })}
           </li>
-          <li>
-            A slot with more than one spot shows how many are left, like 1 left. People can take
-            more than one spot at a time. When a slot is full, nobody else can choose it.
-          </li>
-          <li>
-            Each person who gives an email address gets an email saying they&apos;re signed up. It
-            has a link they can use to change or cancel. Everyone sees the link on screen after
-            signing up, and people who gave no email address need to save it.
-          </li>
-          <li>
-            Search engines are asked not to list signup pages. Anyone with the link can open yours,
-            so share it only with the people you want.
-          </li>
-        </ul>
-      </section>
+          <li>{t('next.confirmation')}</li>
+          <li>{t('next.search')}</li>
+        </Bullets>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Reminders</h2>
+      <HelpSection title={t('reminders.heading')}>
         <p>
-          If a slot has a date, people who take it and gave an email address get a reminder email{' '}
-          {REMINDER_LEAD_WORDS}. Someone who signs up less than {CUTOFF} before their slot
-          doesn&apos;t get one, because their confirmation email already has the details. Each
-          reminder has a link to stop them.
+          {t('reminders.lead', {
+            leadHours: REMINDER_LEAD_HOURS,
+            cutoffHours: REMINDER_CUTOFF_HOURS,
+          })}
         </p>
-        <p>
-          If you change the date or time of a slot people have taken, they get an email. It comes
-          about {SLOT_CHANGE_DELAY} after your last change, with the new details. This goes with
-          reminders: if you turn reminders off, nobody is told when you move a slot.
-        </p>
-        <p>Reminders are on for every new signup. To turn them off:</p>
+        <p>{t('reminders.moved', { minutes: SLOT_CHANGE_SETTLE_MINUTES })}</p>
+        <p>{t('reminders.onByDefault')}</p>
         <Steps>
           <Step>
-            <p>
-              Choose <Ui>{UI.fields}</Ui> at the top of your signup.
-            </p>
+            <p>{t.rich('reminders.fields', { ui, fields: names.fields })}</p>
+          </Step>
+          <Step>
+            <p>{t.rich('reminders.date', { ui, date: names.date })}</p>
           </Step>
           <Step>
             <p>
-              Choose <Ui>{UI.date}</Ui>.
-            </p>
-          </Step>
-          <Step>
-            <p>
-              Clear <Ui>{UI.reminderToggle}</Ui>, then choose <Ui>{UI.save}</Ui>.
+              {t.rich('reminders.clear', {
+                ui,
+                reminderToggle: names.reminderToggle,
+                save: names.save,
+              })}
             </p>
           </Step>
         </Steps>
         <p>
-          To check whether reminders are on, look under <Ui>{UI.reminders}</Ui> on your
-          signup&apos;s <Ui>{UI.settings}</Ui> tab.
+          {t.rich('reminders.check', { ui, reminders: names.reminders, settings: names.settings })}
         </p>
-      </section>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">
-          Let people sign up without an email
-        </h2>
-        <p>
-          A signup asks people for their email address unless you make it optional. Someone who
-          leaves it blank gets no emails at all, not even reminders. They need to save the link they
-          see after signing up. Only the browser they used remembers it.
-        </p>
-        <p>To make the email address optional:</p>
+      <HelpSection title={t('noEmail.heading')}>
+        <p>{t('noEmail.lead')}</p>
+        <p>{t('noEmail.toMakeOptional')}</p>
         <Steps>
           <Step>
-            <p>
-              Under your signup&apos;s title, choose the <Ui>{UI.settings}</Ui> tab.
-            </p>
+            <p>{t.rich('noEmail.settingsTab', { ui, settings: names.settings })}</p>
           </Step>
           <Step>
             <p>
-              In <Ui>{UI.signupForm}</Ui>, under <Ui>{UI.askForEmail}</Ui>, choose{' '}
-              <Ui>{UI.emailOptional}</Ui>. Once you save, the email box on your signup says{' '}
-              <Ui>{UI.emailBoxOptional}</Ui>.
+              {t.rich('noEmail.optional', {
+                ui,
+                signupForm: names.signupForm,
+                askForEmail: names.askForEmail,
+                emailOptional: names.emailOptional,
+                emailBoxOptional: names.emailBoxOptional,
+              })}
             </p>
           </Step>
           <Step>
-            <p>
-              Choose <Ui>{UI.save}</Ui>. You&apos;ll see <Ui>{UI.saved}</Ui>.
-            </p>
+            <p>{t.rich('noEmail.save', { ui, save: names.save, saved: names.saved })}</p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/email-setting.png"
-              alt="The Settings tab, with Optional chosen for Ask for an email address, the signup's language below it, and Saved next to the Save button."
-              width={672}
-              height={411}
+              src={helpImagePath(locale, SLUG, 'email-setting')}
+              alt={t('noEmail.settingAlt', {
+                settings: names.settings,
+                emailOptional: names.emailOptional,
+                askForEmail: names.askForEmail,
+                saved: names.saved,
+                save: names.save,
+              })}
+              {...size.emailSetting}
             />
           </Step>
         </Steps>
-        <p>
-          If someone who left it blank loses their link, ask them to sign up again. If their slot is
-          full, remove them on the <Ui>{UI.responses}</Ui> tab first, so there&apos;s room.
-          Otherwise they show up there twice, and the old one is higher up the list. Remove that
-          one.
-        </p>
-        <p>
-          You can switch back to <Ui>{UI.emailRequired}</Ui> later. Only people who sign up after
-          that are asked for an email address. Anyone who signed up without one keeps their spot.
-        </p>
-      </section>
+        <p>{t.rich('noEmail.lostLink', { ui, responses: names.responses })}</p>
+        <p>{t.rich('noEmail.switchBack', { ui, emailRequired: names.emailRequired })}</p>
+      </HelpSection>
 
-      <section className="space-y-4">
-        <h2 className="text-xl font-semibold tracking-tight">Change your signup&apos;s language</h2>
-        <p>
-          Your signup&apos;s page and the emails people get from it use one language for the words{' '}
-          {INSTANCE_NAME} writes: buttons, messages and dates. Your title, slots and fields stay as
-          you typed them, so write them in the same language.
-        </p>
-        <p>
-          A new signup starts in your own language, which your own screens use too. To see or change
-          it, choose your email address at the top of any page in your account, or{' '}
-          <Ui>{UI.account}</Ui> on a phone. It&apos;s under <Ui>{UI.language}</Ui>.
-        </p>
-        <p>To change one signup&apos;s language:</p>
+      <HelpSection title={t('language.heading')}>
+        <p>{t('language.lead', { instance })}</p>
+        <p>{t.rich('language.own', { ui, account: names.account, language: names.language })}</p>
+        <p>{t('language.toChange')}</p>
         <Steps>
           <Step>
-            <p>
-              Under your signup&apos;s title, choose the <Ui>{UI.settings}</Ui> tab.
-            </p>
+            <p>{t.rich('language.settingsTab', { ui, settings: names.settings })}</p>
           </Step>
           <Step>
             <p>
-              Under <Ui>{UI.signupLanguage}</Ui>, choose a language.
-              {OTHER_LANGUAGE ? (
+              {t.rich('language.choose', { ui, signupLanguage: names.signupLanguage })}
+              {other ? (
                 <>
                   {' '}
-                  Each one is written in its own words, like {languageName(OTHER_LANGUAGE)} for{' '}
-                  {languageName(OTHER_LANGUAGE, 'en')}.
+                  {t('language.ownWords', {
+                    other: languageName(other),
+                    otherInThisLanguage: languageNameIn(other, locale),
+                  })}
                 </>
               ) : null}
             </p>
           </Step>
           <Step>
-            <p>
-              Choose <Ui>{UI.save}</Ui>. You&apos;ll see <Ui>{UI.saved}</Ui>.
-            </p>
+            <p>{t.rich('language.save', { ui, save: names.save, saved: names.saved })}</p>
             <Screenshot
-              src="/help/create-and-publish-a-signup/signup-language.png"
-              alt={`The Settings tab, with ${languageName(OTHER_LANGUAGE ?? 'en')} chosen under Signup language, and Saved next to the Save button.`}
-              width={672}
-              height={371}
+              src={helpImagePath(locale, SLUG, 'signup-language')}
+              alt={t('language.languageAlt', {
+                settings: names.settings,
+                other: languageName(other ?? locale),
+                signupLanguage: names.signupLanguage,
+                saved: names.saved,
+                save: names.save,
+              })}
+              {...size.signupLanguage}
             />
           </Step>
         </Steps>
-        <p>
-          People who already signed up see the new language too: on the signup page, and in the
-          emails they get from then on.
-        </p>
-      </section>
+        <p>{t('language.already')}</p>
+      </HelpSection>
     </>
   );
+}
+
+/**
+ * `language`'s name in `locale`, as it reads inside a sentence: "Swedish" in
+ * English, "engelska" in Swedish, "Englisch" in German, as each writes it.
+ */
+function languageNameIn(language: CatalogLocale, locale: CatalogLocale): string {
+  return new Intl.DisplayNames([locale], { type: 'language' }).of(language) ?? language;
 }
