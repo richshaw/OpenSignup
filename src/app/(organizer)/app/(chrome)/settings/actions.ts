@@ -6,13 +6,9 @@ import { requireOrganizerSession, toActor } from '@/auth/session';
 import { getDb } from '@/db/client';
 import { newSignupLocale } from '@/i18n/locale';
 import { refusalAsResult } from '@/lib/errors';
+import { ACCOUNT_SETTINGS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { updateOrganizerLocale } from '@/services/organizers';
 import { setOpenSignupsLocale } from '@/services/signups';
-
-const SETTINGS_PATH = '/app/settings';
-
-/** Every organizer page under the header, which all show the account's language. */
-const ORGANIZER_APP = '/app';
 
 /**
  * Account Settings' "Language", there once a second language has shipped to
@@ -28,10 +24,10 @@ export async function setOrganizerLocaleAction(formData: FormData) {
   const result = await refusalAsResult(() =>
     updateOrganizerLocale(getDb(), toActor(session), formData.get('locale')),
   );
-  if (!result.ok) redirect(`${SETTINGS_PATH}?error=${result.error.code}`);
+  if (!result.ok) redirect(`${ACCOUNT_SETTINGS_PATH}?error=${result.error.code}`);
   // The whole organizer app, its header included: it's all in this language.
-  revalidatePath(ORGANIZER_APP, 'layout');
-  redirect(`${SETTINGS_PATH}?saved=language`);
+  revalidatePath(DASHBOARD_PATH, 'layout');
+  redirect(`${ACCOUNT_SETTINGS_PATH}?saved=language`);
 }
 
 /**
@@ -57,11 +53,11 @@ export async function switchOpenSignupsLocaleAction(_form: FormData) {
   const result = await refusalAsResult(() =>
     setOpenSignupsLocale(getDb(), toActor(session), mine.locale),
   );
-  if (!result.ok) redirect(`${SETTINGS_PATH}?error=${result.error.code}`);
+  if (!result.ok) redirect(`${ACCOUNT_SETTINGS_PATH}?error=${result.error.code}`);
   const { signupIds } = result.value;
   for (const signupId of signupIds) {
     revalidatePath(`/app/signups/${signupId}`, 'layout');
   }
-  revalidatePath(SETTINGS_PATH);
-  if (signupIds.length > 0) redirect(`${SETTINGS_PATH}?switched=1`);
+  revalidatePath(ACCOUNT_SETTINGS_PATH);
+  if (signupIds.length > 0) redirect(`${ACCOUNT_SETTINGS_PATH}?switched=1`);
 }

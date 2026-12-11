@@ -6,6 +6,7 @@ import { StateCard } from '@/components/state-card';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import type { ServiceError } from '@/lib/errors';
+import { DASHBOARD_PATH } from '@/lib/organizer-paths';
 
 /** The tab title of an organizer page whose signup can't be loaded, in `locale`. */
 export function signupNotFoundTitle(locale: CatalogLocale): string {
@@ -57,7 +58,7 @@ export function SignupLoadError({
     >
       <div className="flex flex-col items-center gap-3 pt-2 sm:flex-row sm:justify-center sm:gap-5">
         <Link
-          href="/app"
+          href={DASHBOARD_PATH}
           className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-hover"
         >
           {t('goToSignups')}

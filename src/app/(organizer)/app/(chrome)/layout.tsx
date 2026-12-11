@@ -4,6 +4,7 @@ import { getOrganizerSession, requireOrganizerSession } from '@/auth/session';
 import { signOutOrganizer } from '@/auth/sign-out';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { ACCOUNT_SETTINGS_PATH, DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { helpLinkFor } from '@/lib/seo';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { withSiteName } from '@/lib/tab-title';
@@ -47,7 +48,7 @@ export default async function OrganizerLayout({
                 and the site's name, which never shrinks away, is the way back
                 to Your signups. A very long name still ends in "…". */}
             <Link
-              href="/app"
+              href={DASHBOARD_PATH}
               className="min-w-0 truncate font-semibold tracking-tight text-ink md:max-w-[10rem] md:shrink-0"
             >
               {INSTANCE_NAME}
@@ -66,7 +67,7 @@ export default async function OrganizerLayout({
                 address would not fit, so the link reads "Account" there, not
                 "Settings", which a signup's own tab is called. */}
             <Link
-              href="/app/settings"
+              href={ACCOUNT_SETTINGS_PATH}
               className="max-w-[16rem] truncate text-sm text-ink-muted transition hover:text-ink"
               title={t('settings')}
             >

@@ -1,3 +1,4 @@
+import { DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { WORKSPACE_LIST_LIMIT } from '@/schemas/signups';
 
 /**
@@ -40,7 +41,7 @@ export function signupRange(
 
 /** Where "Older" goes, or null on the last page. */
 export function olderSignupsHref(nextBefore: string | null): string | null {
-  return nextBefore ? `/app?before=${encodeURIComponent(nextBefore)}` : null;
+  return nextBefore ? `${DASHBOARD_PATH}?before=${encodeURIComponent(nextBefore)}` : null;
 }
 
 /**
@@ -50,5 +51,7 @@ export function olderSignupsHref(nextBefore: string | null): string | null {
  */
 export function newerSignupsHref(prevAfter: string | null, offset: number): string | null {
   if (!prevAfter) return null;
-  return offset <= WORKSPACE_LIST_LIMIT ? '/app' : `/app?after=${encodeURIComponent(prevAfter)}`;
+  return offset <= WORKSPACE_LIST_LIMIT
+    ? DASHBOARD_PATH
+    : `${DASHBOARD_PATH}?after=${encodeURIComponent(prevAfter)}`;
 }
