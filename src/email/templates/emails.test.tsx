@@ -6,6 +6,7 @@ import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getPrecompiledTranslator } from '@/i18n/testing/precompiled';
 import type { Namespace } from '@/i18n/translator';
+import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import en from '@/messages/en.json';
 import { emailSamples } from '../../../scripts/lib/email-samples';
 import { renderEmail } from '../render';
@@ -158,7 +159,9 @@ describe('each participant email', () => {
 });
 
 describe('the confirmation', () => {
+  // The catalog words a 24-hour lead as "the day before".
   it('promises the reminder the day before', async () => {
+    expect(REMINDER_LEAD_HOURS).toBe(24);
     const { text } = await render(
       createElement(CommitmentConfirmationEmail, {
         locale: 'en',
