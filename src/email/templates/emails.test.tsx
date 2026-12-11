@@ -6,7 +6,6 @@ import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getPrecompiledTranslator } from '@/i18n/testing/precompiled';
 import type { Namespace } from '@/i18n/translator';
-import { REMINDER_LEAD_WORDS } from '@/lib/reminder-lead';
 import en from '@/messages/en.json';
 import { emailSamples } from '../../../scripts/lib/email-samples';
 import { renderEmail } from '../render';
@@ -159,7 +158,7 @@ describe('each participant email', () => {
 });
 
 describe('the confirmation', () => {
-  it('promises the reminder when REMINDER_LEAD_WORDS says it goes out', async () => {
+  it('promises the reminder the day before', async () => {
     const { text } = await render(
       createElement(CommitmentConfirmationEmail, {
         locale: 'en',
@@ -172,8 +171,6 @@ describe('the confirmation', () => {
       }),
       { web: false },
     );
-    expect(text.replace(/\s+/g, ' ')).toContain(
-      `We'll also send you a reminder ${REMINDER_LEAD_WORDS}.`,
-    );
+    expect(text.replace(/\s+/g, ' ')).toContain("We'll also send you a reminder the day before.");
   });
 });
