@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { MagicComposeDraft } from '@/lib/magic-compose/prompt';
 import type { FollowUp, MagicComposeQuestions } from '@/lib/magic-compose/questions';
 import {
   askedBeforeCreating,
   asksFirst,
+  casesIn,
   DEV_EVALS_FILE,
+  nowOf,
   runOneCase,
   type EvalCase,
   type EvalRunner,
@@ -40,7 +43,15 @@ const asks = (questions: MagicComposeQuestions): Produced => ({
 });
 
 function evalCase(over: Partial<EvalCase>): EvalCase {
-  return { id: 'ev_test', tags: [], runner: 'llm', prompt: 'Bake sale', expect: {}, ...over };
+  return {
+    id: 'ev_test',
+    tags: [],
+    runner: 'llm',
+    prompt: 'Bake sale',
+    today: '2026-01-05',
+    expect: {},
+    ...over,
+  };
 }
 
 function runner(first: Produced, second?: Produced) {
@@ -52,10 +63,12 @@ function runner(first: Produced, second?: Produced) {
 const failed = (checks: { key: string; outcome: string }[]) =>
   checks.filter((c) => c.outcome === 'fail').map((c) => c.key);
 
+/** A case file's cases as the runners load them. */
+const casesOf = (file: string) => casesIn(file, readFileSync(file, 'utf8'));
+
 /** A case from dev-evals.json as it stands, by the start of its id. */
 function devCase(idPrefix: string): EvalCase {
-  const { cases } = JSON.parse(readFileSync(DEV_EVALS_FILE, 'utf8')) as { cases: EvalCase[] };
-  const c = cases.find((x) => x.id.startsWith(idPrefix));
+  const c = casesOf(DEV_EVALS_FILE).find((x) => x.id.startsWith(idPrefix));
   if (!c) throw new Error(`no case ${idPrefix} in dev-evals.json`);
   return c;
 }
@@ -64,6 +77,56 @@ const draftOf = (over: Partial<MagicComposeDraft>): Produced => {
   const draft = { ...DRAFT, ...over };
   return { status: 'draft', raw: draft, draft, ms: 1 };
 };
+
+describe('today', () => {
+  const file = (body: object) => JSON.stringify(body);
+  const raw = { id: 'ev_x', tags: [], runner: 'llm', prompt: 'Bake sale', expect: {} };
+
+  it("gives each case the file's day, unless the case has its own", () => {
+    const cases = casesIn(
+      'cases.json',
+      file({ today: '2026-01-05', cases: [raw, { ...raw, id: 'ev_y', today: '2026-10-26' }] }),
+    );
+    expect(cases.map((c) => [c.id, c.today])).toEqual([
+      ['ev_x', '2026-01-05'],
+      ['ev_y', '2026-10-26'],
+    ]);
+  });
+
+  it('refuses a case with no day to run on, rather than use the real date', () => {
+    expect(() => casesIn('cases.json', file({ cases: [raw] }))).toThrow(
+      'cases.json: ev_x has no day to run on',
+    );
+    expect(() => casesIn('cases.json', file({ today: '2026-02-30', cases: [raw] }))).toThrow(
+      /ev_x has no day/,
+    );
+    expect(() =>
+      casesIn('cases.json', file({ today: '2026-01-05', cases: [{ ...raw, today: 'Monday' }] })),
+    ).toThrow(/ev_x has no day/);
+  });
+
+  it("tells the model noon UTC on the case's day", () => {
+    const now = nowOf(evalCase({ today: '2026-01-05' }));
+    expect(now.toISOString()).toBe('2026-01-05T12:00:00.000Z');
+  });
+
+  it.each(['evals/magic-compose/dev-evals.json', 'evals/mcp/followup-evals.json'])(
+    'runs every case in %s on a day before each date it expects or answers with',
+    (caseFile) => {
+      for (const c of casesOf(path.join(process.cwd(), caseFile))) {
+        const dates = JSON.stringify([c.expect, c.answers]).match(/\b\d{4}-\d{2}-\d{2}\b/g) ?? [];
+        for (const date of dates) expect(date >= c.today, `${c.id}: ${date}`).toBe(true);
+      }
+    },
+  );
+
+  it('runs ev_030 on a day after which the next June 5 is a Saturday, as its prompt says', () => {
+    const { today } = devCase('ev_030');
+    const year = Number(today.slice(0, 4));
+    const next = today <= `${year}-06-05` ? year : year + 1;
+    expect(new Date(`${next}-06-05T12:00:00Z`).getUTCDay()).toBe(6);
+  });
+});
 
 describe('questions.must_ask', () => {
   it('expects questions when true, a draft when false, and decides over other questions keys', () => {

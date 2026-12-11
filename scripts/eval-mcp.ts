@@ -3,7 +3,9 @@
  *
  * Runs the same cases as eval-magic-compose.ts (evals/magic-compose/dev-evals.json)
  * against a tool-calling model. The model gets the server instructions and the
- * tools as tools/list describes them, plus one organizer message; the arguments
+ * tools as tools/list describes them, plus one organizer message, and is told
+ * today is the case's `today` (the case file's, unless the case sets its own),
+ * never the real date, so a case doesn't fail once its dates pass; the arguments
  * of its create_signup call are scored with the same checks. A reply with no
  * create counts as a refusal, so the refusal cases still mean something, except
  * on a case where Magic Compose would ask (or that says `assistant_may_ask`):
@@ -18,6 +20,8 @@
  * setup"). Those answer every tool call from the real tools against the local
  * Postgres (DATABASE_URL, as for `pnpm test:db`), and are scored on the tools
  * called, the signup's slots and the last reply (src/mcp/evals/followups.ts).
+ * The model is told their file's `today` too, but the tools still go by the
+ * real clock where they judge whether a time has passed (a closing time).
  *
  * Uses the Magic Compose settings (LLM_BASE_URL, LLM_MODEL, LLM_API_KEY,
  * LLM_TIMEOUT_MS) and the same OpenAI-compatible Chat Completions endpoint,
@@ -47,7 +51,13 @@ import { scoreFollowup } from '@/mcp/evals/followup-checks';
 import { runFollowupCase } from '@/mcp/evals/followups';
 import { buildInstructions } from '@/mcp/instructions';
 import { TOOLS } from '@/mcp/tools';
-import { askedBeforeCreating, asksFirst, DEV_EVALS_FILE, runEvalCli } from './lib/eval-harness';
+import {
+  askedBeforeCreating,
+  asksFirst,
+  DEV_EVALS_FILE,
+  nowOf,
+  runEvalCli,
+} from './lib/eval-harness';
 
 const INSTRUCTIONS = buildInstructions(TOOLS);
 
@@ -105,7 +115,7 @@ runEvalCli({
           send,
           tools: TOOLS,
           instructions: INSTRUCTIONS,
-          now: new Date(),
+          now: nowOf(c),
         },
       ).catch((e: unknown) => ({
         ok: false as const,
@@ -132,7 +142,7 @@ runEvalCli({
       send,
       tools: TOOLS,
       instructions: INSTRUCTIONS,
-      now: new Date(),
+      now: nowOf(c),
     });
     const ms = Date.now() - t0;
     const trace = { toolCalls: out.toolCalls, rejectedCreates: out.rejectedCreates };

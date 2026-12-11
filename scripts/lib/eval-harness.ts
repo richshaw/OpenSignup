@@ -1,5 +1,6 @@
 /**
  * What the eval runners share: the cases in evals/magic-compose/dev-evals.json,
+ * each with the fixed day it runs on (`today`, never the real date),
  * the DSL that scores a draft (or the questions Magic Compose asks instead)
  * against a case's `expect`, and the CLI around it (flags, per-case output,
  * summary, snapshot). Each runner supplies only how a case's prompt becomes a
@@ -45,6 +46,13 @@ export interface EvalCase {
    * it, so a runner that isn't (`tellsOrganizerLanguage`) skips the case.
    */
   organizerLanguage?: CatalogLocale;
+  /**
+   * The day the model is told it is, as YYYY-MM-DD: the case file's `today`,
+   * unless the case sets its own for a prompt that reads right only on some
+   * days ("Saturday, June 5" needs a year in which June 5 is a Saturday).
+   * Never the real date, so a case doesn't start failing once its dates pass.
+   */
+  today: string;
   expect: Record<string, unknown>;
 }
 
@@ -95,12 +103,42 @@ function parseArgs(argv: string[]): {
   return args;
 }
 
+/** A case file as written: `today` is the day its cases run on, unless a case sets its own. */
+interface CaseFile {
+  today?: unknown;
+  cases: (Omit<EvalCase, 'today'> & { today?: unknown })[];
+}
+
+/**
+ * A case file's cases, each with the day it runs on. A case with no real day
+ * (the file sets none, or one that doesn't exist) throws before anything is
+ * sent, since an eval never falls back to the real date. Exported for the
+ * harness's own tests.
+ */
+export function casesIn(file: string, raw: string): EvalCase[] {
+  const { today, cases } = JSON.parse(raw) as CaseFile;
+  return cases.map((c) => {
+    const day = c.today ?? today;
+    if (typeof day !== 'string' || !isRealDate(day)) {
+      throw new Error(
+        `${path.relative(REPO_ROOT, file)}: ${c.id} has no day to run on. Give the file a "today" as YYYY-MM-DD, or the case one of its own.`,
+      );
+    }
+    return { ...c, today: day };
+  });
+}
+
+/**
+ * What a runner tells the model the time is: noon UTC on the case's `today`,
+ * which both prompts print as that day.
+ */
+export function nowOf(c: EvalCase): Date {
+  return new Date(`${c.today}T12:00:00Z`);
+}
+
 async function loadCases(files: readonly string[]): Promise<EvalCase[]> {
   const cases: EvalCase[] = [];
-  for (const file of files) {
-    const raw = await fs.readFile(file, 'utf-8');
-    cases.push(...(JSON.parse(raw) as { cases: EvalCase[] }).cases);
-  }
+  for (const file of files) cases.push(...casesIn(file, await fs.readFile(file, 'utf-8')));
   return cases;
 }
 
