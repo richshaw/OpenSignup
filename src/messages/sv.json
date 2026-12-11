@@ -462,7 +462,7 @@
         "nameLabel": "Fältets namn",
         "type": "Typ",
         "hasEnd": "Med sluttid",
-        "hasEndHelp": "Varje pass kan också ha en sluttid, till exempel 09:00 – 12:00.",
+        "hasEndHelp": "Varje pass kan också ha en sluttid, till exempel 09:00\u00a0– 12:00.",
         "reminder": "Skicka ett påminnelsemejl före det här datumet",
         "reminderHelp": "Skickas {hours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Ett datumfält per anmälningslista styr påminnelserna, och deltagarna kan stänga av sina påminnelser.",
         "reminderTaken": "<field>{label}</field> är redan påminnelsefältet för den här anmälningslistan. Stäng av påminnelsen där om du vill använda det här fältet i stället.",

@@ -358,7 +358,7 @@
   "organizer.build.fieldForm.nameLabel": "Field name",
   "organizer.build.fieldForm.type": "Type",
   "organizer.build.fieldForm.hasEnd": "Has an end time",
-  "organizer.build.fieldForm.hasEndHelp": "Each slot can have an end time too, like 9:00 AM – 12:00 PM.",
+  "organizer.build.fieldForm.hasEndHelp": "Each slot can have an end time too, like 9:00 AM – 12:00 PM.",
   "organizer.build.fieldForm.reminder": "Send a reminder email before this date",
   "organizer.build.fieldForm.reminderHelp": "Sent {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}. One date field per signup drives reminders, and participants can opt out of any reminder they get.",
   "organizer.build.fieldForm.reminderTaken": "<field>{label}</field> is already the reminder field for this signup. Turn it off there to use this one instead.",
