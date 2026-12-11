@@ -867,8 +867,8 @@ describe('copy_signup on Postgres', () => {
           { ref: 'what', label: 'What', fieldType: 'text' },
         ],
         slots: [
-          { values: { date: '2030-04-06', time: '09:00', what: 'Fruit' }, capacity: 2 },
-          { values: { date: '2030-04-13', time: '09:00', what: 'Crackers' }, capacity: 1 },
+          { values: { date: '2099-04-06', time: '09:00', what: 'Fruit' }, capacity: 2 },
+          { values: { date: '2099-04-13', time: '09:00', what: 'Crackers' }, capacity: 1 },
         ],
         groupBy: 'date',
       },
@@ -893,7 +893,7 @@ describe('copy_signup on Postgres', () => {
       arguments: {
         signupId: source.signup.id,
         title: 'Snack duty — Autumn season',
-        firstDate: '2030-09-07',
+        firstDate: '2099-09-07',
       },
     });
     expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
@@ -904,8 +904,8 @@ describe('copy_signup on Postgres', () => {
     expect(
       body.slots.map(({ values, capacity, filled }) => ({ values, capacity, filled })),
     ).toEqual([
-      { values: { date: '2030-09-07', time: '09:00', what: 'Fruit' }, capacity: 2, filled: 0 },
-      { values: { date: '2030-09-14', time: '09:00', what: 'Crackers' }, capacity: 1, filled: 0 },
+      { values: { date: '2099-09-07', time: '09:00', what: 'Fruit' }, capacity: 2, filled: 0 },
+      { values: { date: '2099-09-14', time: '09:00', what: 'Crackers' }, capacity: 1, filled: 0 },
     ]);
     expect(body.links).toEqual(signupLinks(body.signup));
     // Same ids, same order, same shape as a read straight afterwards.
@@ -934,8 +934,8 @@ describe('copy_signup on Postgres', () => {
     const kept = original.structuredContent as Detail;
     expect(kept.signup.status).toBe('open');
     expect(kept.slots.map((s) => [s.values.date, s.filled])).toEqual([
-      ['2030-04-06', 1],
-      ['2030-04-13', 0],
+      ['2099-04-06', 1],
+      ['2099-04-13', 0],
     ]);
   });
 

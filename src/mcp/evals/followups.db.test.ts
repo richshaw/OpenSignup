@@ -115,8 +115,8 @@ describe('runFollowupCase on Postgres', () => {
       description: '',
       fields: [{ ref: 'date', label: 'Date', fieldType: 'date' }],
       slots: [
-        { values: { date: '2027-04-03' }, capacity: 1 },
-        { values: { date: '2027-04-10' }, capacity: 1 },
+        { values: { date: '2099-04-03' }, capacity: 1 },
+        { values: { date: '2099-04-10' }, capacity: 1 },
       ],
     };
     // Plays an assistant that makes next season's signup with copy_signup.
@@ -131,7 +131,7 @@ describe('runFollowupCase on Postgres', () => {
       const result = lastToolResult(messages);
       if ('signups' in result) {
         const [s] = result.signups as { id: string }[];
-        return ok(call('c3', 'copy_signup', { signupId: s!.id, firstDate: '2027-09-04' }));
+        return ok(call('c3', 'copy_signup', { signupId: s!.id, firstDate: '2099-09-04' }));
       }
       return ok({ role: 'assistant', content: 'Made the autumn one as a draft.' });
     };
@@ -149,15 +149,15 @@ describe('runFollowupCase on Postgres', () => {
     if (!run.ok) return;
 
     expect(run.state.followUpToolCalls).toEqual(['list_signups', 'copy_signup']);
-    expect(run.state.before.map((s) => s.values.date)).toEqual(['2027-04-03', '2027-04-10']);
-    expect(run.state.after.map((s) => s.values.date)).toEqual(['2027-09-04', '2027-09-11']);
+    expect(run.state.before.map((s) => s.values.date)).toEqual(['2099-04-03', '2099-04-10']);
+    expect(run.state.after.map((s) => s.values.date)).toEqual(['2099-09-04', '2099-09-11']);
     const checks = scoreFollowup(
       {
         'followups.tools_must_include': ['copy_signup'],
         'followups.tools_must_not_include': ['create_signup', 'add_slots'],
         'slots.added_count': 2,
         'slots.removed_count': 2,
-        'slots.first_values_must_mention_any': ['2027-09-04'],
+        'slots.first_values_must_mention_any': ['2099-09-04'],
       },
       run.state,
     );
