@@ -8,8 +8,8 @@
     "POST /api/slots/[id]/commitments, without an email": 12
   },
   "firstLoadJsKb": {
-    "/s/[slug]": 130.3,
-    "/s/[slug]/embed": 130.3,
+    "/s/[slug]": 130.4,
+    "/s/[slug]/embed": 130.4,
     "/s/[slug]/c/[id]": 113.7,
     "/": 131.6,
     "/sv": 131.6,
