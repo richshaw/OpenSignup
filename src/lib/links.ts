@@ -23,6 +23,19 @@ export function publicSignupUrl(slug: string): string {
 }
 
 /**
+ * The `_links` of a signup just made, as `POST /api/signups` and
+ * `POST /api/signups/[id]/copy` return them: the signup in the API, how to
+ * publish it, and the address participants will use once it's published.
+ */
+export function newSignupLinks(signup: { id: string; slug: string }) {
+  return {
+    self: link(`/api/signups/${signup.id}`),
+    publish: link(`/api/signups/${signup.id}/publish`, 'POST'),
+    public: link(publicSignupUrl(signup.slug)),
+  };
+}
+
+/**
  * A signup's embed (`/s/[slug]/embed`), the address another website frames
  * to show its slots, which the share panel's code points at. Whether embeds
  * are on (`embedsEnabled`) is the caller's to ask.

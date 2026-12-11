@@ -1285,7 +1285,8 @@
             "firstDate": "I rutan <ui>{firstDate}</ui> väljer du dagen då kopian börjar. Det kan vara i dag eller en senare dag. Under rutan ser du vilken dag datumen börjar nu. Vill du behålla datumen som de är, lämnar du rutan tom.",
             "formAlt": "{runItAgain} på fliken {settings}, med den nya titeln {newTitle}, ett nytt startdatum, {newDate}, raden under som visar startdatumet nu, {oldDate}, och knappen {makeACopy}.",
             "makeACopy": "Välj <ui>{makeACopy}</ui>.",
-            "afterwards": "Kopian öppnas på fliken <ui>{build}</ui>, markerad som <ui>{draft}</ui>. Ingen annan kan se den än. Kontrollera passen och publicera den sedan på samma sätt som <link>din första anmälningslista</link>. Kopian har en ny länk, så det är den du ska dela."
+            "afterwards": "Kopian öppnas på fliken <ui>{build}</ui>, markerad som <ui>{draft}</ui>. Ingen annan kan se den än. Kontrollera passen och publicera den sedan på samma sätt som <link>din första anmälningslista</link>. Kopian har en ny länk, så det är den du ska dela.",
+            "assistant": "Har du <link>anslutit en AI-assistent</link> kan du be den göra kopian i stället."
           },
           "over": {
             "heading": "När anmälningslistan är över",
@@ -1324,6 +1325,7 @@
             "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är en plats i ett pass. Med de behörigheter du tillåter kan en assistent arbeta med dina anmälningslistor på samma sätt som du:",
             "see": "Se dina anmälningslistor, deras pass och hur många platser i varje pass som är tagna.",
             "make": "Skapa en ny anmälningslista med alla dess pass. Den börjar som ett utkast, så ingen kan anmäla sig förrän den är publicerad.",
+            "copy": "Kopiera en anmälningslista för att <link>köra den igen</link>. Assistenten kan flytta kopians datum så att de börjar en dag som du väljer. Kopian är ett nytt utkast, och ingen som har anmält sig följer med.",
             "change": "Ändra en anmälningslistas titel, beskrivning, stängningstid, påminnelsemejl, fält och pass. Ett fält är en uppgift som varje pass har, till exempel datum.",
             "email": "Göra e-postadressen valfri för dem som anmäler sig, eller obligatorisk igen. Den som inte fyller i den får inga mejl.",
             "status": "Publicera, stänga, öppna igen, arkivera eller radera en anmälningslista. Att arkivera eller radera går inte att ångra.",
@@ -1385,7 +1387,10 @@
             "draft": "Assistenten skapar den som ett utkast. Du hittar den på sidan <ui>{yourSignups}</ui>, markerad som utkast. Kontrollera alla pass där innan du publicerar.",
             "publish": "När den ser rätt ut publicerar du den själv eller ber assistenten göra det. Då är den öppen, och alla som har länken kan anmäla sig.",
             "later": "Senare kan du fråga hur det går för en anmälningslista, eller ändra den. Till exempel:",
-            "foodDrive": "Vilka pass på min anmälningslista för matinsamlingen har fortfarande lediga platser? Lägg till ett pass från 15.00 till 18.00 den 17 april, för sex personer."
+            "foodDrive": "Vilka pass på min anmälningslista för matinsamlingen har fortfarande lediga platser? Lägg till ett pass från 15.00 till 18.00 den 17 april, för sex personer.",
+            "again": "Vill du köra samma anmälningslista igen, till exempel nästa säsong, ber du assistenten om en kopia:",
+            "copy": "Kopiera min anmälningslista för fikaansvar till vårens matcher, med start den 6 mars.",
+            "copyDraft": "Kopian är ett nytt utkast, och du hittar den också på sidan <ui>{yourSignups}</ui>. Anmälningslistan du kopierade ändras inte."
           },
           "lasts": {
             "heading": "Hur länge en anslutning gäller",

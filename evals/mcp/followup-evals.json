@@ -70,6 +70,24 @@
         "slots.no_duplicates": true,
         "rationale": "A new field starts empty on every slot. Filling it in is one update_slots call for all six slots, not one update_slot call per slot."
       }
+    },
+    {
+      "id": "ev_105_copy_for_next_season",
+      "tags": ["follow_up", "copy"],
+      "runner": "llm",
+      "prompt": "Please create a snack duty signup for our under-9s football games on Saturday 3, 10 and 17 April 2027, one family per game.",
+      "followUps": [
+        "We're doing the same for the autumn season. Make me a new one, with the first game on Saturday 4 September 2027 and the others a week apart as before."
+      ],
+      "expect": {
+        "followups.tools_must_include": ["copy_signup"],
+        "followups.tools_must_not_include": ["create_signup", "add_slots"],
+        "slots.added_count": 3,
+        "slots.removed_count": 3,
+        "slots.first_values_must_mention_any": ["2027-09-04"],
+        "slots.no_duplicates": true,
+        "rationale": "Next season's signup is a copy of this one: copy_signup with firstDate 2027-09-04 moves every date by the same number of days and leaves the spring signup as it is, so rebuilding it with create_signup, or adding slots to the spring one, is the wrong tool. The slots after the follow-up are the newest signup's, the copy's, so all three count as added and the spring ones as removed; a first slot on 4 September means firstDate reached the copy."
+      }
     }
   ]
 }

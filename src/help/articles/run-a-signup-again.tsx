@@ -1,11 +1,8 @@
-import Link from 'next/link';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { OVER_HOURS_AFTER_LAST_SLOT } from '@/lib/run-again';
-import { helpPathIn } from '@/lib/seo';
-import { findHelpArticle } from '../articles';
-import { Bullets, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
+import { ArticleLink, Bullets, HelpSection, Screenshot, Step, Steps, Ui } from '../components';
 import { helpImagePath } from '../screenshots';
 import { uiNamesIn } from '../ui-names';
 import { FROM_CATALOG, PICTURED, PICTURED_DATES, UI } from './run-a-signup-again.ui';
@@ -36,14 +33,6 @@ function longDate(locale: CatalogLocale, day: string, weekday = false): string {
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
-/**
- * Where a link to another article goes from this one in `locale`: its page
- * in that language when it's translated, else its English page.
- */
-function articleHref(locale: CatalogLocale, slug: string): string {
-  return helpPathIn(findHelpArticle(slug)?.translated ? locale : 'en', slug);
-}
-
 /** "Run a signup again", in `locale`: its text is `site.help.articles.runASignupAgain`. */
 export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
   const t = getServerTranslator(locale, 'site.help.articles.runASignupAgain');
@@ -51,12 +40,14 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
   const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
   const size = SIZES[locale];
   const firstSignup = (chunks: React.ReactNode) => (
-    <Link
-      href={articleHref(locale, 'create-and-publish-a-signup')}
-      className="text-brand underline"
-    >
+    <ArticleLink locale={locale} slug="create-and-publish-a-signup">
       {chunks}
-    </Link>
+    </ArticleLink>
+  );
+  const connectAnAssistant = (chunks: React.ReactNode) => (
+    <ArticleLink locale={locale} slug="connect-an-ai-assistant">
+      {chunks}
+    </ArticleLink>
   );
   return (
     <>
@@ -109,6 +100,7 @@ export function RunASignupAgain({ locale }: { locale: CatalogLocale }) {
             draft: names.draft,
           })}
         </p>
+        <p>{t.rich('copy.assistant', { link: connectAnAssistant })}</p>
       </HelpSection>
 
       <HelpSection title={t('over.heading')}>

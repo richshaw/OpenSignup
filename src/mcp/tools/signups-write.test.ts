@@ -12,6 +12,7 @@ import { signupRow, unitContext } from '../testing/fixtures';
 import {
   archiveSignupTool,
   closeSignupTool,
+  copySignupTool,
   createSignupTool,
   deleteSignupTool,
   publishSignupTool,
@@ -32,6 +33,7 @@ const SIGNUP_LANGUAGES = SHIPPED.participant.join(', ');
 
 const WRITE_TOOLS = [
   createSignupTool,
+  copySignupTool,
   updateSignupTool,
   publishSignupTool,
   closeSignupTool,
@@ -50,6 +52,7 @@ const svc = {
   deleteSignup: vi.fn(),
   getSignupForOrganizer: vi.fn(),
   listSignupsForWorkspace: vi.fn(),
+  copySignup: vi.fn(),
 };
 vi.mock('@/services/signups', async (importOriginal) => ({
   // Pure, so the real one: it is the check the tests are about.
@@ -64,6 +67,9 @@ vi.mock('@/services/signups', async (importOriginal) => ({
   deleteSignup: (...a: unknown[]) => svc.deleteSignup(...a),
   getSignupForOrganizer: (...a: unknown[]) => svc.getSignupForOrganizer(...a),
   listSignupsForWorkspace: (...a: unknown[]) => svc.listSignupsForWorkspace(...a),
+}));
+vi.mock('@/services/copy-signup', () => ({
+  copySignup: (...a: unknown[]) => svc.copySignup(...a),
 }));
 // The instance's DEFAULT_LOCALE as each test sets it. Unit tests have no
 // DATABASE_URL, so the real getEnv() would throw.
@@ -464,6 +470,133 @@ describe('create_signup and the signup’s language', () => {
       expect(svc.createSignup).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('copy_signup', () => {
+  const copyRow = signupRow({ id: 'sig_2', slug: 'snack-rota-2', title: 'Snack rota — autumn' });
+
+  it('hands the copy to the service without the id, charges nothing itself, and reads it back', async () => {
+    svc.copySignup.mockResolvedValueOnce(ok(copyRow));
+    svc.getSignupForOrganizer.mockResolvedValueOnce(ok({ ...created, ...copyRow }));
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: 'sig_1', title: '  Snack rota — autumn ', firstDate: '2026-09-05' },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    // The title as its schema leaves it, trimmed; the service parses it again.
+    expect(svc.copySignup).toHaveBeenCalledWith(ctx.db, ctx.actor, 'sig_1', {
+      title: 'Snack rota — autumn',
+      firstDate: '2026-09-05',
+    });
+    // The service charges the create quota, after its own checks.
+    expect(consume).not.toHaveBeenCalled();
+    expect(svc.getSignupForOrganizer).toHaveBeenCalledWith(ctx.db, ctx.actor, 'sig_2');
+    expect(r.structuredContent).toMatchObject({
+      signup: { id: 'sig_2', title: 'Snack rota — autumn', status: 'draft' },
+      fields: [
+        { id: 'fld_1', ref: 'date' },
+        { id: 'fld_2', ref: 'what' },
+      ],
+      links: { edit: 'e/sig_2', preview: 'v/sig_2', public: 'p/snack-rota-2' },
+    });
+    expect((r.structuredContent as { slots: unknown[] }).slots).toEqual(
+      created.slots.map((s) => ({ ...s, filled: 0 })),
+    );
+  });
+
+  it('sends only the id when nothing else is given', async () => {
+    svc.copySignup.mockResolvedValueOnce(ok(copyRow));
+    svc.getSignupForOrganizer.mockResolvedValueOnce(ok({ ...created, ...copyRow }));
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    await client.callTool({ name: 'copy_signup', arguments: { signupId: 'sig_1' } });
+    expect(svc.copySignup).toHaveBeenCalledWith(ctx.db, ctx.actor, 'sig_1', {});
+  });
+
+  // The copy exists by then, so an error would invite a retry that copies it twice.
+  it.each([
+    ['returns an error', () => Promise.resolve(err(serviceError('not_found', 'gone')))],
+    ['throws', () => Promise.reject(new Error('connection lost'))],
+  ])('still reports the copy when reading it back %s', async (_how, readBack) => {
+    svc.copySignup.mockResolvedValueOnce(ok(copyRow));
+    svc.getSignupForOrganizer.mockImplementationOnce(readBack);
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const r = await client.callTool({ name: 'copy_signup', arguments: { signupId: 'sig_1' } });
+    expect(r.isError).toBeFalsy();
+    const body = r.structuredContent as { signup: { id: string }; links: unknown; note: string };
+    expect(body.signup.id).toBe('sig_2');
+    expect(body.links).toEqual({ edit: 'e/sig_2', preview: 'v/sig_2', public: 'p/snack-rota-2' });
+    expect(body.note).toMatch(/^Copied, but/);
+    expect(body.note).toContain('get_signup');
+    expect(body.note).toContain('do not copy it again');
+    expect(body).not.toHaveProperty('fields');
+    expect(body).not.toHaveProperty('slots');
+  });
+
+  it('refuses a title too short with the reason the service gives, before calling it', async () => {
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: 'sig_1', title: ' a ' },
+    });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'title', details: { reason: 'title_too_short' } },
+    });
+    expect(svc.copySignup).not.toHaveBeenCalled();
+  });
+
+  it('refuses a key it doesn’t take, such as a workspace, rather than ignoring it', async () => {
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: 'sig_1', workspaceId: 'ws_2' },
+    });
+    expect(r.isError).toBe(true);
+    expect((r.structuredContent as { error: { code: string } }).error.code).toBe('invalid_input');
+    expect(svc.copySignup).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'refusal it returns',
+      () =>
+        Promise.resolve(
+          err(
+            serviceError('invalid_input', 'firstDate must be a date in 1900 or later', {
+              field: 'firstDate',
+              details: { reason: 'date_too_early' },
+            }),
+          ),
+        ),
+      'invalid_input',
+    ],
+    [
+      'refusal its guard throws',
+      () => Promise.reject(new ServiceException(serviceError('forbidden', 'viewer'))),
+      'forbidden',
+    ],
+  ])('passes on the service’s %s, and reads nothing back', async (_how, refuse, code) => {
+    svc.copySignup.mockImplementationOnce(refuse);
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: 'sig_1', firstDate: '1850-01-01' },
+    });
+    expect(r.isError).toBe(true);
+    expect((r.structuredContent as { error: { code: string } }).error.code).toBe(code);
+    expect(svc.getSignupForOrganizer).not.toHaveBeenCalled();
+  });
+
+  it('says what it copies, what it never copies, and how the dates move', () => {
+    const text = copySignupTool.description;
+    expect(text).toMatch(/Who signed up is never copied/);
+    expect(text).toMatch(/same whole number of days/);
+    expect(text).toContain('draft');
+    expect(text).toContain('links.public');
+    expect(text).toMatch(/note instead of fields and slots/);
+    expect(copySignupTool.annotations).toEqual({ readOnlyHint: false, destructiveHint: false });
+  });
 });
 
 describe('update_signup', () => {

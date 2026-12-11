@@ -1285,7 +1285,8 @@
             "firstDate": "Wähl im Feld <ui>{firstDate}</ui> den Tag, an dem die Kopie beginnt. Das kann heute oder ein späterer Tag sein. Unter dem Feld siehst du, an welchem Tag deine Datumsangaben jetzt beginnen. Sollen sie bleiben, wie sie sind, lass das Feld leer.",
             "formAlt": "{runItAgain} im Tab {settings}, mit dem neuen Titel {newTitle}, dem neuen Startdatum {newDate}, der Zeile darunter mit dem jetzigen Startdatum, {oldDate}, und der Schaltfläche {makeACopy}.",
             "makeACopy": "Wähl <ui>{makeACopy}</ui>.",
-            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen."
+            "afterwards": "Die Kopie öffnet sich im Tab <ui>{build}</ui>, markiert als <ui>{draft}</ui>. Noch kann sie niemand sonst sehen. Prüf ihre Aufgaben und veröffentliche sie dann genauso wie bei <link>deiner ersten Liste</link>. Die Kopie hat einen neuen Link, also teil den neuen.",
+            "assistant": "Hast du <link>einen KI-Assistenten verbunden</link>, kannst du ihn stattdessen bitten, die Kopie zu erstellen."
           },
           "over": {
             "heading": "Wenn deine Liste vorbei ist",
@@ -1324,6 +1325,7 @@
             "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist eine Stelle in einer Aufgabe, die eine Person belegen kann. Mit den Berechtigungen, die du zulässt, kann ein Assistent so mit deinen Listen arbeiten wie du:",
             "see": "Deine Listen und ihre Aufgaben ansehen und wie viele Plätze in jeder Aufgabe belegt sind.",
             "make": "Eine neue Liste mit allen Aufgaben erstellen. Sie ist zuerst ein Entwurf, deshalb kann sich niemand eintragen, bis sie veröffentlicht ist.",
+            "copy": "Eine Liste kopieren, um sie <link>noch einmal durchzuführen</link>. Er kann die Datumsangaben der Kopie so verschieben, dass sie an einem Tag deiner Wahl beginnen. Die Kopie ist ein neuer Entwurf, in dem niemand eingetragen ist.",
             "change": "Titel, Beschreibung, Schließzeit, Erinnerungen, Felder und Aufgaben einer Liste ändern. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
             "email": "Die E-Mail-Adresse für alle, die sich eintragen, optional machen oder wieder zur Pflicht machen. Wer sie weglässt, bekommt keine E-Mails.",
             "status": "Eine Liste veröffentlichen, schließen, wieder öffnen, archivieren oder löschen. Archivieren und Löschen lassen sich nicht rückgängig machen.",
@@ -1385,7 +1387,10 @@
             "draft": "Der Assistent erstellt sie als Entwurf. Du findest sie auf der Seite <ui>{yourSignups}</ui>, als Entwurf markiert. Prüf dort jede Aufgabe, bevor du veröffentlichst.",
             "publish": "Wenn alles passt, veröffentliche sie selbst oder bitte den Assistenten darum. Dann ist sie offen, und alle mit dem Link können sich eintragen.",
             "later": "Später kannst du fragen, wie es bei einer Liste läuft, oder sie ändern. Zum Beispiel:",
-            "foodDrive": "Welche Aufgaben auf meiner Liste für die Lebensmittelsammlung haben noch freie Plätze? Füg am 17. April eine Schicht von 15 bis 18 Uhr für sechs Personen hinzu."
+            "foodDrive": "Welche Aufgaben auf meiner Liste für die Lebensmittelsammlung haben noch freie Plätze? Füg am 17. April eine Schicht von 15 bis 18 Uhr für sechs Personen hinzu.",
+            "again": "Wenn du dieselbe Liste noch einmal brauchst, z. B. in der nächsten Saison, bitte den Assistenten um eine Kopie:",
+            "copy": "Kopier meine Snackdienst-Liste für die Frühjahrsspiele, ab dem 6. März.",
+            "copyDraft": "Die Kopie ist ein neuer Entwurf und steht ebenfalls auf der Seite <ui>{yourSignups}</ui>. Die Liste, die du kopiert hast, bleibt, wie sie ist."
           },
           "lasts": {
             "heading": "Wie lange eine Verbindung hält",

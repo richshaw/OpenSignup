@@ -16,7 +16,14 @@ import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 import { DESCRIPTION_MAX_LENGTH } from '@/schemas/signups';
 import { commitToSlot } from '@/services/commitments';
-import { createSignup, getPublicSignup, publishSignup, updateSignup } from '@/services/signups';
+import { copySignup } from '@/services/copy-signup';
+import {
+  createSignup,
+  deleteSignup,
+  getPublicSignup,
+  publishSignup,
+  updateSignup,
+} from '@/services/signups';
 import type { ToolContext } from './context';
 import { connectTestClient } from './testing/client';
 import { contextForOrganizer } from './testing/context';
@@ -817,6 +824,160 @@ describe('update_signup and the signup’s language on Postgres', () => {
     expect(title.isError, JSON.stringify(title.structuredContent)).toBeFalsy();
     expect((title.structuredContent as Shown).signup.title).toBe('Language rota, renamed');
     expect(await stored(id)).toMatchObject({ sendReminders: false, locale: OTHER_LOCALE });
+  });
+});
+
+describe('copy_signup on Postgres', () => {
+  type Detail = {
+    signup: { id: string; slug: string; title: string; status: string };
+    fields: { id: string; ref: string }[];
+    slots: {
+      id: string;
+      values: Record<string, unknown>;
+      capacity: number | null;
+      filled: number;
+    }[];
+    links: Record<string, string>;
+  };
+
+  /** Create-quota units the organizer has spent this hour. */
+  async function quotaUsed(): Promise<number> {
+    const rows = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(
+        and(
+          eq(rateLimits.bucket, RateLimits.signupCreatePerOrganizer.bucket),
+          eq(rateLimits.subject, organizerId),
+        ),
+      );
+    return rows.reduce((sum, row) => sum + row.count, 0);
+  }
+
+  /** Last season's snack duty, published, with someone signed up for its first game. */
+  async function lastSeason(client: Awaited<ReturnType<typeof connectTestClient>>) {
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Snack duty — Spring season',
+        description: 'Bring it to the field by 8:45.',
+        fields: [
+          { ref: 'date', label: 'Date', fieldType: 'date' },
+          { ref: 'time', label: 'Time', fieldType: 'time' },
+          { ref: 'what', label: 'What', fieldType: 'text' },
+        ],
+        slots: [
+          { values: { date: '2099-04-06', time: '09:00', what: 'Fruit' }, capacity: 2 },
+          { values: { date: '2099-04-13', time: '09:00', what: 'Crackers' }, capacity: 1 },
+        ],
+        groupBy: 'date',
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    const body = created.structuredContent as Detail;
+    await publishSignup(db, ctx.actor, body.signup.id);
+    const signedUp = await commitToSlot(db, body.slots[0]!.id, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+    });
+    expect(signedUp.ok, JSON.stringify(signedUp)).toBe(true);
+    return body;
+  }
+
+  it('makes a draft with the dates moved and nobody signed up, answers as get_signup does, and records the app', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const source = await lastSeason(client);
+    const used = await quotaUsed();
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: {
+        signupId: source.signup.id,
+        title: 'Snack duty — Autumn season',
+        firstDate: '2099-09-07',
+      },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    const body = r.structuredContent as Detail;
+    expect(body.signup).toMatchObject({ title: 'Snack duty — Autumn season', status: 'draft' });
+    expect(body.signup.id).not.toBe(source.signup.id);
+    expect(body.fields.map((f) => f.ref)).toEqual(['date', 'time', 'what']);
+    expect(
+      body.slots.map(({ values, capacity, filled }) => ({ values, capacity, filled })),
+    ).toEqual([
+      { values: { date: '2099-09-07', time: '09:00', what: 'Fruit' }, capacity: 2, filled: 0 },
+      { values: { date: '2099-09-14', time: '09:00', what: 'Crackers' }, capacity: 1, filled: 0 },
+    ]);
+    expect(body.links).toEqual(signupLinks(body.signup));
+    // Same ids, same order, same shape as a read straight afterwards.
+    const detail = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: body.signup.id },
+    });
+    expect(detail.structuredContent).toEqual(body);
+    // One unit of the create quota, charged by the service, not twice.
+    expect(await quotaUsed()).toBe(used + 1);
+    const [act] = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(and(eq(activity.signupId, body.signup.id), eq(activity.eventType, 'signup.created')));
+    expect(act?.payload).toMatchObject({
+      templateId: 'copy',
+      copiedFrom: source.signup.id,
+      shiftedDays: 154,
+      viaClientId: CLIENT,
+    });
+    // The original keeps its status, its dates and the person on it.
+    const original = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: source.signup.id },
+    });
+    const kept = original.structuredContent as Detail;
+    expect(kept.signup.status).toBe('open');
+    expect(kept.slots.map((s) => [s.values.date, s.filled])).toEqual([
+      ['2099-04-06', 1],
+      ['2099-04-13', 0],
+    ]);
+  });
+
+  it('refuses as the service does, reason included, and charges nothing', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const source = await lastSeason(client);
+    const used = await quotaUsed();
+    for (const asked of [
+      { title: ' a ' },
+      { firstDate: '1850-01-01' },
+      { firstDate: '2001-01-06' },
+    ]) {
+      const direct = await copySignup(db, ctx.actor, source.signup.id, asked);
+      if (direct.ok) throw new Error(`copySignup took ${JSON.stringify(asked)}`);
+      const r = await client.callTool({
+        name: 'copy_signup',
+        arguments: { signupId: source.signup.id, ...asked },
+      });
+      expect(r.isError).toBe(true);
+      expect(r.structuredContent).toEqual(errorEnvelope(direct.error));
+    }
+
+    const asViewer = await connectTestClient(viewerCtx, TOOLS);
+    const viewer = await asViewer.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: source.signup.id, title: 'A viewer’s copy' },
+    });
+    expect((viewer.structuredContent as { error: { code: string } }).error.code).toBe('forbidden');
+
+    expect((await deleteSignup(db, ctx.actor, source.signup.id)).ok).toBe(true);
+    const gone = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: source.signup.id, title: 'From a deleted one' },
+    });
+    expect((gone.structuredContent as { error: { code: string } }).error.code).toBe('not_found');
+
+    expect(await quotaUsed()).toBe(used);
+    const made = await db
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.workspaceId, workspaceId), eq(signups.title, 'A viewer’s copy')));
+    expect(made).toEqual([]);
   });
 });
 
