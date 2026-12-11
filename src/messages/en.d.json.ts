@@ -525,8 +525,6 @@ declare const messages: {
         "namePlaceholder": "e.g. Teacher, Subject, Item",
         "nameLabel": "Field name",
         "type": "Type",
-        "hasEnd": "Has an end time",
-        "hasEndHelp": "Each slot can have an end time too, like 9:00\u00a0AM\u00a0– 12:00\u00a0PM.",
         "reminder": "Send a reminder email before this date",
         "reminderHelp": "Sent {hours, plural, =24 {the day before} one {# hour before} other {# hours before}}. One date field per signup drives reminders, and participants can opt out of any reminder they get.",
         "reminderTaken": "<field>{label}</field> is already the reminder field for this signup. Turn it off there to use this one instead.",

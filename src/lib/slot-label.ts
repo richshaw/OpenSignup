@@ -79,7 +79,7 @@ export function formatSlotDate(
 
 /**
  * A `time` field's stored value as people read it: a 24-hour HH:MM, or a start
- * and end ("09:00-12:00") from a field with an end time, joined by an en dash
+ * and end ("09:00-12:00") for a slot with an end time, joined by an en dash
  * ("9:00 AM – 12:00 PM") in every language. Each language gets its own short
  * time from `Intl` ("18:30" in Swedish), except English, which keeps the
  * 12-hour clock it has always had ("18:30" → "6:30 PM") written out here:

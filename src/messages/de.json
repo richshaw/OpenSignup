@@ -522,8 +522,6 @@
         "namePlaceholder": "z. B. Lehrkraft, Fach, Gegenstand",
         "nameLabel": "Name des Felds",
         "type": "Typ",
-        "hasEnd": "Mit Endzeit",
-        "hasEndHelp": "Jede Aufgabe kann auch eine Endzeit haben, z. B. 09:00\u00a0– 12:00.",
         "reminder": "Vor diesem Datum eine Erinnerung per E-Mail schicken",
         "reminderHelp": "Wird {hours, plural, =24 {am Vortag} one {# Stunde vorher} other {# Stunden vorher}} verschickt. Pro Liste richten sich die Erinnerungen nach einem einzigen Datumsfeld, und Teilnehmende können jede Erinnerung abbestellen, die sie bekommen.",
         "reminderTaken": "<field>{label}</field> ist schon das Erinnerungsfeld dieser Liste. Stell die Erinnerung dort ab, um stattdessen dieses Feld zu verwenden.",

@@ -10,7 +10,6 @@ import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
 import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
-import { TimeSelect } from '../build-shared/TimeSelect';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
@@ -182,8 +181,9 @@ type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onA
 /**
  * A group's header, edited with the same control as the slot editor's cell for
  * that field (`fieldValueControl`), so it can only be set to a value the server
- * takes: the list's choices for a List field, the time list for a Time field,
- * a date or number input for a Date or Number field, free text for Text.
+ * takes: the list's choices for a List field, a start and an end time list
+ * for a Time field, a date or number input for a Date or Number field, free
+ * text for Text.
  */
 function GroupHeader({
   group,
@@ -216,11 +216,12 @@ function GroupHeader({
     );
   }
 
-  if (control.kind === 'time' && control.hasEnd) {
+  if (control.kind === 'time') {
     return (
       <TimeRangeSelect
         value={group.rawValue}
-        // As below: a header is never cleared from here.
+        // The empty choice prompts for a time in a group that has none. A
+        // header is never cleared from here, as a date header isn't.
         onChange={(next) => {
           if (next !== '' && next !== group.rawValue) rename(next);
         }}
@@ -229,23 +230,6 @@ function GroupHeader({
         noTimeLabel={placeholder}
         noEndLabel={t('editor.noEndTime')}
         locale={locale}
-        className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
-      />
-    );
-  }
-
-  if (control.kind === 'time') {
-    return (
-      <TimeSelect
-        value={group.rawValue}
-        // The empty choice prompts for a time in a group that has none. A
-        // header is never cleared from here, as a date header isn't.
-        onChange={(next) => {
-          if (next !== '' && next !== group.rawValue) rename(next);
-        }}
-        noTimeLabel={placeholder}
-        locale={locale}
-        aria-label={ariaLabel}
         className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
       />
     );

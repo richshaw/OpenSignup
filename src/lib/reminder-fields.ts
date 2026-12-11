@@ -190,9 +190,9 @@ export interface TimeRange {
 }
 
 /**
- * A time field's value: "09:00", or "09:00-12:00" from a field with an end
- * time (`hasEnd`), each part an HH:MM that exists. Null for anything else,
- * blank included.
+ * A time field's value: "09:00", or "09:00-12:00" for a slot with an end
+ * time, each part an HH:MM that exists. Null for anything else, blank
+ * included.
  *
  * Everything that reads a time value goes through here, so a slot's start is
  * the same wherever it is read: its instant (`slotInstantOf`), its reminder,

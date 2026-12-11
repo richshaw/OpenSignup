@@ -816,17 +816,18 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
       return ok(undefined);
     }
     case 'time': {
-      // A field with an end time takes a start alone too: a slot may not know
-      // when it ends.
-      const hasEnd = field.config.fieldType === 'time' && field.config.hasEnd === true;
-      const time = parseTimeValue(value);
-      if (!time || (time.end !== null && !hasEnd)) {
-        const shape = hasEnd ? 'HH:MM, or as HH:MM-HH:MM with its end' : 'HH:MM';
+      // A start alone, or a start and its end: the end is optional on every
+      // time field, since a slot may not know when it ends.
+      if (!parseTimeValue(value)) {
         return err(
-          serviceError('invalid_input', `"${field.ref}" must be a real time as ${shape}`, {
-            field: field.ref,
-            received: value,
-          }),
+          serviceError(
+            'invalid_input',
+            `"${field.ref}" must be a real time as HH:MM, or as HH:MM-HH:MM with its end`,
+            {
+              field: field.ref,
+              received: value,
+            },
+          ),
         );
       }
       return ok(undefined);

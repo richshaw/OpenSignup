@@ -138,37 +138,6 @@ describe('field tools', () => {
     });
   });
 
-  it('add_field gives a time field an end time with hasEnd, and ignores hasEnd for other types', async () => {
-    fields.addField.mockResolvedValue(ok(field));
-    const client = await connectTestClient(ctx, TOOLS);
-    await client.callTool({
-      name: 'add_field',
-      arguments: {
-        signupId: 'sig_1',
-        ref: 'shift',
-        label: 'Shift',
-        fieldType: 'time',
-        hasEnd: true,
-      },
-    });
-    expect(fields.addField).toHaveBeenLastCalledWith(ctx.db, ctx.actor, 'sig_1', {
-      ref: 'shift',
-      label: 'Shift',
-      fieldType: 'time',
-      config: { fieldType: 'time', hasEnd: true },
-    });
-    await client.callTool({
-      name: 'add_field',
-      arguments: { signupId: 'sig_1', ref: 'day', label: 'Day', fieldType: 'date', hasEnd: true },
-    });
-    expect(fields.addField).toHaveBeenLastCalledWith(ctx.db, ctx.actor, 'sig_1', {
-      ref: 'day',
-      label: 'Day',
-      fieldType: 'date',
-      config: { fieldType: 'date' },
-    });
-  });
-
   it('add_field refuses a sortOrder and points at beforeFieldId', async () => {
     const client = await connectTestClient(ctx, TOOLS);
     const r = await client.callTool({
@@ -197,7 +166,7 @@ describe('field tools', () => {
     const text = JSON.stringify(r.structuredContent);
     expect(text).toContain('invalid_input');
     expect(text).toContain(
-      'add_field takes signupId, ref, label, fieldType, choices, hasEnd and beforeFieldId.',
+      'add_field takes signupId, ref, label, fieldType, choices and beforeFieldId.',
     );
     expect(text).not.toContain('no sortOrder');
     expect(fields.addField).not.toHaveBeenCalled();

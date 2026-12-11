@@ -273,7 +273,7 @@ describe('WysiwygGroup', () => {
     });
     expect(screen.queryByRole('textbox')).toBeNull();
     const select = screen.getByRole('combobox', {
-      name: /Group header.*9:00/,
+      name: /^Group header — 9:00/,
     }) as HTMLSelectElement;
     expect(select.value).toBe('09:00');
     fireEvent.change(select, { target: { value: '09:30' } });
@@ -285,7 +285,7 @@ describe('WysiwygGroup', () => {
       group: { key: '__empty__', rawValue: '', rows: [makeRow()] },
       groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
     });
-    const select = screen.getByRole('combobox', { name: /Group header.*Set a time/ });
+    const select = screen.getByRole('combobox', { name: /^Group header — Set a time/ });
     expect((select as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Set a time');
     fireEvent.change(select, { target: { value: '18:00' } });
     expect(empty.onRenameGroup).toHaveBeenCalledWith('__empty__', '18:00');
@@ -295,18 +295,16 @@ describe('WysiwygGroup', () => {
       group: { key: '09:00', rawValue: '09:00', rows: [makeRow()] },
       groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
     });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /^Group header — 9:00/ }), {
+      target: { value: '' },
+    });
     expect(set.onRenameGroup).not.toHaveBeenCalled();
   });
 
-  it('offers a start and an end for a header whose Time field has an end time', () => {
+  it('offers a start and an end for a Time header', () => {
     const { onRenameGroup } = renderGroup({
       group: { key: '09:00-12:00', rawValue: '09:00-12:00', rows: [makeRow()] },
-      groupField: makeField({
-        ref: 'shift',
-        name: 'Shift',
-        config: { fieldType: 'time', hasEnd: true },
-      }),
+      groupField: makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } }),
     });
     // The heading reads as the slots do, start and end together.
     const start = screen.getByRole('combobox', {

@@ -13,11 +13,11 @@ import type { LabelledField } from '@/lib/slot-label';
  * the translator's language: the organizer's. What the organizer and their
  * participants wrote stays as written: the field labels, the values, names
  * and notes. Field values go out as stored (dates `YYYY-MM-DD`, times `HH:MM`
- * or `HH:MM-HH:MM` with an end time,
- * numbers as numbers), not as `renderFieldValue` shows them, so a spreadsheet
- * sorts the file by day or item. `slots.ref` and `slots.slot_at` stay out:
- * one is a key nobody typed, the other the reminder job's noon-UTC anchor for
- * a date-only slot, which a spreadsheet reads as a time.
+ * or `HH:MM-HH:MM` with an end time, numbers as numbers), not as
+ * `renderFieldValue` shows them, so a spreadsheet sorts the file by day or
+ * item. `slots.ref` and `slots.slot_at` stay out: one is a key nobody typed,
+ * the other the reminder job's noon-UTC anchor for a date-only slot, which a
+ * spreadsheet reads as a time.
  *
  * The one thing besides those words that follows the organizer's language is
  * the separator between cells (`csvSeparator`), because Excel doesn't read it

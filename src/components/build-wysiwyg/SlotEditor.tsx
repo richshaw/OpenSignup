@@ -11,7 +11,6 @@ import {
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
-import { TimeSelect } from '../build-shared/TimeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
@@ -265,11 +264,10 @@ export function SlotEditor({
           // where the click came from, so the click reached the trigger too:
           // picking reopened the menu, and "Add to list" closed its input as
           // soon as it appeared. The trigger has its own aria-label.
-          // A time with an end is a div too: its two lists are named each on
-          // its own.
+          // A time cell is a div too: its two lists, start and end, are named
+          // each on its own.
           const control = fieldValueControl(f.config);
-          const ranged = control.kind === 'time' && control.hasEnd;
-          const Cell = control.kind === 'enum' || ranged ? 'div' : 'label';
+          const Cell = control.kind === 'enum' || control.kind === 'time' ? 'div' : 'label';
           return (
             <Cell
               key={f.id}
@@ -289,7 +287,7 @@ export function SlotEditor({
                   onChange={(v) => onCellChange(f.ref, v)}
                   onAddOption={(v) => onAddEnumOption(f.id, v)}
                 />
-              ) : ranged ? (
+              ) : control.kind === 'time' ? (
                 <TimeRangeSelect
                   value={row.values[f.ref] ?? ''}
                   onChange={(v) => onCellChange(f.ref, v)}
@@ -299,15 +297,6 @@ export function SlotEditor({
                   noEndLabel={t('editor.noEndTime')}
                   locale={locale}
                   className={`${FIELD_VALUE_INPUT_CLASS} min-w-[6.5rem] flex-1`}
-                />
-              ) : control.kind === 'time' ? (
-                <TimeSelect
-                  value={row.values[f.ref] ?? ''}
-                  onChange={(v) => onCellChange(f.ref, v)}
-                  noTimeLabel={t('editor.noTime')}
-                  locale={locale}
-                  className={FIELD_VALUE_INPUT_CLASS}
-                  aria-label={t('editor.value', { field: f.name })}
                 />
               ) : (
                 <input

@@ -101,8 +101,13 @@ const CONTENT = new Set([
   'Thu, May 21',
   'x'.repeat(CHOICE_COUNT_FROM),
 ]);
+/** Between a time's start list and its end list (`TimeRangeSelect`): punctuation, in every language. */
+const TIME_DASH = '–';
 const isContent = (text: string) =>
-  CONTENT.has(text) || /^\d{1,2}:\d{2} [AP]M$/.test(text) || /^\d+$/.test(text);
+  CONTENT.has(text) ||
+  text === TIME_DASH ||
+  /^\d{1,2}:\d{2} [AP]M$/.test(text) ||
+  /^\d+$/.test(text);
 
 /** Every word on the page people read or hear: text, and the attributes that carry words. */
 function wordsOnPage(): string[] {
@@ -197,7 +202,10 @@ describe('the Build tab’s text', () => {
       'editor.title',
       'editor.signedUp',
       'editor.value',
+      'editor.startTime',
+      'editor.endTime',
       'editor.noTime',
+      'editor.noEndTime',
       'editor.spots',
       'editor.noLimit',
       'editor.spotsHelp',

@@ -23,11 +23,11 @@ type TimeRangeSelectProps = {
 };
 
 /**
- * A time field's value when the field has an end time: a start list and an
- * end list, saved together as one value ("09:00-12:00"). The end waits for a
- * start, and lists the times after it round the clock, so an end after
- * midnight is the next morning's (`parseTimeValue`). Clearing the start
- * clears the end; a start moved onto the end drops the end.
+ * A time field's value: a start list and an end list, saved together as one
+ * value ("09:00-12:00"), or the start alone while the end is left at "No end
+ * time". The end waits for a start, and lists the times after it round the
+ * clock, so an end after midnight is the next morning's (`parseTimeValue`).
+ * Clearing the start clears the end; a start moved onto the end drops the end.
  */
 export function TimeRangeSelect({
   value,

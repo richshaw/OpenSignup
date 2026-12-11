@@ -48,9 +48,6 @@ const DateConfigSchema = z.object({
 
 const TimeConfigSchema = z.object({
   fieldType: z.literal('time'),
-  // A slot's value may give an end time too, "09:00-12:00" rather than
-  // "09:00" (`parseTimeValue`). Off when left out.
-  hasEnd: z.boolean().optional(),
 });
 
 const NumberConfigSchema = z.object({

@@ -146,7 +146,7 @@ describe('toPublicSignup', () => {
 });
 
 describe('toSignupViewSlots', () => {
-  // A night shift on a signup whose time field has an end time.
+  // A night shift: a time with an end before its start.
   const shift = {
     ...ROW,
     fields: [
@@ -157,7 +157,7 @@ describe('toSignupViewSlots', () => {
         label: 'Shift',
         fieldType: 'time' as const,
         sortOrder: 1,
-        config: { fieldType: 'time' as const, hasEnd: true },
+        config: { fieldType: 'time' as const },
       },
     ],
   };

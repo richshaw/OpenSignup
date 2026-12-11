@@ -46,13 +46,13 @@ const FIELD_VALUE_INPUTS: Record<InputFieldType, FieldValueInput> = {
 /**
  * The control a value of `config`'s field is set with, wherever the Build tab
  * sets one (a slot editor's cell, a group's heading), so each can only offer a
- * value the server takes: a List field's choices, the time list for a Time
- * field (a pair of them, start and end, for one with an end time), else the
- * input for its type, a Text field's held to its length.
+ * value the server takes: a List field's choices, a start and an end time
+ * list for a Time field, else the input for its type, a Text field's held to
+ * its length.
  */
 export type FieldValueControl =
   | { kind: 'enum'; choices: string[] }
-  | { kind: 'time'; hasEnd: boolean }
+  | { kind: 'time' }
   | { kind: 'input'; fieldType: InputFieldType; input: FieldValueInput };
 
 export function fieldValueControl(config: SlotFieldConfig): FieldValueControl {
@@ -60,7 +60,7 @@ export function fieldValueControl(config: SlotFieldConfig): FieldValueControl {
     case 'enum':
       return { kind: 'enum', choices: config.choices };
     case 'time':
-      return { kind: 'time', hasEnd: config.hasEnd === true };
+      return { kind: 'time' };
     case 'text':
       return {
         kind: 'input',

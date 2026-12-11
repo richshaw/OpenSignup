@@ -391,7 +391,8 @@ describe('SlotEditor', () => {
     expect(date.type).toBe('date');
     // The services refuse a date before 1900.
     expect(date.min).toBe('1900-01-01');
-    expect(screen.getByLabelText('Time value').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Time start').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Time end').tagName).toBe('SELECT');
     const qty = screen.getByLabelText('Quantity value') as HTMLInputElement;
     expect(qty.type).toBe('number');
     expect(qty.inputMode).toBe('numeric');
@@ -402,17 +403,15 @@ describe('SlotEditor', () => {
       fields: [makeField({ ref: 'time', name: 'Time', config: { fieldType: 'time' } })],
       row: makeRow({ values: {} }),
     });
-    const time = screen.getByLabelText('Time value');
+    const time = screen.getByLabelText('Time start');
     expect(time).toHaveValue('');
     expect(screen.getByRole('option', { name: 'No time' })).toBeInTheDocument();
     fireEvent.change(time, { target: { value: '18:30' } });
     expect(onCellChange).toHaveBeenCalledWith('time', '18:30');
   });
 
-  describe('a Time field with an end time', () => {
-    const fields = [
-      makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time', hasEnd: true } }),
-    ];
+  describe('the end time a Time field may have', () => {
+    const fields = [makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } })];
 
     it('shows its start and end, and saves them as one value', () => {
       const { onCellChange } = renderEditor({
@@ -468,11 +467,11 @@ describe('SlotEditor', () => {
     const fields = [makeField({ ref: 'time', name: 'Time', config: { fieldType: 'time' } })];
     const row = makeRow({ values: { time: '09:10' } });
     const { onCellChange, unmount } = renderEditor({ fields, row });
-    expect(screen.getByLabelText('Time value')).toHaveValue('09:10');
+    expect(screen.getByLabelText('Time start')).toHaveValue('09:10');
     expect(screen.getByRole('option', { name: '9:10\u00a0AM' })).toBeInTheDocument();
     unmount();
     renderEditor({ fields, row, onCellChange });
-    expect(screen.getByLabelText('Time value')).toHaveValue('09:10');
+    expect(screen.getByLabelText('Time start')).toHaveValue('09:10');
     expect(onCellChange).not.toHaveBeenCalled();
   });
 

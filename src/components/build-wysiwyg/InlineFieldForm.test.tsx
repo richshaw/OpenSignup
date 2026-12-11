@@ -88,28 +88,6 @@ describe('InlineFieldForm — create mode', () => {
     expect(enumBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('adds a Time field with an end time when it is ticked', () => {
-    const onSave = vi.fn();
-    render(
-      <InlineFieldForm
-        defaults={DEFAULTS}
-        formMode={{ mode: 'create' }}
-        reminderFieldRef={null}
-        reminderFieldLabel={null}
-        onSave={onSave}
-        onCancel={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Shift' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Time' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Has an end time' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
-    expect(onSave).toHaveBeenCalledWith({
-      name: 'Shift',
-      config: { fieldType: 'time', hasEnd: true },
-    });
-  });
-
   it('saves with trimmed name and the selected type config', () => {
     const onSave = vi.fn();
     render(
@@ -277,49 +255,6 @@ describe('InlineFieldForm — edit mode', () => {
       name: 'Course',
       config: { fieldType: 'enum', choices: ['Main', 'Side', 'Drink'] },
     });
-  });
-
-  it('saves a Time field with its end time turned on, and off again', () => {
-    const field = makeField({ name: 'Shift', config: { fieldType: 'time' } });
-    const onSave = vi.fn();
-    render(
-      <InlineFieldForm
-        defaults={DEFAULTS}
-        formMode={{ mode: 'edit', field }}
-        reminderFieldRef={null}
-        reminderFieldLabel={null}
-        onSave={onSave}
-        onCancel={vi.fn()}
-      />,
-    );
-    const hasEnd = screen.getByRole('checkbox', { name: 'Has an end time' });
-    expect(hasEnd).not.toBeChecked();
-    fireEvent.click(hasEnd);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenLastCalledWith({
-      name: 'Shift',
-      config: { fieldType: 'time', hasEnd: true },
-    });
-    fireEvent.click(hasEnd);
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenLastCalledWith({ name: 'Shift', config: { fieldType: 'time' } });
-  });
-
-  it('starts with the end time ticked for a field that has one, and offers it only for Time', () => {
-    const field = makeField({ name: 'Shift', config: { fieldType: 'time', hasEnd: true } });
-    render(
-      <InlineFieldForm
-        defaults={DEFAULTS}
-        formMode={{ mode: 'edit', field }}
-        reminderFieldRef={null}
-        reminderFieldLabel={null}
-        onSave={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
-    expect(screen.getByRole('checkbox', { name: 'Has an end time' })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Short text' }));
-    expect(screen.queryByRole('checkbox', { name: 'Has an end time' })).not.toBeInTheDocument();
   });
 
   it('Remove field button calls onDelete', () => {
