@@ -17,12 +17,14 @@ import { makeId } from '@/lib/ids';
 import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { RUN_AGAIN_ENTRY_POINTS } from '@/lib/run-again';
+import { todayUtc } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { commitToSlot } from '@/services/commitments';
 import { copySignup } from '@/services/copy-signup';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { listFieldsForSignup } from '@/services/slot-fields';
 import { listSlotsForSignup, updateSlot } from '@/services/slots';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The instance's DEFAULT_LOCALE as a test sets it (getEnv() parses the
 // environment once): unset unless a test sets it.
@@ -128,7 +130,7 @@ const SNACKS: SignupTemplate = {
 
 /** The slots' values, in the order the signup shows them. */
 async function valuesOf(db: Db, signupId: string) {
-  return (await listSlotsForSignup(db, signupId)).map((slot) => slot.values);
+  return (await listSlotsForSignup(db, await signupRef(db, signupId))).map((slot) => slot.values);
 }
 
 async function createdPayload(db: Db, signupId: string) {
@@ -158,6 +160,12 @@ async function quotaUsed({ db, organizerId }: Fixture): Promise<number> {
     );
   return rows.reduce((sum, row) => sum + row.count, 0);
 }
+
+/**
+ * Today, for a copy whose first date must not have passed: fixed, so a first
+ * date these tests move to stays ahead of it.
+ */
+const TODAY = '2026-12-01';
 
 function rejectsWith(code: string) {
   return (e: unknown) => e instanceof ServiceException && e.serviceError.code === code;
@@ -205,7 +213,7 @@ describe('copySignup (db)', () => {
     const id = created.value.id;
     const published = await publishSignup(fx.db, fx.actor, id);
     if (!published.ok) throw new Error(`setup failed: ${published.error.message}`);
-    const [first] = await listSlotsForSignup(fx.db, id);
+    const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, id));
     if (!first) throw new Error('setup failed: no slot');
     const signedUp = await commitToSlot(fx.db, first.id, { name: 'Pat Example', quantity: 1 });
     if (!signedUp.ok) throw new Error(`setup failed: ${signedUp.error.message}`);
@@ -215,7 +223,7 @@ describe('copySignup (db)', () => {
   it('makes a draft with the same description, fields, slots and settings, and nobody signed up', async () => {
     const source = await lastSeason();
     // A slot closed on its own (only the API can) starts open in the copy.
-    const [, second] = await listSlotsForSignup(fx.db, source.id);
+    const [, second] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
     expect((await updateSlot(fx.db, fx.actor, second!.id, { status: 'closed' })).ok).toBe(true);
 
     const r = await copySignup(fx.db, fx.actor, source.id, { title: 'Snack duty — Fall season' });
@@ -241,13 +249,13 @@ describe('copySignup (db)', () => {
     });
 
     const strip = ({ id: _id, ...field }: { id: string }) => field;
-    expect((await listFieldsForSignup(fx.db, copy.id)).map(strip)).toEqual(
-      (await listFieldsForSignup(fx.db, source.id)).map(strip),
+    expect((await listFieldsForSignup(fx.db, await signupRef(fx.db, copy.id))).map(strip)).toEqual(
+      (await listFieldsForSignup(fx.db, await signupRef(fx.db, source.id))).map(strip),
     );
 
     const [sourceSlots, copySlots] = await Promise.all([
-      listSlotsForSignup(fx.db, source.id),
-      listSlotsForSignup(fx.db, copy.id),
+      listSlotsForSignup(fx.db, await signupRef(fx.db, source.id)),
+      listSlotsForSignup(fx.db, await signupRef(fx.db, copy.id)),
     ]);
     const shape = (s: (typeof copySlots)[number]) => ({
       values: s.values,
@@ -286,12 +294,12 @@ describe('copySignup (db)', () => {
   it('leaves the original as it was, with its sign-up', async () => {
     const source = await lastSeason();
     const before = await fx.db.select().from(signups).where(eq(signups.id, source.id));
-    const slotsBefore = await listSlotsForSignup(fx.db, source.id);
+    const slotsBefore = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
 
     expect((await copySignup(fx.db, fx.actor, source.id, {})).ok).toBe(true);
 
     expect(await fx.db.select().from(signups).where(eq(signups.id, source.id))).toEqual(before);
-    expect(await listSlotsForSignup(fx.db, source.id)).toEqual(slotsBefore);
+    expect(await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id))).toEqual(slotsBefore);
     const signedUp = await fx.db
       .select({ id: commitments.id })
       .from(commitments)
@@ -309,10 +317,13 @@ describe('copySignup (db)', () => {
 
   it('moves every date so the earliest is the first date, and the slots’ instants with them', async () => {
     const source = await lastSeason();
-    const r = await copySignup(fx.db, fx.actor, source.id, {
-      title: 'Snack duty — Spring next year',
-      firstDate: '2027-04-03',
-    });
+    const r = await copySignup(
+      fx.db,
+      fx.actor,
+      source.id,
+      { title: 'Snack duty — Spring next year', firstDate: '2027-04-03' },
+      { today: TODAY },
+    );
     if (!r.ok) throw new Error(r.error.message);
 
     // 2026-04-04 to 2027-04-03 is 364 days: 52 weeks, so every slot keeps its weekday.
@@ -321,8 +332,8 @@ describe('copySignup (db)', () => {
       { what: 'Fruit and water', date: '2027-04-03', servings: 12 },
       { what: 'Team photo snacks', date: '2027-04-17' },
     ]);
-    const instants = (await listSlotsForSignup(fx.db, r.value.id)).map((s) =>
-      s.slotAt?.toISOString(),
+    const instants = (await listSlotsForSignup(fx.db, await signupRef(fx.db, r.value.id))).map(
+      (s) => s.slotAt?.toISOString(),
     );
     expect(instants).toEqual([
       '2027-04-10T09:00:00.000Z',
@@ -369,7 +380,13 @@ describe('copySignup (db)', () => {
       },
     );
     if (!created.ok) throw new Error(created.error.message);
-    const r = await copySignup(fx.db, fx.actor, created.value.id, { firstDate: '2027-01-01' });
+    const r = await copySignup(
+      fx.db,
+      fx.actor,
+      created.value.id,
+      { firstDate: '2027-01-01' },
+      { today: TODAY },
+    );
     if (!r.ok) throw new Error(r.error.message);
     expect(await valuesOf(fx.db, r.value.id)).toEqual([{ what: 'Salad' }]);
     expect(await createdPayload(fx.db, r.value.id)).toMatchObject({ shiftedDays: 0 });
@@ -392,6 +409,61 @@ describe('copySignup (db)', () => {
     expect(r.error.details?.reason).toBe(reason);
     expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
     expect(await quotaUsed(fx)).toBe(used);
+  });
+
+  // Slot dates show no year, so a year typed wrong reads right on every
+  // screen but the calendar.
+  it('refuses a first date before today with its reason, and charges nothing', async () => {
+    const source = await lastSeason();
+    const before = (await signupsIn(fx.db, fx.workspaceId)).length;
+    const used = await quotaUsed(fx);
+    for (const firstDate of ['2026-11-30', '2025-12-01']) {
+      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate }, { today: TODAY });
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error).toMatchObject({
+        code: 'invalid_input',
+        field: 'firstDate',
+        received: firstDate,
+        details: { reason: 'first_date_passed' },
+      });
+    }
+    expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
+    expect(await quotaUsed(fx)).toBe(used);
+  });
+
+  it('takes today as a first date', async () => {
+    const source = await lastSeason();
+    const r = await copySignup(fx.db, fx.actor, source.id, { firstDate: TODAY }, { today: TODAY });
+    if (!r.ok) throw new Error(r.error.message);
+    expect((await valuesOf(fx.db, r.value.id)).map((values) => values.date)).toEqual([
+      '2026-12-08',
+      '2026-12-01',
+      '2026-12-15',
+    ]);
+  });
+
+  it('judges a first date against today’s UTC day when not told the day', async () => {
+    const source = await lastSeason();
+    const today = todayUtc();
+    const yesterday = new Date(Date.parse(today) - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const passed = await copySignup(fx.db, fx.actor, source.id, { firstDate: yesterday });
+    expect(!passed.ok && passed.error.details?.reason).toBe('first_date_passed');
+    const kept = await copySignup(fx.db, fx.actor, source.id, { firstDate: today });
+    expect(kept.ok).toBe(true);
+  });
+
+  // Run it again keeps last time's dates when no first date is given, passed
+  // or not, as the organizer who wants them can choose to.
+  it('keeps dates that have passed when no first date is given', async () => {
+    const source = await lastSeason();
+    const r = await copySignup(fx.db, fx.actor, source.id, {}, { today: TODAY });
+    if (!r.ok) throw new Error(r.error.message);
+    expect((await valuesOf(fx.db, r.value.id)).map((values) => values.date)).toEqual([
+      '2026-04-11',
+      '2026-04-04',
+      '2026-04-18',
+    ]);
   });
 
   it('refuses a title that is too short with its reason, and charges nothing', async () => {
@@ -552,14 +624,20 @@ describe('copySignup (db)', () => {
   describe('a row saved before today’s rules', () => {
     it('leaves blank a stored value its field now refuses, and copies the rest', async () => {
       const source = await lastSeason();
-      const [first] = await listSlotsForSignup(fx.db, source.id);
+      const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
       // Written straight to the row, as only an older version could have saved it.
       await fx.db
         .update(slots)
         .set({ values: sql`${slots.values} || '{"date": "1066-10-14", "gone": "x"}'::jsonb` })
         .where(eq(slots.id, first!.id));
 
-      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate: '2027-04-03' });
+      const r = await copySignup(
+        fx.db,
+        fx.actor,
+        source.id,
+        { firstDate: '2027-04-03' },
+        { today: TODAY },
+      );
       if (!r.ok) throw new Error(r.error.message);
       expect(await valuesOf(fx.db, r.value.id)).toEqual([
         { what: 'Orange slices', time: '09:00', size: 'Large' },
@@ -592,7 +670,7 @@ describe('copySignup (db)', () => {
         .update(slotFields)
         .set({ config: { fieldType: 'enum', choices: [' Small ', 'Large'] } })
         .where(and(eq(slotFields.signupId, source.id), eq(slotFields.ref, 'size')));
-      const [first] = await listSlotsForSignup(fx.db, source.id);
+      const [first] = await listSlotsForSignup(fx.db, await signupRef(fx.db, source.id));
       await fx.db
         .update(slots)
         .set({ values: sql`${slots.values} || '{"size": " Small "}'::jsonb` })

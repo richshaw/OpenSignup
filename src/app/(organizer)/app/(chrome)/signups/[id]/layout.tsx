@@ -23,6 +23,7 @@ import { messagesFor } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { closeAction, closeQuestionAction, publishAction, reopenAction } from './actions';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { helpArticleLinkFor } from '@/lib/seo';
 
 type LayoutProps = {
   children: React.ReactNode;
@@ -58,7 +59,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // Spots taken, which a draft's header doesn't show. The Build tab reads
   // them through the same cached read.
   const [responsesCount, filled] = await Promise.all([
-    countActiveCommitmentsForSignup(getDb(), id),
+    countActiveCommitmentsForSignup(getDb(), sig),
     sig.status === 'draft' ? null : loadCommittedBySlotForOrganizer(actor, id),
   ]);
   if (filled && !filled.ok) {
@@ -142,7 +143,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
           <ClosedNotice
             status={status}
             text={text.closedNotice}
-            help="/help/close-or-reopen-a-signup"
+            help={helpArticleLinkFor(locale, 'close-or-reopen-a-signup')}
           />
         </HeaderAnnouncer>
         <AiDraftBanner

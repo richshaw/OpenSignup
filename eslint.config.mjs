@@ -76,15 +76,18 @@ const TRANSLATED = [
   'src/app/(home)',
   // Help: its index and article pages, at `/help` and each other language's
   // `/<code>/help`, and each article whose text is in the catalog
-  // (`translated` in src/help/articles.ts): Take someone off a slot, Close or
-  // reopen a signup and Run a signup again.
+  // (`translated` in src/help/articles.ts): Create and publish your first
+  // signup, Take someone off a slot, Close or reopen a signup, Run a signup
+  // again and Connect an AI assistant.
   'src/app/(site)/(help)',
   'src/help/index-page.tsx',
   'src/help/article-page.tsx',
   'src/help/contact.tsx',
+  'src/help/articles/create-and-publish-a-signup.tsx',
   'src/help/articles/take-someone-off-a-slot.tsx',
   'src/help/articles/close-or-reopen-a-signup.tsx',
   'src/help/articles/run-a-signup-again.tsx',
+  'src/help/articles/connect-an-ai-assistant.tsx',
 ];
 
 /**

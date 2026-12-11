@@ -1556,14 +1556,43 @@ describe('useBuildState rail while an edit waits', () => {
         defaultSettings,
       ),
     );
+    let deleted: boolean | undefined;
     await act(async () => {
-      await result.current.deleteRow('r1');
+      deleted = await result.current.deleteRow('r1');
     });
     const deletes = fetchMock.mock.calls.filter(
       ([, init]) => (init as RequestInit | undefined)?.method === 'DELETE',
     );
     expect(deletes.map(([url]) => String(url))).toEqual(['/api/slots/r1?force=true']);
     expect(result.current.state.rows).toEqual([]);
+    expect(deleted).toBe(true);
+  });
+
+  it('says it deleted nothing when the server refuses, and keeps the slot', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ error: { code: 'internal', message: 'boom' } }, { status: 500 }),
+        ),
+    );
+    const field = makeApiField({ id: 'f1', ref: 'name', label: 'Name', fieldType: 'text' });
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [field],
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { name: 'A' } }],
+        defaultSettings,
+      ),
+    );
+    let deleted: boolean | undefined;
+    await act(async () => {
+      deleted = await result.current.deleteRow('r1');
+    });
+    expect(deleted).toBe(false);
+    expect(result.current.state.rows.map((r) => r.id)).toEqual(['r1']);
+    expect(result.current.state.saveStatus.kind).toBe('error');
   });
 
   it('does not stay on "Saving…" when the edited slot was deleted before its save', async () => {
@@ -3366,6 +3395,178 @@ describe("useBuildState a slot's saves, one at a time", () => {
     });
     await settle();
     expect(sentValues(server.fetchMock)).toHaveLength(2);
+    expect(flushed).toBeUndefined();
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(flushed).toBe(true);
+  });
+
+  function sentBodies(fetchMock: ReturnType<typeof vi.fn>) {
+    return sentValues(fetchMock).map(([, body]) => body);
+  }
+
+  async function setSpotsAndWait(
+    result: { current: ReturnType<typeof useBuildState> },
+    capacity: number,
+  ) {
+    act(() => result.current.setCapacity('r1', capacity));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+  }
+
+  it("holds a Spots save until the slot's last one settles, so the newest lands last", async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    await setSpotsAndWait(result, 10);
+    await setSpotsAndWait(result, 4);
+    // The second waits while the first is held.
+    expect(sentBodies(server.fetchMock)).toEqual([{ capacity: 10 }]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)).toEqual([{ capacity: 10 }, { capacity: 4 }]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(result.current.state.rows[0]?.capacity).toBe(4);
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+  });
+
+  it('ends on the number the server has when a Spots change behind a held one is refused', async () => {
+    vi.useFakeTimers();
+    // Holds the save of 10 until told; refuses anything under 5 at once, as
+    // for a slot with five spots taken.
+    let release: () => void = () => {};
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      const { capacity } = JSON.parse(String(init?.body ?? '{}')) as { capacity?: number };
+      if (capacity === 10) {
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(jsonResponse({ data: {} }));
+        });
+      }
+      return Promise.resolve(
+        typeof capacity === 'number' && capacity < 5
+          ? jsonResponse(
+              {
+                error: {
+                  code: 'conflict',
+                  message: '5 spots are already taken',
+                  details: { reason: 'capacity_below_taken', taken: 5 },
+                },
+              },
+              { status: 409 },
+            )
+          : jsonResponse({ data: {} }),
+      );
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = render();
+
+    await setSpotsAndWait(result, 10);
+    await setSpotsAndWait(result, 3);
+    await act(async () => {
+      release();
+    });
+    await settle();
+
+    // The server took 10 and refused 3, so the box shows 10.
+    expect(sentBodies(fetchMock)).toEqual([{ capacity: 10 }, { capacity: 3 }]);
+    expect(result.current.state.rows[0]?.capacity).toBe(10);
+    expect(result.current.capacityRefusal('r1')).toBe(5);
+
+    // And 10 is the number a later refusal goes back to.
+    await setSpotsAndWait(result, 2);
+    expect(result.current.state.rows[0]?.capacity).toBe(10);
+  });
+
+  it("holds a Spots save behind the slot's values save, and a values save behind Spots", async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await setSpotsAndWait(result, 6);
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)).toEqual([{ values: { what: 'Sort' } }]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)).toHaveLength(2);
+    expect(sentBodies(server.fetchMock)[1]).toEqual({ capacity: 6 });
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)[2]).toEqual({
+      values: { what: 'Sort', date: '2027-05-01' },
+    });
+  });
+
+  it('sends a Spots save waiting behind one in flight as the page goes away', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    await setSpotsAndWait(result, 10);
+    await setSpotsAndWait(result, 4);
+    expect(sentBodies(server.fetchMock)).toHaveLength(1);
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await settle();
+
+    const sent = (server.fetchMock.mock.calls as [string, RequestInit][]).filter(
+      ([, init]) => init?.method === 'PATCH',
+    );
+    expect(sent).toHaveLength(2);
+    expect(JSON.parse(String(sent[1]![1].body))).toEqual({ capacity: 4 });
+    expect(sent[1]![1].keepalive).toBe(true);
+  });
+
+  it('makes Publish wait for a Spots save queued behind one in flight', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    await setSpotsAndWait(result, 10);
+    act(() => result.current.setCapacity('r1', 4));
+
+    let flushed: boolean | undefined;
+    act(() => {
+      void result.current.flushPendingSaves().then((ok) => {
+        flushed = ok;
+      });
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)).toEqual([{ capacity: 10 }]);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(sentBodies(server.fetchMock)).toEqual([{ capacity: 10 }, { capacity: 4 }]);
     expect(flushed).toBeUndefined();
 
     await act(async () => {

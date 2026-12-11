@@ -23,6 +23,7 @@ import { removeParticipantEmail } from '@/services/testing/participants';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { selectDueReminders, sendReminderJob } from './reminders';
 import { sendSlotChangeJob } from './slot-changes';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -780,7 +781,10 @@ describe('selectDueReminders (db)', () => {
         await sendReminderJob({ commitmentId });
         expect(send).toHaveBeenCalledTimes(1);
 
-        const changed = await change(signupId, await listFieldsForSignup(fx.db, signupId));
+        const changed = await change(
+          signupId,
+          await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId)),
+        );
         expect(changed.ok, JSON.stringify(changed)).toBe(true);
         await letTimePass(fx.db, slotId, commitmentId, new Date(from));
         const moves = await fx.db
@@ -822,7 +826,7 @@ describe('selectDueReminders (db)', () => {
 
         // Retyping the text field to Time gives the slot a new instant, though
         // its date and time didn't change.
-        const fields = await listFieldsForSignup(fx.db, signupId);
+        const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId));
         const retyped = await updateField(
           fx.db,
           fx.actor,

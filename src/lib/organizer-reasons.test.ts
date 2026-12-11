@@ -7,8 +7,9 @@ import { limitMessage } from '@/app/s/[slug]/limit-message';
 import { saveErrorMessage } from '@/components/build-shared/save-error-message';
 import { explainDraftFailure } from '@/components/magic-compose/draft-errors';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
-import type { Namespace } from '@/i18n/translator';
+import type { Namespace, Translator } from '@/i18n/translator';
 import type { FollowUp } from '@/lib/magic-compose/questions';
+import { copyRefusal, copyRefusalPath } from './copy-refusal';
 import { httpStatusFor, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
 import { refusalFromQuery, refusalText } from './organizer-errors';
 import { ERROR_CODES } from './testing/error-codes';
@@ -94,6 +95,12 @@ const sent = (
 
 const buildTab = (error: ReturnType<typeof sent>) =>
   saveErrorMessage(error, { build: getTestTranslator('organizer.build'), errors: t });
+/** What the Run it again card says, back from the action's refusal (`copyRefusalPath`). */
+const runItAgain = (errors: Translator<'organizer.errors'>, error: ServiceError) => {
+  const path = copyRefusalPath('/app/signups/sig_1/settings#use-again', error);
+  const query = Object.fromEntries(new URL(path, 'https://your-site.example').searchParams);
+  return copyRefusal(errors, query)?.text ?? 'no refusal';
+};
 const answered: FollowUp = { what: { picked: ['Bake something'], added: [] } };
 const draftText = (status: number, error: ReturnType<typeof sent>, followUp?: FollowUp) => {
   const translators = { compose: getTestTranslator('organizer.compose.errors'), errors: t };
@@ -114,8 +121,17 @@ const CASES = {
     screens: {
       'New signup': (error) => refusalText(t, error),
       'Build tab': buildTab,
+      'Run it again': (error) => runItAgain(t, error),
     },
     english: 'Title must be at least 2 characters.',
+  },
+  first_date_passed: {
+    error: sent('invalid_input', 'first_date_passed', {
+      field: 'firstDate',
+      received: '2025-01-04',
+    }),
+    screens: { 'Run it again': (error) => runItAgain(t, error) },
+    english: 'That day has passed. Choose today or a later day.',
   },
   date_too_early: {
     error: sent('invalid_input', 'date_too_early', { field: 'date', received: '1899-12-31' }),
@@ -237,6 +253,7 @@ describe('every organizer refusal comes from the catalog', () => {
     Remove: (error) =>
       removeRefusal(error.code, { responses: inOther('organizer.responses'), errors }),
     'Build tab': (error) => saveErrorMessage(error, { build: inOther('organizer.build'), errors }),
+    'Run it again': (error) => runItAgain(errors, error),
     'Magic Compose': (error) => drafted(error),
     'Magic Compose questions': (error) => drafted(error, answered),
   };

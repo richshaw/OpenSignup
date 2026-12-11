@@ -1,12 +1,20 @@
-import type { CatalogLocale } from '@/i18n/config';
+import { labelInSentence, type CatalogLocale } from '@/i18n/config';
 import type { Namespace } from '@/i18n/translator';
+
+/**
+ * A placeholder's value in a name: the same in every language, or another
+ * message's text in the name's language, as it reads inside a sentence
+ * (`labelInSentence`), as the Build tab's "Set what" names a signup's first
+ * field.
+ */
+type CatalogValue = string | { key: string; inSentence: true };
 
 /**
  * Where an on-screen name is in the catalog: the key of the message the
  * control shows, with its placeholders' values where it has any. See
  * `FROM_CATALOG` in an article's `.ui.ts`.
  */
-export type FromCatalog = string | { key: string; values: Readonly<Record<string, string>> };
+export type FromCatalog = string | { key: string; values: Readonly<Record<string, CatalogValue>> };
 
 /** Each name's source: one message, a list where one name stands for several controls, or none. */
 export type UiSources<Name extends string> = {
@@ -23,13 +31,21 @@ export function catalogText(
   translatorFor: TranslatorFor,
 ): { key: string; text: string } {
   const { key, values } = typeof source === 'string' ? { key: source, values: {} } : source;
+  const resolved = Object.fromEntries(
+    Object.entries(values).map(([name, value]) => [
+      name,
+      typeof value === 'string'
+        ? value
+        : labelInSentence(catalogText(locale, value.key, translatorFor).text, locale),
+    ]),
+  );
   const cut = key.lastIndexOf('.');
   // The key is data from FROM_CATALOG, so the translator is called untyped.
   const t = translatorFor(locale, key.slice(0, cut) as Namespace) as (
     key: string,
     values: Readonly<Record<string, string>>,
   ) => string;
-  return { key, text: t(key.slice(cut + 1), values) };
+  return { key, text: t(key.slice(cut + 1), resolved) };
 }
 
 /**

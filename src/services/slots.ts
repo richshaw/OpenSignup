@@ -128,7 +128,7 @@ async function insertUnderSignupLock(
   payloadOf: (inserted: SlotRow[]) => Record<string, unknown>,
 ): Promise<Result<SlotRow[], ServiceError>> {
   return withSignupWriteLock(db, actor, signupId, async (tx, locked) => {
-    const fields = await listFieldsForSignup(tx, signupId);
+    const fields = await listFieldsForSignup(tx, locked);
     const rowValues: Record<string, unknown>[] = [];
     for (const r of rows) {
       const valid = validateSlotValues(fields, r.values);
@@ -245,7 +245,7 @@ export async function reorderSlots(
 
     // Read back rather than patched in memory, so the rows carry the
     // `updatedAt` the renumbering gave the ones that moved.
-    return ok(await listSlotsForSignup(tx, signupId));
+    return ok(await listSlotsForSignup(tx, locked));
   });
 }
 
@@ -302,10 +302,10 @@ export async function updateSlotsBulk(
       (await lockSlotsForSignup(tx, signupId, locked.workspaceId)).map((s) => [s.id, s]),
     );
     const fields = rows.some((r) => r.values !== undefined)
-      ? await listFieldsForSignup(tx, signupId)
+      ? await listFieldsForSignup(tx, locked)
       : [];
     const taken = rows.some((r) => r.capacity !== undefined && r.capacity !== null)
-      ? await committedBySlot(tx, signupId)
+      ? await committedBySlot(tx, locked)
       : {};
 
     const next: { before: SlotRow; after: SlotRow }[] = [];
@@ -487,7 +487,7 @@ export async function updateSlot(
     let nextSlotAt: Date | null | undefined;
     let nextValues: Record<string, unknown> | undefined;
     if (data.values !== undefined) {
-      const fields = await listFieldsForSignup(tx, locked.signupId);
+      const fields = await listFieldsForSignup(tx, signupRow);
       const valid = validateSlotValues(fields, data.values);
       if (!valid.ok) return valid;
       nextValues = valid.value;
@@ -620,11 +620,14 @@ export async function deleteSlot(
   });
 }
 
-export async function listSlotsForSignup(db: Queryable, signupId: string) {
+export async function listSlotsForSignup(
+  db: Queryable,
+  signup: { id: string; workspaceId: string | null },
+) {
   return db
     .select()
     .from(slots)
-    .where(eq(slots.signupId, signupId))
+    .where(and(eq(slots.signupId, signup.id), inWorkspace(slots.workspaceId, signup.workspaceId)))
     .orderBy(...SLOT_DISPLAY_ORDER);
 }
 
@@ -635,7 +638,7 @@ export async function listSlots(
 ): Promise<Result<SlotRow[], ServiceError>> {
   const loaded = await getSignupRowForOrganizer(db, actor, signupId);
   if (!loaded.ok) return loaded;
-  return ok(await listSlotsForSignup(db, signupId));
+  return ok(await listSlotsForSignup(db, loaded.value));
 }
 
 function summarizeValues(values: Record<string, unknown>): string {

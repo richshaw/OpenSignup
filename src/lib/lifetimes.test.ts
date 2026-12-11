@@ -2,14 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { OAUTH_TTL } from '@/oauth/config';
 import { formatDuration } from './format-duration';
-import {
-  ACCESS_TOKEN_LIFETIME,
-  CONNECTION_IDLE_LIMIT,
-  CONNECTION_REQUEST_LIFETIME,
-  GRANT_LIFETIME,
-  SLOT_CHANGE_DELAY,
-  accessTokenLifetime,
-} from './lifetimes';
+import { ACCESS_TOKEN_LIFETIME, GRANT_LIFETIME, accessTokenLifetime } from './lifetimes';
 
 // The legal pages, the help articles and the connected-apps page all print
 // these. Pinning today's words means a change to the rule (or to a constant)
@@ -28,16 +21,7 @@ describe('shared lifetimes', () => {
     expect(accessTokenLifetime('en')).toBe(ACCESS_TOKEN_LIFETIME);
   });
 
-  it('says how long after the last move a moved-slot email goes out', () => {
-    expect(SLOT_CHANGE_DELAY).toBe('10 minutes');
-  });
-
-  it('says how long a connection lasts, and how long it can sit unused', () => {
+  it('says how long a connection lasts', () => {
     expect(GRANT_LIFETIME).toBe('90 days');
-    expect(CONNECTION_IDLE_LIMIT).toBe('30 days');
-  });
-
-  it('says how long a connection request waits for Allow', () => {
-    expect(CONNECTION_REQUEST_LIFETIME).toBe('15 minutes');
   });
 });

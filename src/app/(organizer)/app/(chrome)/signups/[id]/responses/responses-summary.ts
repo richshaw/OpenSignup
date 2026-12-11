@@ -51,9 +51,8 @@ const EMPTY_KEY = {
  * public link on screen to share, and a closed or archived signup takes no
  * more sign-ups, so only an open one is pointed at the link. A closed one
  * says only that nobody did: "closed" already means nobody can sign up, and
- * its header says it's closed ("Closed · 0 of 6 spots taken"). "Archived"
- * doesn't mean that, so an archived one says why. In the translator's
- * language, a message per status.
+ * its header says it's closed. "Archived" doesn't mean that, so an archived
+ * one says why. In the translator's language, a message per status.
  * "Signup" is the page, never what someone did (docs/writing-help.md).
  */
 export function noResponsesLine(

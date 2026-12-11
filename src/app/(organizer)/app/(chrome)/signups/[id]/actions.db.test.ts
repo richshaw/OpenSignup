@@ -29,6 +29,7 @@ import {
   reopenAction,
   saveSignupSettingsAction,
 } from './actions';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The action reads the organizer from the session cookie. Tests hand it one
 // directly instead of going through Auth.js, with the language stored on
@@ -951,7 +952,7 @@ describe('copySignupAction (db)', () => {
     const created = await createSignup(db, owner, workspaceId, { title: 'Snack duty' });
     if (!created.ok) throw new Error(created.error.message);
     signupId = created.value.id;
-    const [empty] = await listSlotsForSignup(db, signupId);
+    const [empty] = await listSlotsForSignup(db, await signupRef(db, signupId));
     await db.delete(slotsTable).where(eq(slotsTable.id, empty!.id));
     for (const values of [
       { what: 'Fruit', date: '2026-04-04' },
@@ -975,23 +976,38 @@ describe('copySignupAction (db)', () => {
   });
 
   it('makes the copy, with the dates moved, and goes to its Build tab', async () => {
-    const url = await copy(copyForm('Snack duty — Fall', '2026-09-05'));
+    const url = await copy(copyForm('Snack duty — Fall', '2099-09-05'));
     const [made] = await titled('Snack duty — Fall');
     expect(url).toBe(`/app/signups/${made!.id}/build`);
-    const moved = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values);
+    const moved = (await listSlotsForSignup(db, await signupRef(db, made!.id))).map(
+      (slot) => slot.values,
+    );
     expect(moved).toEqual([
-      { what: 'Fruit', date: '2026-09-05' },
-      { what: 'Drinks', date: '2026-09-12' },
+      { what: 'Fruit', date: '2099-09-05' },
+      { what: 'Drinks', date: '2099-09-12' },
     ]);
     const [used] = await db.select({ count: rateLimits.count }).from(rateLimits).where(charged);
     expect(used?.count).toBe(1);
+  });
+
+  it('comes back with a first date that has passed, and what was typed, and copies nothing', async () => {
+    const url = await copy(copyForm('Snack duty — Too late', '2025-01-04'));
+    expect(url).toBe(
+      refusedTo(
+        'copyError=invalid_input&copyReason=first_date_passed&copyTitle=Snack+duty+%E2%80%94+Too+late&copyFirstDate=2025-01-04',
+      ),
+    );
+    expect(await titled('Snack duty — Too late')).toHaveLength(0);
+    expect(await db.select().from(rateLimits).where(charged)).toHaveLength(0);
   });
 
   it('keeps the dates when New first date is left blank', async () => {
     const url = await copy(copyForm('Snack duty — Same dates'));
     const [made] = await titled('Snack duty — Same dates');
     expect(url).toBe(`/app/signups/${made!.id}/build`);
-    const kept = (await listSlotsForSignup(db, made!.id)).map((slot) => slot.values.date);
+    const kept = (await listSlotsForSignup(db, await signupRef(db, made!.id))).map(
+      (slot) => slot.values.date,
+    );
     expect(kept).toEqual(['2026-04-04', '2026-04-11']);
   });
 
@@ -1019,9 +1035,9 @@ describe('copySignupAction (db)', () => {
   });
 
   it('comes back with the reason a title is refused, and what was typed', async () => {
-    expect(await copy(copyForm(' a ', '2026-09-05'))).toBe(
+    expect(await copy(copyForm(' a ', '2099-09-05'))).toBe(
       refusedTo(
-        'copyError=invalid_input&copyReason=title_too_short&copyTitle=+a+&copyFirstDate=2026-09-05',
+        'copyError=invalid_input&copyReason=title_too_short&copyTitle=+a+&copyFirstDate=2099-09-05',
       ),
     );
   });

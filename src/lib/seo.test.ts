@@ -1,12 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { HELP_ARTICLES } from '@/help/articles';
+import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import {
   buildLandingJsonLd,
   buildRobots,
   buildSitemap,
   helpAlternates,
+  helpArticleLinkFor,
   helpLinkFor,
   helpPathIn,
   homeAlternates,
@@ -29,6 +32,7 @@ describe('buildSitemap', () => {
       'https://example.test/cookies',
       'https://example.test/help',
       'https://example.test/help/create-and-publish-a-signup',
+      'https://example.test/help/put-a-signup-on-your-website',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
       'https://example.test/help/run-a-signup-again',
@@ -66,9 +70,11 @@ describe('buildSitemap', () => {
     expect(urls.filter((u) => u.startsWith('https://example.test/sv'))).toEqual([
       'https://example.test/sv',
       'https://example.test/sv/help',
+      'https://example.test/sv/help/create-and-publish-a-signup',
       'https://example.test/sv/help/take-someone-off-a-slot',
       'https://example.test/sv/help/close-or-reopen-a-signup',
       'https://example.test/sv/help/run-a-signup-again',
+      'https://example.test/sv/help/connect-an-ai-assistant',
     ]);
     // Built from ORIGIN, so new-article.mjs, which adds each new article's
     // address after the last one written out, adds it to the list above.
@@ -112,6 +118,34 @@ describe('helpLinkFor', () => {
     expect(helpLinkFor('sv')).toBe('/sv/help');
     expect(helpLinkFor('en')).toBe('/help');
   });
+});
+
+describe('helpArticleLinkFor', () => {
+  beforeEach(shipOnlyEnglish);
+
+  it('sends an English reader to the English article', () => {
+    expect(helpArticleLinkFor('en', 'close-or-reopen-a-signup')).toBe(
+      '/help/close-or-reopen-a-signup',
+    );
+  });
+
+  it('sends a reader to the English article until their language ships to site', () => {
+    ship('organizer', ['en', OTHER_LOCALE]);
+    expect(helpArticleLinkFor(OTHER_LOCALE, 'close-or-reopen-a-signup')).toBe(
+      '/help/close-or-reopen-a-signup',
+    );
+  });
+
+  it.each(HELP_ARTICLES.map((a) => [a.slug, a.translated] as const))(
+    'once the language ships to site, sends a reader to %s in it only if it is translated (%s)',
+    (slug, translated) => {
+      ship('site', ['en', OTHER_LOCALE]);
+      expect(helpArticleLinkFor(OTHER_LOCALE, slug)).toBe(
+        translated ? `/${OTHER_LOCALE}/help/${slug}` : `/help/${slug}`,
+      );
+      expect(helpArticleLinkFor('en', slug)).toBe(`/help/${slug}`);
+    },
+  );
 });
 
 describe('helpAlternates', () => {

@@ -38,17 +38,12 @@ export function DraftLine({ text }: { text: DraftLineText }) {
   );
 }
 
-/**
- * Under the title on a phone: a draft's line, or the public link with a
- * closed or archived signup's count under it. An open signup's count is in
- * the bar at the bottom, beside Share.
- */
+/** Under the title on a phone: a draft's line, or the public link. */
 export function PhoneStanding({
   signupId,
   status,
   publicUrl,
   chip,
-  spotsTaken,
   draftLine,
 }: {
   /** For the chip, which records a copy against the signup. */
@@ -57,18 +52,13 @@ export function PhoneStanding({
   publicUrl: string;
   /** The chip's words. */
   chip: PublicLinkChipText;
-  /** From `spotsTakenLine`; null for a draft. */
-  spotsTaken: string | null;
   /** `DraftLine`'s text. */
   draftLine: DraftLineText;
 }) {
   if (status === 'draft') return <DraftLine text={draftLine} />;
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col">
       <PublicLinkChip url={publicUrl} text={chip} signupId={signupId} />
-      {status !== 'open' && spotsTaken ? (
-        <p className="text-[13px] text-ink-muted">{spotsTaken}</p>
-      ) : null}
     </div>
   );
 }

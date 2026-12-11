@@ -563,6 +563,24 @@ describe('<SignupViewBody /> slot row', () => {
     expect(screen.queryByText(/^0 left$|of 4 spots left/)).toBeNull();
   });
 
+  it('says "Closed", not "Full", on a slot that is closed and has no spots left', () => {
+    // Closed wins, as the printed sheet and the server have it: a closed slot
+    // won't take a sign-up when someone cancels, which "Full" suggests.
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={SIGNUP}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={[{ ...SLOTS[0]!, id: 'closed-full', status: 'closed', capacity: 2, committed: 2 }]}
+        slug="example"
+        mode="live"
+      />,
+    );
+    expect(screen.getByText('Closed', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.queryByText('Full')).toBeNull();
+  });
+
   it('counts nothing on a closed signup, where every row says "Closed"', () => {
     render(
       <SignupViewBody

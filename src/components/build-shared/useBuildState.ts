@@ -406,11 +406,15 @@ export function useBuildState(
   // Field saves under way, which every slot write waits for (see
   // afterFieldSaves).
   const fieldSavesRef = useRef<Set<Promise<void>>>(new Set());
-  // Each slot's last values save, settled either way, which its next one
-  // waits for (see saveRowValues) (#1271), and what releases each save still
-  // waiting. The page going away releases them all, so they go at once.
+  // Each slot's last save, values or Spots, settled either way, which its
+  // next one waits for (see afterRowSaves) (#1271, #1307), and what releases
+  // each save still waiting. The page going away releases them all, so they
+  // go at once.
   const rowSavesRef = useRef<Map<string, Promise<void>>>(new Map());
   const queuedSavesRef = useRef<Set<() => void>>(new Set());
+  // True while the page-leave handler sends what's waiting, so those saves
+  // go at once rather than queue behind one in flight.
+  const leavingRef = useRef(false);
   // Each row's values as the server last accepted them, which a refused cell
   // edit is put back to (#514). Rows the server sends (the first load, a new
   // slot, a refetch) and every values save that succeeds keep it current.
@@ -758,14 +762,21 @@ export function useBuildState(
     return copyId;
   };
 
-  // Forces: the server refuses a slot people hold without it, but here the
-  // open slot's note has said what deleting does, and a closed row's trash
-  // icon is disabled while anyone holds a spot (WysiwygSlot).
-  const deleteRow = (rowId: string): Promise<void> =>
-    withSave(async () => {
+  /**
+   * Deletes a slot, and resolves to whether the server deleted it. Forces:
+   * the server refuses a slot people hold without it, but here the open
+   * slot's note has said what deleting does, and a closed row's trash icon is
+   * disabled while anyone holds a spot (WysiwygSlot).
+   */
+  const deleteRow = async (rowId: string): Promise<boolean> => {
+    let deleted = false;
+    await withSave(async () => {
       await send('DELETE', `/api/slots/${rowId}?force=true`);
       apply({ type: 'OPTIMISTIC_REMOVE_ROW', rowId });
+      deleted = true;
     });
+    return deleted;
+  };
 
   /**
    * Moves the row at `fromIdx` to `toIdx` and, for a drop into another group,
@@ -815,19 +826,15 @@ export function useBuildState(
   // ---------------------------------------------------------------------------
 
   /**
-   * PATCHes every value the slot holds when the request goes, so the slot
-   * ends up as the row shows it. The server replaces a slot's values with
-   * what it's sent, so a slot's saves go one at a time: each waits for the
-   * last to settle and then reads the row afresh, and the newest values are
-   * always the last to land (#1271). As the page goes away a save can't
-   * wait, so it goes at once. `onRefused` gets the row that was sent when the
-   * server refuses it. Sends nothing for a slot deleted in the meantime.
+   * Runs `save` once the slot's last save, values or Spots, has settled, so
+   * a slot's saves land in the order they were made (#1271, #1307). As the
+   * page goes away a save can't wait, so it goes at once.
    */
-  async function saveRowValues(rowId: string, onRefused?: (sent: BuildRow) => void): Promise<void> {
+  function afterRowSaves(rowId: string, save: () => Promise<void>): Promise<void> {
     const saves = rowSavesRef.current;
     const queued = queuedSavesRef.current;
-    const previous = saves.get(rowId);
-    const save = (async () => {
+    const previous = leavingRef.current ? undefined : saves.get(rowId);
+    const run = (async () => {
       if (previous) {
         await new Promise<void>((resolve) => {
           queued.add(resolve);
@@ -837,6 +844,25 @@ export function useBuildState(
           });
         });
       }
+      await save();
+    })();
+    saves.set(
+      rowId,
+      run.catch(() => {}),
+    );
+    return run;
+  }
+
+  /**
+   * PATCHes every value the slot holds when the request goes, so the slot
+   * ends up as the row shows it. The server replaces a slot's values with
+   * what it's sent, so each save waits its turn (`afterRowSaves`) and then
+   * reads the row afresh, and the newest values are always the last to land.
+   * `onRefused` gets the row that was sent when the server refuses it. Sends
+   * nothing for a slot deleted in the meantime.
+   */
+  function saveRowValues(rowId: string, onRefused?: (sent: BuildRow) => void): Promise<void> {
+    return afterRowSaves(rowId, async () => {
       const waiting = afterFieldSaves();
       if (waiting) await waiting;
       const row = stateRef.current.rows.find((r) => r.id === rowId);
@@ -853,15 +879,7 @@ export function useBuildState(
         throw e;
       }
       savedValues.set(rowId, { ...row.values });
-    })();
-    saves.set(
-      rowId,
-      save.then(
-        () => undefined,
-        () => undefined,
-      ),
-    );
-    return save;
+    });
   }
 
   /**
@@ -949,10 +967,11 @@ export function useBuildState(
   };
 
   /**
-   * Shows the new number at once and saves it after the debounce. A number
-   * the server refuses (below the spots already taken) goes back to the last
-   * one that saved, unless the organizer has changed Spots again since. The
-   * slot keeps the refusal's count (`capacityRefusal`) until Spots changes
+   * Shows the new number at once and saves it after the debounce, once the
+   * slot's last save has settled (`afterRowSaves`), so the newest number is
+   * the last to land (#1307). A number the server refuses (below the spots
+   * already taken) goes back to the last one that saved, unless the organizer
+   * has changed Spots again since. The slot keeps the refusal's count (`capacityRefusal`) until Spots changes
    * again and says why there, so the rail goes quiet rather than say it too.
    */
   const setCapacity = (rowId: string, capacity: number | null): void => {
@@ -961,24 +980,25 @@ export function useBuildState(
     setCapacityRefusal(rowId);
     flushTimer(key, () =>
       withSave(
-        async () => {
-          try {
-            await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
-            savedCapacity.set(rowId, capacity);
-          } catch (e) {
-            const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
-            if (shown === capacity && !timersRef.current.has(key)) {
-              dispatch({
-                type: 'OPTIMISTIC_SET_CAPACITY',
-                rowId,
-                capacity: savedCapacity.get(rowId) ?? null,
-              });
-              const taken = takenFromRefusal(asErr(e).details);
-              if (taken !== undefined) setCapacityRefusal(rowId, taken);
+        () =>
+          afterRowSaves(rowId, async () => {
+            try {
+              await send('PATCH', `/api/slots/${rowId}`, { capacity }, { keepalive: true });
+              savedCapacity.set(rowId, capacity);
+            } catch (e) {
+              const shown = stateRef.current.rows.find((r) => r.id === rowId)?.capacity;
+              if (shown === capacity && !timersRef.current.has(key)) {
+                dispatch({
+                  type: 'OPTIMISTIC_SET_CAPACITY',
+                  rowId,
+                  capacity: savedCapacity.get(rowId) ?? null,
+                });
+                const taken = takenFromRefusal(asErr(e).details);
+                if (taken !== undefined) setCapacityRefusal(rowId, taken);
+              }
+              throw e;
             }
-            throw e;
-          }
-        },
+          }),
         ({ details }) => takenFromRefusal(details) !== undefined,
       ),
     );
@@ -1034,7 +1054,9 @@ export function useBuildState(
   // sent, and the browser dropping the one in flight would roll back the row
   // it would send.
   usePageLeave(() => {
+    leavingRef.current = true;
     void flushPendingSaves();
+    leavingRef.current = false;
     const queued = queuedSavesRef.current;
     for (const release of queued) release();
     queued.clear();

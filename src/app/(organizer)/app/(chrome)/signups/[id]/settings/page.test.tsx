@@ -508,6 +508,58 @@ describe('Settings tab: Run it again', () => {
     expect(card().getByLabelText('New first date')).toHaveValue('2027-03-06');
   });
 
+  // Slot dates show no year, so a year typed wrong reads right everywhere
+  // else: the refusal goes where the mistake is.
+  it('says under New first date that a day has passed, keeping what was typed', async () => {
+    vi.setSystemTime(new Date('2026-12-04T12:00:00Z'));
+    stored.fields = [what, date];
+    stored.slots = rota;
+    await renderTab({
+      copyError: 'invalid_input',
+      copyReason: 'first_date_passed',
+      copyTitle: 'Snack duty — Fall season',
+      copyFirstDate: '2025-01-04',
+    });
+    const firstDate = card().getByLabelText('New first date');
+    expect(firstDate).toHaveValue('2025-01-04');
+    expect(firstDate).toHaveAttribute('aria-invalid', 'true');
+    expect(firstDate).toHaveAccessibleDescription(
+      /^That day has passed\. Choose today or a later day\. All your dates have passed\./,
+    );
+    const alert = card().getByRole('alert');
+    expect(alert).toHaveTextContent('That day has passed. Choose today or a later day.');
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    // Under the box, not above the form.
+    expect(firstDate.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(firstDate.parentElement).toContainElement(alert);
+    expect(alert.parentElement).toHaveFocus();
+    expect(card().getByRole('textbox', { name: 'New title' })).toHaveValue(
+      'Snack duty — Fall season',
+    );
+  });
+
+  it('marks New first date only for a day that has passed', async () => {
+    stored.fields = [what, date];
+    stored.slots = rota;
+    await renderTab({ copyError: 'forbidden', copyFirstDate: '2025-01-04' });
+    const firstDate = card().getByLabelText('New first date');
+    expect(firstDate).not.toHaveAttribute('aria-invalid');
+    expect(firstDate.parentElement).not.toContainElement(card().getByRole('alert'));
+  });
+
+  // Only a link could say so: with no box, the form sends no first date.
+  it('says a day has passed at the top of the card when there’s no first date box', async () => {
+    stored.fields = [what];
+    stored.slots = [{ values: { what: 'Bread' } }];
+    await renderTab({ copyError: 'invalid_input', copyReason: 'first_date_passed' });
+    expect(card().getByRole('alert')).toHaveTextContent(
+      'That day has passed. Choose today or a later day.',
+    );
+    expect(card().getByRole('alert').parentElement).toHaveFocus();
+  });
+
   it('puts nothing in the boxes from a link without a refusal, or that they couldn’t hold', async () => {
     stored.fields = [what, date];
     stored.slots = rota;

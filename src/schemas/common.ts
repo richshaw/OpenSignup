@@ -10,6 +10,26 @@ export function normalizeEmail(v: string): string {
   return v.trim().toLowerCase();
 }
 
+/** What a schema says when it refuses a string holding a NUL character. */
+export const NUL_MESSAGE = 'must not contain a NUL character';
+
+/** Whether `value` holds a NUL character (U+0000). */
+export function hasNul(value: string): boolean {
+  return value.includes('\u0000');
+}
+
+/**
+ * `schema`, refusing a string that holds a NUL character (U+0000). Postgres
+ * stores one neither in a text column nor in jsonb, and its error reaches the
+ * caller as a 500, so a schema for text that is stored refuses it instead, as
+ * `invalid_input` on the field. It runs after the schema's own checks, so
+ * theirs are still reported first, and its issue is a `custom` one, which no
+ * reasons table names.
+ */
+export function withoutNul<T extends z.ZodType<string, z.ZodTypeDef, string>>(schema: T) {
+  return schema.refine((value) => !hasNul(value), NUL_MESSAGE);
+}
+
 // Normalize before validating so callers can pass raw input with surrounding
 // whitespace; max(254) is enforced on the raw string to reject pathologically
 // long inputs even when most of it is whitespace.
@@ -17,11 +37,13 @@ export const EmailSchema = z.string().max(254).transform(normalizeEmail).pipe(z.
 
 // Trimmed before the min(1) check, like EmailSchema, so a name of only spaces
 // is refused rather than stored blank. max(NAME_MAX_LENGTH) is on the raw string.
-export const NameSchema = z
-  .string()
-  .max(NAME_MAX_LENGTH)
-  .transform((v) => v.trim())
-  .pipe(z.string().min(1, 'name is required'));
+export const NameSchema = withoutNul(
+  z
+    .string()
+    .max(NAME_MAX_LENGTH)
+    .transform((v) => v.trim())
+    .pipe(z.string().min(1, 'name is required')),
+);
 
 /**
  * The largest value a Postgres int (int4) column holds. A number past it is
@@ -67,4 +89,6 @@ export function boundedArray<T extends z.ZodTypeAny>(
   );
 }
 
-export const TagsSchema = boundedArray(z.string().min(1).max(40), { max: 20 }).default([]);
+const TagSchema = withoutNul(z.string().min(1).max(40));
+
+export const TagsSchema = boundedArray(TagSchema, { max: 20 }).default([]);

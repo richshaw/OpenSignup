@@ -79,6 +79,8 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  * - `date_too_early` (`invalid_input` on a date field's ref): a slot's date is
  *   a real day, but before `MIN_DATE_YEAR`. Also on `firstDate`, the day a
  *   copy of a signup moves its dates to (`copySignup`).
+ * - `first_date_passed` (`invalid_input` on `firstDate`): the day a copy of a
+ *   signup moves its dates to is before today, a UTC day (`copySignup`).
  * - `slot_ids_mismatch` (`invalid_input` on `slotIds`) and
  *   `field_ids_mismatch` (`invalid_input` on `fieldIds`): a new order that
  *   doesn't name every slot, or every field, of the signup exactly once, as
@@ -113,6 +115,7 @@ export type ErrorReason =
   | 'spots_per_participant'
   | 'title_too_short'
   | 'date_too_early'
+  | 'first_date_passed'
   | 'slot_ids_mismatch'
   | 'field_ids_mismatch'
   | 'slot_has_signups'

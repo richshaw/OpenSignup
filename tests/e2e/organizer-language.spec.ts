@@ -483,11 +483,6 @@ for (const stored of STORED) {
       const more = onScreen(page.getByRole('button', { name: signup('moreActions') }));
       await page.goto(`/app/signups/${organizer.open.id}/build`);
       await expect(onScreen(page.getByText(status('open'), { exact: true }))).toBeVisible();
-      // The slot a new signup starts with holds 1, and Cookies 5.
-      const spots = signup('spots.takenOf', { taken: 0, total: 6 });
-      await expect(
-        onScreen(page.getByText(signup('spots.line', { status: 'open', spots }))),
-      ).toBeVisible();
 
       await more.click();
       await onScreen(page.getByRole('button', { name: signup('close.action') })).click();
@@ -505,9 +500,6 @@ for (const stored of STORED) {
       await expect(page.getByText(signup('closed.title'))).toBeVisible();
       await expect(page.getByText(signup('closed.body'))).toBeVisible();
       await expect(page.getByRole('button', { name: signup('closed.dismiss') })).toBeVisible();
-      await expect(
-        onScreen(page.getByText(signup('spots.line', { status: 'closed', spots }))),
-      ).toBeVisible();
       await shot(page, 'build-closed');
 
       // Beside Preview on a computer; in the More actions sheet on a phone.
@@ -608,6 +600,19 @@ for (const stored of STORED) {
           );
           await shot(page, name);
         }
+
+        // A first date that has passed is refused under its box, and the box
+        // keeps it. Refused before anything is made.
+        const firstDate = copy.getByLabel(settings('copy.firstDate'));
+        await firstDate.fill('2020-09-12');
+        await copy.getByRole('button', { name: settings('copy.submit') }).click();
+        await page.waitForURL(/copyError=invalid_input&copyReason=first_date_passed/);
+        await expect(firstDate).toHaveValue('2020-09-12');
+        await expect(firstDate).toHaveAttribute('aria-invalid', 'true');
+        const passed = firstDate.locator('..').getByRole('alert');
+        await expect(passed).toHaveText(errors('firstDatePassed'));
+        await expect(passed.locator('..')).toBeFocused();
+        await shot(page, 'signup-settings-copy-date-passed');
       } finally {
         await dateSlot({ what: 'Cookies' });
       }

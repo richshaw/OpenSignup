@@ -6,7 +6,7 @@ import {
   TITLE_MIN_LENGTH,
   TITLE_TOO_SHORT_MESSAGE,
 } from '@/lib/signup-limits';
-import { boundedArray, NameSchema, TagsSchema } from './common';
+import { boundedArray, NameSchema, TagsSchema, withoutNul } from './common';
 
 export { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH };
 
@@ -33,7 +33,7 @@ export const SignupSettingsSchema = z
     lockoutHoursBeforeSlot: z.number().int().nonnegative().default(0),
     /** The only reminder off switch. Timing is fixed: see `@/lib/reminder-lead`. */
     sendReminders: z.boolean().default(true),
-    confirmationMessage: z.string().max(500).optional(),
+    confirmationMessage: withoutNul(z.string().max(500)).optional(),
     /** Slot-field refs to group by in the participant view. v1 caps at length 1; nested grouping deferred. */
     groupByFieldRefs: boundedArray(z.string(), { max: 1 }).default([]),
     /**
@@ -107,11 +107,9 @@ export function spotsPerParticipantLimit(settings: unknown): number | null {
  * Compose's fitDraftText measures it. Zod runs the checks in this order.
  * Shared with Magic Compose's draft schema.
  */
-export const TitleSchema = z
-  .string()
-  .max(TITLE_MAX_LENGTH)
-  .trim()
-  .min(TITLE_MIN_LENGTH, TITLE_TOO_SHORT_MESSAGE);
+export const TitleSchema = withoutNul(
+  z.string().max(TITLE_MAX_LENGTH).trim().min(TITLE_MIN_LENGTH, TITLE_TOO_SHORT_MESSAGE),
+);
 
 /**
  * The `details.reason` a refused create or update carries for each check the
@@ -132,7 +130,7 @@ export const SignupCreateInputSchema = z.object({
    * arrives: the Build tab trims before it sends, but the API and the MCP
    * tools didn't. max is on the raw string, as for the title.
    */
-  description: z.string().max(DESCRIPTION_MAX_LENGTH).trim().default(''),
+  description: withoutNul(z.string().max(DESCRIPTION_MAX_LENGTH).trim()).default(''),
   organizerDisplayName: NameSchema.optional(),
   tags: TagsSchema,
   closesAt: z.string().datetime().optional(),
@@ -150,7 +148,8 @@ export const SignupCreateInputSchema = z.object({
  * What a copy of a signup takes (`copySignup`): a title for the copy, else the
  * original's, and a day to move its dates to, as YYYY-MM-DD, so that the
  * earliest date in its slots falls on it. `copySignup` checks the day is a
- * real one. Strict, so a misspelt key is refused rather than ignored.
+ * real one, and not before today. Strict, so a misspelt key is refused rather
+ * than ignored.
  */
 export const SignupCopyInputSchema = z
   .object({

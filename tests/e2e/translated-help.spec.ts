@@ -38,6 +38,17 @@ async function withoutSupportAddress(page: Page): Promise<void> {
 }
 
 /**
+ * Takes the names an article quotes from other apps' screens (`OtherApp`)
+ * out of the page before the no-English check: those apps show them in
+ * English, so the article does too, marked `lang="en"`.
+ */
+async function withoutOtherApps(page: Page): Promise<void> {
+  await page
+    .locator('[data-help-other-app]')
+    .evaluateAll((names) => names.forEach((name) => name.remove()));
+}
+
+/**
  * Help in each test language, at `/<code>/help`: the index, and each article
  * whose text is in the catalog. A language that hasn't shipped to `site` has
  * help there only on a server started with it in `E2E_UNSHIPPED_LOCALES`, as
@@ -98,7 +109,12 @@ for (const locale of TEST_LOCALES) {
           'href',
           new RegExp(`/help/${article.slug}$`),
         );
+        // Every name from another app is marked as English.
+        for (const name of await page.locator('[data-help-other-app]').all()) {
+          await expect(name).toHaveAttribute('lang', 'en');
+        }
         await withoutSupportAddress(page);
+        await withoutOtherApps(page);
         await noEnglishCheck(locale, 'site')(page.locator('body'));
         await page.reload();
         expect(await violations(page)).toEqual([]);
