@@ -459,6 +459,24 @@ describe('SlotEditor', () => {
       expect(onCellChange).toHaveBeenLastCalledWith('shift', '12:00');
     });
 
+    it('drops a same-day end when the start moves past it, rather than making it overnight', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '09:00-12:00' } }),
+      });
+      fireEvent.change(screen.getByLabelText('Shift start'), { target: { value: '13:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '13:00');
+    });
+
+    it('keeps an end after midnight when the start moves', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '22:00-02:00' } }),
+      });
+      fireEvent.change(screen.getByLabelText('Shift start'), { target: { value: '23:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '23:00-02:00');
+    });
+
     it('clears the end with the start, and waits for a start before taking an end', () => {
       const { onCellChange } = renderEditor({
         fields,
