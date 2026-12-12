@@ -13,6 +13,7 @@ import type { CatalogLocale } from '@/i18n/config';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { isRealDate, isRealTime } from '@/lib/reminder-fields';
+import { utcDay } from '@/lib/shift-dates';
 
 /** The shape both `SlotFieldDefinition` and the view's field type satisfy. */
 export interface LabelledField {
@@ -73,8 +74,7 @@ export function formatSlotDate(
   locale: CatalogLocale,
 ): string | null {
   if (!iso || !isRealDate(iso)) return null;
-  const [year, month, day] = iso.split('-').map(Number) as [number, number, number];
-  return dateFormat(locale).format(Date.UTC(year, month - 1, day));
+  return dateFormat(locale).format(utcDay(iso));
 }
 
 /**
