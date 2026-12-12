@@ -19,6 +19,7 @@ import { getMagicLinkMaxAgeSeconds } from './magic-link-expiry';
 import { consumeMagicLinkRateLimits } from './magic-link-rate-limit';
 import { getCurrentRequestIp } from './request-context';
 import { issueLoginCode } from './login-code';
+import { minutesUntil } from './login-code-lifetime';
 import { sendMagicLinkEmail } from './magic-link-send';
 import { signInEmailLocale } from './sign-in-email-locale';
 import { magicLinkDestination } from './sign-in-destination';
@@ -56,10 +57,6 @@ function buildConfig(): NextAuthConfig {
           // Only now, once the request is charged to the limits above: the
           // language of the account at this address, else the instance's.
           const locale = await signInEmailLocale(getDb(), subject);
-          const expiresInMinutes = Math.max(
-            1,
-            Math.round((expires.getTime() - Date.now()) / 60_000),
-          );
           const safeUrl = canonicalizeMagicLinkUrl(url, getEnv().AUTH_URL);
           const confirmUrl = buildConfirmationUrl(safeUrl, getEnv().AUTH_URL);
           // The code redeems the same single-use callback as the link, from
@@ -69,15 +66,16 @@ function buildConfig(): NextAuthConfig {
             callbackUrl: safeUrl,
             expiresAt: expires,
           });
+          // One instant for both lines, so a code that expires with the link
+          // reads the same number of minutes.
+          const now = Date.now();
+          const expiresInMinutes = minutesUntil(expires, now);
           const node = createElement(MagicLinkEmail, {
             locale,
             url: confirmUrl,
             email: identifier,
             expiresInMinutes,
-            codeExpiresInMinutes: Math.max(
-              1,
-              Math.ceil((codeExpiresAt.getTime() - Date.now()) / 60_000),
-            ),
+            codeExpiresInMinutes: minutesUntil(codeExpiresAt, now),
             code,
           });
           const { html, text } = await renderEmail(node);
