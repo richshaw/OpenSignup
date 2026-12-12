@@ -1,6 +1,6 @@
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import type { SignupTemplate, SignupTemplateSlot } from '@/lib/signup-templates';
-import { isRealDate, isRealTime } from '@/lib/reminder-fields';
+import { isRealDate, parseTimeValue } from '@/lib/reminder-fields';
 import {
   TEXT_DEFAULT_MAX_LENGTH,
   configFor,
@@ -30,8 +30,10 @@ function coerceValue(
       return isRealDate(s) ? s : undefined;
     }
     case 'time': {
+      // A start alone or with its end, as the services take: the AI
+      // connector's create_signup says it takes 09:00-12:00.
       const s = String(raw).trim();
-      return isRealTime(s) ? s : undefined;
+      return parseTimeValue(s) ? s : undefined;
     }
     case 'number': {
       const n = typeof raw === 'number' ? raw : Number(raw);
