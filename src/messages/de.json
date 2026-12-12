@@ -432,6 +432,8 @@
       },
       "group": {
         "header": "Gruppenüberschrift – {heading}",
+        "headerStart": "Gruppenüberschrift, Startzeit – {heading}",
+        "headerEnd": "Gruppenüberschrift, Endzeit – {heading}",
         "renameFailed": "Die Änderung wurde nicht gespeichert, die Überschrift ist also wieder wie vorher. Versuch es noch einmal.",
         "addSlot": "Aufgabe hinzufügen"
       },
@@ -466,10 +468,14 @@
         "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.",
         "needsSpots": "{taken, plural, one {Hier ist {taken, number} Person eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {Hier sind {taken, number} Personen eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
+        "startTime": "Beginn von {field}",
+        "endTime": "Ende von {field}",
         "spots": "Plätze",
         "noLimit": "Unbegrenzt",
         "spotsHelp": "Wie viele Plätze die Aufgabe hat. Lass das Feld leer, wenn es keine Grenze geben soll.",
-        "noTime": "Keine Uhrzeit"
+        "noTime": "Keine Uhrzeit",
+        "noEndTime": "Keine Endzeit",
+        "nextDay": "Nächster Tag"
       },
       "placeholder": {
         "text": "z. B. Servietten mitbringen",

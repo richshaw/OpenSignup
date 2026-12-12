@@ -21,6 +21,30 @@ describe('buildIcs', () => {
     expect(lines).toContain('DTSTAMP:20260430T120000Z');
   });
 
+  it('ends a timed event at its end when it has one, the next day included', () => {
+    const lines = buildIcs({
+      uid: 'com_abc@opensignup.org',
+      title: 'Night shift',
+      start: new Date('2026-05-02T22:00:00Z'),
+      end: new Date('2026-05-03T02:00:00Z'),
+      now: new Date('2026-04-30T12:00:00Z'),
+    }).split('\r\n');
+    expect(lines).toContain('DTSTART:20260502T220000');
+    expect(lines).toContain('DTEND:20260503T020000');
+  });
+
+  it('keeps an all-day event to its day, whatever end it is given', () => {
+    const lines = buildIcs({
+      uid: 'com_abc@opensignup.org',
+      title: 'Saturday snack',
+      start: new Date('2026-05-02T12:00:00Z'),
+      end: new Date('2026-05-02T15:00:00Z'),
+      allDay: true,
+      now: new Date('2026-04-30T12:00:00Z'),
+    }).split('\r\n');
+    expect(lines).toContain('DTEND;VALUE=DATE:20260503');
+  });
+
   it('escapes commas, semicolons, backslashes, and newlines in text fields', () => {
     const ics = buildIcs({
       uid: 'com_x@opensignup.org',
