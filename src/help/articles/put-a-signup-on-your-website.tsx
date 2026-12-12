@@ -1,20 +1,18 @@
-import Link from 'next/link';
 import { EMBED_START_HEIGHT } from '@/lib/embed-code';
-import { helpPathIn } from '@/lib/seo';
 import { INSTANCE_NAME } from '@/lib/site-config';
-import { Bullets, HelpSection, Note, Screenshot, Step, Steps, Ui } from '../components';
+import {
+  ArticleLink,
+  Bullets,
+  HelpSection,
+  Note,
+  Screenshot,
+  Step,
+  Steps,
+  Ui,
+} from '../components';
 import { UI } from './put-a-signup-on-your-website.ui';
 
 export { UI };
-
-/** A link to another help article, which is in English like this one. */
-function ArticleLink({ slug, children }: { slug: string; children: React.ReactNode }) {
-  return (
-    <Link href={helpPathIn('en', slug)} className="text-brand underline">
-      {children}
-    </Link>
-  );
-}
 
 export function PutASignupOnYourWebsite() {
   return (
@@ -25,8 +23,14 @@ export function PutASignupOnYourWebsite() {
       </p>
       <p>
         Your signup needs to be open. If it&apos;s still a draft,{' '}
-        <ArticleLink slug="create-and-publish-a-signup">publish it</ArticleLink> first. If it&apos;s
-        closed, <ArticleLink slug="close-or-reopen-a-signup">reopen it</ArticleLink>.
+        <ArticleLink locale="en" slug="create-and-publish-a-signup">
+          publish it
+        </ArticleLink>{' '}
+        first. If it&apos;s closed,{' '}
+        <ArticleLink locale="en" slug="close-or-reopen-a-signup">
+          reopen it
+        </ArticleLink>
+        .
       </p>
 
       <HelpSection title="Open the share panel">
