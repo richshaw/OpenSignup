@@ -1,5 +1,6 @@
 {
   "purpose": "Follow-up cases for the MCP evals (pnpm eval:mcp): the organizer says more after the assistant has made the signup. Every tool call is answered by the real tools against a local Postgres, and each case is scored on the tools called after the first message, the signup's slots after the first and last messages, and the last reply. Checks are in src/mcp/evals/followup-checks.ts. Synthetic data only.",
+  "today": "2026-11-30",
   "cases": [
     {
       "id": "ev_101_add_earlier_setup_slot",

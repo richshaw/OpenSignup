@@ -1,6 +1,7 @@
 {
   "$schema_version": "2.0.0",
   "purpose": "Developer eval set for OpenSignup's Magic Compose generator. Rewritten against the implemented draft shape (fields[] + slots[].values + groupBy). Run with scripts/eval-magic-compose.ts against a configured LLM provider; failures should be reviewed before release.",
+  "today": "2026-01-05",
   "shape_reference": {
     "draft_shape": {
       "title": "string (2..120)",
@@ -529,13 +530,14 @@
       "tags": ["questions", "edge:vague", "field_type:date"],
       "runner": "llm",
       "prompt": "Team party on Saturday, June 5",
+      "today": "2026-10-26",
       "expect": {
         "questions.must_ask": true,
         "questions.topics_must_include": ["what"],
         "questions.topics_must_not_include": ["when"],
         "questions.options_count_range": [2, 4],
         "questions.options_must_not_contain_date_or_number": true,
-        "rationale": "#570: only the missing topics are asked, so not the date it already has. June 5 rather than the design's June 6, which next falls on a Sunday and could make the date look unsure."
+        "rationale": "#570: only the missing topics are asked, so not the date it already has. June 5 rather than the design's June 6, which next falls on a Sunday and could make the date look unsure. It runs on a today of its own, after June 5, 2026 (a Friday), so the next June 5 is a Saturday, in 2027."
       }
     },
     {

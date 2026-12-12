@@ -12,7 +12,9 @@
  * answers that asks again, in any shape, is `asked_again`, as the route reads
  * it. Each call's prompt names the case's `organizerLanguage` (English when it
  * has none) as the language for a description too short to tell, as the
- * route names the organizer's.
+ * route names the organizer's. Each call's prompt says today is the case's
+ * `today` (the case file's, unless the case sets its own), never the real
+ * date, so a case doesn't fail once its dates pass.
  *
  * Usage:
  *   pnpm eval:magic-compose                       # all llm cases
@@ -38,7 +40,7 @@ import {
   type MagicComposeParsed,
   type PromptContext,
 } from '@/lib/magic-compose/prompt';
-import { runEvalCli, type EvalCase, type Produced } from './lib/eval-harness';
+import { nowOf, runEvalCli, type EvalCase, type Produced } from './lib/eval-harness';
 
 function isRefusal(p: MagicComposeParsed): p is { refusalReason: string } {
   return 'refusalReason' in p && typeof p.refusalReason === 'string';
@@ -78,9 +80,9 @@ async function ask(
   return { status: 'draft', raw: res.value, draft: parsed.data, ms };
 }
 
-/** What the route fills the prompt in with: here the case's organizer's language. */
+/** What the route fills the prompt in with: here the case's organizer's language and day. */
 function context(c: EvalCase): PromptContext {
-  return { fallbackLocale: c.organizerLanguage ?? 'en' };
+  return { fallbackLocale: c.organizerLanguage ?? 'en', now: nowOf(c) };
 }
 
 runEvalCli({
