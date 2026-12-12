@@ -183,9 +183,59 @@ export function isRealTime(value: string): boolean {
   return Number(m[1]) <= 23 && Number(m[2]) <= 59;
 }
 
+/** A time field's value read as its start and, when it has one, its end. */
+export interface TimeRange {
+  start: string;
+  end: string | null;
+}
+
+/**
+ * A time field's value: "09:00", or "09:00-12:00" for a slot with an end
+ * time, each part an HH:MM that exists. Null for anything else, blank
+ * included.
+ *
+ * Everything that reads a time value goes through here, so a slot's start is
+ * the same wherever it is read: its instant (`slotInstantOf`), its reminder,
+ * its calendar file, and how it reads. A reader that checked `isRealTime` on
+ * the whole value would take a range for no time at all, and quietly treat
+ * the slot as date-only. An end at or before the start is the next day's, as
+ * for a night shift: the organizer says when it ends, and nothing here judges.
+ */
+export function parseTimeValue(value: unknown): TimeRange | null {
+  if (typeof value !== 'string') return null;
+  const [start = '', end, ...rest] = value.split('-');
+  if (rest.length > 0 || !isRealTime(start)) return null;
+  if (end === undefined) return { start, end: null };
+  return isRealTime(end) ? { start, end } : null;
+}
+
+/** The value a time field stores for `start`, and `end` when there is one. */
+export function timeValueOf(start: string, end: string | null): string {
+  return end ? `${start}-${end}` : start;
+}
+
+/**
+ * Minutes from `start` to `end`, both HH:MM, going forward round the clock:
+ * 22:00 to 02:00 is 240, and an end equal to the start is a whole day later.
+ */
+export function rangeMinutes(start: string, end: string): number {
+  const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3));
+  return ((minutes(end) - minutes(start) + 1439) % 1440) + 1;
+}
+
+/** The slot's time and end time, from the time field paired with its date. */
+function slotTimeRange(
+  settings: { reminderFromFieldRef?: string | undefined; [k: string]: unknown },
+  fields: SlotFieldDefinition[],
+  values: Record<string, unknown>,
+): TimeRange | null {
+  const { timeField } = findReminderFields(settings, fields);
+  return timeField ? parseTimeValue(values[timeField.ref]) : null;
+}
+
 /**
  * The slot's own time-of-day, or null when the signup has no time field or the
- * slot leaves it blank.
+ * slot leaves it blank. For a time with an end, its start.
  *
  * Split out so callers can tell a date-only slot from one with a real time.
  * The stored instant cannot: `extractSlotAt` anchors a date-only slot at
@@ -196,7 +246,22 @@ export function slotTimeOfDay(
   fields: SlotFieldDefinition[],
   values: Record<string, unknown>,
 ): string | null {
-  const { timeField } = findReminderFields(settings, fields);
-  const timeVal = timeField ? values[timeField.ref] : undefined;
-  return typeof timeVal === 'string' && isRealTime(timeVal) ? timeVal : null;
+  return slotTimeRange(settings, fields, values)?.start ?? null;
+}
+
+/**
+ * When the slot ends, as `slotAt` (the instant its date and start make) plus
+ * the length of its time: null when it has no instant, or its time has no
+ * end. Only "Add to calendar" asks; reminders and the change emails go by the
+ * start alone.
+ */
+export function slotEndAt(
+  slotAt: Date | null,
+  settings: { reminderFromFieldRef?: string | undefined; [k: string]: unknown },
+  fields: SlotFieldDefinition[],
+  values: Record<string, unknown>,
+): Date | null {
+  const time = slotTimeRange(settings, fields, values);
+  if (!slotAt || !time?.end) return null;
+  return new Date(slotAt.getTime() + rangeMinutes(time.start, time.end) * 60_000);
 }

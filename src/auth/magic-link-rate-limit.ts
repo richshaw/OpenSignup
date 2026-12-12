@@ -43,7 +43,7 @@ export async function consumeMagicLinkRateLimits(
     const retryAfter = await chargeRateLimit(db, policy, subject);
     if (retryAfter !== null) {
       // The domain and bucket are enough to debug a limit; the address and
-      // IP stay out of the logs (see "Logs and rate-limiting" on /privacy).
+      // IP stay out of the logs.
       log.warn(
         { emailDomain: extractEmailDomain(email), bucket: policy.bucket },
         'magic link rate-limited',

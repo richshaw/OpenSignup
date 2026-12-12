@@ -97,7 +97,7 @@ export async function persistDraft(
 
 const EXPECTED: Record<DroppedSummary['coercionFailures'][number]['reason'], string> = {
   date: 'an ISO date like 2026-10-03',
-  time: 'a 24-hour time like 14:30',
+  time: 'a 24-hour time like 14:30, or a start and end like 09:00-12:00',
   enum: 'one of the field choices',
   number: 'a number, not a string',
   text: 'text',

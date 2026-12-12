@@ -308,7 +308,7 @@ describe('WysiwygSlot — expanded', () => {
   it("renders a SlotEditor with the row's values", () => {
     renderSlot({ expanded: true });
     expect(screen.getByText('Editing slot')).toBeTruthy();
-    expect((screen.getByLabelText('Shift value') as HTMLInputElement).value).toBe('09:00');
+    expect((screen.getByLabelText('Shift start') as HTMLSelectElement).value).toBe('09:00');
     expect((screen.getByLabelText('Notes value') as HTMLInputElement).value).toBe(
       'Bring sunscreen',
     );

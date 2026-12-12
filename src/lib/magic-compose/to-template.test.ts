@@ -80,6 +80,25 @@ describe('magicComposeToTemplate', () => {
     expect(t.slots[0]?.values).toEqual({});
   });
 
+  it('keeps a time with its end, one past midnight too, and drops a bad end', () => {
+    const t = parse({
+      title: 'My signup',
+      fields: [{ ref: 'time', label: 'Time', fieldType: 'time' }],
+      slots: [
+        { values: { time: '09:00-12:00' } },
+        { values: { time: '22:00-02:00' } },
+        { values: { time: '09:00-25:00' } },
+        { values: { time: '09:00-' } },
+      ],
+    });
+    expect(t.slots.map((s) => s.values)).toEqual([
+      { time: '09:00-12:00' },
+      { time: '22:00-02:00' },
+      {},
+      {},
+    ]);
+  });
+
   it('coerces numbers and trims text', () => {
     const t = parse({
       title: 'My signup',

@@ -38,6 +38,26 @@ describe('privacy page', () => {
       `it can keep access for up to ${OAUTH_TTL.ACCESS_TOKEN / 60} minutes after that, and no approval lasts longer than ${OAUTH_TTL.GRANT_MAX / DAY_SECONDS} days`,
     );
   });
+
+  it("gives the terms' rule for what an organizer does with people's details, and links to the terms", async () => {
+    const PrivacyPage = await loadPage();
+    render(<PrivacyPage />);
+    const link = screen.getByRole('link', { name: 'terms' });
+    expect(link).toHaveAttribute('href', '/terms');
+    expect((link.closest('p')?.textContent ?? '').replace(/\s+/g, ' ')).toContain(
+      'Under our terms, the organizer is responsible for using them only for what the signup is for, telling you about any other use, and looking after them.',
+    );
+  });
+
+  it("matches the terms page's own wording of that rule", async () => {
+    const { default: TermsPage } = await import('../terms/page');
+    const { container } = render(<TermsPage />);
+    const terms = (container.textContent ?? '').replace(/\s+/g, ' ');
+    expect(terms).toContain(
+      'using them only for what your signup is for, and telling people about any other use',
+    );
+    expect(terms).toContain('Looking after the participant details you see');
+  });
 });
 
 describe("an instance's additions", () => {
