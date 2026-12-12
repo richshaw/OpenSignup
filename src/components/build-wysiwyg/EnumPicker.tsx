@@ -127,7 +127,7 @@ export function EnumPicker({
         aria-label={ariaLabel}
         className={
           triggerClassName ??
-          'flex w-full items-center justify-between gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-left text-[13px] outline-none ' +
+          'flex w-full items-center justify-between gap-1.5 rounded-md border bg-white px-2.5 py-1.5 text-left text-[13px] outline-none focus:border-brand ' +
             (open ? 'border-brand' : 'border-surface-sunk') +
             ' ' +
             (value ? 'text-ink' : 'text-ink-soft')

@@ -41,6 +41,12 @@ describe('EnumPicker', () => {
     expect(screen.getByRole('button', { name: 'Course value' }).textContent).toContain('Choose');
   });
 
+  it('shows a focus border on the default trigger so keyboard focus is visible', () => {
+    renderPicker();
+    const trigger = screen.getByRole('button', { name: 'Course value' });
+    expect(trigger.className).toContain('focus:border-brand');
+  });
+
   it('renders the value when set', () => {
     renderPicker({ value: 'Main' });
     expect(screen.getByRole('button', { name: 'Course value' }).textContent).toContain('Main');
