@@ -21,7 +21,7 @@ type Shot = 'newSignup' | 'slot' | 'sharePanel' | 'published' | 'emailSetting' |
 const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
   en: {
     newSignup: { width: 576, height: 356 },
-    slot: { width: 520, height: 182 },
+    slot: { width: 520, height: 180 },
     sharePanel: { width: 420, height: 745 },
     published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 411 },
@@ -29,7 +29,7 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
   },
   sv: {
     newSignup: { width: 576, height: 356 },
-    slot: { width: 520, height: 182 },
+    slot: { width: 520, height: 180 },
     sharePanel: { width: 420, height: 755 },
     published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 431 },
@@ -37,7 +37,7 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
   },
   de: {
     newSignup: { width: 576, height: 356 },
-    slot: { width: 520, height: 182 },
+    slot: { width: 520, height: 180 },
     sharePanel: { width: 420, height: 755 },
     published: { width: 480, height: 110 },
     emailSetting: { width: 672, height: 431 },
