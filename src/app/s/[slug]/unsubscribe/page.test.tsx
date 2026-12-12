@@ -427,10 +427,7 @@ describe('unsubscribe page — its title', () => {
   });
 
   it('is “Reminder emails” in English', async () => {
-    expect(await generateMetadata()).toEqual({
-      title: 'Reminder emails',
-      robots: { index: false, follow: false },
-    });
+    expect(await generateMetadata()).toEqual({ title: 'Reminder emails' });
   });
 
   it('is the catalog’s in the language of the signup the path names', async () => {

@@ -59,19 +59,24 @@ describe('readFormData', () => {
   }
 
   it('reads a form that fits', async () => {
-    const form = await readFormData(formRequest('slug=snacks&action=out'), 100);
+    const form = await readFormData(formRequest('slug=snacks&action=out'));
     expect(form?.get('slug')).toBe('snacks');
     expect(form?.get('action')).toBe('out');
   });
 
-  it('is null for a form over the cap, a missing body or a body that is not a form', async () => {
-    expect(await readFormData(formRequest(`slug=${'x'.repeat(200)}`), 100)).toBeNull();
-    expect(await readFormData(new Request('https://x.test/', { method: 'POST' }), 100)).toBeNull();
+  it('reads a form just under 16 KB', async () => {
+    const form = await readFormData(formRequest(`slug=${'x'.repeat(16_000)}`));
+    expect(form?.get('slug')).toHaveLength(16_000);
+  });
+
+  it('is null for a form over 16 KB, a missing body or a body that is not a form', async () => {
+    expect(await readFormData(formRequest(`slug=${'x'.repeat(16 * 1024)}`))).toBeNull();
+    expect(await readFormData(new Request('https://x.test/', { method: 'POST' }))).toBeNull();
     const json = new Request('https://x.test/', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',
     });
-    expect(await readFormData(json, 100)).toBeNull();
+    expect(await readFormData(json)).toBeNull();
   });
 });

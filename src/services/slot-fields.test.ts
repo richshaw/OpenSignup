@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { findReminderFields } from '@/lib/reminder-fields';
-import { validateSlotValues } from './slot-fields';
+import { dateValueRefusal, validSlotValues, validateSlotValues } from './slot-fields';
 
 const def = (overrides: Partial<SlotFieldDefinition>): SlotFieldDefinition => ({
   id: 'fld_aaaaaaaaaaaaaaaaaaaaaa',
@@ -318,5 +318,81 @@ describe('validateSlotValues and blank values', () => {
   it('keeps the spaces around a real value', () => {
     const r = validateSlotValues([def({}), text], { what: ' Snacks ' });
     expect(r).toEqual({ ok: true, value: { what: ' Snacks ' } });
+  });
+});
+
+describe('validSlotValues', () => {
+  const text = def({
+    ref: 'what',
+    label: 'What',
+    fieldType: 'text',
+    config: { fieldType: 'text', maxLength: 10 },
+  });
+
+  it('keeps every value its field takes', () => {
+    const values = { date: '2026-05-15', what: ' Snacks ' };
+    expect(validSlotValues([def({}), text], values)).toEqual({ values, dropped: 0 });
+  });
+
+  it('leaves out, and counts, a value its field refuses or whose field is gone', () => {
+    const values = { date: '1066-10-14', what: 'Far too long a value', gone: 'x', ok: 1 };
+    expect(validSlotValues([def({}), text], values)).toEqual({ values: {}, dropped: 4 });
+    expect(validSlotValues([def({}), text], { date: '2026-05-15', what: 'Far too long' })).toEqual({
+      values: { date: '2026-05-15' },
+      dropped: 1,
+    });
+  });
+
+  it('leaves out blank values without counting them', () => {
+    expect(validSlotValues([def({}), text], { date: '  ', what: '' })).toEqual({
+      values: {},
+      dropped: 0,
+    });
+  });
+
+  it('trims a List value, so one chosen from a padded choice matches it trimmed', () => {
+    const shift = def({
+      ref: 'shift',
+      label: 'Shift',
+      fieldType: 'enum',
+      config: { fieldType: 'enum', choices: ['AM', 'PM'] },
+    });
+    expect(validSlotValues([shift, text], { shift: ' PM ', what: ' Snacks ' })).toEqual({
+      values: { shift: 'PM', what: ' Snacks ' },
+      dropped: 0,
+    });
+    expect(validSlotValues([shift], { shift: ' Evening ' })).toEqual({ values: {}, dropped: 1 });
+  });
+});
+
+describe('dateValueRefusal', () => {
+  it('passes a real date from 1900 on', () => {
+    expect(dateValueRefusal('1900-01-01', 'firstDate', 'firstDate')).toBeNull();
+  });
+
+  it.each([
+    ['"day"', 'day', 42],
+    ['"day"', 'day', '2026-02-30'],
+    ['firstDate', 'firstDate', 'next Saturday'],
+  ])('refuses a value that is not a real date, naming %s', (subject, field, value) => {
+    expect(dateValueRefusal(value, field, subject)).toEqual({
+      code: 'invalid_input',
+      message: `${subject} must be a real date as YYYY-MM-DD`,
+      field,
+      received: value,
+    });
+  });
+
+  it.each([
+    ['"day"', 'day'],
+    ['firstDate', 'firstDate'],
+  ])('refuses a date before 1900 with its reason, naming %s', (subject, field) => {
+    expect(dateValueRefusal('1899-12-31', field, subject)).toEqual({
+      code: 'invalid_input',
+      message: `${subject} must be a date in 1900 or later`,
+      field,
+      received: '1899-12-31',
+      details: { reason: 'date_too_early' },
+    });
   });
 });

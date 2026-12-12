@@ -25,7 +25,9 @@ learn the product.
 
 - The title is the task, in the reader's words: "Let more than one person take
   a slot", not "Capacity". Start it with a verb.
-- In `src/help/articles.ts`, the `summary` is one short sentence for the list
+- The page's words are in the catalog, `site.help.articles.<key>` in
+  `src/messages/en.json` (its `key` is beside its slug in
+  `src/help/articles.ts`). The `summary` is one short sentence for the list
   on `/help`. The `description` is what search results and link previews show:
   110 to 160 characters, saying what the page helps with.
 - The first paragraph says what the reader will have when they finish.
@@ -125,6 +127,35 @@ Any number or list that the code decides is imported, not typed. "Reminders go
 out 24 hours before" reads `REMINDER_LEAD_HOURS`; a button name reads the
 page's `UI` list. Then the page changes when the code does.
 
+## Other languages
+
+Help is translated like the rest of OpenSignup: by the `translate` skill,
+from messages in the catalog, never from a copy of the page per language.
+An article marked `translated` in `src/help/articles.ts` keeps its whole
+text in the catalog, one message per sentence, so it reads in each language
+at `/<code>/help/<slug>` once that language ships to the site's pages. Every
+article is, but "Put a signup on your website", whose text is still English
+only. A new article is translated from the start: its text goes in the
+catalog, never typed into its `.tsx`, and the same pull request translates it
+into every language with a catalog. `new-article.mjs` adds its `.tsx` to
+`TRANSLATED` in `eslint.config.mjs`, beside the other translated articles, so
+the lint fails on English typed there.
+
+- Write the English in `src/messages/en.json`, and in the same pull request
+  run the `translate` skill for every language (`--audience site`). The
+  catalog check fails a translation whose English changed.
+- On-screen names go into a message as values inside `<ui>` tags, never typed:
+  each language's page prints its own screen's names (`uiNamesIn`).
+- Names from another app's screen, like Claude's Connectors, stay as that app
+  shows them, in English: keep them in the article's `.ui.ts` (as
+  `OTHER_APPS` in `connect-an-ai-assistant.ui.ts`), not in the catalog, and
+  pass them inside `<app>` tags, which render `OtherApp`. It marks them as
+  English, and the no-English check on translated pages leaves them out.
+- The style checks below read English. Other languages follow their glossary
+  in `docs/translating.md` (its "Help pages" lines), and its review.
+- Each language has its own screenshots, taken by the same walkthrough in
+  that language, under `public/help/<code>/<slug>/`.
+
 ## Screenshots
 
 - Only from the walkthrough test, which uses made-up data. Never from a real
@@ -178,14 +209,20 @@ whole process, reviews included.
 1. Put the page's on-screen names in `src/help/articles/<slug>.ui.ts`, and
    beside them, in `FROM_CATALOG`, the key of each one's message in
    `src/messages/en.json`: `src/help/ui-names.test.ts` fails when a message
-   is reworded and the name isn't.
-2. Write the page in `src/help/articles/<slug>.tsx`, following the existing
-   one.
-3. Add it to `HELP_ARTICLES` in `src/help/articles.ts` and to `HELP_BODIES` in
-   `src/help/bodies.tsx`, and add its address to the sitemap test in
-   `src/lib/seo.test.ts`.
+   is reworded and the name isn't, and each other language's page prints
+   the name from that message.
+2. Write the page's text in `src/messages/en.json`, under
+   `site.help.articles.<key>` beside its title, one message per sentence,
+   with on-screen names as values in `<ui>` tags; and the page that prints
+   it in `src/help/articles/<slug>.tsx`, following the existing ones.
+3. Add it to `HELP_ARTICLES` in `src/help/articles.ts` (`translated: true`),
+   its title, summary and description to `site.help.articles` in
+   `src/messages/en.json`, and the page to `HELP_BODIES` in
+   `src/help/bodies.tsx`, and add its addresses to the sitemap test in
+   `src/lib/seo.test.ts`. Run the `translate` skill (`--audience site`) for
+   every language with a catalog.
 4. Write its walkthrough in `tests/e2e/help/`, clicking through the same steps
-   by the names in the `UI` list.
+   by the names in the `UI` list, once in each language with a catalog.
 5. If the page has pictures, run `pnpm help:screenshots` (it needs the same
    setup as `pnpm test:e2e`) and set each `Screenshot`'s width and height to
    half the file's size. They are taken at double size so text stays sharp.

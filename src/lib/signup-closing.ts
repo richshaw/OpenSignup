@@ -1,6 +1,7 @@
+import type { SignupStatus } from '@/schemas/signups';
+
 interface ClosingSignup {
-  /** One of `SIGNUP_STATUSES`; the column is plain text. */
-  status: string;
+  status: SignupStatus;
   closesAt: Date | null;
 }
 
@@ -12,7 +13,8 @@ interface ClosingSignup {
  * (`shownSignupStatus`), so the page and the service can't disagree.
  *
  * Passing the closing time leaves the stored status `open`: reminders keep
- * going for a closed signup, and the organizer's status changes expect it.
+ * going for a closed signup. Reopen goes by the shown status, so it takes such
+ * a signup; the other status changes go by the stored one.
  */
 export function signupShutReason(
   signup: ClosingSignup,
@@ -24,7 +26,7 @@ export function signupShutReason(
 }
 
 /** The status the public page shows: an open signup past its closing time is closed. */
-export function shownSignupStatus(signup: ClosingSignup, now: number = Date.now()): string {
+export function shownSignupStatus(signup: ClosingSignup, now: number = Date.now()): SignupStatus {
   return signupShutReason(signup, now) === 'closes_at' ? 'closed' : signup.status;
 }
 

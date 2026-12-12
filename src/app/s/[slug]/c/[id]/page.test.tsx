@@ -330,10 +330,7 @@ describe('the cancelled page’s words', () => {
 // page shows (a wrong slug is redirected), without a statement of its own.
 describe('the edit page’s title', () => {
   it('is “Your spot” in English', async () => {
-    expect(await generateMetadata()).toEqual({
-      title: 'Your spot',
-      robots: { index: false, follow: false },
-    });
+    expect(await generateMetadata()).toEqual({ title: 'Your spot' });
   });
 
   it('is the catalog’s in the language of the signup the path names', async () => {

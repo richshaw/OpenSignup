@@ -1,16 +1,25 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { serviceError, ServiceException } from '@/lib/errors';
+import { serviceError, ServiceException, type ServiceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import type { ToolContext } from './context';
 import { defineTool } from './registry';
 import { runTool, toolFailure, toolSuccess } from './results';
+
+// The record has its own tests (failed-calls.test.ts); these check runTool
+// hands it every failure, and nothing else.
+const recordFailedCall = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('./failed-calls', () => ({
+  recordFailedCall: (...a: unknown[]) => recordFailedCall(...a),
+}));
 
 const ctx = {
   actor: { id: 'org_1' },
   clientId: 'c',
   scopes: ['signups:read', 'signups:write'],
 } as ToolContext;
+
+beforeEach(() => recordFailedCall.mockClear());
 
 describe('tool results', () => {
   it('success carries the value as structuredContent and as JSON text', () => {
@@ -147,5 +156,84 @@ describe('tool results', () => {
       error: { code: 'internal', message: 'something went wrong' },
     });
     expect(JSON.stringify(c)).not.toContain('exploded');
+  });
+
+  it('runTool records every failure with the error it returns, and no success', async () => {
+    const mk = (scope: 'signups:read' | 'signups:write', h: () => Promise<unknown>) =>
+      defineTool({
+        name: 'probe',
+        scope,
+        title: 'probe',
+        description: 'probe',
+        annotations: { readOnlyHint: true },
+        inputSchema: z.object({ n: z.number().optional() }),
+        handler: h as never,
+      });
+    const error = (r: Awaited<ReturnType<typeof runTool>>) =>
+      (r.structuredContent as { error: { code: string } }).error;
+
+    await runTool(
+      mk('signups:read', async () => ok({ fine: true })),
+      ctx,
+      {},
+    );
+    expect(recordFailedCall).not.toHaveBeenCalled();
+
+    const cases: [string, Awaited<ReturnType<typeof runTool>>][] = [
+      [
+        'forbidden',
+        await runTool(
+          mk('signups:write', async () => ok({})),
+          { ...ctx, scopes: ['signups:read'] },
+          {},
+        ),
+      ],
+      [
+        'invalid_input',
+        await runTool(
+          mk('signups:read', async () => ok({})),
+          ctx,
+          { n: 'two' },
+        ),
+      ],
+      [
+        'not_found',
+        await runTool(
+          mk('signups:read', async () => err(serviceError('not_found', 'gone'))),
+          ctx,
+          {},
+        ),
+      ],
+      [
+        'conflict',
+        await runTool(
+          mk('signups:read', async () => {
+            throw new ServiceException(serviceError('conflict', 'taken'));
+          }),
+          ctx,
+          {},
+        ),
+      ],
+      [
+        'internal',
+        await runTool(
+          mk('signups:read', async () => {
+            throw new Error('db exploded');
+          }),
+          ctx,
+          {},
+        ),
+      ],
+    ];
+    expect(recordFailedCall).toHaveBeenCalledTimes(cases.length);
+    cases.forEach(([code, result], i) => {
+      expect(error(result).code).toBe(code);
+      const [givenCtx, tool, given] = recordFailedCall.mock.calls[i]!;
+      expect(givenCtx).toMatchObject({ actor: { id: 'org_1' } });
+      expect(tool).toBe('probe');
+      expect(toolFailure(given as ServiceError).structuredContent).toEqual(
+        result.structuredContent,
+      );
+    });
   });
 });

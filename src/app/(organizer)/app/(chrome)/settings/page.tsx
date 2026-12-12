@@ -17,6 +17,7 @@ import { getServerTranslator } from '@/i18n/server';
 import type { Translator } from '@/i18n/translator';
 import { refusalAsResult } from '@/lib/errors';
 import { refusalFromQuery } from '@/lib/organizer-errors';
+import { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
 import { openSignupsToSwitch } from '@/services/signups';
 import { setOrganizerLocaleAction, switchOpenSignupsLocaleAction } from './actions';
 
@@ -38,7 +39,7 @@ const ARROW = '→';
 function sections(t: Translator<'organizer.settings'>) {
   return [
     {
-      href: '/app/settings/connected-apps',
+      href: CONNECTED_APPS_PATH,
       title: t('connectedApps.title'),
       description: t('connectedApps.description'),
     },

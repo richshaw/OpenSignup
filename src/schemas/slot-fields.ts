@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { boundedArray, SortOrderSchema } from './common';
+import { boundedArray, SortOrderSchema, withoutNul } from './common';
 import { MAX_REORDER_IDS } from './slots';
 import {
   CHOICE_MAX_LENGTH,
@@ -28,14 +28,14 @@ export const RefSchema = z
   .max(REF_MAX_LENGTH)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'ref must be lowercase kebab');
 
-export const LabelSchema = z.string().min(1).max(LABEL_MAX_LENGTH);
+export const LabelSchema = withoutNul(z.string().min(1).max(LABEL_MAX_LENGTH));
 
 /**
  * One choice of an enum field, stored trimmed: a slot's value is trimmed
  * before it is checked against the choices, so a padded choice could never be
  * chosen, and a blank one is refused.
  */
-const ChoiceSchema = z.string().trim().min(1).max(CHOICE_MAX_LENGTH);
+const ChoiceSchema = withoutNul(z.string().trim().min(1).max(CHOICE_MAX_LENGTH));
 
 const TextConfigSchema = z.object({
   fieldType: z.literal('text'),
@@ -52,7 +52,7 @@ const TimeConfigSchema = z.object({
 
 const NumberConfigSchema = z.object({
   fieldType: z.literal('number'),
-  unit: z.string().max(20).optional(),
+  unit: withoutNul(z.string().max(20)).optional(),
   target: z.number().optional(),
 });
 

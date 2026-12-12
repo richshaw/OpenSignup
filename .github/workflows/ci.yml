@@ -53,7 +53,11 @@ jobs:
           # install script and test step after this could read it. Nothing
           # later talks to GitHub: `pnpm budgets` only runs local git commands.
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
+      # The one action not from GitHub, so pinned to a commit: a tag can be
+      # moved to other code, and this step runs before every install and test
+      # with the job's environment. v6.1.1; update the hash and the version
+      # together.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -108,7 +112,8 @@ jobs:
         with:
           # As in lint-type-test: keep the token out of .git/config.
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
+      # Pinned to a commit, as in lint-type-test.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
         with:
           node-version: 22

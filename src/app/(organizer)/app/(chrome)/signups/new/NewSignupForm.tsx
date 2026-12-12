@@ -3,6 +3,7 @@
 import { useActionState } from 'react';
 import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
 import { FormError } from '@/components/ui/form-error';
+import { DASHBOARD_PATH } from '@/lib/organizer-paths';
 import { DESCRIPTION_MAX_LENGTH, TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import { createSignupAction, type NewSignupFormState } from './actions';
 
@@ -77,7 +78,7 @@ export function NewSignupForm({
         </label>
         <div className="flex items-center justify-end gap-3">
           <a
-            href="/app"
+            href={DASHBOARD_PATH}
             className="rounded-lg px-4 py-2 text-sm text-ink-muted transition hover:text-ink"
           >
             {text.cancel}

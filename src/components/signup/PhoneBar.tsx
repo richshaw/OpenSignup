@@ -8,23 +8,21 @@ import { ShareButton } from './ShareButton';
 
 interface PhoneBarProps {
   status: SignupStatus;
-  /** From `spotsTakenLine`; null for a draft, which has nothing to count. */
-  spotsTaken: string | null;
   /** Publish and share's words, from the server. */
   text: PublishText;
 }
 
 /**
  * A phone's bar along the bottom of the screen, over the page and under any
- * sheet: a draft's Publish and share, filling it, or an open signup's count
- * and Share, which opens the share sheet and gets the focus back when it
+ * sheet, filled by one button: a draft's Publish and share, or an open
+ * signup's Share, which opens the share sheet and gets the focus back when it
  * closes. Publish runs in `SignupHeader`'s scope, so a refusal shows here,
  * just above the button, its check opens a sheet over the bar, and the
  * share sheet opens once it has published.
  * A closed or archived signup has no bar. The layout leaves room for it at
  * the bottom of the page (`PHONE_BAR_ROOM`).
  */
-export function PhoneBar({ status, spotsTaken, text }: PhoneBarProps) {
+export function PhoneBar({ status, text }: PhoneBarProps) {
   if (!hasPhoneBar(status)) return null;
   return (
     <div
@@ -38,12 +36,7 @@ export function PhoneBar({ status, spotsTaken, text }: PhoneBarProps) {
           <PublishButton variant="phone" text={text} />
         </>
       ) : (
-        <div className="flex items-center gap-3">
-          <span className="shrink-0 pl-0.5 text-sm text-ink-muted">{spotsTaken}</span>
-          <div className="min-w-0 flex-1">
-            <ShareButton variant="phone" />
-          </div>
-        </div>
+        <ShareButton variant="phone" />
       )}
     </div>
   );

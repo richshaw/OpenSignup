@@ -5,6 +5,7 @@ import { Check, Download, QrCode } from 'lucide-react';
 import { correction, generate, type Bitmap2D } from 'lean-qr/nano';
 import { QR_QUIET_ZONE, qrFileName, qrPngLayout, qrSide, qrSvgPath } from '@/lib/qr';
 import { emitSignupLinkEvent } from '@/lib/signup-link-events';
+import { QrSvg } from './QrSvg';
 import type { ShareQrText } from './share-text';
 
 /** The downloaded picture is at least this many pixels wide, enough for print. */
@@ -210,16 +211,13 @@ export function ShareQrCode({
         </button>
         {shown ? (
           <div id={largeId} className="col-span-2 flex flex-col items-center gap-3 pt-1">
-            <svg
-              viewBox={`0 0 ${side} ${side}`}
+            <QrSvg
+              side={side}
+              path={path}
               role="img"
               aria-label={text.alt}
-              shapeRendering="crispEdges"
               className="aspect-square w-full max-w-[280px] rounded-[12px] border border-surface-sunk"
-            >
-              <rect width={side} height={side} fill="#ffffff" />
-              <path d={path} fill="#000000" />
-            </svg>
+            />
             <button
               type="button"
               onClick={() => void save()}
@@ -244,17 +242,7 @@ export function ShareQrCode({
   return (
     <div className="flex items-center gap-3 border-t border-surface-sunk pt-3">
       <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-surface-sunk bg-white">
-        <svg
-          viewBox={`0 0 ${side} ${side}`}
-          width={42}
-          height={42}
-          role="img"
-          aria-label={text.alt}
-          shapeRendering="crispEdges"
-        >
-          <rect width={side} height={side} fill="#ffffff" />
-          <path d={path} fill="#000000" />
-        </svg>
+        <QrSvg side={side} path={path} width={42} height={42} role="img" aria-label={text.alt} />
       </span>
       <span className="min-w-0 flex-1 text-[13px] leading-snug text-ink-muted">{text.lead}</span>
       <a

@@ -28,6 +28,8 @@ interface Share {
   signupId: string;
   title: string;
   url: string;
+  /** The embed address the website code frames, or null for no code. */
+  embedUrl: string | null;
   /** The message to send with the link, as the organizer last left it. */
   message: string;
   /** The message's `lang`: the signup's language, where it isn't the panel's. */
@@ -84,6 +86,7 @@ interface ShareStateProps {
   signupId: string;
   title: string;
   url: string;
+  embedUrl: string | null;
   message: string;
   /** The message's `lang`: the signup's language, where it isn't the organizer's. */
   messageLang?: CatalogLocale;
@@ -95,6 +98,7 @@ function ShareState({
   signupId,
   title,
   url,
+  embedUrl,
   message: serverMessage,
   messageLang,
   text,
@@ -134,6 +138,7 @@ function ShareState({
       signupId,
       title,
       url,
+      embedUrl,
       message: edited ?? serverMessage,
       messageLang,
       setMessage: setEdited,
@@ -148,6 +153,7 @@ function ShareState({
       signupId,
       title,
       url,
+      embedUrl,
       edited,
       serverMessage,
       messageLang,

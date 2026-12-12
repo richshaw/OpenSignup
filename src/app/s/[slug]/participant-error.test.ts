@@ -78,6 +78,24 @@ describe('participantErrorCopy', () => {
     }
   });
 
+  it('words a person over the signup’s limit on spots on both pages', () => {
+    const limited = {
+      code: 'conflict',
+      details: { reason: 'spots_per_participant', limit: 2, remaining: 0 },
+    };
+    expect(errorCopyText(participantErrorCopy(limited, 'join', t))).toBe(
+      "You've reached the limit of 2 spots per person. " +
+        'To take this one, free up a spot using the link in your confirmation email.',
+    );
+    expect(errorCopyText(participantErrorCopy(limited, 'save', t))).toBe(
+      "You've reached the limit of 2 spots per person. Keep the number you have.",
+    );
+    // A conflict without that reason still reads as a repeat sign-up.
+    expect(participantErrorCopy({ code: 'conflict' }, 'join', t).message).toBe(
+      "You're already signed up for this slot.",
+    );
+  });
+
   it('words the rate limit on both pages', () => {
     const limited = { code: 'rate_limited', details: { retryAfterSeconds: 3412 } };
     for (const context of CONTEXTS) {
@@ -121,6 +139,7 @@ describe('participantErrorCopy', () => {
     { code: 'closed' },
     { code: 'not_found' },
     { code: 'conflict', details: { status: 'no_show' } },
+    { code: 'conflict', details: { reason: 'spots_per_participant', limit: 2, remaining: 1 } },
     { code: 'forbidden' },
     { code: 'rate_limited', details: { retryAfterSeconds: 60 } },
     { code: 'rate_limited' },

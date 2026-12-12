@@ -9,6 +9,7 @@ import {
   renderFieldValue,
   slotContext,
   slotDisplayName,
+  slotRefusal,
 } from './slot-format';
 import type { SignupViewField } from './signup-view-types';
 
@@ -228,5 +229,35 @@ describe('slotContext', () => {
 
   it('is empty when the slot has nothing but its title', () => {
     expect(slotContext(null, [])).toBe('');
+  });
+});
+
+describe('slotRefusal', () => {
+  const slot = (status: 'open' | 'closed', capacity: number | null, committed: number) => ({
+    status,
+    capacity,
+    committed,
+  });
+
+  it('takes sign-ups on an open slot with room, in an open signup', () => {
+    expect(slotRefusal(slot('open', 3, 1), true)).toBeNull();
+    expect(slotRefusal(slot('open', null, 9), true)).toBeNull();
+  });
+
+  it('says closed for a closed slot, whether or not it has room', () => {
+    expect(slotRefusal(slot('closed', 3, 1), true)).toBe('closed');
+    expect(slotRefusal(slot('closed', 2, 2), true)).toBe('closed');
+    expect(slotRefusal(slot('closed', null, 0), false)).toBe('closed');
+  });
+
+  it('says full for an open slot with no spots left, even in a closed signup', () => {
+    expect(slotRefusal(slot('open', 2, 2), true)).toBe('full');
+    expect(slotRefusal(slot('open', 2, 3), true)).toBe('full');
+    expect(slotRefusal(slot('open', 2, 2), false)).toBe('full');
+  });
+
+  it('says closed for an open slot with room in a signup that is not open', () => {
+    expect(slotRefusal(slot('open', 3, 1), false)).toBe('closed');
+    expect(slotRefusal(slot('open', null, 0), false)).toBe('closed');
   });
 });

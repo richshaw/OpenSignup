@@ -70,14 +70,17 @@ export function respond<T>(
   return ok(result.value, { links: typeof links === 'function' ? links(result.value) : links });
 }
 
+/** What `readBody` gives for a body that is there but couldn't be read as JSON. */
+const NOT_JSON = Symbol('not JSON');
+
 /**
- * The JSON body, or `{}` when it is missing or malformed; the service's Zod
- * parse judges it. A body over `MAX_JSON_BODY_BYTES` is refused as
- * `invalid_input` before any of it is parsed, and stops being read there:
- * `req.json()` would buffer whatever arrives, so one unauthenticated sign-up
- * request could otherwise make the server hold any amount.
+ * The JSON body, `{}` when there is none (or only whitespace), else
+ * `NOT_JSON`. A body over `MAX_JSON_BODY_BYTES` is refused as `invalid_input`
+ * before any of it is parsed, and stops being read there: `req.json()` would
+ * buffer whatever arrives, so one unauthenticated sign-up request could
+ * otherwise make the server hold any amount.
  */
-export async function readJson(req: Request): Promise<unknown> {
+async function readBody(req: Request): Promise<unknown> {
   let raw: Buffer;
   try {
     raw = await readRequestBody(req, MAX_JSON_BODY_BYTES);
@@ -90,14 +93,46 @@ export async function readJson(req: Request): Promise<unknown> {
         }),
       );
     }
-    return {};
+    return NOT_JSON;
   }
+  // TextDecoder drops a leading BOM, as `req.json()` did; Buffer#toString keeps it.
+  const text = new TextDecoder().decode(raw);
+  if (text.trim() === '') return {};
   try {
-    // TextDecoder drops a leading BOM, as `req.json()` did; Buffer#toString keeps it.
-    return JSON.parse(new TextDecoder().decode(raw)) as unknown;
+    return JSON.parse(text) as unknown;
   } catch {
-    return {};
+    return NOT_JSON;
   }
+}
+
+/**
+ * The JSON body, or `{}` when it is missing or malformed; the service's Zod
+ * parse judges it. For the routes that read it, `{}` either lacks a key the
+ * service needs or asks for no change. A body over `MAX_JSON_BODY_BYTES` is
+ * refused as `invalid_input` (`readBody`).
+ */
+export async function readJson(req: Request): Promise<unknown> {
+  const body = await readBody(req);
+  return body === NOT_JSON ? {} : body;
+}
+
+/**
+ * The JSON body of a request whose every key is optional, so that `{}` asks
+ * for something (`POST /api/signups/[id]/copy`, a plain copy): no body at all
+ * reads as `{}`, as for `readJson`, but one that is there and isn't JSON is
+ * refused as `invalid_input`. Read as `{}`, a body broken by a typo would
+ * carry out the request with none of what was sent.
+ */
+export async function readOptionalJson(req: Request): Promise<unknown> {
+  const body = await readBody(req);
+  if (body === NOT_JSON) {
+    throw new ServiceException(
+      serviceError('invalid_input', 'request body is not JSON', {
+        suggestion: 'Send a JSON object, or no body at all.',
+      }),
+    );
+  }
+  return body;
 }
 
 /** Wraps a route handler so any ZodError or thrown ServiceException becomes a proper response. */

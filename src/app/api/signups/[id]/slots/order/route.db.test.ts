@@ -10,6 +10,7 @@ import type { Actor } from '@/lib/policy';
 import { createSignup, deleteSignup } from '@/services/signups';
 import { addSlot, listSlotsForSignup } from '@/services/slots';
 import { PUT } from './route';
+import { signupRef } from '@/services/testing/signup-ref';
 
 // The route reads the organizer from the session cookie. Tests hand it one
 // directly instead of going through Auth.js.
@@ -92,7 +93,7 @@ async function signupWithSlots(fx: Fixture) {
 }
 
 async function order(fx: Fixture, signupId: string) {
-  return (await listSlotsForSignup(fx.db, signupId)).map((s) => s.id);
+  return (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).map((s) => s.id);
 }
 
 describe('PUT /api/signups/[id]/slots/order (db)', () => {

@@ -1,9 +1,12 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from '@/db/client';
+import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
+import { rateLimits } from '@/db/schema/rate-limits';
 import { workspaces } from '@/db/schema/workspaces';
 import { makeId } from '@/lib/ids';
+import { RateLimits } from '@/lib/rate-limit';
 import type { ToolDefinition } from '../registry';
 import { connectTestClient } from '../testing/client';
 import { contextForOrganizer } from '../testing/context';
@@ -50,6 +53,20 @@ async function withEvalOrganizer<T>(db: Db, fn: (organizerId: string) => Promise
   try {
     return await fn(organizerId);
   } finally {
+    // A call the model got wrong is recorded as mcp.call_failed, with no
+    // signup or workspace to go with them, so it and its cap's counter are
+    // removed here by the organizer's id.
+    await db
+      .delete(activity)
+      .where(and(eq(activity.eventType, 'mcp.call_failed'), eq(activity.actorId, organizerId)));
+    await db
+      .delete(rateLimits)
+      .where(
+        and(
+          eq(rateLimits.bucket, RateLimits.mcpFailedCallsPerOrganizer.bucket),
+          eq(rateLimits.subject, organizerId),
+        ),
+      );
     await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     await db.delete(organizers).where(eq(organizers.id, organizerId));
   }
@@ -66,7 +83,11 @@ function callThrough(client: Client): CallTool {
   };
 }
 
-/** The one signup in the case's workspace, read through the tools. */
+/**
+ * The newest signup in the case's workspace (`list_signups` lists the newest
+ * first), read through the tools: the one the first message made, or one a
+ * follow-up made from it, such as a copy.
+ */
 async function readSignup(
   client: Client,
 ): Promise<{ slots: SlotState[]; editLink: string } | null> {

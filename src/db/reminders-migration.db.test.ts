@@ -12,6 +12,7 @@ import { workspaces } from '@/db/schema/workspaces';
 import { makeId } from '@/lib/ids';
 import { extractSlotAt } from '@/services/slot-fields';
 import { listFieldsForSignup } from '@/services/slot-fields';
+import { signupRef } from '@/services/testing/signup-ref';
 
 /**
  * Migration 0005 rewrites settings and slot_at in SQL, duplicating the rule
@@ -209,7 +210,7 @@ describe('migration 0005_reminders_day_before (db)', () => {
       async (tx) => {
         const s = await settingsOf(tx, ids.signupId);
         expect(s['reminderFromFieldRef']).toBe('depart');
-        const fields = await listFieldsForSignup(tx, ids.signupId);
+        const fields = await listFieldsForSignup(tx, await signupRef(tx, ids.signupId));
         const expected = extractSlotAt(s, fields, values);
         expect(expected?.toISOString()).toBe('2026-07-01T06:15:00.000Z');
         expect((await slotAtOf(tx, ids.slotId))?.getTime()).toBe(expected?.getTime());

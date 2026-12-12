@@ -9,6 +9,7 @@ import {
 } from '@/lib/errors';
 import { log } from '@/lib/log';
 import type { ToolContext } from './context';
+import { recordFailedCall } from './failed-calls';
 import type { ToolDefinition } from './registry';
 
 /** `structuredContent` plus the same JSON as one compact text block, which is what current clients render. */
@@ -39,6 +40,13 @@ export function toolFailure(error: ServiceError): CallToolResult {
  * API's. Unknown errors are logged with the tool name and returned as a
  * generic `internal` — never a stack or a database message.
  *
+ * Every failure, whichever of those steps refused it, goes through `fail`:
+ * logged like every call, then recorded as `mcp.call_failed`
+ * (`recordFailedCall`: best effort, capped per organizer, and never with
+ * anything the call sent), so every tool is covered without a change of its
+ * own. A call that succeeds records nothing here; a change writes its own
+ * activity row.
+ *
  * The route already turns a missing scope into the OAuth 403 challenge
  * before the SDK runs; this second check makes the registry safe on its own,
  * so any other way in (a test client, a future transport) cannot run a
@@ -63,30 +71,30 @@ export async function runTool(
     );
     return result;
   };
+  const fail = async (error: ServiceError) => {
+    const result = finish(error.code, toolFailure(error));
+    await recordFailedCall(ctx, def.name, error);
+    return result;
+  };
   if (!ctx.scopes.includes(def.scope)) {
-    return finish(
-      'forbidden',
-      toolFailure(
-        serviceError('forbidden', `this tool needs the ${def.scope} permission`, {
-          suggestion: 'reconnect the app and approve that permission',
-          details: { requiredScope: def.scope },
-        }),
-      ),
+    return fail(
+      serviceError('forbidden', `this tool needs the ${def.scope} permission`, {
+        suggestion: 'reconnect the app and approve that permission',
+        details: { requiredScope: def.scope },
+      }),
     );
   }
   const parsed = def.inputSchema.safeParse(args);
   if (!parsed.success) {
-    return finish('invalid_input', toolFailure(fromZodError(parsed.error, def.inputReasons)));
+    return fail(fromZodError(parsed.error, def.inputReasons));
   }
   try {
     const result = await def.handler(ctx, parsed.data);
-    return result.ok
-      ? finish('ok', toolSuccess(result.value))
-      : finish(result.error.code, toolFailure(result.error));
+    return result.ok ? finish('ok', toolSuccess(result.value)) : await fail(result.error);
   } catch (error) {
     const se = serviceErrorFromThrown(error);
-    if (se) return finish(se.code, toolFailure(se));
+    if (se) return fail(se);
     log.error({ err: error, tool: def.name }, 'mcp tool threw');
-    return finish('internal', toolFailure(INTERNAL_ERROR));
+    return fail(INTERNAL_ERROR);
   }
 }

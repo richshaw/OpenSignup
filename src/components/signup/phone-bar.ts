@@ -2,8 +2,8 @@ import type { SignupStatus } from '@/schemas/signups';
 
 /**
  * Whether a phone shows the bar at the bottom of the screen: a draft's
- * Publish and share, or an open signup's count and Share. A closed or
- * archived signup has nothing to put there.
+ * Publish and share, or an open signup's Share. A closed or archived signup
+ * has nothing to put there.
  */
 export function hasPhoneBar(status: SignupStatus): boolean {
   return status === 'draft' || status === 'open';

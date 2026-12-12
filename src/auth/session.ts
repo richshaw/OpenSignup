@@ -26,6 +26,7 @@ export async function requireOrganizerSession(): Promise<OrganizerSession> {
   const session = await getOrganizerSession();
   if (!session) {
     const callbackUrl = safeCallbackUrl((await headers()).get(ORGANIZER_CALLBACK_HEADER));
+    // The page it comes back to also words /login: see SIGN_IN_DESTINATIONS.
     redirect(loginUrl(callbackUrl));
   }
   return session;

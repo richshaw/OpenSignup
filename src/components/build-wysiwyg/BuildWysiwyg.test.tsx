@@ -20,7 +20,7 @@ import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
 
-const router = vi.hoisted(() => ({ push: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   usePathname: () => '/app/signups/sig_1/build',
@@ -102,6 +102,93 @@ describe('BuildWysiwyg — spots taken', () => {
     );
     expect(screen.getByText('3 of 3 taken')).toBeTruthy();
     expect(screen.getByText('0 of 2 taken')).toBeTruthy();
+  });
+});
+
+describe('BuildWysiwyg — deleting a slot people hold', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    router.refresh.mockClear();
+  });
+
+  const what = {
+    id: 'f-what',
+    ref: 'what',
+    label: 'What',
+    fieldType: 'text' as const,
+    sortOrder: 0,
+    config: { fieldType: 'text' as const, maxLength: 200 },
+  };
+
+  /** Two slots, Fruit with two spots taken and Cups with none. */
+  function renderTwo() {
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[what]}
+        initialSlots={[
+          { id: 'slot_fruit', capacity: 3, sortOrder: 0, values: { what: 'Fruit' } },
+          { id: 'slot_cups', capacity: 2, sortOrder: 1, values: { what: 'Cups' } },
+        ]}
+        committedBySlot={{ slot_fruit: 2 }}
+      />,
+    );
+  }
+
+  /** Opens the slot named `name` and presses its editor's Delete. */
+  function deleteFromEditor(name: string, slotId: string) {
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`^Edit slot — ${name}, `) }));
+    fireEvent.click(
+      within(screen.getByTestId(`slot-editor-${slotId}`)).getByRole('button', { name: 'Delete' }),
+    );
+  }
+
+  const answer = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  // Their sign-ups go with the slot, and the Responses tab's count is the
+  // layout's, which only a load of the page counts again.
+  it('loads the page again once the delete has saved', async () => {
+    let finish: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (finish = resolve))),
+    );
+    renderTwo();
+    deleteFromEditor('Fruit', 'slot_fruit');
+    await act(async () => {});
+    expect(router.refresh).not.toHaveBeenCalled();
+
+    await act(async () => finish(answer(200, { data: {} })));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+    expect(screen.queryByRole('button', { name: /^Edit slot — Fruit, / })).toBeNull();
+  });
+
+  it('doesn’t for a slot nobody holds, whose delete changes no count the page shows', async () => {
+    const fetchMock = vi.fn(async () => answer(200, { data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    renderTwo();
+    deleteFromEditor('Cups', 'slot_cups');
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Edit slot — Cups, / })).toBeNull(),
+    );
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it('doesn’t when the server refuses the delete', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => answer(500, { error: { code: 'internal', message: 'boom' } })),
+    );
+    renderTwo();
+    deleteFromEditor('Fruit', 'slot_fruit');
+    expect(await screen.findByText('Save failed.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Edit slot — Fruit, / })).toBeTruthy();
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 });
 

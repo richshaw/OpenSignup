@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { NOT_FOUND_PAGE } from '@/app/not-found-message';
+import { printedDay } from '@/app/s/[slug]/print/printed-day';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { loadSeed } from './helpers/fixtures';
+import { routerRendersOf, withoutLinkPrefetch } from './helpers/router-renders';
 import { createDisposableSession } from './helpers/seed';
 import { expectSignupLayoutIn } from './helpers/signup-layout';
 
@@ -85,6 +87,49 @@ test.describe('root layouts', () => {
     await expectIconsAndManifest(page);
   });
 
+  // A signup's printed sheet (src/app/s/[slug]/print) is a page below the
+  // layout, so it takes the layout's title template, the site name the
+  // browser prints at the top. On paper the layout's footer and the sheet's
+  // Print button go, and the sheet's own line dates its counts.
+  test('a printed sheet takes the title template, isn’t indexed, and prints without the footer', async ({
+    page,
+  }) => {
+    await page.goto(`/s/${seed.publicSlug}/print`);
+    await expect(page.getByRole('heading', { level: 1, name: seed.publicTitle })).toBeVisible();
+    await expect(page).toHaveTitle(new RegExp(`^${escapeRegExp(seed.publicTitle)} · .+`));
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    const print = page.getByRole('button', { name: 'Print' });
+    await expect(print).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toBeVisible();
+    await page.emulateMedia({ media: 'print' });
+    await expect(print).toBeHidden();
+    await expect(page.getByRole('contentinfo')).toBeHidden();
+    await expect(page.getByText(/^Spots left on .+\. Made with /)).toBeVisible();
+  });
+
+  // The server knows no zone but UTC, so the browser dates the counts again,
+  // on its own day. Kiritimati (UTC+14) is a day ahead of UTC from 10:00 UTC,
+  // and Pago Pago (UTC-11) a day behind until 11:00 UTC, so the sheet's day
+  // here isn't the server's.
+  test.describe('in a time zone on another day than UTC', () => {
+    const timezoneId = new Date().getUTCHours() >= 10 ? 'Pacific/Kiritimati' : 'Pacific/Pago_Pago';
+    test.use({ timezoneId });
+
+    test('a printed sheet dates its counts on the day where it’s printed', async ({ page }) => {
+      const dayThere = () => printedDay(new Date(), 'en', timezoneId);
+      const before = dayThere();
+      await page.goto(`/s/${seed.publicSlug}/print`);
+      // Read before and after, in case the day turns there while the page loads.
+      const days = [before, dayThere()].map(escapeRegExp).join('|');
+      await expect(page.getByRole('main').locator('footer time')).toHaveText(
+        new RegExp(`^(${days})$`),
+      );
+    });
+  });
+
   // The participant layout takes the signup's language (src/app/s/[slug]/
   // layout.tsx): for these, which store none, English, as before. An unknown
   // slug has no signup, so it gets the instance's language, English here.
@@ -96,7 +141,13 @@ test.describe('root layouts', () => {
       status: 200,
     },
     { name: 'an unsubscribe page', path: `/s/${seed.publicSlug}/unsubscribe`, status: 200 },
+    { name: 'a printed sheet', path: `/s/${seed.publicSlug}/print`, status: 200 },
     { name: 'an unknown slug', path: '/s/this-slug-does-not-exist', status: 404 },
+    {
+      name: 'an unknown slug’s printed sheet',
+      path: '/s/this-slug-does-not-exist/print',
+      status: 404,
+    },
   ]) {
     test(`${name} is marked English, tells link previews so, and has the English footer`, async ({
       page,
@@ -158,4 +209,66 @@ test.describe('signing out', () => {
     await page.goto('/app');
     await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fapp$/);
   });
+});
+
+// Going from one root layout to another always ends in a full page load. A
+// next/link click or the router's `replace` first has Next render the page for
+// the client router, which then gives that up and loads the page again, so a
+// page that records a view records two. These links into another root layout
+// must load their page once.
+test.describe('a link into another root layout loads the page once', () => {
+  test('the brand mark on a signup page, to the home page', async ({ page }) => {
+    await page.goto(`/s/${seed.publicSlug}`);
+    const renders = routerRendersOf(page, '/');
+    await page.locator('main a[href="/?ref=signup_brand"]').click();
+    await page.waitForURL((url) => url.pathname === '/' && url.search === '?ref=signup_brand');
+    await expect(page.getByRole('heading', { level: 1, name: /Sign-up sheets,/ })).toBeVisible();
+    expect(renders).toEqual([]);
+  });
+
+  test('Start a signup on the home page, signed in, to New signup', async ({ page, context }) => {
+    await loginAsSeededOrganizer(context);
+    // With a ref, so the link's href has a query, as it does from a signup's
+    // "You're in." screen.
+    await page.goto('/?ref=dialog_done');
+    const renders = routerRendersOf(page, '/app/signups/new');
+    await page.getByRole('link', { name: 'Start a signup' }).click();
+    await page.waitForURL(/\/app\/signups\/new\?ref=dialog_done$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(renders).toEqual([]);
+  });
+
+  test('the sign-in page, moving on once the browser is signed in', async ({ page, context }) => {
+    const callbackUrl = '/app/signups/new?ref=dialog_done';
+    await page.goto(`/login/check?callbackUrl=${encodeURIComponent(callbackUrl)}`);
+    const renders = routerRendersOf(page, '/app/signups/new');
+    // Signed in somewhere else in the browser, as by the emailed link in
+    // another tab: this page finds the session itself, with no reload.
+    await loginAsSeededOrganizer(context);
+    await page.waitForURL(/\/app\/signups\/new\?ref=dialog_done$/);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(renders).toEqual([]);
+  });
+
+  for (const name of ['See responses', 'Edit signup']) {
+    test(`the organizer strip’s ${name}, from a signup page to the organizer app`, async ({
+      page,
+      context,
+    }) => {
+      await loginAsSeededOrganizer(context);
+      // Next prefetches these links, and with the prefetch back first a
+      // next/link here loads the page once. Clicked before it is back, it
+      // doesn't, so the test clicks with none.
+      await withoutLinkPrefetch(page);
+      await page.goto(`/s/${seed.publicSlug}`);
+      const link = page.getByRole('navigation', { name: 'Organizer' }).getByRole('link', { name });
+      const href = await link.getAttribute('href');
+      expect(href).toMatch(/^\/app\/signups\/sig_\w+\/(responses|build)$/);
+      const renders = routerRendersOf(page, href!);
+      await link.click();
+      await page.waitForURL((url) => url.pathname === href);
+      await expect(page.getByRole('heading', { name: seed.publicTitle })).toBeVisible();
+      expect(renders).toEqual([]);
+    });
+  }
 });

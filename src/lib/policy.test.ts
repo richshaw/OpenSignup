@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   type Actor,
+  canWriteWorkspace,
   requireOrganizerId,
   requireWorkspaceAccess,
   requireWorkspaceWrite,
@@ -82,6 +83,26 @@ describe('policy', () => {
       commitmentId: 'com_1',
     };
     expect(() => requireOrganizerId(participant)).toThrow(/sign in required/);
+  });
+
+  // What a screen asks before it offers a change, so a viewer isn't shown a
+  // control they'd be refused on pressing. The write itself still goes
+  // through requireWorkspaceWrite.
+  describe('canWriteWorkspace', () => {
+    it.each(['owner', 'admin', 'editor'] as const)('says an %s can write', (role) => {
+      expect(canWriteWorkspace(organizer({ ws_one: role }), 'ws_one')).toBe(true);
+    });
+
+    it('says a viewer can’t, as requireWorkspaceWrite refuses one', () => {
+      expect(canWriteWorkspace(organizer({ ws_one: 'viewer' }), 'ws_one')).toBe(false);
+    });
+
+    it('says nobody can write to a workspace they aren’t in, or a row with none', () => {
+      const a = organizer({ ws_one: 'owner' });
+      expect(canWriteWorkspace(a, 'ws_other')).toBe(false);
+      expect(canWriteWorkspace(a, null)).toBe(false);
+      expect(canWriteWorkspace({ kind: 'anonymous' }, 'ws_one')).toBe(false);
+    });
   });
 
   describe('a row with no workspace', () => {

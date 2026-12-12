@@ -3,8 +3,8 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import type { CatalogLocale } from '@/i18n/config';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { getTranslator, messagesFor } from '@/i18n/translator';
 import { warningSentence, type DraftWarning } from '@/lib/magic-compose/draft-warnings';
@@ -139,12 +139,14 @@ describe('<AiDraftBanner />', () => {
   });
 
   it('takes every word of the warnings from the messages the layout passes', async () => {
-    const locale = CATALOG_LOCALES.find((l) => l !== 'en') ?? 'en';
     const english = messagesFor('en', 'organizer.aiDraft.warnings') as {
       organizer: { aiDraft: { warnings: Record<string, unknown> } };
     };
     const standIns = Object.fromEntries(
-      Object.keys(english.organizer.aiDraft.warnings).map((key) => [key, `${key} in ${locale}`]),
+      Object.keys(english.organizer.aiDraft.warnings).map((key) => [
+        key,
+        `${key} in ${OTHER_LOCALE}`,
+      ]),
     );
     writeAiDraftWarnings('sig_test', [...WARNINGS, { code: 'text_cut', field: 'title', max: 120 }]);
     render(
@@ -152,15 +154,15 @@ describe('<AiDraftBanner />', () => {
         signupId="sig_test"
         signupStatus="draft"
         text={{ title: 'title', body: 'body', dismiss: 'dismiss' }}
-        locale={locale}
+        locale={OTHER_LOCALE}
         warningMessages={{ organizer: { aiDraft: { warnings: standIns } } }}
       />,
     );
-    expect(await warningItems(`heading in ${locale}`)).toEqual([
-      `valuesBlanked in ${locale}`,
-      `enumFieldsToText in ${locale}`,
-      `descriptionCut in ${locale}`,
-      `titleCut in ${locale}`,
+    expect(await warningItems(`heading in ${OTHER_LOCALE}`)).toEqual([
+      `valuesBlanked in ${OTHER_LOCALE}`,
+      `enumFieldsToText in ${OTHER_LOCALE}`,
+      `descriptionCut in ${OTHER_LOCALE}`,
+      `titleCut in ${OTHER_LOCALE}`,
     ]);
   });
 

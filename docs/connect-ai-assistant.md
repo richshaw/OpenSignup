@@ -33,6 +33,16 @@ the browser:
   with no default language, your browser's language when you created the
   account, if OpenSignup offers it and it isn't English), else your site's
   default, else English.
+- **Copy** a signup to run it again, as **Make a copy** on its Settings tab
+  does: a new draft in the same workspace with the same description, tags,
+  fields, slots and settings, under the title the assistant gives, else the
+  original's. Given a first date, which can be today or later but not a day
+  that has passed, every date in the slots moves by the same number of days,
+  so the earliest falls on it; times, and dates typed into a text field, stay
+  as they are. Nobody who signed up comes along, nor the
+  closing time, and the signup copied doesn't change. Its participants get the
+  language the original's participants get, whatever your own language. A copy
+  counts against the same hourly limit as a new signup.
 - **Change** a signup: title, description, tags, closing time, fields, slots,
   and its settings: whether people must give an email address, whether
   reminders go out, how slots are grouped, how many hours before its start a
@@ -43,7 +53,8 @@ the browser:
 - **Publish, close, reopen, archive, or delete** a signup.
 
 Try: "Build me a snack rota for six Saturday games starting 3 October, two
-families per game." Then: "Publish it and give me the link to share."
+families per game." Then: "Publish it and give me the link to share." Next
+season: "Copy the snack rota for the spring games, starting 6 March."
 
 An assistant cannot see who has signed up. Names and email addresses sit behind
 a separate permission that no assistant receives by default (see below), and
@@ -54,8 +65,10 @@ where you are a viewer, an assistant can read your signups but cannot create or
 change anything, exactly as you cannot.
 
 Every change an assistant makes is recorded with the app that made it, so the
-record can always tell your own edits from the assistant's. There is no page
-that shows you that history yet.
+record can always tell your own edits from the assistant's. A call that fails
+is recorded too, with the app, the tool and the error's code, and none of what
+the call sent (up to 60 an hour for each organizer; past that, only the server
+log has them). There is no page that shows you that history yet.
 
 ## Connecting
 

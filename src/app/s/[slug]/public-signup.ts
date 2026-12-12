@@ -9,7 +9,7 @@ import {
 } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SlotStatus } from '@/schemas/slots';
-import type { SignupViewSignup, SignupViewSlot } from './signup-view-types';
+import type { SignupViewField, SignupViewSignup, SignupViewSlot } from './signup-view-types';
 
 interface SourceSlot {
   id: string;
@@ -37,7 +37,7 @@ export function toSignupViewSignup(
   signup: {
     title: string;
     description: string;
-    status: string;
+    status: SignupStatus;
     closesAt: Date | null;
     settings: unknown;
   },
@@ -46,7 +46,7 @@ export function toSignupViewSignup(
   return {
     title: signup.title,
     description: signup.description.trim(),
-    status: shownSignupStatus(signup, now) as SignupStatus,
+    status: shownSignupStatus(signup, now),
     requireEmail: requiresEmail(signup.settings),
     sendReminders: sendsReminders(signup.settings),
   };
@@ -84,6 +84,32 @@ export function toSignupViewSlots(
 }
 
 /**
+ * Everything the signup's view needs from a signup as a service loads it,
+ * with the sign-up counts per slot; the live page and the organizer's
+ * preview both pass them, so a preview of a live signup shows the spots
+ * left, and the printed sheet (`./print`) lists the same groups. A field
+ * definition already fits `SignupViewField`, so the fields go as they are.
+ */
+export function toSignupViewProps(
+  signup: SourceSignup & Parameters<typeof toSignupViewSignup>[0] & { slug: string },
+  committedBySlot?: Record<string, number>,
+): {
+  signup: SignupViewSignup;
+  fields: SignupViewField[];
+  groupByRef: string | null;
+  slots: SignupViewSlot[];
+  slug: string;
+} {
+  return {
+    signup: toSignupViewSignup(signup),
+    fields: signup.fields,
+    groupByRef: signup.settings.groupByFieldRefs?.[0] ?? null,
+    slots: toSignupViewSlots(signup, committedBySlot),
+    slug: signup.slug,
+  };
+}
+
+/**
  * What `GET /api/public/signups/[slug]` sends: an allow-list of what a
  * participant needs, the same things the public page shows. Anything else on
  * the row (workspace and organizer ids, organizer-only settings, timestamps)
@@ -102,7 +128,7 @@ export function toPublicSignup(
     slug: string;
     title: string;
     description: string;
-    status: string;
+    status: SignupStatus;
     opensAt: Date | null;
     closesAt: Date | null;
     committedBySlot: Record<string, number>;

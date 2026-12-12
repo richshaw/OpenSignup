@@ -1,8 +1,13 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { commitments } from '@/db/schema/commitments';
 import { slots, type Slot as SlotRow } from '@/db/schema/slots';
-import { activityActor, recordActivity } from '@/lib/activity';
+import {
+  activityActor,
+  recordActivities,
+  recordActivity,
+  type RecordActivityArgs,
+} from '@/lib/activity';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import { parseInputSafe } from '@/lib/parse';
@@ -15,6 +20,7 @@ import {
   SlotBulkInputSchema,
   SlotCreateInputSchema,
   SlotReorderInputSchema,
+  SlotUpdateBulkInputSchema,
   SlotUpdateInputSchema,
 } from '@/schemas/slots';
 import { MAX_INT4 } from '@/schemas/common';
@@ -30,7 +36,7 @@ import {
   withLockedSignup,
   withSignupWriteLock,
 } from './locks';
-import { isActiveCommitment, placesTaken } from './commitments';
+import { committedBySlot, isActiveCommitment, placesTaken } from './commitments';
 import {
   asksForNothing,
   extractSlotAt,
@@ -127,7 +133,7 @@ async function insertUnderSignupLock(
   payloadOf: (inserted: SlotRow[]) => Record<string, unknown>,
 ): Promise<Result<SlotRow[], ServiceError>> {
   return withSignupWriteLock(db, actor, signupId, async (tx, locked) => {
-    const fields = await listFieldsForSignup(tx, signupId);
+    const fields = await listFieldsForSignup(tx, locked);
     const rowValues: Record<string, unknown>[] = [];
     for (const r of rows) {
       const valid = validateSlotValues(fields, r.values);
@@ -244,7 +250,176 @@ export async function reorderSlots(
 
     // Read back rather than patched in memory, so the rows carry the
     // `updatedAt` the renumbering gave the ones that moved.
-    return ok(await listSlotsForSignup(tx, signupId));
+    return ok(await listSlotsForSignup(tx, locked));
+  });
+}
+
+/**
+ * Change several slots of one signup in one go, by `updateSlot`'s rules: each
+ * row's values are checked against the fields and replace all of that slot's
+ * values, a capacity can't go below the places already taken, and slot_at comes
+ * from the reminder anchor. All or nothing: the first row refused comes back
+ * with its index in `field` (`slots.3.capacity`), and nothing is written.
+ * Returns the slots in the order given.
+ */
+export async function updateSlotsBulk(
+  db: Db,
+  actor: Actor,
+  signupId: string,
+  rawInput: unknown,
+): Promise<Result<SlotRow[], ServiceError>> {
+  const input = parseInputSafe(SlotUpdateBulkInputSchema, rawInput);
+  if (!input.ok) return input;
+  const rows = input.value.slots;
+
+  const seen = new Set<string>();
+  for (const [i, row] of rows.entries()) {
+    // A row with only a slot id is refused, as `updateSlot` refuses an
+    // update that asks for nothing.
+    const { slotId: _slotId, ...change } = row;
+    if (asksForNothing(change)) {
+      return err(
+        serviceError('invalid_input', 'nothing to update', {
+          field: `slots.${i}`,
+          suggestion: 'pass values, capacity or status',
+        }),
+      );
+    }
+    if (seen.has(row.slotId)) {
+      return err(
+        serviceError('invalid_input', 'each slot can be changed only once per call', {
+          field: `slots.${i}.slotId`,
+          received: row.slotId,
+          suggestion: 'merge the changes to this slot into one row',
+        }),
+      );
+    }
+    seen.add(row.slotId);
+  }
+
+  // Signup first, then every slot row, as the reorder and insert-before paths
+  // do (src/services/locks.ts). The signup lock makes a field change or an
+  // anchor move in flight finish first, so values are checked against the
+  // fields as it left them; the slot locks are the ones `commitToSlot` takes,
+  // so no place can be taken between the capacity check and the write.
+  return withSignupWriteLock(db, actor, signupId, async (tx, locked) => {
+    const current = new Map(
+      (await lockSlotsForSignup(tx, signupId, locked.workspaceId)).map((s) => [s.id, s]),
+    );
+    const fields = rows.some((r) => r.values !== undefined)
+      ? await listFieldsForSignup(tx, locked)
+      : [];
+    const taken = rows.some((r) => r.capacity !== undefined && r.capacity !== null)
+      ? await committedBySlot(tx, locked)
+      : {};
+
+    const next: { before: SlotRow; after: SlotRow }[] = [];
+    for (const [i, row] of rows.entries()) {
+      const before = current.get(row.slotId);
+      if (!before) {
+        return err(
+          serviceError('invalid_input', 'slotId is not a slot in this signup', {
+            field: `slots.${i}.slotId`,
+            received: row.slotId,
+            suggestion: 'call get_signup to see the ids of its slots',
+          }),
+        );
+      }
+      if (row.capacity !== undefined && row.capacity !== null) {
+        const usedQty = taken[row.slotId] ?? 0;
+        if (usedQty > row.capacity) {
+          return err(
+            serviceError(
+              'conflict',
+              `capacity (${row.capacity}) is less than active quantity (${usedQty})`,
+              {
+                field: `slots.${i}.capacity`,
+                received: row.capacity,
+                suggestion: 'cancel some commitments before lowering capacity',
+                details: { reason: 'capacity_below_taken', taken: usedQty, slotId: row.slotId },
+              },
+            ),
+          );
+        }
+      }
+      const after = { ...before };
+      if (row.values !== undefined) {
+        const valid = validateSlotValues(fields, row.values);
+        if (!valid.ok) {
+          const e = valid.error;
+          return err({ ...e, field: `slots.${i}.values${e.field ? `.${e.field}` : ''}` });
+        }
+        after.values = valid.value;
+        after.slotAt = extractSlotAt(locked.settings, fields, valid.value);
+      }
+      if (row.capacity !== undefined) after.capacity = row.capacity;
+      if (row.status !== undefined) after.status = row.status;
+      next.push({ before, after });
+    }
+
+    // One statement for every row. Each row is written whole, from the locked
+    // row with this call's changes on top, so the SET needs no per-row cases.
+    // The rows travel as one JSON parameter, as in `writeOrder`.
+    const changes = JSON.stringify(
+      next.map(({ after }) => ({
+        id: after.id,
+        values: after.values,
+        slot_at: after.slotAt?.toISOString() ?? null,
+        capacity: after.capacity,
+        status: after.status,
+      })),
+    );
+    const written = await tx
+      .update(slots)
+      .set({
+        values: sql`u."values"`,
+        slotAt: sql`u.slot_at`,
+        capacity: sql`u.capacity`,
+        status: sql`u.status`,
+        updatedAt: new Date(),
+      })
+      .from(
+        sql`jsonb_to_recordset(${changes}::jsonb)
+          as u(id text, "values" jsonb, slot_at timestamptz, capacity int, status text)`,
+      )
+      .where(and(eq(slots.signupId, signupId), sql`${slots.id} = u.id`))
+      .returning(getTableColumns(slots));
+    const byId = new Map(written.map((r) => [r.id, r]));
+    const out = next.map(({ after }) => {
+      const row = byId.get(after.id);
+      if (!row) throw new Error('slot update returned nothing');
+      return row;
+    });
+
+    const sent = new Set(rows.flatMap((r) => Object.keys(r).filter((k) => k !== 'slotId')));
+    const by = activityActor(actor);
+    // One slot.rescheduled per slot that moved, beside the call's one
+    // slot.updated, as `updateSlot` writes them: the slot-change emails and
+    // the reminders' settle check read them slot by slot.
+    const moved = next.flatMap(({ before }, i) =>
+      rows[i]!.values === undefined
+        ? []
+        : rescheduled(
+            { signupId, workspaceId: locked.workspaceId, actor: by },
+            before.slotAt,
+            out[i]!,
+          ),
+    );
+    await recordActivities(tx, [
+      {
+        signupId,
+        workspaceId: locked.workspaceId,
+        actor: by,
+        eventType: 'slot.updated',
+        payload: {
+          slotIds: out.map((r) => r.id),
+          changed: ['values', 'capacity', 'status'].filter((k) => sent.has(k)),
+          bulk: true,
+        },
+      },
+      ...moved,
+    ]);
+    return ok(out);
   });
 }
 
@@ -309,7 +484,7 @@ export async function updateSlot(
     let nextSlotAt: Date | null | undefined;
     let nextValues: Record<string, unknown> | undefined;
     if (data.values !== undefined) {
-      const fields = await listFieldsForSignup(tx, locked.signupId);
+      const fields = await listFieldsForSignup(tx, signupRow);
       const valid = validateSlotValues(fields, data.values);
       if (!valid.ok) return valid;
       nextValues = valid.value;
@@ -329,28 +504,20 @@ export async function updateSlot(
       .returning();
     if (!row) throw new Error('slot update returned nothing');
 
+    const by = activityActor(actor);
     await recordActivity(tx, {
       signupId: row.signupId,
       workspaceId: locked.workspaceId,
-      actor: activityActor(actor),
+      actor: by,
       eventType: 'slot.updated',
       payload: { slotId, changed: Object.keys(data) },
     });
     // A new date or time: the row the worker reads to tell the people holding
     // the slot (src/jobs/slot-changes.ts), with where it was, so it can tell
     // what a participant was last told from where the slot is now.
-    if (data.values !== undefined && !sameInstant(locked.slotAt, row.slotAt)) {
-      await recordActivity(tx, {
-        signupId: row.signupId,
-        workspaceId: locked.workspaceId,
-        actor: activityActor(actor),
-        eventType: 'slot.rescheduled',
-        payload: {
-          slotId,
-          from: locked.slotAt?.toISOString() ?? null,
-          to: row.slotAt?.toISOString() ?? null,
-        },
-      });
+    if (data.values !== undefined) {
+      const on = { signupId: row.signupId, workspaceId: locked.workspaceId, actor: by };
+      await recordActivities(tx, rescheduled(on, locked.slotAt, row));
     }
     return ok(row);
   });
@@ -442,11 +609,14 @@ export async function deleteSlot(
   });
 }
 
-export async function listSlotsForSignup(db: Queryable, signupId: string) {
+export async function listSlotsForSignup(
+  db: Queryable,
+  signup: { id: string; workspaceId: string | null },
+) {
   return db
     .select()
     .from(slots)
-    .where(eq(slots.signupId, signupId))
+    .where(and(eq(slots.signupId, signup.id), inWorkspace(slots.workspaceId, signup.workspaceId)))
     .orderBy(...SLOT_DISPLAY_ORDER);
 }
 
@@ -457,7 +627,7 @@ export async function listSlots(
 ): Promise<Result<SlotRow[], ServiceError>> {
   const loaded = await getSignupRowForOrganizer(db, actor, signupId);
   if (!loaded.ok) return loaded;
-  return ok(await listSlotsForSignup(db, signupId));
+  return ok(await listSlotsForSignup(db, loaded.value));
 }
 
 function summarizeValues(values: Record<string, unknown>): string {
@@ -533,6 +703,32 @@ function pickRef(taken: Set<string>, seed: string): string {
   for (let n = 2; taken.has(ref); n++) ref = `${base}-${n}`;
   taken.add(ref);
   return ref;
+}
+
+/**
+ * The `slot.rescheduled` row for a slot whose instant was `from` before this
+ * write, or none when the write left it where it was. Both slot writers record
+ * moves through this, because the jobs (src/jobs/notify-rules.ts,
+ * src/jobs/slot-changes.ts) and their index read the payload key by key:
+ * `slotId`, then `from` and `to` as ISO strings, or null for no time.
+ */
+function rescheduled(
+  on: Pick<RecordActivityArgs, 'signupId' | 'workspaceId' | 'actor'>,
+  from: Date | null,
+  row: { id: string; slotAt: Date | null },
+): RecordActivityArgs[] {
+  if (sameInstant(from, row.slotAt)) return [];
+  return [
+    {
+      ...on,
+      eventType: 'slot.rescheduled',
+      payload: {
+        slotId: row.id,
+        from: from?.toISOString() ?? null,
+        to: row.slotAt?.toISOString() ?? null,
+      },
+    },
+  ];
 }
 
 function sameInstant(a: Date | null, b: Date | null): boolean {

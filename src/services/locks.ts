@@ -4,6 +4,7 @@ import type { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import type { participants } from '@/db/schema/participants';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
+import type { slotFields } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { requireWorkspaceAccess, requireWorkspaceWrite, type Actor } from '@/lib/policy';
@@ -19,6 +20,7 @@ export function inWorkspace(
   column:
     | typeof signups.workspaceId
     | typeof slots.workspaceId
+    | typeof slotFields.workspaceId
     | typeof participants.workspaceId
     | typeof commitments.workspaceId
     | typeof activity.workspaceId,
@@ -154,6 +156,10 @@ export async function withLockedSignup<T>(
  * Commitment rows (`lockCommitment` below) come after the slot's (see
  * `updateOwnCommitment`); a service that locks only a commitment
  * (`cancelOwnCommitment`, `removeCommitment`) takes neither lock after it.
+ * A participant row, locked when the signup limits one person's spots, comes
+ * last of all: slot then participant when signing up; slot, commitment,
+ * participant when raising a quantity; old commitment, new slot, participant
+ * when moving (`commitParticipantToSlot` in src/services/commitments.ts).
  *
  * `tx` is a transaction, not `Queryable`: on the pool handle the lock would be
  * gone as soon as the select's own autocommit ended. `workspaceId` is the one

@@ -7,7 +7,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 
 import type { CommitmentStatus } from '@/db/schema/commitments';
 import { CATALOG_LOCALES } from '@/i18n/config';
-import { TEST_LOCALES } from '@/i18n/testing/locales';
+import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import type { CommitmentEnding } from '@/services/commitments';
@@ -405,7 +405,7 @@ describe('Responses tab: notes', () => {
   it('isn’t marked with the signup’s language, like the rest of what people gave', async () => {
     ship('participant', CATALOG_LOCALES);
     ship('organizer', CATALOG_LOCALES);
-    stored.signupLocale = CATALOG_LOCALES.find((l) => l !== 'en');
+    stored.signupLocale = OTHER_LOCALE;
     withNotes();
     await renderTab();
     expect(screen.getByRole('cell', { name: 'Chicken noodle soup' })).not.toHaveAttribute('lang');

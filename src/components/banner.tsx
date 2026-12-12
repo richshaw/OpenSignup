@@ -37,7 +37,10 @@ export function Banner({
   body: string;
   /**
    * A link after the text, such as to the help page about what the banner
-   * says. It opens in the same tab, so the browser's Back returns here.
+   * says, or a Dismiss for a banner rendered on the server, with no script
+   * for a ✕: a link to the page without the banner (the Build tab's notice on
+   * a draft made from a site's example). It opens in the same tab, so the
+   * browser's Back returns here.
    */
   link?: { href: string; label: string };
   /**

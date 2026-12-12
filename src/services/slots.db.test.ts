@@ -26,6 +26,7 @@ import {
 } from '@/services/slots';
 import { writeOrder } from '@/services/reorder-ids';
 import { settle, untilServiceBlockedOn, whileSigningUp } from '@/services/testing/locks';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -129,13 +130,13 @@ async function makeSignup(fx: Fixture, title: string, sortOrders: number[]) {
     },
   );
   if (!created.ok) throw new Error(`createSignup failed: ${created.error.message}`);
-  const rows = await listSlotsForSignup(fx.db, created.value.id);
+  const rows = await listSlotsForSignup(fx.db, await signupRef(fx.db, created.value.id));
   const idOf = (name: string) => rows.find((r) => what(r) === name)!.id;
   return { signupId: created.value.id, idOf };
 }
 
 async function shown(fx: Fixture, signupId: string) {
-  const rows = await listSlotsForSignup(fx.db, signupId);
+  const rows = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
   return {
     names: rows.map(what),
     sortOrders: rows.map((r) => r.sortOrder),
@@ -367,7 +368,7 @@ describe('addSlot order (db)', () => {
     // Exact orders, so a time-based default fails this whether or not the two
     // adds fall in the same second.
     expect([first.value.sortOrder, second.value.sortOrder]).toEqual([0, 1]);
-    const rows = await listSlotsForSignup(fx.db, signupId);
+    const rows = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(rows.map((r) => r.id)).toEqual([first.value.id, second.value.id]);
   });
 
@@ -481,7 +482,7 @@ describe('addSlotsBulk beforeSlotId (db)', () => {
 
   it('puts several slots in front of a middle one, in the order given', async () => {
     const { signupId, idOf } = await makeSignup(fx, 'Before middle', [0, 1, 2]);
-    const untouched = (await listSlotsForSignup(fx.db, signupId))[0]!;
+    const untouched = (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId)))[0]!;
     const r = await addSlotsBulk(fx.db, fx.actor, signupId, {
       rows: [{ values: { what: 'x' } }, { values: { what: 'y' } }, { values: { what: 'z' } }],
       beforeSlotId: idOf('b'),
@@ -500,7 +501,7 @@ describe('addSlotsBulk beforeSlotId (db)', () => {
       sortOrders: [0, 1, 2, 3, 4, 5],
     });
     // Slot a kept its order, so the renumbering left its row alone.
-    const after = (await listSlotsForSignup(fx.db, signupId))[0]!;
+    const after = (await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId)))[0]!;
     expect(after.id).toBe(untouched.id);
     expect(after.updatedAt.getTime()).toBe(untouched.updatedAt.getTime());
   });
@@ -909,7 +910,7 @@ async function makeDatedSignup(fx: Fixture, title: string) {
   if (!created.ok) throw new Error(`createSignup failed: ${created.error.message}`);
   const signupId = created.value.id;
   expect(created.value.settings).toMatchObject({ reminderFromFieldRef: 'day' });
-  const fields = await listFieldsForSignup(fx.db, signupId);
+  const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId));
   const fieldId = (ref: string) => fields.find((f) => f.ref === ref)!.id;
   return { signupId, fieldId };
 }
@@ -971,7 +972,7 @@ describe('slot writes and the signup lock (db)', () => {
     // ahead, the delete's strip of `note` from every slot would have missed it.
     expect(r.ok, JSON.stringify(r)).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: 'invalid_input', field: 'note' });
-    expect(await listSlotsForSignup(fx.db, signupId)).toEqual([]);
+    expect(await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).toEqual([]);
   });
 
   it('addSlot waits for an anchor move in flight, and takes slot_at from the new one', async () => {
@@ -991,7 +992,7 @@ describe('slot writes and the signup lock (db)', () => {
     await held.finally(() => settle(adding));
     const r = await adding!;
     expect(r.ok, JSON.stringify(r)).toBe(true);
-    const [row] = await listSlotsForSignup(fx.db, signupId);
+    const [row] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(row?.slotAt?.toISOString()).toBe('2026-07-04T12:00:00.000Z');
   });
 
@@ -1014,7 +1015,7 @@ describe('slot writes and the signup lock (db)', () => {
     await held.finally(() => settle(adding));
     const r = await adding!;
     expect(r.ok, JSON.stringify(r)).toBe(true);
-    const rows = await listSlotsForSignup(fx.db, signupId);
+    const rows = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(rows.map((s) => s.slotAt?.toISOString())).toEqual([
       '2026-07-04T12:00:00.000Z',
       '2026-07-05T12:00:00.000Z',
@@ -1036,7 +1037,7 @@ describe('slot writes and the signup lock (db)', () => {
     const r = await adding!;
     expect(r.ok, JSON.stringify(r)).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: 'invalid_input', field: 'note' });
-    expect(await listSlotsForSignup(fx.db, signupId)).toEqual([]);
+    expect(await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).toEqual([]);
   });
 
   it('addSlot queued behind a signup delete is not_found, and inserts nothing', async () => {
@@ -1054,7 +1055,7 @@ describe('slot writes and the signup lock (db)', () => {
     const r = await adding!;
     expect(r.ok, JSON.stringify(r)).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: 'not_found' });
-    expect(await listSlotsForSignup(fx.db, signupId)).toEqual([]);
+    expect(await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId))).toEqual([]);
   });
 
   it('updateSlot waits for a field delete in flight, and refuses a value for that field', async () => {
@@ -1079,7 +1080,7 @@ describe('slot writes and the signup lock (db)', () => {
     // edit put back the value the delete had just stripped from every slot.
     expect(r.ok, JSON.stringify(r)).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: 'invalid_input', field: 'note' });
-    const [row] = await listSlotsForSignup(fx.db, signupId);
+    const [row] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(row?.values).toEqual({ day: '2026-05-10' });
   });
 
@@ -1105,7 +1106,7 @@ describe('slot writes and the signup lock (db)', () => {
     expect(r.ok, JSON.stringify(r)).toBe(true);
     // From `day2`, the anchor the move left. The rebuild the move ran had
     // already passed this slot, so nothing else would have fixed it.
-    const [row] = await listSlotsForSignup(fx.db, signupId);
+    const [row] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(row?.slotAt?.toISOString()).toBe('2026-07-05T12:00:00.000Z');
   });
 
@@ -1166,7 +1167,7 @@ describe('slot writes and the signup lock (db)', () => {
     const r = await editing!;
     expect(r.ok, JSON.stringify(r)).toBe(false);
     if (!r.ok) expect(r.error).toMatchObject({ code: 'not_found' });
-    const [row] = await listSlotsForSignup(fx.db, signupId);
+    const [row] = await listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
     expect(row?.values).toEqual({ day: '2026-05-10' });
   });
 
@@ -1286,7 +1287,7 @@ describe('adding slots in one insert (db)', () => {
       },
     );
     if (!created.ok) throw new Error(JSON.stringify(created));
-    const rows = await listSlotsForSignup(fx.db, created.value.id);
+    const rows = await listSlotsForSignup(fx.db, await signupRef(fx.db, created.value.id));
     expect(rows).toHaveLength(200);
     expect(rows.map((r) => r.sortOrder)).toEqual(Array.from({ length: 200 }, (_, i) => i));
     expect(rows.map(what)).toEqual(
@@ -1358,5 +1359,50 @@ describe('slot values of only spaces (db)', () => {
     const r = await addSlot(fx.db, fx.actor, signupId, { values: { nope: '  ' } });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error.code).toBe('invalid_input');
+  });
+});
+
+// Postgres can't store a NUL in jsonb, so without the check the write failed
+// and the caller got a 500.
+describe('slot values holding a NUL character (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  const nul = { error: expect.objectContaining({ code: 'invalid_input', field: 'note' }) };
+
+  it('addSlot refuses one as invalid_input', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL add');
+    const r = await addSlot(fx.db, fx.actor, signupId, { values: { note: 'Snacks\u0000' } });
+    expect(r).toMatchObject({ ok: false, ...nul });
+  });
+
+  it('updateSlot refuses one as invalid_input and keeps the stored value', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL update');
+    const added = await addSlot(fx.db, fx.actor, signupId, { values: { note: 'Snacks' } });
+    if (!added.ok) throw new Error(added.error.message);
+    const r = await updateSlot(fx.db, fx.actor, added.value.id, {
+      values: { note: 'Snacks\u0000' },
+    });
+    expect(r).toMatchObject({ ok: false, ...nul });
+    const [row] = await fx.db.select().from(slots).where(eq(slots.id, added.value.id));
+    expect(row?.values).toEqual({ note: 'Snacks' });
+  });
+
+  it('addSlotsBulk refuses one as invalid_input', async () => {
+    const { signupId } = await makeDatedSignup(fx, 'NUL bulk');
+    const r = await addSlotsBulk(fx.db, fx.actor, signupId, {
+      rows: [{ values: { note: 'Cups' } }, { values: { note: '\u0000' } }],
+    });
+    expect(r).toMatchObject({
+      ok: false,
+      error: expect.objectContaining({ code: 'invalid_input' }),
+    });
   });
 });

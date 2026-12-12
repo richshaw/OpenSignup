@@ -190,6 +190,7 @@ test.describe('OAuth consent', () => {
     const { challenge } = pkce();
     await page.goto(authorizeUrl(challenge, 'signups:read'));
     await expect(page).toHaveURL(/\/login\?callbackUrl=%2Foauth%2Fconsent%2F/);
+    await expect(page.getByText(/^An app wants to connect to your .+ account\./)).toBeVisible();
     await fresh.close();
   });
 });

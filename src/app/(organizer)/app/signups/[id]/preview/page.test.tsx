@@ -82,7 +82,7 @@ describe('organizer preview page', () => {
       params: Promise.resolve({ id: 'sig_1' }),
     })) as ReactElement<{ children: ReactElement<ViewProps> }>;
 
-    expect(committedBySlot).toHaveBeenCalledWith({}, 'sig_1');
+    expect(committedBySlot).toHaveBeenCalledWith({}, signup);
     const committed = page.props.children.props.slots.map((s) => [s.id, s.committed]);
     expect(committed).toEqual([
       ['slot_a', 1],

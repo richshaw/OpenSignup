@@ -3,15 +3,36 @@
 /**
  * Checks every help article, as a reader sees it, against the rules in
  * `docs/writing-help.md` that a machine can check. Failures say which rule
- * and why, so they read as a review comment rather than a puzzle.
+ * and why, so they read as a review comment rather than a puzzle. The style
+ * rules are English: other languages rely on their glossary in
+ * docs/translating.md, the catalog check's rules and the review. The checks
+ * of what a page is made of (on-screen names, screenshots) run in every
+ * language a translated article reads in.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { CATALOG_LOCALES } from '@/i18n/config';
+import { OTHER_LOCALE } from '@/i18n/testing/locales';
+import { getTestTranslator } from '@/i18n/testing/translator';
+import { getTranslator } from '@/i18n/translator';
 import { APP_ORIGIN, INSTANCE_NAME, SUPPORT_EMAIL } from '@/lib/site-config';
-import { HELP_ARTICLES, HELP_INDEX_DESCRIPTION } from './articles';
+import { articleReadsIn, HELP_ARTICLES, type HelpArticle } from './articles';
 import { HELP_BODIES } from './bodies';
+import { uiNamesIn } from './ui-names';
+
+/** An article's title, summary and description in English, from the catalog. */
+function englishText(article: HelpArticle) {
+  const t = getTestTranslator('site.help.articles');
+  return {
+    title: t(`${article.key}.title`),
+    summary: t(`${article.key}.summary`),
+    description: t(`${article.key}.description`),
+  };
+}
+
+const HELP_INDEX_DESCRIPTION = getTestTranslator('site.help')('description');
 
 const BANNED: ReadonlyArray<readonly [RegExp, string]> = [
   [/\busers?\b/i, 'say "you" or "people who sign up"'],
@@ -180,22 +201,23 @@ describe.each(HELP_ARTICLES.map((a) => [a.slug, a] as const))(
     const { Body, ui } = HELP_BODIES[article.slug];
     const uiNames = new Set(Object.values(ui));
     const allowedCaps = new Set([...PROPER_NOUNS, ...words(INSTANCE_NAME).map(bare)]);
+    const text = englishText(article);
 
     function renderBody(): HTMLElement {
-      return render(<Body />).container;
+      return render(<Body locale="en" />).container;
     }
 
     it('avoids the words the style guide rules out', () => {
       const root = renderBody();
-      const text = [
-        article.title,
-        article.summary,
-        article.description,
+      const all = [
+        text.title,
+        text.summary,
+        text.description,
         ...blocks(root),
         ...altTexts(root),
       ].join('\n');
       const hits = BANNED.flatMap(([re, why]) => {
-        const m = text.match(re);
+        const m = all.match(re);
         return m ? [`"${m[0]}": ${why}`] : [];
       });
       expect(hits, 'docs/writing-help.md#words').toEqual([]);
@@ -210,7 +232,7 @@ describe.each(HELP_ARTICLES.map((a) => [a.slug, a] as const))(
 
     it('uses sentence case for the title and headings', () => {
       const headings = [
-        article.title,
+        text.title,
         ...[...renderBody().querySelectorAll('h2, h3')].map((h) => h.textContent ?? ''),
       ];
       const offenders = headings.filter((h) => titleCaseWords(h, uiNames, allowedCaps).length > 0);
@@ -219,15 +241,15 @@ describe.each(HELP_ARTICLES.map((a) => [a.slug, a] as const))(
 
     it('gives search results a description of 110 to 160 characters', () => {
       expect(
-        article.description.length,
+        text.description.length,
         'see the note in src/app/root-shell.tsx',
       ).toBeGreaterThanOrEqual(110);
-      expect(article.description.length).toBeLessThanOrEqual(160);
+      expect(text.description.length).toBeLessThanOrEqual(160);
     });
 
     it('starts the title with a verb, not a noun', () => {
       // Cheap proxy: a task title never starts with an article or "How".
-      expect(article.title).not.toMatch(/^(a|an|the|how|about)\b/i);
+      expect(text.title).not.toMatch(/^(a|an|the|how|about)\b/i);
     });
 
     it('writes no site address or email into the text or links', () => {
@@ -260,45 +282,68 @@ describe.each(HELP_ARTICLES.map((a) => [a.slug, a] as const))(
       expect(foreign, 'build addresses from APP_ORIGIN in site-config').toEqual([]);
     });
 
-    it('bolds only on-screen names, and only ones the walkthrough knows', () => {
-      const root = renderBody();
-      const bare = [...root.querySelectorAll('strong, b')].filter(
-        (el) => !el.hasAttribute('data-help-ui'),
-      );
-      expect(
-        bare.map((el) => el.textContent),
-        'wrap on-screen names in <Ui>',
-      ).toEqual([]);
-      const unknown = [...root.querySelectorAll('[data-help-ui]')]
-        .map((el) => el.textContent ?? '')
-        .filter((name) => !uiNames.has(name));
-      expect(unknown, "add these to the article's UI list and its walkthrough").toEqual([]);
-    });
+    // English, and each other language once the article is translated.
+    const locales = article.translated ? CATALOG_LOCALES : (['en'] as const);
 
-    it('gives every screenshot a file, alt text and its real size', () => {
-      const shots = [...renderBody().querySelectorAll('[data-help-shot]')];
-      for (const fig of shots) {
-        const src = fig.getAttribute('data-help-shot') ?? '';
-        const img = fig.querySelector('img');
-        const alt = img?.getAttribute('alt') ?? '';
-        expect(alt.trim(), `${src} needs alt text`).not.toBe('');
-        expect(alt, `${src}: say what it shows, not that it is a picture`).not.toMatch(
-          /^(screenshot|image|picture)\b/i,
+    it.each(locales)(
+      'bolds only on-screen names, and only ones the walkthrough knows, in %s',
+      (locale) => {
+        const { fromCatalog } = HELP_BODIES[article.slug];
+        const names = new Set(
+          Object.values(
+            uiNamesIn(locale, ui, fromCatalog, (l, namespace) =>
+              getTranslator(l, namespace, {
+                onError: (error) => {
+                  throw error;
+                },
+              }),
+            ),
+          ),
         );
-
-        const file = path.join(process.cwd(), 'public', src);
-        expect(existsSync(file), `${src} is missing: run pnpm help:screenshots`).toBe(true);
-        // Captured at 2x for sharp text; the component's size is in CSS pixels.
-        const { width, height } = pngSize(file);
+        const root = render(<Body locale={locale} />).container;
+        const bare = [...root.querySelectorAll('strong, b')].filter(
+          (el) => !el.hasAttribute('data-help-ui'),
+        );
         expect(
-          {
-            width: Number(img?.getAttribute('width')),
-            height: Number(img?.getAttribute('height')),
-          },
-          `${src} is ${width}×${height}; set width and height to half that`,
-        ).toEqual({ width: width / 2, height: height / 2 });
-      }
-    });
+          bare.map((el) => el.textContent),
+          'wrap on-screen names in <Ui>',
+        ).toEqual([]);
+        const unknown = [...root.querySelectorAll('[data-help-ui]')]
+          .map((el) => el.textContent ?? '')
+          .filter((name) => !names.has(name));
+        expect(unknown, "add these to the article's UI list and its walkthrough").toEqual([]);
+      },
+    );
+
+    it.each(locales)(
+      'gives every screenshot a file, alt text and its real size, in %s',
+      (locale) => {
+        const shots = [
+          ...render(<Body locale={locale} />).container.querySelectorAll('[data-help-shot]'),
+        ];
+        for (const fig of shots) {
+          const src = fig.getAttribute('data-help-shot') ?? '';
+          const img = fig.querySelector('img');
+          const alt = img?.getAttribute('alt') ?? '';
+          expect(alt.trim(), `${src} needs alt text`).not.toBe('');
+          expect(alt, `${src}: say what it shows, not that it is a picture`).not.toMatch(
+            /^(screenshot|image|picture)\b/i,
+          );
+
+          const file = path.join(process.cwd(), 'public', src);
+          expect(existsSync(file), `${src} is missing: run pnpm help:screenshots`).toBe(true);
+          // Captured at 2x for sharp text; the component's size is in CSS pixels.
+          const { width, height } = pngSize(file);
+          expect(
+            {
+              width: Number(img?.getAttribute('width')),
+              height: Number(img?.getAttribute('height')),
+            },
+            `${src} is ${width}×${height}; set width and height to half that`,
+          ).toEqual({ width: width / 2, height: height / 2 });
+        }
+      },
+    );
   },
 );
 
@@ -329,5 +374,20 @@ describe('help index', () => {
       return m ? [`"${m[0]}": ${why}`] : [];
     });
     expect(hits, 'docs/writing-help.md#words').toEqual([]);
+  });
+});
+
+describe('articleReadsIn', () => {
+  const untranslated = { slug: 'an-article', key: 'anArticle', translated: false };
+  const translated = { ...untranslated, translated: true };
+
+  it('reads every article in English', () => {
+    expect(articleReadsIn(untranslated, 'en')).toBe(true);
+    expect(articleReadsIn(translated, 'en')).toBe(true);
+  });
+
+  it('reads only a translated article in another language', () => {
+    expect(articleReadsIn(untranslated, OTHER_LOCALE)).toBe(false);
+    expect(articleReadsIn(translated, OTHER_LOCALE)).toBe(true);
   });
 });

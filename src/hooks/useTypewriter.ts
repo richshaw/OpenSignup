@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
  * is false, returns the full text immediately (used to keep prior values
  * visible after their reveal step completes).
  */
-export function useTypewriter(full: string, active: boolean, durationMs = 1000): string {
+export function useTypewriter(full: string, active: boolean, durationMs: number): string {
   const [out, setOut] = useState('');
 
   useEffect(() => {

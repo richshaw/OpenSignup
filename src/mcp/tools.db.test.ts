@@ -1,20 +1,29 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDb } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
+import { rateLimits } from '@/db/schema/rate-limits';
 import { signups } from '@/db/schema/signups';
 import { workspaces } from '@/db/schema/workspaces';
 import { OTHER_LANGUAGE, OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { errorEnvelope } from '@/lib/api-response';
 import { makeId } from '@/lib/ids';
+import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
 import { DESCRIPTION_MAX_LENGTH } from '@/schemas/signups';
 import { commitToSlot } from '@/services/commitments';
-import { createSignup, getPublicSignup, publishSignup, updateSignup } from '@/services/signups';
+import { copySignup } from '@/services/copy-signup';
+import {
+  createSignup,
+  deleteSignup,
+  getPublicSignup,
+  publishSignup,
+  updateSignup,
+} from '@/services/signups';
 import type { ToolContext } from './context';
 import { connectTestClient } from './testing/client';
 import { contextForOrganizer } from './testing/context';
@@ -28,6 +37,22 @@ vi.mock('@/i18n/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/i18n/server')>()),
   instanceDefaultLocale: () => instance.defaultLocale,
 }));
+
+// Lets a test make the insert of a failed call's row fail. Every other
+// activity row goes through the real recordActivity.
+const failedCallInsert = vi.hoisted(() => ({ fails: false }));
+vi.mock('@/lib/activity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/activity')>();
+  return {
+    ...actual,
+    recordActivity: async (...args: Parameters<typeof actual.recordActivity>) => {
+      if (failedCallInsert.fails && args[1].eventType === 'mcp.call_failed') {
+        throw new Error('activity insert failed');
+      }
+      return actual.recordActivity(...args);
+    },
+  };
+});
 
 const db = getDb();
 const CLIENT = 'https://assistant.example/oauth/metadata.json';
@@ -77,7 +102,27 @@ beforeAll(async () => {
   viewerCtx = await contextForOrganizer(db, viewerId, CLIENT);
 });
 
+/**
+ * The `mcp.call_failed` rows and cap counters of this file's organizers. The
+ * rows carry no signup or workspace, so no delete below cascades them away.
+ */
+async function clearFailedCalls() {
+  const actors = [organizerId, viewerId];
+  await db
+    .delete(activity)
+    .where(and(eq(activity.eventType, 'mcp.call_failed'), inArray(activity.actorId, actors)));
+  await db
+    .delete(rateLimits)
+    .where(
+      and(
+        eq(rateLimits.bucket, RateLimits.mcpFailedCallsPerOrganizer.bucket),
+        inArray(rateLimits.subject, actors),
+      ),
+    );
+}
+
 afterAll(async () => {
+  await clearFailedCalls();
   await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
   await db.delete(organizers).where(eq(organizers.id, organizerId));
   await db.delete(organizers).where(eq(organizers.id, viewerId));
@@ -499,7 +544,7 @@ describe('signup write tools on Postgres', () => {
       .where(eq(signups.id, c.signup.id));
     expect(before?.settings).toMatchObject({ allowNotes: true, showWhoSignedUp: true });
     for (const key of [
-      'maxCommitmentsPerParticipant',
+      'maxSpotsPerParticipant',
       'allowNotes',
       'showWhoSignedUp',
       'confirmationMessage',
@@ -507,7 +552,7 @@ describe('signup write tools on Postgres', () => {
       expect(cl.signup.settings, key).not.toHaveProperty(key);
     }
     for (const unread of [
-      { maxCommitmentsPerParticipant: 2 },
+      { maxSpotsPerParticipant: 2 },
       { allowNotes: false },
       { showWhoSignedUp: false },
       { confirmationMessage: 'See you there' },
@@ -782,6 +827,160 @@ describe('update_signup and the signup’s language on Postgres', () => {
   });
 });
 
+describe('copy_signup on Postgres', () => {
+  type Detail = {
+    signup: { id: string; slug: string; title: string; status: string };
+    fields: { id: string; ref: string }[];
+    slots: {
+      id: string;
+      values: Record<string, unknown>;
+      capacity: number | null;
+      filled: number;
+    }[];
+    links: Record<string, string>;
+  };
+
+  /** Create-quota units the organizer has spent this hour. */
+  async function quotaUsed(): Promise<number> {
+    const rows = await db
+      .select({ count: rateLimits.count })
+      .from(rateLimits)
+      .where(
+        and(
+          eq(rateLimits.bucket, RateLimits.signupCreatePerOrganizer.bucket),
+          eq(rateLimits.subject, organizerId),
+        ),
+      );
+    return rows.reduce((sum, row) => sum + row.count, 0);
+  }
+
+  /** Last season's snack duty, published, with someone signed up for its first game. */
+  async function lastSeason(client: Awaited<ReturnType<typeof connectTestClient>>) {
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Snack duty — Spring season',
+        description: 'Bring it to the field by 8:45.',
+        fields: [
+          { ref: 'date', label: 'Date', fieldType: 'date' },
+          { ref: 'time', label: 'Time', fieldType: 'time' },
+          { ref: 'what', label: 'What', fieldType: 'text' },
+        ],
+        slots: [
+          { values: { date: '2099-04-06', time: '09:00', what: 'Fruit' }, capacity: 2 },
+          { values: { date: '2099-04-13', time: '09:00', what: 'Crackers' }, capacity: 1 },
+        ],
+        groupBy: 'date',
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    const body = created.structuredContent as Detail;
+    await publishSignup(db, ctx.actor, body.signup.id);
+    const signedUp = await commitToSlot(db, body.slots[0]!.id, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+    });
+    expect(signedUp.ok, JSON.stringify(signedUp)).toBe(true);
+    return body;
+  }
+
+  it('makes a draft with the dates moved and nobody signed up, answers as get_signup does, and records the app', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const source = await lastSeason(client);
+    const used = await quotaUsed();
+    const r = await client.callTool({
+      name: 'copy_signup',
+      arguments: {
+        signupId: source.signup.id,
+        title: 'Snack duty — Autumn season',
+        firstDate: '2099-09-07',
+      },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    const body = r.structuredContent as Detail;
+    expect(body.signup).toMatchObject({ title: 'Snack duty — Autumn season', status: 'draft' });
+    expect(body.signup.id).not.toBe(source.signup.id);
+    expect(body.fields.map((f) => f.ref)).toEqual(['date', 'time', 'what']);
+    expect(
+      body.slots.map(({ values, capacity, filled }) => ({ values, capacity, filled })),
+    ).toEqual([
+      { values: { date: '2099-09-07', time: '09:00', what: 'Fruit' }, capacity: 2, filled: 0 },
+      { values: { date: '2099-09-14', time: '09:00', what: 'Crackers' }, capacity: 1, filled: 0 },
+    ]);
+    expect(body.links).toEqual(signupLinks(body.signup));
+    // Same ids, same order, same shape as a read straight afterwards.
+    const detail = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: body.signup.id },
+    });
+    expect(detail.structuredContent).toEqual(body);
+    // One unit of the create quota, charged by the service, not twice.
+    expect(await quotaUsed()).toBe(used + 1);
+    const [act] = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(and(eq(activity.signupId, body.signup.id), eq(activity.eventType, 'signup.created')));
+    expect(act?.payload).toMatchObject({
+      templateId: 'copy',
+      copiedFrom: source.signup.id,
+      shiftedDays: 154,
+      viaClientId: CLIENT,
+    });
+    // The original keeps its status, its dates and the person on it.
+    const original = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: source.signup.id },
+    });
+    const kept = original.structuredContent as Detail;
+    expect(kept.signup.status).toBe('open');
+    expect(kept.slots.map((s) => [s.values.date, s.filled])).toEqual([
+      ['2099-04-06', 1],
+      ['2099-04-13', 0],
+    ]);
+  });
+
+  it('refuses as the service does, reason included, and charges nothing', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const source = await lastSeason(client);
+    const used = await quotaUsed();
+    for (const asked of [
+      { title: ' a ' },
+      { firstDate: '1850-01-01' },
+      { firstDate: '2001-01-06' },
+    ]) {
+      const direct = await copySignup(db, ctx.actor, source.signup.id, asked);
+      if (direct.ok) throw new Error(`copySignup took ${JSON.stringify(asked)}`);
+      const r = await client.callTool({
+        name: 'copy_signup',
+        arguments: { signupId: source.signup.id, ...asked },
+      });
+      expect(r.isError).toBe(true);
+      expect(r.structuredContent).toEqual(errorEnvelope(direct.error));
+    }
+
+    const asViewer = await connectTestClient(viewerCtx, TOOLS);
+    const viewer = await asViewer.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: source.signup.id, title: 'A viewer’s copy' },
+    });
+    expect((viewer.structuredContent as { error: { code: string } }).error.code).toBe('forbidden');
+
+    expect((await deleteSignup(db, ctx.actor, source.signup.id)).ok).toBe(true);
+    const gone = await client.callTool({
+      name: 'copy_signup',
+      arguments: { signupId: source.signup.id, title: 'From a deleted one' },
+    });
+    expect((gone.structuredContent as { error: { code: string } }).error.code).toBe('not_found');
+
+    expect(await quotaUsed()).toBe(used);
+    const made = await db
+      .select({ id: signups.id })
+      .from(signups)
+      .where(and(eq(signups.workspaceId, workspaceId), eq(signups.title, 'A viewer’s copy')));
+    expect(made).toEqual([]);
+  });
+});
+
 describe('field and slot tools on Postgres', () => {
   async function createVia(client: Awaited<ReturnType<typeof connectTestClient>>, title: string) {
     const created = await client.callTool({
@@ -948,6 +1147,267 @@ describe('field and slot tools on Postgres', () => {
       ['a', 0],
       ['b', 1],
     ]);
+  });
+
+  // Postgres can't store a NUL in jsonb: without the check the tool failed
+  // with an unstructured internal error.
+  it('update_slot refuses a NUL character in a text value as a structured invalid_input', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'No NUL in values',
+        fields: [{ ref: 'what', label: 'What', fieldType: 'text' }],
+        slots: [{ values: { what: 'a' } }],
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    const c = created.structuredContent as { slots: { id: string }[] };
+
+    const r = await client.callTool({
+      name: 'update_slot',
+      arguments: { slotId: c.slots[0]!.id, values: { what: 'a\u0000' } },
+    });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'what' },
+    });
+  });
+
+  type ShownSlot = { id: string; values: Record<string, unknown>; capacity: number | null };
+
+  async function createRota(
+    client: Awaited<ReturnType<typeof connectTestClient>>,
+    title: string,
+    slotCount: number,
+  ) {
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title,
+        fields: [
+          { ref: 'what', label: 'What', fieldType: 'text' },
+          { ref: 'date', label: 'Date', fieldType: 'date' },
+        ],
+        slots: Array.from({ length: slotCount }, (_, i) => ({
+          values: { what: `Shift ${i + 1}`, date: '2030-05-01' },
+        })),
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    return created.structuredContent as { signup: { id: string }; slots: ShownSlot[] };
+  }
+
+  it('update_slots fills in a new field on 30 slots in one call, and get_signup shows it', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'Fill in a field', 30);
+    const field = await client.callTool({
+      name: 'add_field',
+      arguments: { signupId: c.signup.id, ref: 'where', label: 'Where', fieldType: 'text' },
+    });
+    expect(field.isError, JSON.stringify(field.structuredContent)).toBeFalsy();
+
+    const r = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: c.slots.map((s, i) => ({
+          slotId: s.id,
+          values: { ...s.values, where: `Room ${i + 1}` },
+        })),
+      },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    const updated = (r.structuredContent as { slots: ShownSlot[] }).slots;
+    expect(updated.map((s) => s.id)).toEqual(c.slots.map((s) => s.id));
+
+    const detail = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: c.signup.id },
+    });
+    const d = detail.structuredContent as { slots: ShownSlot[] };
+    expect(d.slots).toHaveLength(30);
+    for (const [i, s] of c.slots.entries()) {
+      expect(d.slots.find((x) => x.id === s.id)?.values).toEqual({
+        what: `Shift ${i + 1}`,
+        date: '2030-05-01',
+        where: `Room ${i + 1}`,
+      });
+    }
+
+    const logged = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(and(eq(activity.signupId, c.signup.id), eq(activity.eventType, 'slot.updated')));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]!.payload).toMatchObject({
+      slotIds: c.slots.map((s) => s.id),
+      changed: ['values'],
+      bulk: true,
+    });
+  });
+
+  it('update_slots changes nothing when one row is refused, and names that row', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'All or nothing', 3);
+    const other = await createRota(client, 'Another signup', 1);
+    const read = async () =>
+      (
+        (await client.callTool({ name: 'get_signup', arguments: { signupId: c.signup.id } }))
+          .structuredContent as { slots: ShownSlot[] }
+      ).slots;
+    const before = await read();
+
+    const badValue = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [
+          { slotId: c.slots[0]!.id, capacity: 4 },
+          { slotId: c.slots[1]!.id, values: { what: 'Late', date: 'next Tuesday' } },
+        ],
+      },
+    });
+    expect(badValue.isError).toBe(true);
+    expect(badValue.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots.1.values.date' },
+    });
+
+    const foreign = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [
+          { slotId: c.slots[0]!.id, capacity: 4 },
+          { slotId: other.slots[0]!.id, capacity: 4 },
+        ],
+      },
+    });
+    expect(foreign.isError).toBe(true);
+    expect(foreign.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots.1.slotId' },
+    });
+
+    expect(await read()).toEqual(before);
+    const otherAfter = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: other.signup.id },
+    });
+    expect((otherAfter.structuredContent as { slots: ShownSlot[] }).slots[0]!.capacity).toBe(1);
+  });
+
+  it('update_slots refuses a row that changes nothing, and a call over 200 rows', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'Nothing to change', 2);
+
+    const empty = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [{ slotId: c.slots[0]!.id, capacity: 4 }, { slotId: c.slots[1]!.id }],
+      },
+    });
+    expect(empty.isError).toBe(true);
+    expect(empty.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots.1' },
+    });
+
+    const tooMany = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: Array.from({ length: 201 }, () => ({ slotId: c.slots[0]!.id, capacity: 4 })),
+      },
+    });
+    expect(tooMany.isError).toBe(true);
+    expect(tooMany.structuredContent).toMatchObject({
+      error: { code: 'invalid_input', field: 'slots' },
+    });
+
+    const shown = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: c.signup.id },
+    });
+    expect((shown.structuredContent as { slots: ShownSlot[] }).slots[0]!.capacity).not.toBe(4);
+  });
+
+  it('update_slots refuses a capacity below the places taken', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'Capacity floor', 2);
+    await client.callTool({
+      name: 'update_slot',
+      arguments: { slotId: c.slots[1]!.id, capacity: 3 },
+    });
+    await publishSignup(db, ctx.actor, c.signup.id);
+    const commit = await commitToSlot(db, c.slots[1]!.id, {
+      name: 'Pat',
+      email: 'pat@example.com',
+      quantity: 2,
+    });
+    expect(commit.ok, JSON.stringify(commit)).toBe(true);
+
+    const r = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [
+          { slotId: c.slots[0]!.id, status: 'closed' },
+          { slotId: c.slots[1]!.id, capacity: 1 },
+        ],
+      },
+    });
+    expect(r.isError).toBe(true);
+    expect(r.structuredContent).toMatchObject({
+      error: {
+        code: 'conflict',
+        field: 'slots.1.capacity',
+        details: { reason: 'capacity_below_taken', taken: 2 },
+      },
+    });
+    const detail = await client.callTool({
+      name: 'get_signup',
+      arguments: { signupId: c.signup.id },
+    });
+    const d = detail.structuredContent as { slots: (ShownSlot & { status: string })[] };
+    expect(d.slots.map((s) => s.status)).toEqual(['open', 'open']);
+  });
+
+  it('update_slots writes one slot.rescheduled for each slot it moves to a new date', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const c = await createRota(client, 'Move two', 3);
+    const r = await client.callTool({
+      name: 'update_slots',
+      arguments: {
+        signupId: c.signup.id,
+        slots: [
+          { slotId: c.slots[0]!.id, values: { what: 'Shift 1', date: '2030-05-08' } },
+          { slotId: c.slots[1]!.id, values: { what: 'Shift 2', date: '2030-05-09' } },
+          // Same date: values change, the slot doesn't move.
+          { slotId: c.slots[2]!.id, values: { what: 'Shift three', date: '2030-05-01' } },
+        ],
+      },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+
+    const moves = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(and(eq(activity.signupId, c.signup.id), eq(activity.eventType, 'slot.rescheduled')));
+    const bySlot = new Map(
+      moves.map((m) => {
+        const p = m.payload as { slotId: string; from: string | null; to: string | null };
+        return [p.slotId, p];
+      }),
+    );
+    expect(moves).toHaveLength(2);
+    expect(bySlot.get(c.slots[0]!.id)).toMatchObject({
+      from: '2030-05-01T12:00:00.000Z',
+      to: '2030-05-08T12:00:00.000Z',
+    });
+    expect(bySlot.get(c.slots[1]!.id)).toMatchObject({
+      from: '2030-05-01T12:00:00.000Z',
+      to: '2030-05-09T12:00:00.000Z',
+    });
   });
 
   async function createWithFields(
@@ -1249,5 +1709,137 @@ describe('field and slot tools on Postgres', () => {
     expect(rows.find((r) => r.eventType === 'slot.created')?.payload).toMatchObject({
       slotIds: [slotId],
     });
+  });
+});
+
+describe('failed tool calls on Postgres', () => {
+  beforeEach(clearFailedCalls);
+  afterEach(() => {
+    failedCallInsert.fails = false;
+  });
+
+  async function failedCalls(actorId: string) {
+    return db
+      .select({
+        payload: activity.payload,
+        signupId: activity.signupId,
+        workspaceId: activity.workspaceId,
+        actorType: activity.actorType,
+      })
+      .from(activity)
+      .where(and(eq(activity.eventType, 'mcp.call_failed'), eq(activity.actorId, actorId)))
+      .orderBy(asc(activity.occurredAt));
+  }
+
+  /** update_signup refused for its one-letter title. */
+  async function refusedUpdate(client: Awaited<ReturnType<typeof connectTestClient>>) {
+    const draft = await createSignup(db, ctx.actor, workspaceId, { title: 'Refused update' });
+    if (!draft.ok) throw new Error(JSON.stringify(draft.error));
+    return () =>
+      client.callTool({
+        name: 'update_signup',
+        arguments: { signupId: draft.value.id, title: 'a' },
+      });
+  }
+
+  it('a successful create_signup and get_signup write no mcp.call_failed row', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const created = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Works fine',
+        fields: [{ ref: 'a', label: 'A', fieldType: 'text' }],
+        slots: [{ values: { a: 'x' } }],
+      },
+    });
+    expect(created.isError, JSON.stringify(created.structuredContent)).toBeFalsy();
+    const signupId = (created.structuredContent as { signup: { id: string } }).signup.id;
+    const read = await client.callTool({ name: 'get_signup', arguments: { signupId } });
+    expect(read.isError, JSON.stringify(read.structuredContent)).toBeFalsy();
+    expect(await failedCalls(organizerId)).toEqual([]);
+  });
+
+  it('a viewer’s write writes one row, forbidden, as the viewer through the app', async () => {
+    const client = await connectTestClient(viewerCtx, TOOLS);
+    const r = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Nope nope',
+        fields: [{ ref: 'a', label: 'A', fieldType: 'text' }],
+        slots: [{ values: { a: 'x' } }],
+      },
+    });
+    expect((r.structuredContent as { error: { code: string } }).error.code).toBe('forbidden');
+    expect(await failedCalls(viewerId)).toEqual([
+      {
+        payload: { tool: 'create_signup', code: 'forbidden', viaClientId: CLIENT },
+        signupId: null,
+        workspaceId: null,
+        actorType: 'organizer',
+      },
+    ]);
+  });
+
+  it('returns the same result when the row’s insert fails', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const call = await refusedUpdate(client);
+    const recorded = await call();
+    expect(recorded.isError).toBe(true);
+    expect(await failedCalls(organizerId)).toHaveLength(1);
+
+    failedCallInsert.fails = true;
+    const unrecorded = await call();
+    expect(unrecorded).toEqual(recorded);
+    expect(await failedCalls(organizerId)).toHaveLength(1);
+  });
+
+  it('past the cap, a failed call returns the same error and writes no row', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const call = await refusedUpdate(client);
+    const underCap = await call();
+    expect(await failedCalls(organizerId)).toHaveLength(1);
+
+    // Spend the rest of this hour's cap.
+    const cap = RateLimits.mcpFailedCallsPerOrganizer;
+    await chargeRateLimit(db, cap, organizerId, cap.max - 1);
+    const overCap = await call();
+    expect(overCap).toEqual(underCap);
+    expect((overCap.structuredContent as { error: { code: string } }).error.code).toBe(
+      'invalid_input',
+    );
+    expect(await failedCalls(organizerId)).toHaveLength(1);
+  });
+
+  it('a publish refused for no slots keeps its signup.publish_refused row and adds mcp.call_failed', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const draft = await createSignup(
+      db,
+      ctx.actor,
+      workspaceId,
+      { title: 'No slots yet' },
+      { template: { id: 'empty', fields: [], slots: [] } },
+    );
+    if (!draft.ok) throw new Error(JSON.stringify(draft.error));
+    const r = await client.callTool({
+      name: 'publish_signup',
+      arguments: { signupId: draft.value.id },
+    });
+    expect((r.structuredContent as { error: { code: string } }).error.code).toBe('conflict');
+
+    const refused = await db
+      .select({ payload: activity.payload })
+      .from(activity)
+      .where(
+        and(
+          eq(activity.signupId, draft.value.id),
+          eq(activity.eventType, 'signup.publish_refused'),
+        ),
+      );
+    expect(refused.map((row) => row.payload)).toEqual([
+      { code: 'conflict', reason: 'no_slots', viaClientId: CLIENT },
+    ]);
+    expect((await failedCalls(organizerId)).map((row) => row.payload)).toEqual([
+      { tool: 'publish_signup', code: 'conflict', reason: 'no_slots', viaClientId: CLIENT },
+    ]);
   });
 });

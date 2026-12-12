@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { safeCallbackUrl } from '@/auth/callback-url';
 import { signIn } from '@/auth/config';
+import { signInDestination } from '@/auth/sign-in-destination';
 import { redeemLoginCode } from '@/auth/login-code';
 import { getOrganizerSession } from '@/auth/session';
 import { getEnabledOAuthProviders } from '@/auth/oauth-providers';
@@ -17,7 +18,7 @@ import { withSiteName } from '@/lib/tab-title';
 import { EmailSchema } from '@/schemas/common';
 import { codeRefusal } from './code-refusal';
 import { LoginForm, type CodeActionResult, type LoginActionResult } from './login-form';
-import { loginFormText } from './login-text';
+import { loginFormText, loginPageText, loginTabTitle } from './login-text';
 import { OAuthButtons } from './oauth-buttons';
 import { requestMagicLink } from './request-magic-link';
 
@@ -25,10 +26,15 @@ import { requestMagicLink } from './request-magic-link';
 // title template only to the segments below the layout's own, and this page
 // shares its segment with that layout (./layout.tsx), so it writes the site
 // name in itself, the way the template does for every other page.
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ callbackUrl?: string | string[] }>;
+}): Promise<Metadata> {
   const t = getServerTranslator(signInLocale(), 'auth');
+  const destination = signInDestination((await searchParams).callbackUrl);
   return {
-    title: { absolute: withSiteName(t('tabTitle'), INSTANCE_NAME) },
+    title: { absolute: withSiteName(loginTabTitle(t, destination), INSTANCE_NAME) },
     robots: { index: false },
   };
 }
@@ -51,6 +57,12 @@ export default async function LoginPage({
   const oauthProviders = getEnabledOAuthProviders();
   const locale = signInLocale();
   const t = getServerTranslator(locale, 'auth');
+  // Worded from the path sign-in goes back to, never from the rest of the query.
+  const text = loginPageText(t, {
+    destination: signInDestination(callbackUrl),
+    instance: INSTANCE_NAME,
+    withProviders: oauthProviders.length > 0,
+  });
 
   async function handle(formData: FormData): Promise<LoginActionResult> {
     'use server';
@@ -90,12 +102,9 @@ export default async function LoginPage({
   return (
     <CenteredPageFrame gap="gap-8" locale={locale}>
       <div className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {t('heading', { instance: INSTANCE_NAME })}
-        </h1>
-        <p className="text-ink-muted">
-          {oauthProviders.length > 0 ? t('login.introWithProviders') : t('login.intro')}
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight">{text.heading}</h1>
+        {text.connect ? <p>{text.connect}</p> : null}
+        <p className="text-ink-muted">{text.intro}</p>
       </div>
       {params.error ? (
         <FormError>

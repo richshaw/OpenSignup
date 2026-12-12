@@ -9,7 +9,7 @@ import { log } from '@/lib/log';
 import { RateLimits, chargeRateLimit } from '@/lib/rate-limit';
 import { DrizzleOidcAdapter } from './adapter';
 import { mcpResourceUrl, oauthIssuer } from './config';
-import { findGrantIdFor, touchGrantUsed } from './grants';
+import { clientHasLiveGrant, findGrantIdFor, touchGrantUsed } from './grants';
 import { loadOrCreateSigningKeys, markSigningKeyInUse, type SigningKeySet } from './keys';
 import { buildProvider } from './provider';
 import { parseStaticClients } from './static-clients';
@@ -57,7 +57,14 @@ function cookieSigningKey(authSecret: string): string {
   ).toString('base64url');
 }
 
-/** Whether a client's metadata document may be fetched now: false for a bad URL or an origin over its limit. */
+/**
+ * Whether a client's metadata document may be fetched now: false for a bad
+ * URL, or once the client's origin is over its limit. A client an organizer
+ * has approved (a live grant) is charged to a larger ceiling of its own: the
+ * library fetches a connected client's document again whenever the cached
+ * copy expires, on every machine, which in normal use goes past the budget
+ * meant for a client being connected for the first time.
+ */
 export async function allowCimdFetch(db: Db, clientId: string): Promise<boolean> {
   let origin: string;
   try {
@@ -65,8 +72,11 @@ export async function allowCimdFetch(db: Db, clientId: string): Promise<boolean>
   } catch {
     return false;
   }
-  if ((await chargeRateLimit(db, RateLimits.oauthCimdPerOrigin, origin)) === null) return true;
-  log.warn({ origin }, 'oauth: CIMD fetch rate-limited');
+  const policy = (await clientHasLiveGrant(db, clientId))
+    ? RateLimits.oauthCimdConnectedPerOrigin
+    : RateLimits.oauthCimdPerOrigin;
+  if ((await chargeRateLimit(db, policy, origin)) === null) return true;
+  log.warn({ origin, bucket: policy.bucket }, 'oauth: CIMD fetch rate-limited');
   return false;
 }
 

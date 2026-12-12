@@ -7,8 +7,6 @@ import { getTestTranslator } from '@/i18n/testing/translator';
 import { LoginForm, type CodeActionResult, type LoginActionResult } from './login-form';
 import { loginFormText } from './login-text';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
-
 // The form holds its loading state for at least half a second.
 const SETTLED = { timeout: 2000 };
 

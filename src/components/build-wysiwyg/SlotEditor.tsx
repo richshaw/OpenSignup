@@ -1,7 +1,7 @@
 'use client';
 
-import { useEffect, useId, useRef } from 'react';
-import { Check, Copy, Hash, Trash2 } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Check, Copy, Hash, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
   FIELD_TYPE_META,
@@ -41,15 +41,41 @@ type SlotEditorProps = {
    * (`slotMoved` in useBuildState).
    */
   moved?: boolean;
+  /**
+   * The spots the server said were taken when it refused this slot's Spots
+   * number, until Spots changes again (`capacityRefusal` in useBuildState).
+   */
+  refusedTaken?: number;
   onCellChange: (fieldRef: string, value: string) => void;
   onCapacity: (capacity: number | null) => void;
   /** Append `value` to the field's enum choices config. Only called for enum cells. */
   onAddEnumOption: (fieldId: string, value: string) => void;
+  /** The slot's place in its group, from 1, and how many slots the group has. */
+  position: number;
+  groupSize: number;
+  /**
+   * Move up or Move down: swap places with the slot before or after it in its
+   * group. Not called at that end of the group.
+   */
+  onMove: (direction: 'up' | 'down') => void;
   onDuplicate: () => void;
   onDelete: () => void;
   /** Done, or Escape in any of the editor's boxes. */
   onClose: () => void;
 };
+
+/** What the editor's status line last said about a move. */
+type MoveNote = 'movedTo' | 'atTop' | 'atBottom' | null;
+
+const EDITOR_ACTION_CLASS =
+  'inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium';
+
+/**
+ * Move up and Move down: dimmed, and still focusable, at their end of the
+ * group. On a phone they're arrows alone, at least 24px square, so the
+ * header's buttons fit on one line; their words stay as their names.
+ */
+const MOVE_CLASS = `${EDITOR_ACTION_CLASS} min-h-6 min-w-6 justify-center text-ink-muted hover:bg-surface-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted`;
 
 /**
  * Inline accordion editor for a single slot. Auto-fit grid keeps small
@@ -66,9 +92,13 @@ export function SlotEditor({
   taken,
   remindersOn,
   moved = false,
+  refusedTaken,
   onCellChange,
   onCapacity,
   onAddEnumOption,
+  position,
+  groupSize,
+  onMove,
   onDuplicate,
   onDelete,
   onClose,
@@ -82,9 +112,45 @@ export function SlotEditor({
     onFocused?.();
   }, [focusOnOpen, onFocused]);
 
+  // Move up and Move down, the keyboard's way to reorder slots (the grip is
+  // for dragging only). Each says on the status line where the slot went, or
+  // that it's already at that end. At an end its button is aria-disabled,
+  // not disabled, so focus stays on it rather than dropping to the page.
+  const [moveNote, setMoveNote] = useState<MoveNote>(null);
+  const upRef = useRef<HTMLButtonElement>(null);
+  const downRef = useRef<HTMLButtonElement>(null);
+  // The button pressed, to put focus back on once the move has rendered, if
+  // it was lost: React keeps the editor mounted, but on a move down it
+  // re-inserts the editor's node at the slot's new place. Chromium keeps
+  // focus through that; this is for a browser that drops it.
+  const refocus = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const button = refocus.current;
+    if (!button) return;
+    refocus.current = null;
+    if (document.activeElement !== button) button.focus();
+  });
+  const atTop = position <= 1;
+  const atBottom = position >= groupSize;
+  const move = (direction: 'up' | 'down') => {
+    const atEnd = direction === 'up' ? atTop : atBottom;
+    if (atEnd) {
+      setMoveNote(direction === 'up' ? 'atTop' : 'atBottom');
+      return;
+    }
+    refocus.current = direction === 'up' ? upRef.current : downRef.current;
+    setMoveNote('movedTo');
+    onMove(direction);
+  };
+
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
   const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  // Spots below the spots taken: the server's count once it has refused the
+  // number, else, while one is typed, the count the page loaded. The save is
+  // still sent, since people may have signed up or cancelled since.
+  const needs = refusedTaken ?? (row.capacity !== null && row.capacity < taken ? taken : undefined);
+  const needsNote = needs === undefined ? null : t('editor.needsSpots', { taken: needs });
   return (
     <div
       role="group"
@@ -103,15 +169,38 @@ export function SlotEditor({
       // put focus in when Publish's check opens this slot.
       data-slot-editor={row.id}
     >
-      <div className="mb-2.5 flex items-center justify-between">
-        <span className="text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        {/* Not on a phone, where it would push the buttons onto a second
+            line. The open editor is plain to see there, and its group's name
+            says the same to a screen reader. */}
+        <span className="hidden text-[10px] font-bold uppercase tracking-[0.08em] text-ink-soft sm:inline">
           {t('editor.title')}
         </span>
-        <div className="flex gap-1">
+        <div className="ml-auto flex flex-wrap justify-end gap-0.5 sm:gap-1">
+          <button
+            ref={upRef}
+            type="button"
+            onClick={() => move('up')}
+            aria-disabled={atTop}
+            className={MOVE_CLASS}
+          >
+            <ArrowUp size={11} />
+            <span className="sr-only sm:not-sr-only">{t('editor.moveUp')}</span>
+          </button>
+          <button
+            ref={downRef}
+            type="button"
+            onClick={() => move('down')}
+            aria-disabled={atBottom}
+            className={MOVE_CLASS}
+          >
+            <ArrowDown size={11} />
+            <span className="sr-only sm:not-sr-only">{t('editor.moveDown')}</span>
+          </button>
           <button
             type="button"
             onClick={onDuplicate}
-            className="inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium text-ink-muted hover:bg-surface-raised hover:text-ink"
+            className={`${EDITOR_ACTION_CLASS} text-ink-muted hover:bg-surface-raised hover:text-ink`}
           >
             <Copy size={11} />
             {t('editor.duplicate')}
@@ -119,7 +208,7 @@ export function SlotEditor({
           <button
             type="button"
             onClick={onDelete}
-            className="inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/10"
+            className={`${EDITOR_ACTION_CLASS} text-danger hover:bg-danger/10`}
           >
             <Trash2 size={11} />
             {t('editor.delete')}
@@ -129,28 +218,42 @@ export function SlotEditor({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center gap-1 rounded-md border-none bg-transparent px-1.5 py-1 text-[11px] font-medium text-brand-hover hover:bg-brand-soft"
+            className={`${EDITOR_ACTION_CLASS} text-brand-hover hover:bg-brand-soft`}
           >
             <Check size={11} />
             {t('editor.done')}
           </button>
         </div>
       </div>
-      {taken > 0 && (
-        <InlineNote className="mb-2.5">
-          {remindersOn && moved
-            ? movedNote
-            : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+      {/* Where a move took the slot, for a screen reader: on screen the slot
+          itself has moved. */}
+      <p role="status" className="sr-only">
+        {moveNote === 'movedTo'
+          ? t('editor.movedTo', { position, count: groupSize })
+          : moveNote
+            ? t(`editor.${moveNote}`)
+            : ''}
+      </p>
+      {needsNote !== null ? (
+        <InlineNote tone="warning" className="mb-2.5">
+          {needsNote}
         </InlineNote>
+      ) : (
+        taken > 0 && (
+          <InlineNote className="mb-2.5">
+            {remindersOn && moved
+              ? movedNote
+              : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
+          </InlineNote>
+        )
       )}
-      {/* A note's new text isn't announced, so the moved line is said here
-          too, once, when a save moves the slot: the note itself stays a note
-          rather than a live region read out whole on every change. */}
-      {taken > 0 && remindersOn && (
-        <span role="status" className="sr-only">
-          {moved ? movedNote : ''}
-        </span>
-      )}
+      {/* A note's new text isn't announced, so the Spots warning and the
+          moved line are said here too, once, when they appear: the note
+          itself stays a note rather than a live region read out whole on
+          every change. */}
+      <span role="status" className="sr-only">
+        {needsNote ?? (taken > 0 && remindersOn && moved ? movedNote : '')}
+      </span>
       <div ref={gridRef} className="grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5">
         {fields.map((f) => {
           const fieldType = f.config.fieldType;

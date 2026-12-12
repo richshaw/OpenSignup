@@ -130,7 +130,7 @@ describe('loadResponsesForOrganizer', () => {
     const result = await loadResponsesForOrganizer(actor, 'sig_1');
 
     expect(getSignupForOrganizer).toHaveBeenCalledTimes(1);
-    expect(listCommitmentsForSignup).toHaveBeenCalledWith(expect.anything(), 'sig_1');
+    expect(listCommitmentsForSignup).toHaveBeenCalledWith(expect.anything(), signup);
     expect(howCommitmentsEnded).toHaveBeenCalledWith(expect.anything(), signup);
     expect(result).toEqual(ok({ signup, commitments: [], ended: new Map() }));
   });

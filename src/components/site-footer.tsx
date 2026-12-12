@@ -3,13 +3,16 @@ import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { shortCommit } from '@/lib/build-info';
 import { FOOTER_LINKS } from '@/lib/footer-links';
+import { helpLinkFor } from '@/lib/seo';
 import { INSTANCE_NAME, SOURCE_URL, SUPPORT_MAILTO } from '@/lib/site-config';
 
 /**
  * The footer under the landing, help, legal, sign-in and public signup pages,
  * in `locale`. The caller says which language rather than the footer working
  * it out, because several of those pages are static and must not read the
- * environment (`getEnv()`) for the instance's default.
+ * environment (`getEnv()`) for the instance's default. Its Help link goes to
+ * help in `locale` once that has shipped to `site` (`helpLinkFor`). An
+ * instance's own link whose label is in another language is left out.
  */
 export function SiteFooter({ locale }: { locale: CatalogLocale }) {
   const t = getServerTranslator(locale, 'common.footer');
@@ -25,12 +28,14 @@ export function SiteFooter({ locale }: { locale: CatalogLocale }) {
         aria-label={t('label')}
         className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
       >
-        {FOOTER_LINKS.map((link) => (
-          <Link key={`${link.href} ${link.label}`} href={link.href} className="hover:underline">
-            {link.label}
-          </Link>
-        ))}
-        <Link href="/help" className="hover:underline">
+        {FOOTER_LINKS.filter((link) => link.lang === undefined || link.lang === locale).map(
+          (link) => (
+            <Link key={`${link.href} ${link.label}`} href={link.href} className="hover:underline">
+              {link.label}
+            </Link>
+          ),
+        )}
+        <Link href={helpLinkFor(locale)} className="hover:underline">
           {t('help')}
         </Link>
         <Link href="/privacy" className="hover:underline">

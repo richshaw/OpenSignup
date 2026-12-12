@@ -41,14 +41,27 @@ export const CONCURRENT_INDEXES: ConcurrentIndex[] = [
     // `toldDifferentTime` (src/jobs/notify-rules.ts) finds the newest of the
     // three emails that tell a participant their slot's time, for one
     // commitment. The index above leaves out 'slot.change_sent', so the
-    // planner can't use it and walks the signup's whole history instead, page
-    // views included. This one matches that lookup's event list and its
-    // ORDER BY. A new name rather than a widened `activity_commitment_lookup`,
+    // planner can't use it. This one matches that lookup's event list and its
+    // ORDER BY. The lookup leaves out the signup on purpose: with a
+    // `signup_id` condition beside it, the planner still combined this index
+    // with `activity_by_signup_occurred`, walking the signup's whole history,
+    // page views included. A new name rather than a widened `activity_commitment_lookup`,
     // because IF NOT EXISTS never changes an index that's already there, and
     // the reminder dispatcher and send-time guard still use that one.
     create: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "activity_told_lookup"
       ON "activity" (("payload"->>'commitmentId'), "occurred_at")
       WHERE "event_type" IN ('commitment.confirmation_sent', 'reminder.sent', 'slot.change_sent')`,
+  },
+  {
+    name: 'activity_move_lookup',
+    // A slot's moves, newest or oldest first: `moveOfSlot` in
+    // src/jobs/notify-rules.ts, which the reminder and slot-change jobs ask
+    // of every commitment they check. Without it the planner reaches for the
+    // signup's whole history (`activity_by_signup_occurred`), page views
+    // included, or every move on the instance (`activity_by_event`).
+    create: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "activity_move_lookup"
+      ON "activity" (("payload"->>'slotId'), "occurred_at")
+      WHERE "event_type" = 'slot.rescheduled'`,
   },
 ];
 

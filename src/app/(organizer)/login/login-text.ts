@@ -1,5 +1,47 @@
+import type { SignInDestination } from '@/auth/sign-in-destination';
 import type { Translator } from '@/i18n/translator';
 import type { CodeErrorReason, LoginErrorReason } from './login-form';
+
+/**
+ * The words above the sign-in form, by where signing in goes next
+ * (`signInDestination`): someone on their way to make a signup is told this
+ * is how they start, and that the first time sets up their account; someone
+ * connecting an app is told so, and that signing in sets up an account for
+ * someone new. Anywhere else, the page reads as it always has.
+ */
+export interface LoginPageText {
+  heading: string;
+  /** The line saying an app wants to connect, above the intro, or none. */
+  connect: string | null;
+  intro: string;
+}
+
+export function loginPageText(
+  t: Translator<'auth'>,
+  {
+    destination,
+    instance,
+    withProviders,
+  }: { destination: SignInDestination; instance: string; withProviders: boolean },
+): LoginPageText {
+  if (destination === 'new_signup') {
+    return {
+      heading: t('login.start.heading'),
+      connect: null,
+      intro: withProviders ? t('login.start.introWithProviders') : t('login.start.intro'),
+    };
+  }
+  return {
+    heading: t('heading', { instance }),
+    connect: destination === 'connect' ? t('login.connect', { instance }) : null,
+    intro: withProviders ? t('login.introWithProviders') : t('login.intro'),
+  };
+}
+
+/** The page's tab title, before the site's name, as its heading goes. */
+export function loginTabTitle(t: Translator<'auth'>, destination: SignInDestination): string {
+  return destination === 'new_signup' ? t('login.start.tabTitle') : t('tabTitle');
+}
 
 /**
  * The sign-in form's words, worked out on the server in the sign-in pages'

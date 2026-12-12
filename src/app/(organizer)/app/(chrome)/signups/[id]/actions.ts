@@ -15,8 +15,11 @@ import {
   publishCheckTarget,
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
+import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
+import { runAgainEntryPoint } from '@/lib/run-again';
 import { closeSignupQuestion, spotCounts } from '@/lib/spot-counts';
 import { removeCommitment } from '@/services/commitments';
+import { copySignup } from '@/services/copy-signup';
 import {
   closeSignup,
   deleteSignup,
@@ -27,6 +30,7 @@ import {
   updateSignup,
 } from '@/services/signups';
 import { removeRefusal } from './responses/remove-refusal';
+import { copyRefusalPath } from '@/lib/copy-refusal';
 import { statusRefusal } from './status-refusal';
 
 function revalidateSignup(id: string) {
@@ -124,9 +128,9 @@ export async function reopenAction(signupId: string): Promise<{ error: string } 
 }
 
 /**
- * What Close signup asks, from the spots taken now. The header's counts are
- * from when the page loaded, and switching tabs doesn't reload them, so the
- * ⋯ menu asks for this as it opens. It only reads: nothing is revalidated,
+ * What Close signup asks, from the spots taken now. The question the header
+ * has is from when the page loaded, and switching tabs doesn't reload it, so
+ * the ⋯ menu asks for this as it opens. It only reads: nothing is revalidated,
  * so the page isn't rendered again and records no view. A refusal comes back
  * like Close signup's, and the menu keeps the question it has.
  */
@@ -189,6 +193,43 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
 }
 
 /**
+ * The Settings tab's Make a copy, under Run it again: a new draft of this
+ * signup, with the title in its box and, if one was picked, every date moved
+ * so the earliest is the New first date (`copySignup`, which charges the
+ * create quota the New signup form charges). On success it goes to the copy's
+ * Build tab, as the New signup form does. Refused (a viewer's role, the
+ * quota, a title too short once trimmed, a first date that has passed, the
+ * signup deleted meanwhile), it comes back to the card with the refusal's
+ * code, which the card words, and with what was typed, which the card shows
+ * again (`copyRefusalPath`). A plain form, so it works before the page's
+ * script has loaded.
+ *
+ * A card reached by Run it again sends where it was chosen (`via`, from the
+ * tab's address), which the copy's `signup.created` records; anything off the
+ * closed list is dropped (`runAgainEntryPoint`).
+ */
+export async function copySignupAction(signupId: string, formData: FormData) {
+  const session = await requireOrganizerSession();
+  const title = formData.get('title');
+  const firstDate = formData.get('firstDate');
+  const via = runAgainEntryPoint(formData.get('via'));
+  const typed = {
+    ...(typeof title === 'string' ? { title } : {}),
+    // A date box left blank sends an empty string: keep the dates.
+    ...(typeof firstDate === 'string' && firstDate !== '' ? { firstDate } : {}),
+  };
+  const result = await refusalAsResult(() =>
+    copySignup(getDb(), toActor(session), signupId, typed, { via }),
+  );
+  if (!result.ok) {
+    redirect(
+      copyRefusalPath(`${signupTabPath(signupId, 'settings')}#use-again`, result.error, typed, via),
+    );
+  }
+  redirect(signupTabPath(result.value.id, 'build'));
+}
+
+/**
  * The Responses tab's Remove. Once the person is off the slot, revalidates the
  * signup's pages, so the row re-renders as removed, and returns null. A
  * refusal (a viewer's role, a signup deleted meanwhile) returns what to tell
@@ -228,6 +269,6 @@ export async function deleteSignupAction(signupId: string) {
   // Bust any open tab on the deleted signup so the next interaction shows the
   // organizer "signup not found" state instead of a stale cached layout.
   revalidatePath(`/app/signups/${signupId}`, 'layout');
-  revalidatePath('/app');
-  redirect('/app');
+  revalidatePath(DASHBOARD_PATH);
+  redirect(DASHBOARD_PATH);
 }

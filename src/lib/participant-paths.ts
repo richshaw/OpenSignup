@@ -16,3 +16,19 @@ export function publicSignupPath(slug: string): string {
 export function commitmentApiPath(commitmentId: string, token: string): string {
   return `/api/commitments/${encodeURIComponent(commitmentId)}?token=${encodeURIComponent(token)}`;
 }
+
+/**
+ * The query parameter that has a signup's page open one slot's sign-up form
+ * as it loads, naming the slot by id. The page takes it away again once the
+ * form is open, so a reload or Back doesn't open it a second time.
+ */
+export const SIGN_UP_SLOT_PARAM = 'slot';
+
+/**
+ * A signup's page, opening the sign-up form for one of its slots: where an
+ * embedded signup's Sign up buttons go, so someone who chose a slot on
+ * another website doesn't have to find it again here.
+ */
+export function signUpForSlotPath(slug: string, slotId: string): string {
+  return `${publicSignupPath(slug)}?${SIGN_UP_SLOT_PARAM}=${encodeURIComponent(slotId)}`;
+}

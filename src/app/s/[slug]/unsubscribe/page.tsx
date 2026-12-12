@@ -20,7 +20,7 @@ import { SignupStateMessage } from '../state-message';
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerTranslator(await requestedSignupLocale(), 'participant.unsubscribe');
-  return { title: t('title'), robots: { index: false, follow: false } };
+  return { title: t('title') };
 }
 
 type PageParams = {

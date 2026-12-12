@@ -71,6 +71,7 @@ async function header() {
       signupId="sig_1"
       title="Bake sale helpers"
       url={LINK}
+      embedUrl={null}
       message={`Bake sale helpers\n8 spots open\nSign up here, no account needed: ${LINK}`}
     >
       <ShareButton variant="desktop" />

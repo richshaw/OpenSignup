@@ -83,6 +83,12 @@ async function remove(db: Db, email: string, workspaceSlug: string): Promise<voi
  * language and tag. Their signups store no language, so they're in the
  * instance's: what's in the organizer's language on their pages is the
  * organizer's own text.
+ *
+ * With `stored` null it's also an English organizer of a spec's own, for one
+ * that makes signups through the app: each spends the organizer's hourly
+ * limit on new signups (`signupCreatePerOrganizer`), and the seeded
+ * organizer's is shared by the rest of the suite. Its own two signups are
+ * made through the services, which charge nothing.
  */
 export async function createOrganizerIn(
   stored: CatalogLocale | null,

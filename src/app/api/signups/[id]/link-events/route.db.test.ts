@@ -103,14 +103,15 @@ describe('POST /api/signups/[id]/link-events (db)', () => {
     ]);
   });
 
-  it('records a share from the share menu, Email it and the QR code, as shares', async () => {
-    for (const surface of ['share_menu', 'email', 'qr_code']) {
+  it('records a share from the share menu, Email it, the QR code and Print sheet, as shares', async () => {
+    for (const surface of ['share_menu', 'email', 'qr_code', 'print']) {
       expect((await beacon(signupId, `event=shared&surface=${surface}`)).status).toBe(200);
     }
     expect(await rows('signup.link_shared')).toEqual([
       { actorId: organizerId, payload: { surface: 'share_menu', status: 'draft' } },
       { actorId: organizerId, payload: { surface: 'email', status: 'draft' } },
       { actorId: organizerId, payload: { surface: 'qr_code', status: 'draft' } },
+      { actorId: organizerId, payload: { surface: 'print', status: 'draft' } },
     ]);
     expect(await rows('signup.link_copied')).toEqual([]);
   });
@@ -120,6 +121,7 @@ describe('POST /api/signups/[id]/link-events (db)', () => {
     expect((await beacon(signupId, 'event=shared&surface=share_message')).status).toBe(400);
     expect((await beacon(signupId, 'event=copied&surface=share_menu')).status).toBe(400);
     expect((await beacon(signupId, 'event=copied&surface=qr_code')).status).toBe(400);
+    expect((await beacon(signupId, 'event=copied&surface=print')).status).toBe(400);
     expect((await beacon(signupId, 'event=shared')).status).toBe(400);
     expect(await rows('signup.link_shared')).toEqual([]);
     expect(await rows('signup.link_copied')).toEqual([]);

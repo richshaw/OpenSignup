@@ -1,5 +1,5 @@
 import { fail, readJson, respond } from '@/lib/api-response';
-import { link, publicSignupUrl } from '@/lib/links';
+import { newSignupLinks } from '@/lib/links';
 import { organizerRoute } from '@/lib/organizer-route';
 import { requireWorkspaceWrite } from '@/lib/policy';
 import { createSignup, listSignupsForWorkspace } from '@/services/signups';
@@ -29,11 +29,7 @@ export const POST = organizerRoute(async ({ req, db, actor, session }) => {
   const created = await createSignup(db, actor, workspace.value, body, {
     organizer: { locale: session.locale },
   });
-  return respond(created, (signup) => ({
-    self: link(`/api/signups/${signup.id}`),
-    publish: link(`/api/signups/${signup.id}/publish`, 'POST'),
-    public: link(publicSignupUrl(signup.slug)),
-  }));
+  return respond(created, newSignupLinks);
 });
 
 export const GET = organizerRoute(async ({ req, db, actor, session }) => {

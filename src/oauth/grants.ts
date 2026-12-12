@@ -42,6 +42,19 @@ export async function findGrantIdFor(
   return row?.id;
 }
 
+/**
+ * Whether any organizer holds a live grant for this client. A grant is only
+ * made once the client's metadata document has been fetched and approved.
+ */
+export async function clientHasLiveGrant(db: Queryable, clientId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: oauthRecords.id })
+    .from(oauthRecords)
+    .where(and(liveGrant(), eq(oauthRecords.clientId, clientId)))
+    .limit(1);
+  return Boolean(row);
+}
+
 export async function touchGrantUsed(db: Queryable, grantId: string): Promise<void> {
   await db
     .update(oauthRecords)

@@ -41,6 +41,15 @@ describe('useClipboardCopy', () => {
     expect(result.current.copied).toBe(true);
   });
 
+  it('stops saying copied on reset, and leaves no timer behind', async () => {
+    const { result } = renderHook(() => useClipboardCopy(2000));
+    await act(() => result.current.copy('a'));
+    expect(vi.getTimerCount()).toBe(1);
+    act(() => result.current.reset());
+    expect(result.current.copied).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('resolves false and says nothing when the clipboard refuses', async () => {
     writeText.mockRejectedValue(new Error('denied'));
     const { result } = renderHook(() => useClipboardCopy());

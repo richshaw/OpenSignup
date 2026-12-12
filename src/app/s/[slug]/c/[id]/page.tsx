@@ -30,7 +30,7 @@ import EditForm from './edit-form';
  */
 export async function generateMetadata(): Promise<Metadata> {
   const t = getServerTranslator(await requestedSignupLocale(), 'participant.editPage');
-  return { title: t('title'), robots: { index: false, follow: false } };
+  return { title: t('title') };
 }
 
 type PageParams = {

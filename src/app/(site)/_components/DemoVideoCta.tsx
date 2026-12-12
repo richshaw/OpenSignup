@@ -6,9 +6,11 @@ import { emitLandingCtaClicked } from './landingCtaTelemetry';
 interface DemoVideoCtaProps {
   videoUrl: string;
   posterUrl?: string;
+  /** The button's text, and the names of the dialog and its close button, in the page's language. */
+  labels: { watch: string; dialog: string; close: string };
 }
 
-export function DemoVideoCta({ videoUrl, posterUrl }: DemoVideoCtaProps) {
+export function DemoVideoCta({ videoUrl, posterUrl, labels }: DemoVideoCtaProps) {
   const [open, setOpen] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -50,14 +52,14 @@ export function DemoVideoCta({ videoUrl, posterUrl }: DemoVideoCtaProps) {
         <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
           <polygon points="6 4 20 12 6 20 6 4" fill="currentColor" />
         </svg>
-        Watch demo
+        {labels.watch}
       </button>
 
       {open ? (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Product demo video"
+          aria-label={labels.dialog}
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-sm"
           onClick={(e) => {
             if (e.target === e.currentTarget) close();
@@ -68,7 +70,7 @@ export function DemoVideoCta({ videoUrl, posterUrl }: DemoVideoCtaProps) {
               ref={closeRef}
               type="button"
               onClick={close}
-              aria-label="Close video"
+              aria-label={labels.close}
               className="absolute -top-12 right-0 inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink shadow-md transition hover:bg-surface-raised"
             >
               <svg

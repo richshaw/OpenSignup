@@ -66,6 +66,7 @@ function Header({
       signupId="sig_1"
       title="Bake sale helpers"
       url={LINK}
+      embedUrl={null}
       message={message}
       messageLang={messageLang}
     >

@@ -11,6 +11,7 @@ import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { makeId } from '@/lib/ids';
 import { extractSlotAt, listFieldsForSignup } from '@/services/slot-fields';
+import { signupRef } from '@/services/testing/signup-ref';
 
 /**
  * Migration 0006 moves every date-only slot from a midnight-UTC anchor to noon
@@ -165,7 +166,7 @@ describe('migration 0006_date_only_slots_at_noon (db)', () => {
       .select({ settings: signups.settings })
       .from(signups)
       .where(eq(signups.id, signupId));
-    const fields = await listFieldsForSignup(tx, signupId);
+    const fields = await listFieldsForSignup(tx, await signupRef(tx, signupId));
     return extractSlotAt((row?.settings ?? {}) as Record<string, unknown>, fields, values);
   }
 

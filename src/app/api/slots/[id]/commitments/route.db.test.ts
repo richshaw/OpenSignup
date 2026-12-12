@@ -250,5 +250,24 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
         ),
       );
     });
+
+    // Postgres can't store a NUL, so without the schema's check the insert
+    // failed and the caller got a 500. No screen can send one, so the refusal
+    // carries no reason.
+    it.each([
+      ['name', { name: 'Pat\u0000' }],
+      ['notes', { name: 'Robin Example', notes: 'hi\u0000' }],
+    ])('refuses a NUL character in the %s, as invalid input', async (field, body) => {
+      const refused = await refuse(await newSlot(null), body);
+      expect(refused.status).toBe(400);
+      expect(JSON.parse(refused.text)).toEqual({
+        error: {
+          code: 'invalid_input',
+          message: 'must not contain a NUL character',
+          field,
+          suggestion: `Check the value of "${field}".`,
+        },
+      });
+    });
   });
 });

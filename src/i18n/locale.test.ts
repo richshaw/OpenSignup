@@ -8,8 +8,15 @@ import { ship, shipOnlyEnglish } from './testing/ship';
 const env = vi.hoisted(() => ({ DEFAULT_LOCALE: undefined as string | undefined }));
 vi.mock('@/lib/env', () => ({ getEnv: () => env }));
 
-const { localeOfOrganizer, localeOfSignup, newSignupLocale, offersLanguageChoice, signInLocale } =
-  await import('./locale');
+const {
+  copiedSignupLocale,
+  homeLocaleAt,
+  localeOfOrganizer,
+  localeOfSignup,
+  newSignupLocale,
+  offersLanguageChoice,
+  signInLocale,
+} = await import('./locale');
 
 // Each test starts from before any launch, English only, and ships what it
 // needs on top, so the rules for a language that hasn't shipped stay tested
@@ -198,6 +205,34 @@ describe.each(TEST_LOCALES)('newSignupLocale, with %s', (other) => {
   });
 });
 
+describe.each(TEST_LOCALES)('homeLocaleAt, with %s', (other) => {
+  it('has no page for a language that hasn’t shipped to site, whatever the instance’s default', () => {
+    env.DEFAULT_LOCALE = other;
+    ship('participant', ['en', other]);
+    ship('organizer', ['en', other]);
+    expect(homeLocaleAt(other)).toBeNull();
+  });
+
+  it('is the language once it has shipped to site', () => {
+    ship('site', ['en', other]);
+    expect(homeLocaleAt(other)).toBe(other);
+  });
+
+  it('is the language on the e2e run’s server, which lists it', () => {
+    vi.stubEnv('E2E_UNSHIPPED_LOCALES', other);
+    expect(homeLocaleAt(other)).toBe(other);
+  });
+});
+
+describe('homeLocaleAt', () => {
+  it('has no page for English, whose home page is /, or for anything without a catalog', () => {
+    vi.stubEnv('E2E_UNSHIPPED_LOCALES', 'en,xx');
+    expect(homeLocaleAt('en')).toBeNull();
+    expect(homeLocaleAt('xx')).toBeNull();
+    expect(homeLocaleAt('no-such-page')).toBeNull();
+  });
+});
+
 /** Every source file under src/, tests left out, relative to the repo. */
 function sourceFiles(dir = resolve(import.meta.dirname, '..')): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -222,5 +257,38 @@ describe('E2E_UNSHIPPED_LOCALES', () => {
       return code.includes('E2E_UNSHIPPED_LOCALES');
     });
     expect(readers.sort()).toEqual(['src/i18n/locale.ts', 'src/i18n/unshipped-warning.ts']);
+  });
+});
+
+describe.each(TEST_LOCALES)('copiedSignupLocale, with %s', (other) => {
+  it('chooses nothing while only English has shipped to participants, whatever is stored', () => {
+    env.DEFAULT_LOCALE = other;
+    expect(copiedSignupLocale(other)).toBeNull();
+    expect(copiedSignupLocale(undefined)).toBeNull();
+    ship('organizer', ['en', other]);
+    expect(copiedSignupLocale(other)).toBeNull();
+  });
+
+  it('once there is a choice, is the language the original reads in', () => {
+    ship('participant', ['en', other]);
+    expect(copiedSignupLocale(other)).toBe(other);
+    expect(copiedSignupLocale('en')).toBe('en');
+    expect(copiedSignupLocale(undefined)).toBe('en');
+    expect(copiedSignupLocale('xx')).toBe('en');
+    env.DEFAULT_LOCALE = other;
+    expect(copiedSignupLocale(undefined)).toBe(other);
+    expect(copiedSignupLocale('xx')).toBe(other);
+    expect(copiedSignupLocale('en')).toBe('en');
+  });
+
+  // An original the e2e run shows in a language that hasn't shipped is
+  // copied in the one a real instance would show it in.
+  it('never stores a language the e2e run lists', () => {
+    ship('participant', ['en', 'xx']);
+    vi.stubEnv('E2E_UNSHIPPED_LOCALES', other);
+    expect(localeOfSignup(other)).toBe(other);
+    expect(copiedSignupLocale(other)).toBe('en');
+    env.DEFAULT_LOCALE = 'xx';
+    expect(copiedSignupLocale(other)).toBe('xx');
   });
 });

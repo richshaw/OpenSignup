@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { ZodIssueReasons } from '@/lib/errors';
 import { NOTES_MAX_LENGTH, QUANTITY_MAX } from '@/lib/participant-limits';
-import { idOf, NameSchema } from './common';
+import { idOf, NameSchema, withoutNul } from './common';
 
 // Participants keep their user-entered casing in `participants.email` for
 // display; the service derives `emailLower` for dedup. So this schema
@@ -18,7 +18,7 @@ const ParticipantEmailSchema = z
 export const CommitmentCreateInputSchema = z.object({
   name: NameSchema,
   email: ParticipantEmailSchema,
-  notes: z.string().max(NOTES_MAX_LENGTH).optional(),
+  notes: withoutNul(z.string().max(NOTES_MAX_LENGTH)).optional(),
   quantity: z.number().int().positive().max(QUANTITY_MAX).default(1),
   /**
    * Random, made by the client for one sign-up and sent again with any retry
@@ -35,7 +35,7 @@ export type CommitmentCreateInput = z.infer<typeof CommitmentCreateInputSchema>;
 
 export const CommitmentUpdateInputSchema = z.object({
   name: NameSchema.optional(),
-  notes: z.string().max(NOTES_MAX_LENGTH).optional(),
+  notes: withoutNul(z.string().max(NOTES_MAX_LENGTH)).optional(),
   quantity: z.number().int().positive().max(QUANTITY_MAX).optional(),
   swapToSlotId: idOf('slot').optional(),
 });

@@ -7,6 +7,7 @@ import { inter } from './fonts';
 import './globals.css';
 
 // What the root layouts share: `(site)/layout.tsx` (home, help, legal), the
+// home page in each other language, `(home)/<code>/layout.tsx`, the
 // organizer's three, `(organizer)/app/layout.tsx` (the organizer app),
 // `(organizer)/oauth/layout.tsx` (OAuth consent) and
 // `(organizer)/login/layout.tsx` (sign-in), and `s/[slug]/layout.tsx` (a

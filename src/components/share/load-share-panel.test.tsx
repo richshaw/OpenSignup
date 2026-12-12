@@ -52,6 +52,7 @@ describe('when the share panel can’t load', () => {
         signupId="sig_1"
         title="Bake sale"
         url={LINK}
+        embedUrl={null}
         message=""
       >
         <ShareButton variant="desktop" />
@@ -84,6 +85,7 @@ describe('when the share panel can’t load', () => {
         signupId="sig_1"
         title="Bake sale"
         url={LINK}
+        embedUrl={null}
         message=""
       >
         <Share variant="desktop" />

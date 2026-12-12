@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-03';
+const PAGE_UPDATED = '2026-12-05';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -69,8 +69,8 @@ export default function PrivacyPage() {
           <li>The signups, slots and settings you create.</li>
           <li>
             A record of activity in your account, such as sign-ins, changes to your signups, which
-            of your pages you open and on what kind of device, sign-ups to your signups, and the
-            emails we send about them.
+            of your pages you open and on what kind of device, sign-ups to your signups, the emails
+            we send about them, and what an app you connect does or tries to do for you.
           </li>
           <li>
             The sign-in links and codes we email you, until shortly after they are used or expire.
@@ -88,7 +88,10 @@ export default function PrivacyPage() {
         </h2>
         <p>People who sign up for a slot never create an account. We keep:</p>
         <ul className="list-disc space-y-1 pl-6">
-          <li>Your name, which you need to give to sign up.</li>
+          <li>
+            Your name, which you need to give to sign up. We keep it with each slot you sign up for,
+            so several people signed up with one email address each keep their own.
+          </li>
           <li>
             Your email address, which you need to give unless the organizer has made it optional. We
             use it to send you a confirmation with your link to change or cancel, and, if the

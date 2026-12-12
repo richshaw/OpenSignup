@@ -38,7 +38,6 @@ function Phone({
   action: StatusAction;
   reopen?: StatusChangeAction;
 }) {
-  const spotsTaken = status === 'draft' ? null : '0 of 4 spots taken';
   return (
     <HeaderAnnouncer status={status} announcements={TEXT.announcements}>
       <ShareScope
@@ -47,6 +46,7 @@ function Phone({
         signupId="sig_1"
         title="Bake sale helpers"
         url={LINK}
+        embedUrl={null}
         message={`Bake sale helpers\n${LINK}`}
       >
         <MobileSignupHeader
@@ -64,16 +64,14 @@ function Phone({
               signupId="sig_1"
               status={status}
               publicUrl={LINK}
-              spotsTaken={spotsTaken}
               draftLine={{
                 onlyYou: 'Only you can see this draft until you publish it.',
                 howPeopleSignUp: 'Then people open its link, choose a slot and type their name.',
               }}
             />
           }
-          previewItem={<PhonePreviewItem href={PREVIEW} label="Preview" />}
+          linkItems={<PhonePreviewItem href={PREVIEW} label="Preview" />}
           text={TEXT}
-          spotsTaken={spotsTaken}
           closeQuestion={QUESTION}
           closeQuestionAction={async () => ({ question: QUESTION })}
           closeAction={async () => null}
@@ -220,9 +218,14 @@ describe('MobileSignupHeader: the More actions sheet', () => {
     expect(within(closed).queryByRole('button', { name: 'Close signup' })).toBeNull();
   });
 
-  it('isn’t there for an archived signup', () => {
+  // Preview, as a computer has beside the title, and Run it again when the
+  // layout offers it (SignupHeader.test.tsx).
+  it('holds Preview for an archived signup', () => {
     render(<Phone status="archived" action={async () => null} />);
-    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    const sheet = openMore();
+    expect(within(sheet).getByRole('link', { name: 'Preview' })).toBeInTheDocument();
+    expect(within(sheet).queryByRole('button', { name: 'Reopen signup' })).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: 'Close signup' })).toBeNull();
   });
 });
 
@@ -239,22 +242,19 @@ describe('MobileSignupHeader: the bar at the bottom', () => {
     expect(screen.queryByRole('button', { name: 'Copy public link' })).toBeNull();
   });
 
-  it('has the count and Share for an open signup, and the link stays at the top', () => {
+  it('fills with Share for an open signup, and the link stays at the top', () => {
     render(<Phone status="open" action={async () => null} />);
-    expect(inBar().getByText('0 of 4 spots taken')).toBeInTheDocument();
     expect(inBar().getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(inBar().queryByRole('button', { name: 'Publish and share' })).toBeNull();
-    // Once: in the bar, not under the link as well.
-    expect(screen.getAllByText('0 of 4 spots taken')).toHaveLength(1);
+    expect(bar()).toHaveTextContent(/^Share$/);
     expect(screen.getByRole('button', { name: 'Copy public link' })).toBeInTheDocument();
     expect(screen.queryByText(/Only you can see this draft/)).toBeNull();
   });
 
-  it('isn’t there once the signup is closed or archived; the count goes under the link', () => {
+  it('isn’t there once the signup is closed or archived, and the link stays at the top', () => {
     const { rerender } = render(<Phone status="closed" action={async () => null} />);
     expect(bar()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
-    expect(screen.getByText('0 of 4 spots taken')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Copy public link' })).toBeInTheDocument();
     rerender(<Phone status="archived" action={async () => null} />);
     expect(bar()).toBeNull();

@@ -19,12 +19,13 @@ interface MobileSignupHeaderProps {
   pill: ReactNode;
   /** `PhoneStanding`, rendered on the server: the draft line, or the link. */
   standing: ReactNode;
-  /** `PhonePreviewItem`, rendered on the server, for the More actions sheet. */
-  previewItem: ReactNode;
+  /**
+   * The More actions sheet's links, rendered on the server: `PhoneRunAgainItem`
+   * on a finished signup, then `PhonePreviewItem`.
+   */
+  linkItems: ReactNode;
   /** The words of its buttons, the bar's and the sheet's, from the server. */
   text: SignupHeaderText;
-  /** From `spotsTakenLine`, for the bar; null for a draft. */
-  spotsTaken: string | null;
   closeQuestion: string;
   closeQuestionAction: CloseQuestionAction;
   closeAction: StatusChangeAction;
@@ -42,9 +43,8 @@ export function MobileSignupHeader({
   status,
   pill,
   standing,
-  previewItem,
+  linkItems,
   text,
-  spotsTaken,
   closeQuestion,
   closeQuestionAction,
   closeAction,
@@ -74,30 +74,28 @@ export function MobileSignupHeader({
               {title}
             </h1>
           </div>
-          {/* The menu holds Preview, with Close signup once it's open and
-              Reopen signup once it's closed. An archived signup has none of
-              them. */}
-          {status !== 'archived' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setMenuFor(status);
-                if (status === 'open') askAgain();
-              }}
-              aria-label={text.moreActions}
-              aria-haspopup="dialog"
-              aria-expanded={menuOpen}
-              className="-mr-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-raised"
-            >
-              <MoreHorizontal size={20} aria-hidden="true" />
-            </button>
-          ) : null}
+          {/* The menu holds Run it again on a finished signup, and Preview,
+              with Close signup once it's open and Reopen signup once it's
+              closed. */}
+          <button
+            type="button"
+            onClick={() => {
+              setMenuFor(status);
+              if (status === 'open') askAgain();
+            }}
+            aria-label={text.moreActions}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            className="-mr-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-surface-raised"
+          >
+            <MoreHorizontal size={20} aria-hidden="true" />
+          </button>
         </div>
 
         {standing}
       </header>
 
-      <PhoneBar status={status} spotsTaken={spotsTaken} text={text.publish} />
+      <PhoneBar status={status} text={text.publish} />
 
       <MobileMoreMenuSheet
         open={menuOpen}
@@ -105,7 +103,7 @@ export function MobileSignupHeader({
         status={status}
         title={title}
         titleLang={titleLang}
-        previewItem={previewItem}
+        linkItems={linkItems}
         text={text}
         closeQuestion={question}
         closeAction={closeAction}

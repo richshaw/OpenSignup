@@ -31,3 +31,25 @@ describe("Swedish's banned words", () => {
     expect(dots.test('Sparar…')).toBe(false);
   });
 });
+
+describe('the help pages’ word for choosing', () => {
+  const rule = (locale: string) => {
+    const found = LANGUAGE_RULES[locale]?.banned.find(({ glossary }) => glossary === 'Help pages');
+    if (!found) throw new Error(`no ${locale} rule for help`);
+    return found;
+  };
+
+  it('rules out clicking and tapping in Swedish, in the site’s text only', () => {
+    const { pattern, namespaces } = rule('sv');
+    expect(['Klicka på Ta bort', 'tryck på knappen'].every((t) => pattern.test(t))).toBe(true);
+    expect(['Välj Ta bort', 'ett uttryck'].some((t) => pattern.test(t))).toBe(false);
+    expect(namespaces).toEqual(['site']);
+  });
+
+  it('rules out clicking and tapping in German, in the site’s text only', () => {
+    const { pattern, namespaces } = rule('de');
+    expect(['Klick auf Entfernen', 'tippe auf Entfernen'].every((t) => pattern.test(t))).toBe(true);
+    expect(['Wähl Entfernen', 'ein Tipp'].some((t) => pattern.test(t))).toBe(false);
+    expect(namespaces).toEqual(['site']);
+  });
+});

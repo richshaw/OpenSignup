@@ -23,6 +23,7 @@ import { removeParticipantEmail } from '@/services/testing/participants';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { selectDueReminders, sendReminderJob } from './reminders';
 import { sendSlotChangeJob } from './slot-changes';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -423,13 +424,16 @@ describe('selectDueReminders (db)', () => {
     expect(await dueIds()).toContain(commitmentId);
   });
 
-  it.each(['draft', 'archived'])('does not select a commitment on a %s signup', async (status) => {
-    const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
-      slotInHours: 20,
-    });
-    await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
-    expect(await dueIds()).not.toContain(commitmentId);
-  });
+  it.each(['draft', 'archived'] as const)(
+    'does not select a commitment on a %s signup',
+    async (status) => {
+      const { signupId, commitmentId } = await makeScenario(fx, `Signup ${status}`, {
+        slotInHours: 20,
+      });
+      await fx.db.update(signups).set({ status }).where(eq(signups.id, signupId));
+      expect(await dueIds()).not.toContain(commitmentId);
+    },
+  );
 
   it('skips the send when the participant opted out after being enqueued', async () => {
     // The dispatcher filter can't cover this: the opt-out link lives in the
@@ -717,6 +721,33 @@ describe('selectDueReminders (db)', () => {
     }
   });
 
+  it('greets the name the reminded sign-up was made under', async () => {
+    const first = await makeScenario(fx, 'Two names, one email', { slotInHours: 20 });
+    const [p] = await fx.db
+      .select({ email: participants.email })
+      .from(participants)
+      .where(eq(participants.id, first.participantId));
+    const second = await addSlot(fx.db, fx.actor, first.signupId, { values: {}, capacity: 5 });
+    if (!second.ok) throw new Error(`addSlot failed: ${second.error.message}`);
+    const later = await commitToSlot(fx.db, second.value.id, {
+      name: 'Sam Example',
+      email: p!.email!,
+      quantity: 1,
+    });
+    if (!later.ok) throw new Error(`commitToSlot failed: ${later.error.message}`);
+    expect(later.value.commitment.participantId).toBe(first.participantId);
+
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await sendReminderJob({ commitmentId: first.commitmentId });
+      const [mail] = send.mock.calls.map(([m]) => m);
+      expect(mail?.text).toContain('Reminder Tester');
+      expect(mail?.text).not.toContain('Sam Example');
+    } finally {
+      send.mockRestore();
+    }
+  });
+
   describe('a field change after the reminder went out', () => {
     const day = new Date(Date.now() + 10 * 24 * 3600_000).toISOString().slice(0, 10);
     const dayAfter = new Date(Date.now() + 11 * 24 * 3600_000).toISOString().slice(0, 10);
@@ -750,7 +781,10 @@ describe('selectDueReminders (db)', () => {
         await sendReminderJob({ commitmentId });
         expect(send).toHaveBeenCalledTimes(1);
 
-        const changed = await change(signupId, await listFieldsForSignup(fx.db, signupId));
+        const changed = await change(
+          signupId,
+          await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId)),
+        );
         expect(changed.ok, JSON.stringify(changed)).toBe(true);
         await letTimePass(fx.db, slotId, commitmentId, new Date(from));
         const moves = await fx.db
@@ -792,7 +826,7 @@ describe('selectDueReminders (db)', () => {
 
         // Retyping the text field to Time gives the slot a new instant, though
         // its date and time didn't change.
-        const fields = await listFieldsForSignup(fx.db, signupId);
+        const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId));
         const retyped = await updateField(
           fx.db,
           fx.actor,

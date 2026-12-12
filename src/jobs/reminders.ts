@@ -15,6 +15,7 @@ import {
   notifiableRules,
   slotMovedSinceTold,
   slotSettled,
+  slotTimeAsLogged,
 } from './notify-rules';
 import { getBoss, type ReminderSendPayload } from './queue';
 import { QUEUES } from './queue-names';
@@ -52,13 +53,12 @@ const reminderDueRules = {
 /**
  * Whether a reminder.sent row still stands for the slot as it is now, so no
  * other reminder goes out. `reminder` is the row's payload and time, `slot`
- * the slot's signup, id and time.
+ * the slot's id and time.
  *
  * A row stands for the time it reminded about, so a slot the organizer moves
  * after its reminder went out is reminded again for the new time. Rows
  * recorded before reminders named their time have no `slotAt`, and stand for
- * any time, so a deploy sends nothing twice. The slot side is cut to
- * milliseconds, the precision the ISO string in the payload keeps.
+ * any time, so a deploy sends nothing twice.
  *
  * A row also stands while the slot hasn't moved since it was sent, whatever
  * its time says: a field change can give the slot a new `slot_at` without
@@ -67,13 +67,13 @@ const reminderDueRules = {
  */
 function reminderStands(
   reminder: { payload: SQL; occurredAt: SQL },
-  slot: { signupId: SQL; slotId: SQL; slotAt: SQL },
+  slot: { slotId: SQL; slotAt: SQL },
 ): SQL {
   return sql`(
-    coalesce((${reminder.payload}->>'slotAt')::timestamptz = date_trunc('milliseconds', ${slot.slotAt}), true)
+    coalesce((${reminder.payload}->>'slotAt')::timestamptz = ${slotTimeAsLogged(slot.slotAt)}, true)
     OR NOT EXISTS (
       SELECT 1 FROM activity m
-      WHERE ${moveOfSlot(slot.signupId, slot.slotId)}
+      WHERE ${moveOfSlot(slot.slotId)}
         AND m.occurred_at > ${reminder.occurredAt}
     )
   )`;
@@ -94,7 +94,6 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
       AND ${reminderStands(
         { payload: sql`a.payload`, occurredAt: sql`a.occurred_at` },
         {
-          signupId: sql`${commitments.signupId}`,
           slotId: sql`${slots.id}`,
           slotAt: sql`${slots.slotAt}`,
         },
@@ -171,7 +170,7 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   // reminderDueRules): anything that changed while the job waited, from an
   // archived signup to an unsubscribe to a slot moved later, shows up here as
   // no row, logged with the rules it failed.
-  const due = await loadDueRow(db, payload.commitmentId, reminderDueRules, reminderDueCondition, {
+  const due = await loadDueRow(db, payload.commitmentId, reminderDueRules, {
     notFound: 'commitment not found for reminder',
     notDue: 'reminder no longer due; skipping',
   });
@@ -190,7 +189,6 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   const stands = reminderStands(
     { payload: sql`${activity.payload}`, occurredAt: sql`${activity.occurredAt}` },
     {
-      signupId: sql`${row.signup.id}`,
       slotId: sql`${row.slot.id}`,
       slotAt: sql`${slotAt.toISOString()}::timestamptz`,
     },

@@ -176,10 +176,19 @@ export const RateLimits = {
   // Outbound CIMD metadata fetches, per client origin. An authorization
   // request names a client by URL and we fetch that URL, so an attacker can
   // make us hammer a third party (or burn our own egress) by inventing client
-  // ids on one host. The library caches a document for at least five minutes
-  // (see `cacheDuration` in src/oauth/provider.ts), so a real client needs a
-  // handful of fetches an hour at most.
+  // ids on one host. This budget is for clients nobody has approved: a client
+  // being connected for the first time needs a handful of fetches at most.
   oauthCimdPerOrigin: { bucket: 'oauth.cimd.origin', max: 30, windowSeconds: 3600 },
+  // The same fetches for a client an organizer has approved (a live grant;
+  // `allowCimdFetch` in src/oauth/instance.ts picks the bucket). The library
+  // fetches a connected client's document again each time its copy expires
+  // (five minutes at least, see `cacheDuration` in src/oauth/provider.ts), in
+  // each process and after each restart, which for a busy client adds up to
+  // more than the budget above, so these have their own. It is a ceiling,
+  // not a budget normal use comes near: it only bites when a connected
+  // client's document keeps failing to load, which the library doesn't cache,
+  // so every request for that client would fetch again.
+  oauthCimdConnectedPerOrigin: { bucket: 'oauth.cimd.connected', max: 300, windowSeconds: 600 },
   // The MCP endpoint's unauthenticated face: every request costs a signature
   // check before any identity exists, and an unknown key id costs a signing-key
   // reload. Hosted assistants (the Claude app, ChatGPT) call from a small pool
@@ -191,6 +200,12 @@ export const RateLimits = {
   // A session is chatty (initialize, tools/list, one POST per tool call) but a
   // runaway loop is what this stops.
   mcpPerOrganizer: { bucket: 'mcp.organizer', max: 240, windowSeconds: 60 },
+  // Rows `mcp.call_failed` writes for one organizer. Each is a row in the
+  // append-only activity log, and an assistant stuck in a loop could fail
+  // every call it makes under `mcpPerOrganizer`. The first failures are the
+  // ones that say whether the assistant tried: past this, they are logged
+  // and not recorded until the next hour starts.
+  mcpFailedCallsPerOrganizer: { bucket: 'mcp.failed_calls', max: 60, windowSeconds: 3600 },
 } as const;
 
 /** Longest window any policy uses; rows older than this can never be read again. */

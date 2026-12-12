@@ -16,6 +16,7 @@ import NextAuth, { AuthError } from 'next-auth';
 import Nodemailer from 'next-auth/providers/nodemailer';
 import { NextRequest } from 'next/server';
 import { MagicLinkRateLimited } from '@/auth/magic-link-rate-limit';
+import { magicLinkDestination } from '@/auth/sign-in-destination';
 import { ServiceException, serviceError } from '@/lib/errors';
 import { log } from '@/lib/log';
 import { requestMagicLink } from './request-magic-link';
@@ -139,7 +140,7 @@ describe('requestMagicLink', () => {
  * database, the email transport) are what these stand-ins replace.
  */
 describe('requestMagicLink with the real next-auth signIn', () => {
-  function authWith(send: () => Promise<void>) {
+  function authWith(send: (link: string) => Promise<void>) {
     // Auth.js starts the send, then hashes and stores the token, and only
     // then awaits both. Failing once the token is stored keeps a send that
     // throws at once from being an unhandled rejection in the meantime; the
@@ -162,11 +163,11 @@ describe('requestMagicLink with the real next-auth signIn', () => {
         Nodemailer({
           server: 'smtp://user:pass@localhost:2525',
           from: 'noreply@opensignup.invalid',
-          async sendVerificationRequest() {
+          async sendVerificationRequest({ url }) {
             await new Promise<void>((resolve) => {
               tokenStored = resolve;
             });
-            await send();
+            await send(url);
           },
         }),
       ],
@@ -208,6 +209,21 @@ describe('requestMagicLink with the real next-auth signIn', () => {
     expect(url.pathname).toBe('/api/auth/verify-request');
     expect(await requestMagicLink(signIn, { email, callbackUrl })).toEqual({ ok: true, email });
     expect(authLog).not.toHaveBeenCalled();
+  });
+
+  // What auth.magic_link_sent records as `next` is read from this link.
+  it('hands the send a link that says where signing in goes next', async () => {
+    const links: string[] = [];
+    const { signIn } = authWith(async (link) => {
+      links.push(link);
+    });
+    for (const next of ['/app/signups/new?manual=1', '/oauth/consent/abc', callbackUrl]) {
+      expect(await requestMagicLink(signIn, { email, callbackUrl: next })).toEqual({
+        ok: true,
+        email,
+      });
+    }
+    expect(links.map(magicLinkDestination)).toEqual(['new_signup', 'connect', 'other']);
   });
 
   it('resolves to the error page, not a throw, when the send throws an Error', async () => {

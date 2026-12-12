@@ -161,9 +161,6 @@ test.describe('organizer flow', () => {
     await expect(pill('closed')).toBeVisible();
     await page.reload();
     await expect(pill('closed')).toBeVisible();
-    await expect(
-      page.getByText('Closed · 1 of 6 spots taken').locator('visible=true'),
-    ).toBeVisible();
     await expect(banner).toHaveCount(0);
   });
 
@@ -485,6 +482,49 @@ for (const [device, viewport] of [
       await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
     });
 
+    test('an open signup past its closing time shows as closed, and Reopen signup opens it', async ({
+      page,
+    }) => {
+      const title = `Past its closing time ${Date.now()}`;
+      const signup = await createPublishedSignup(page.request, {
+        title,
+        slot: { values: { what: 'Juice', date: '2030-04-06' }, capacity: 5 },
+      });
+      // A closing time that has passed, as an AI assistant could set it.
+      const set = await page.request.patch(`/api/signups/${signup.id}`, {
+        data: { closesAt: new Date(Date.now() - 60 * 60 * 1000).toISOString() },
+      });
+      expect(set.ok()).toBe(true);
+      const stored = async () =>
+        (await (await page.request.get(`/api/signups/${signup.id}`)).json()).data as {
+          status: string;
+          closesAt: string | null;
+        };
+      const pill = (status: string) =>
+        page.getByText(status, { exact: true }).locator('visible=true');
+
+      await page.goto('/app');
+      await expect(page.getByRole('link', { name: new RegExp(title) })).toContainText('closed');
+
+      await page.goto(`/app/signups/${signup.id}/build`);
+      await expect(pill('closed')).toBeVisible();
+      await expect(page.getByText('Signup closed', { exact: true })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Share' })).toHaveCount(0);
+      const reopen = await reopenSignup(page, device);
+      await expect(reopen).toBeVisible();
+      await reopen.click();
+
+      await expect(reopen).toHaveCount(0);
+      await expect(pill('open')).toBeVisible();
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Reopened. People can sign up again.' }),
+      ).toHaveCount(1);
+      expect(await stored()).toMatchObject({ status: 'open', closesAt: null });
+
+      await page.goto(`/s/${signup.slug}`);
+      await expect(page.getByRole('button', { name: /^Sign up for Juice/ })).toBeEnabled();
+    });
+
     test('a refused Reopen signup keeps the keyboard on the button', async ({ page }) => {
       const signup = await createClosedSignup(page.request, {
         title: `Reopen refused ${Date.now()}`,
@@ -799,6 +839,50 @@ test.describe('a Build edit and a reload', () => {
     await expect
       .poll(async () => (await storedMeta(page, draft.id)).description)
       .toBe('Bring a reusable cup.');
+  });
+});
+
+test.describe('deleting a slot people hold on the Build tab', () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+  test.beforeEach(async ({ context }) => {
+    await signInAsOwnOrganizer(context);
+  });
+
+  test('takes their sign-ups off the Responses count, as a reload would', async ({ page }) => {
+    const signup = await createPublishedSignup(page.request, {
+      title: `Delete a held slot ${Date.now()}`,
+      slot: { values: { what: 'Juice', date: '2030-04-06' }, capacity: 2 },
+    });
+    const slots = (await (await page.request.get(`/api/signups/${signup.id}/slots`)).json())
+      .data as { id: string; values: Record<string, unknown> }[];
+    const juice = slots.find((s) => s.values.what === 'Juice');
+    if (!juice) throw new Error('no Juice slot');
+    const committed = await page.request.post(`/api/slots/${juice.id}/commitments`, {
+      // An address of its own (RFC 5737), off the per-IP limit other specs share.
+      headers: { 'x-forwarded-for': '203.0.113.86' },
+      data: { name: 'Pat Example', email: `pat+${Date.now()}@example.test`, quantity: 1 },
+    });
+    expect(committed.ok(), await committed.text()).toBe(true);
+
+    const responses = page.getByRole('tab', { name: /^Responses/ });
+    await page.goto(`/app/signups/${signup.id}/build`);
+    await expect(responses).toHaveText(/^Responses\s*1$/);
+    // Something typed on the tab, which the page loading again must keep.
+    const description = page.getByLabel('Signup description');
+    await description.click();
+    await page.keyboard.type('Bring a cooler');
+
+    // The row's own Delete is off while someone holds a spot; its editor's isn't.
+    await page.getByRole('button', { name: /^Edit slot .*Juice.*1 of 2 taken$/ }).click();
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByRole('button', { name: /^Edit slot .*Juice/ })).toHaveCount(0);
+    await expect(responses).toHaveText(/^Responses\s*0$/);
+    await expect(page.getByText('Bring a cooler')).toBeVisible();
+
+    // What a reload shows.
+    await page.reload();
+    await expect(responses).toHaveText(/^Responses\s*0$/);
+    await expect(page.getByRole('button', { name: /^Edit slot .*Juice/ })).toHaveCount(0);
   });
 });
 

@@ -46,6 +46,7 @@ import {
   updateSlot,
 } from '@/services/slots';
 import { settle, untilServiceBlockedOn } from '@/services/testing/locks';
+import { signupRef } from '@/services/testing/signup-ref';
 
 interface Fixture {
   db: Db;
@@ -169,7 +170,7 @@ async function makeOpenSignup(fx: Fixture, title: string) {
     quantity: 1,
   });
   if (!commit.ok) throw new Error(commit.error.message);
-  const fields = await listFieldsForSignup(fx.db, signupId);
+  const fields = await listFieldsForSignup(fx.db, await signupRef(fx.db, signupId));
   const noteFieldId = fields.find((f) => f.ref === 'note')!.id;
   return {
     signupId,
@@ -187,8 +188,8 @@ async function snapshot(db: Db, signupId: string) {
   const [row] = await db.select().from(signups).where(eq(signups.id, signupId));
   return {
     signup: row,
-    slots: await listSlotsForSignup(db, signupId),
-    fields: await listFieldsForSignup(db, signupId),
+    slots: await listSlotsForSignup(db, await signupRef(db, signupId)),
+    fields: await listFieldsForSignup(db, await signupRef(db, signupId)),
     commitments: await db.select().from(commitments).where(eq(commitments.signupId, signupId)),
     activity: (await db.select().from(activity).where(eq(activity.signupId, signupId))).length,
   };

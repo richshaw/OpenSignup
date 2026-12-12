@@ -4,6 +4,7 @@ import { closedMessage } from './closed-message';
 import { conflictMessage } from './conflict-message';
 import { goneMessage } from './gone-message';
 import { inputMessage } from './input-message';
+import { limitMessage } from './limit-message';
 import { rateLimitMessage } from './rate-limit-message';
 
 export interface ParticipantErrorCopy {
@@ -25,6 +26,7 @@ export interface ApiErrorLike {
   code?: string;
   details?: {
     reason?: unknown;
+    limit?: unknown;
     remaining?: unknown;
     requested?: unknown;
     capacity?: unknown;
@@ -38,8 +40,9 @@ export interface ApiErrorLike {
  * cancelling a sign-up, picked by its `code` and, for `invalid_input`, its
  * `details.reason`, and never taken from the server's text. A capacity error
  * is built from its numbers; a slot or signup closed or removed meanwhile, a
- * refused input, the rate limit, a second sign-up by the same email and a
- * sign-up the edit page can no longer change each get their own copy.
+ * refused input, the rate limit, a person's limit on spots, a second sign-up
+ * by the same email and a sign-up the edit page can no longer change each get
+ * their own copy.
  * Anything else says the sign-up, save or cancel didn't happen, to try again:
  * true of an error the API sends, which comes after it has undone anything it
  * began. An answer that isn't one (no `code`: an error page from a proxy,
@@ -60,6 +63,7 @@ export function participantErrorCopy(
     goneMessage(error, t) ??
     inputMessage(error, t) ??
     rateLimitMessage(error, t) ??
+    limitMessage(error, page, t) ??
     conflictMessage(error, page, t) ?? {
       message: t(`failed.${context}`),
       suggestion: t('failed.tryAgain'),

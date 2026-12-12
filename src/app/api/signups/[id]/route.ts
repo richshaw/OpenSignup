@@ -12,6 +12,7 @@ export const GET = organizerRoute<{ id: string }>(async ({ db, actor, params: { 
     close: link(`/api/signups/${id}/close`, 'POST'),
     reopen: link(`/api/signups/${id}/reopen`, 'POST'),
     archive: link(`/api/signups/${id}/archive`, 'POST'),
+    copy: link(`/api/signups/${id}/copy`, 'POST'),
     activity: link(`/api/signups/${id}/activity`),
     exportCsv: link(`/api/signups/${id}/export.csv`),
     public: link(publicSignupUrl(signup.slug)),

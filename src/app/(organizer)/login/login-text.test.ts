@@ -4,7 +4,7 @@ import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import type { Translator } from '@/i18n/translator';
 import en from '@/messages/en.json';
-import { loginFormText } from './login-text';
+import { loginFormText, loginPageText, loginTabTitle } from './login-text';
 
 describe('loginFormText', () => {
   it('is the form’s English, word for word as it read before the catalog', () => {
@@ -66,5 +66,75 @@ describe('loginFormText', () => {
       messages: { ...en, auth: { ...en.auth, form: { ...en.auth.form, sentTo } } },
     }) as unknown as Translator<'auth'>;
     expect(loginFormText(t).sentTo).toEqual({ before, after });
+  });
+});
+
+describe('loginPageText', () => {
+  const t = getTestTranslator('auth');
+  const instance = 'Acme Signups';
+  const signIn = 'Sign in to Acme Signups';
+  const intro = "Enter your email and we'll send you a magic link to sign in. No passwords.";
+  const introWithProviders =
+    'Continue with a provider below, or get a magic link by email. No passwords.';
+
+  it('reads as it always has for any other destination', () => {
+    expect(loginPageText(t, { destination: 'other', instance, withProviders: false })).toEqual({
+      heading: signIn,
+      connect: null,
+      intro,
+    });
+    expect(loginPageText(t, { destination: 'other', instance, withProviders: true })).toEqual({
+      heading: signIn,
+      connect: null,
+      intro: introWithProviders,
+    });
+    expect(loginTabTitle(t, 'other')).toBe('Sign in');
+  });
+
+  it('tells someone making a signup that this is how they start', () => {
+    const tail =
+      "to get started. There's no password, and the first time, this sets up your account.";
+    expect(loginPageText(t, { destination: 'new_signup', instance, withProviders: false })).toEqual(
+      {
+        heading: 'Make your signup',
+        connect: null,
+        intro: `Enter your email and we'll send you a link ${tail}`,
+      },
+    );
+    expect(loginPageText(t, { destination: 'new_signup', instance, withProviders: true })).toEqual({
+      heading: 'Make your signup',
+      connect: null,
+      intro: `Continue with a provider below, or get a link by email ${tail}`,
+    });
+    expect(loginTabTitle(t, 'new_signup')).toBe('Make your signup');
+  });
+
+  it('adds, for someone connecting an app, a line saying so, naming the site', () => {
+    expect(loginPageText(t, { destination: 'connect', instance, withProviders: false })).toEqual({
+      heading: signIn,
+      connect:
+        'An app wants to connect to your Acme Signups account. New here? Signing in also sets up your account.',
+      intro,
+    });
+    expect(loginTabTitle(t, 'connect')).toBe('Sign in');
+  });
+
+  it.each(TEST_LOCALES)('asks the catalog in %s for every word', (locale) => {
+    const stand = getStandInTranslator(locale, 'auth');
+    expect(
+      loginPageText(stand, { destination: 'new_signup', instance, withProviders: true }),
+    ).toEqual({
+      heading: `auth.login.start.heading in ${locale}`,
+      connect: null,
+      intro: `auth.login.start.introWithProviders in ${locale}`,
+    });
+    expect(
+      loginPageText(stand, { destination: 'connect', instance, withProviders: false }),
+    ).toEqual({
+      heading: `auth.heading in ${locale}`,
+      connect: `auth.login.connect in ${locale}`,
+      intro: `auth.login.intro in ${locale}`,
+    });
+    expect(loginTabTitle(stand, 'new_signup')).toBe(`auth.login.start.tabTitle in ${locale}`);
   });
 });
