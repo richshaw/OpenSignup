@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-05';
+const PAGE_UPDATED = '2026-12-12';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -52,8 +52,13 @@ export default function PrivacyPage() {
         ) : null}
         <p>
           When you sign up for a slot, the organizer of that signup sees your name, email address
-          and note, and can download them. What they do with them is up to them, and they are
-          responsible for it. Other visitors to the signup see how many places are taken.
+          and note, and can download them. Under our{' '}
+          <Link href="/terms" className="text-brand underline">
+            terms
+          </Link>
+          , the organizer is responsible for using them only for what the signup is for, telling you
+          about any other use, and looking after them. Other visitors to the signup see how many
+          places are taken.
         </p>
       </section>
 
