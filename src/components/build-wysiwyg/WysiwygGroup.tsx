@@ -169,8 +169,9 @@ export function WysiwygGroup({
   );
 }
 
-const HEADER_CLASSES =
-  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
+/** A header's type, which a time header's dash takes too. */
+const HEADER_TYPE = 'text-lg font-semibold tracking-tight text-ink';
+const HEADER_CLASSES = `rounded px-1.5 py-0.5 break-words ${HEADER_TYPE}`;
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
@@ -225,13 +226,18 @@ function GroupHeader({
         onChange={(next) => {
           if (next !== '' && next !== group.rawValue) rename(next);
         }}
-        startLabel={ariaLabel}
+        // With an end beside it, the start is named as the start.
+        startLabel={
+          group.rawValue.includes('-') ? t('group.headerStart', { heading: display }) : ariaLabel
+        }
         endLabel={t('group.headerEnd', { heading: display })}
         noTimeLabel={placeholder}
         noEndLabel={t('editor.noEndTime')}
+        nextDayLabel={t('editor.nextDay')}
         locale={locale}
         variant="heading"
         className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
+        dashClassName={HEADER_TYPE}
       />
     );
   }

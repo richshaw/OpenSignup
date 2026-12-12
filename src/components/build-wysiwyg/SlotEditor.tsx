@@ -295,6 +295,7 @@ export function SlotEditor({
                   endLabel={t('editor.endTime', { field: f.name })}
                   noTimeLabel={t('editor.noTime')}
                   noEndLabel={t('editor.noEndTime')}
+                  nextDayLabel={t('editor.nextDay')}
                   locale={locale}
                   className={FIELD_VALUE_INPUT_CLASS}
                 />

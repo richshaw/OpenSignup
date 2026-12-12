@@ -54,17 +54,17 @@
     @apply mx-auto w-full max-w-[720px] px-4 sm:px-6;
   }
 
-  /* A date input in the Build tab's boxed look (FIELD_VALUE_INPUT_CLASS),
-     drawn like the lists beside it. Its calendar button is lucide's Calendar
-     at the size and in the colour of their chevron (ChevronDown, 11px,
-     text-ink-soft), not the browser's black icon, set in by the 3/24 of its
-     width the calendar is drawn wider than the chevron, so the two end the
-     same distance from their box's edge. Padding the mask leaves out keeps
-     the button bigger to click than it looks, at least as big as the
-     browser's own. And the input has no padding round its fields, which
-     made it 2px taller than a text box. Chromium draws all of this; other
-     browsers keep their own button. */
-  .field-value-date::-webkit-calendar-picker-indicator {
+  /* The Build tab's boxed value input (FIELD_VALUE_INPUT_CLASS), where it is
+     a date input, drawn like the lists beside it. Its calendar button is
+     lucide's Calendar at the size and in the colour of their chevron
+     (ChevronDown, 11px, text-ink-soft), not the browser's black icon, set in
+     by the 3/24 of its width the calendar is drawn wider than the chevron, so
+     the two end the same distance from their box's edge. Padding the mask
+     leaves out keeps the button bigger to click than it looks, at least as big
+     as the browser's own. And the input has no padding round its fields,
+     which made it 2px taller than a text box. Chromium draws all of this;
+     other browsers keep their own button. */
+  .field-value-input::-webkit-calendar-picker-indicator {
     width: 11px;
     height: 11px;
     margin: 0 calc(11px * 3 / 24 - 4px) 0 0;
@@ -75,7 +75,7 @@
       center / contain no-repeat content-box;
   }
 
-  .field-value-date::-webkit-datetime-edit-fields-wrapper {
+  .field-value-input::-webkit-datetime-edit-fields-wrapper {
     padding: 0;
   }
 }

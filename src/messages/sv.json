@@ -371,6 +371,7 @@
       },
       "group": {
         "header": "Grupprubrik – {heading}",
+        "headerStart": "Grupprubrik, starttid – {heading}",
         "headerEnd": "Grupprubrik, sluttid – {heading}",
         "renameFailed": "Ändringen sparades inte, så rubriken är som förut. Försök igen.",
         "addSlot": "Lägg till ett pass"
@@ -412,7 +413,8 @@
         "noLimit": "Obegränsat",
         "spotsHelp": "Hur många platser passet har. Lämna tomt för obegränsat antal.",
         "noTime": "Ingen tid",
-        "noEndTime": "Ingen sluttid"
+        "noEndTime": "Ingen sluttid",
+        "nextDay": "Nästa dag"
       },
       "placeholder": {
         "text": "t.ex. Ta med servetter",

@@ -435,6 +435,7 @@ declare const messages: {
       },
       "group": {
         "header": "Group header — {heading}",
+        "headerStart": "Group header start time — {heading}",
         "headerEnd": "Group header end time — {heading}",
         "renameFailed": "That change didn't save, so this heading is back to what it was. Try again.",
         "addSlot": "Add a slot"
@@ -476,7 +477,8 @@ declare const messages: {
         "noLimit": "No limit",
         "spotsHelp": "How many spots this slot has. Leave blank for no limit.",
         "noTime": "No time",
-        "noEndTime": "No end time"
+        "noEndTime": "No end time",
+        "nextDay": "Next day"
       },
       "placeholder": {
         "text": "e.g. Bring napkins",

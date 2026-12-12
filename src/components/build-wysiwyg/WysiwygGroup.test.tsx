@@ -308,6 +308,8 @@ describe('WysiwygGroup', () => {
     });
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.queryByRole('combobox', { name: /Group header end time/ })).toBeNull();
+    // With no end beside it, it is named as any other header is.
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('Group header — 9:00\u00a0AM');
   });
 
   it('offers a start and an end for a Time header whose group has an end', () => {
@@ -315,9 +317,10 @@ describe('WysiwygGroup', () => {
       group: { key: '09:00-12:00', rawValue: '09:00-12:00', rows: [makeRow()] },
       groupField: makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } }),
     });
-    // The heading reads as the slots do, start and end together.
+    // The heading reads as the slots do, start and end together, and its
+    // start list is named as the start.
     const start = screen.getByRole('combobox', {
-      name: 'Group header — 9:00\u00a0AM\u00a0– 12:00\u00a0PM',
+      name: 'Group header start time — 9:00\u00a0AM\u00a0– 12:00\u00a0PM',
     });
     expect(start).toHaveValue('09:00');
     const end = screen.getByRole('combobox', { name: /Group header end time/ });

@@ -432,6 +432,7 @@
       },
       "group": {
         "header": "Gruppenüberschrift – {heading}",
+        "headerStart": "Gruppenüberschrift, Startzeit – {heading}",
         "headerEnd": "Gruppenüberschrift, Endzeit – {heading}",
         "renameFailed": "Die Änderung wurde nicht gespeichert, die Überschrift ist also wieder wie vorher. Versuch es noch einmal.",
         "addSlot": "Aufgabe hinzufügen"
@@ -473,7 +474,8 @@
         "noLimit": "Unbegrenzt",
         "spotsHelp": "Wie viele Plätze die Aufgabe hat. Lass das Feld leer, wenn es keine Grenze geben soll.",
         "noTime": "Keine Uhrzeit",
-        "noEndTime": "Keine Endzeit"
+        "noEndTime": "Keine Endzeit",
+        "nextDay": "Nächster Tag"
       },
       "placeholder": {
         "text": "z. B. Servietten mitbringen",

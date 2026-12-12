@@ -435,6 +435,18 @@ describe('SlotEditor', () => {
       expect(times).not.toContain('22:00');
     });
 
+    it("lists the next morning's end times under their own heading", () => {
+      renderEditor({ fields, row: makeRow({ values: { shift: '09:00-12:00' } }) });
+      const end = screen.getByLabelText('Shift end');
+      const nextDay = end.querySelector('optgroup');
+      expect(nextDay).toHaveAttribute('label', 'Next day');
+      const morning = [...nextDay!.querySelectorAll('option')].map((o) => o.value);
+      expect(morning[0]).toBe('00:00');
+      expect(morning.at(-1)).toBe('08:45');
+      // The same day's times are outside it, the latest just before midnight.
+      expect(end.querySelector(':scope > option:last-of-type')).toHaveValue('23:45');
+    });
+
     it('keeps the end when the start moves, and drops it when the start moves onto it', () => {
       const { onCellChange } = renderEditor({
         fields,
