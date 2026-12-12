@@ -393,23 +393,41 @@ describe('copySignup (db)', () => {
   });
 
   it.each([
-    ['not a date', 'next Saturday', undefined],
-    ['a day that does not exist', '2027-02-30', undefined],
-    ['before 1900', '1899-12-31', 'date_too_early'],
+    ['not a date', 'next Saturday', undefined, 'firstDate must be a real date as YYYY-MM-DD'],
+    [
+      'a day that does not exist',
+      '2027-02-30',
+      undefined,
+      'firstDate must be a real date as YYYY-MM-DD',
+    ],
+    ['before 1900', '1899-12-31', 'date_too_early', 'firstDate must be a date in 1900 or later'],
     // The slots' dates span two weeks, so the last would move past 9999-12-31.
-    ['so late that a later date would pass the last day a date can have', '9999-12-25', undefined],
-  ])('refuses a first date that is %s, and charges nothing', async (_, firstDate, reason) => {
-    const source = await lastSeason();
-    const before = (await signupsIn(fx.db, fx.workspaceId)).length;
-    const used = await quotaUsed(fx);
-    const r = await copySignup(fx.db, fx.actor, source.id, { firstDate });
-    expect(r.ok).toBe(false);
-    if (r.ok) return;
-    expect(r.error).toMatchObject({ code: 'invalid_input', field: 'firstDate' });
-    expect(r.error.details?.reason).toBe(reason);
-    expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
-    expect(await quotaUsed(fx)).toBe(used);
-  });
+    [
+      'so late that a later date would pass the last day a date can have',
+      '9999-12-25',
+      undefined,
+      'firstDate would move a date past 9999-12-31',
+    ],
+  ])(
+    'refuses a first date that is %s, and charges nothing',
+    async (_, firstDate, reason, message) => {
+      const source = await lastSeason();
+      const before = (await signupsIn(fx.db, fx.workspaceId)).length;
+      const used = await quotaUsed(fx);
+      const r = await copySignup(fx.db, fx.actor, source.id, { firstDate });
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error).toMatchObject({
+        code: 'invalid_input',
+        field: 'firstDate',
+        received: firstDate,
+        message,
+      });
+      expect(r.error.details?.reason).toBe(reason);
+      expect(await signupsIn(fx.db, fx.workspaceId)).toHaveLength(before);
+      expect(await quotaUsed(fx)).toBe(used);
+    },
+  );
 
   // Slot dates show no year, so a year typed wrong reads right on every
   // screen but the calendar.

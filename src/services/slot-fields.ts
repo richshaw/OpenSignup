@@ -763,6 +763,33 @@ function convertedValue(fromType: string, toType: string, value: unknown): unkno
   return value;
 }
 
+/**
+ * Why a date value is refused, or null for a real date as YYYY-MM-DD from
+ * `MIN_DATE_YEAR` on: the one rule for a date field's value and the date a
+ * copy starts on. `field` is the error's `field`; `subject` is how its message
+ * names it.
+ */
+export function dateValueRefusal(
+  value: unknown,
+  field: string,
+  subject: string,
+): ServiceError | null {
+  if (typeof value !== 'string' || !isCalendarDate(value)) {
+    return serviceError('invalid_input', `${subject} must be a real date as YYYY-MM-DD`, {
+      field,
+      received: value,
+    });
+  }
+  if (!isRealDate(value)) {
+    return serviceError('invalid_input', `${subject} must be a date in ${MIN_DATE_YEAR} or later`, {
+      field,
+      received: value,
+      details: { reason: 'date_too_early' },
+    });
+  }
+  return null;
+}
+
 function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<void, ServiceError> {
   if (isBlankSlotValue(value)) {
     return ok(undefined);
@@ -796,24 +823,8 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
       return ok(undefined);
     }
     case 'date': {
-      if (typeof value !== 'string' || !isCalendarDate(value)) {
-        return err(
-          serviceError('invalid_input', `"${field.ref}" must be a real date as YYYY-MM-DD`, {
-            field: field.ref,
-            received: value,
-          }),
-        );
-      }
-      if (!isRealDate(value)) {
-        return err(
-          serviceError(
-            'invalid_input',
-            `"${field.ref}" must be a date in ${MIN_DATE_YEAR} or later`,
-            { field: field.ref, received: value, details: { reason: 'date_too_early' } },
-          ),
-        );
-      }
-      return ok(undefined);
+      const refused = dateValueRefusal(value, field.ref, `"${field.ref}"`);
+      return refused ? err(refused) : ok(undefined);
     }
     case 'time': {
       if (typeof value !== 'string' || !isRealTime(value)) {

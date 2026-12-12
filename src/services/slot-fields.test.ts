@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { findReminderFields } from '@/lib/reminder-fields';
-import { validSlotValues, validateSlotValues } from './slot-fields';
+import { dateValueRefusal, validSlotValues, validateSlotValues } from './slot-fields';
 
 const def = (overrides: Partial<SlotFieldDefinition>): SlotFieldDefinition => ({
   id: 'fld_aaaaaaaaaaaaaaaaaaaaaa',
@@ -362,5 +362,37 @@ describe('validSlotValues', () => {
       dropped: 0,
     });
     expect(validSlotValues([shift], { shift: ' Evening ' })).toEqual({ values: {}, dropped: 1 });
+  });
+});
+
+describe('dateValueRefusal', () => {
+  it('passes a real date from 1900 on', () => {
+    expect(dateValueRefusal('1900-01-01', 'firstDate', 'firstDate')).toBeNull();
+  });
+
+  it.each([
+    ['"day"', 'day', 42],
+    ['"day"', 'day', '2026-02-30'],
+    ['firstDate', 'firstDate', 'next Saturday'],
+  ])('refuses a value that is not a real date, naming %s', (subject, field, value) => {
+    expect(dateValueRefusal(value, field, subject)).toEqual({
+      code: 'invalid_input',
+      message: `${subject} must be a real date as YYYY-MM-DD`,
+      field,
+      received: value,
+    });
+  });
+
+  it.each([
+    ['"day"', 'day'],
+    ['firstDate', 'firstDate'],
+  ])('refuses a date before 1900 with its reason, naming %s', (subject, field) => {
+    expect(dateValueRefusal('1899-12-31', field, subject)).toEqual({
+      code: 'invalid_input',
+      message: `${subject} must be a date in 1900 or later`,
+      field,
+      received: '1899-12-31',
+      details: { reason: 'date_too_early' },
+    });
   });
 });
