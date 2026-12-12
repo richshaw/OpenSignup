@@ -1288,7 +1288,8 @@ declare const messages: {
             "firstDate": "In the <ui>{firstDate}</ui> box, choose the day the copy starts. It can be today or a later day. Under the box you can see the day your dates start now. To keep the dates as they are, leave it blank.",
             "formAlt": "{runItAgain} on the {settings} tab, with the new title {newTitle}, a new first date of {newDate}, the line under it giving the first date now, {oldDate}, and a {makeACopy} button.",
             "makeACopy": "Choose <ui>{makeACopy}</ui>.",
-            "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one."
+            "afterwards": "The copy opens on its <ui>{build}</ui> tab, marked <ui>{draft}</ui>. Nobody else can see it yet. Check its slots, then publish it the same way as <link>your first signup</link>. The copy has a new link, so share that one.",
+            "assistant": "If you've <link>connected an AI assistant</link>, you can ask it to make the copy instead."
           },
           "over": {
             "heading": "Once your signup is over",
@@ -1327,6 +1328,7 @@ declare const messages: {
             "lead": "A slot is one thing people can sign up for. A spot is one place in a slot. With the permissions you allow, an assistant can work on your signups the way you do:",
             "see": "See your signups, their slots, and how many spots in each slot are taken.",
             "make": "Make a new signup with all its slots. It starts as a draft, so nobody can sign up until it's published.",
+            "copy": "Make a copy of a signup to <link>run it again</link>. It can move the copy's dates so they start on a day you choose. The copy is a new draft, and nobody who signed up comes with it.",
             "change": "Change a signup's title, description, closing time, reminder emails, fields and slots. A field is a detail every slot has, like its date.",
             "email": "Make the email address optional for people who sign up, or required again. Anyone who leaves it out gets no emails.",
             "status": "Publish, close, reopen, archive or delete a signup. Archiving or deleting can't be undone.",
@@ -1388,7 +1390,10 @@ declare const messages: {
             "draft": "The assistant makes it as a draft. You'll find it on the <ui>{yourSignups}</ui> page, marked draft. Check every slot there before you publish.",
             "publish": "When it looks right, publish it yourself or ask the assistant to. Then it's open, and anyone with the link can sign up.",
             "later": "Later, ask how a signup is going, or change it. For example:",
-            "foodDrive": "Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on 17 April, for six people."
+            "foodDrive": "Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on 17 April, for six people.",
+            "again": "To run the same signup again, like next season, ask the assistant for a copy:",
+            "copy": "Copy my snack duty signup for the spring games, starting 6 March.",
+            "copyDraft": "The copy is a new draft, also on the <ui>{yourSignups}</ui> page. The signup you copied stays as it is."
           },
           "lasts": {
             "heading": "How long a connection lasts",

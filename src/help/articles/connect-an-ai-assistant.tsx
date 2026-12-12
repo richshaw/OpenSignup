@@ -3,6 +3,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { APP_ORIGIN, INSTANCE_NAME } from '@/lib/site-config';
 import { MCP_RESOURCE_PATH, OAUTH_TTL } from '@/oauth/config';
 import {
+  ArticleLink,
   Bullets,
   CopyText,
   HelpSection,
@@ -69,6 +70,11 @@ export function ConnectAnAiAssistant({ locale }: { locale: CatalogLocale }) {
   const ui = (chunks: React.ReactNode) => <Ui>{chunks}</Ui>;
   const app = (chunks: React.ReactNode) => <OtherApp>{chunks}</OtherApp>;
   const instance = INSTANCE_NAME;
+  const runItAgain = (chunks: React.ReactNode) => (
+    <ArticleLink locale={locale} slug="run-a-signup-again">
+      {chunks}
+    </ArticleLink>
+  );
   return (
     <>
       <p>{t('intro', { instance })}</p>
@@ -79,6 +85,7 @@ export function ConnectAnAiAssistant({ locale }: { locale: CatalogLocale }) {
         <Bullets>
           <li>{t('can.see')}</li>
           <li>{t('can.make')}</li>
+          <li>{t.rich('can.copy', { link: runItAgain })}</li>
           <li>{t('can.change')}</li>
           <li>{t('can.email')}</li>
           <li>{t('can.status')}</li>
@@ -174,6 +181,9 @@ export function ConnectAnAiAssistant({ locale }: { locale: CatalogLocale }) {
         <p>{t('try.publish')}</p>
         <p>{t('try.later')}</p>
         <blockquote className={quote}>{t('try.foodDrive')}</blockquote>
+        <p>{t('try.again')}</p>
+        <blockquote className={quote}>{t('try.copy')}</blockquote>
+        <p>{t.rich('try.copyDraft', { ui, yourSignups: names.yourSignups })}</p>
       </HelpSection>
 
       <HelpSection title={t('lasts.heading')}>

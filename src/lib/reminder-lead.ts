@@ -1,5 +1,5 @@
 // No imports, on purpose: the Build tab's client components print
-// REMINDER_LEAD_WORDS, and anything this module pulled in would land in that
+// REMINDER_LEAD_HOURS, and anything this module pulled in would land in that
 // page's JavaScript (budgets.json caps it).
 
 /**
@@ -16,11 +16,3 @@
  * return once a signup carries a real timezone.
  */
 export const REMINDER_LEAD_HOURS = 24;
-
-/**
- * `REMINDER_LEAD_HOURS` in words, for every place that tells people when the
- * reminder goes out (the builder, the confirmation email, the privacy page,
- * help), so they all change together if the lead ever does.
- */
-export const REMINDER_LEAD_WORDS =
-  REMINDER_LEAD_HOURS === 24 ? 'the day before' : `${REMINDER_LEAD_HOURS} hours before`;

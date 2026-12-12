@@ -1,4 +1,8 @@
 import Image from 'next/image';
+import Link from 'next/link';
+import type { CatalogLocale } from '@/i18n/config';
+import { helpPathIn } from '@/lib/seo';
+import { findHelpArticle, type HelpSlug } from './articles';
 
 /**
  * Building blocks for help articles. The `data-help-*` attributes are what
@@ -40,6 +44,28 @@ export function Steps({ children }: { children: React.ReactNode }) {
 
 export function Step({ children }: { children: React.ReactNode }) {
   return <li className="space-y-3 pl-1">{children}</li>;
+}
+
+/**
+ * A link to another article, for a message's `<link>` tag, from an article
+ * read in `locale`: to that article in the same language when it's
+ * translated, else to its English page.
+ */
+export function ArticleLink({
+  locale,
+  slug,
+  children,
+}: {
+  locale: CatalogLocale;
+  slug: HelpSlug;
+  children: React.ReactNode;
+}) {
+  const shown = findHelpArticle(slug)?.translated ? locale : 'en';
+  return (
+    <Link href={helpPathIn(shown, slug)} className="text-brand underline">
+      {children}
+    </Link>
+  );
 }
 
 /** A side note that doesn't belong in a step, such as a different path on some sites. */
