@@ -188,7 +188,7 @@ export function createVerifier(opts: {
    * cache on every request, so reloads are limited to one per interval; a
    * genuinely rotated key still shows up within that interval.
    */
-  async function keys(force = false): Promise<KeySet> {
+  async function keys(force: boolean): Promise<KeySet> {
     const now = Date.now();
     if (!keySet) return readKeys();
     if (force && now - lastReloadAt >= RELOAD_INTERVAL_MS) {
