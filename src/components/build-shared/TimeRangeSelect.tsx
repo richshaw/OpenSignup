@@ -21,7 +21,8 @@ const LOOKS = {
   cell: {
     wrapper: 'relative block min-w-0',
     list: 'block w-full appearance-none pr-7',
-    chevron: 'right-2.5',
+    // The list's 1px border, then the List picker's padding (px-2.5).
+    chevron: 'right-[11px]',
   },
   heading: {
     wrapper: 'relative inline-block',
