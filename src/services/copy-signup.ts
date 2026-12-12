@@ -7,7 +7,7 @@ import { parseInputSafe } from '@/lib/parse';
 import { requireOrganizerId, requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { err, type Result } from '@/lib/result';
-import { isCalendarDate, isRealDate, MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { isCalendarDate } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { dateFieldRefs, shiftSlotDates, todayUtc } from '@/lib/shift-dates';
 import type { SignupTemplate } from '@/lib/signup-templates';
@@ -19,7 +19,7 @@ import {
 } from '@/schemas/signups';
 import { readLiveSignup } from './locks';
 import { createSignup } from './signups';
-import { listFieldsForSignup, validSlotValues } from './slot-fields';
+import { dateValueRefusal, listFieldsForSignup, validSlotValues } from './slot-fields';
 import { listSlotsForSignup } from './slots';
 
 /**
@@ -145,19 +145,8 @@ function isMovedDate(value: unknown): boolean {
  */
 function checkFirstDate(firstDate: string | undefined, today: string): ServiceError | null {
   if (firstDate === undefined) return null;
-  if (!isCalendarDate(firstDate)) {
-    return serviceError('invalid_input', 'firstDate must be a real date as YYYY-MM-DD', {
-      field: 'firstDate',
-      received: firstDate,
-    });
-  }
-  if (!isRealDate(firstDate)) {
-    return serviceError('invalid_input', `firstDate must be a date in ${MIN_DATE_YEAR} or later`, {
-      field: 'firstDate',
-      received: firstDate,
-      details: { reason: 'date_too_early' },
-    });
-  }
+  const refused = dateValueRefusal(firstDate, 'firstDate', 'firstDate');
+  if (refused) return refused;
   // Both YYYY-MM-DD, so they compare as days.
   if (firstDate < today) {
     return serviceError('invalid_input', 'firstDate must be today or later', {

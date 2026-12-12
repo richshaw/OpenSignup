@@ -110,6 +110,10 @@ A draft, and the options Magic Compose asks with, are written in the language of
 
 Run only these cases with `pnpm eval:magic-compose --tag=language`.
 
+### Today
+
+Both runners tell the model what day it is, as the route and an AI assistant's app do, but never the real date: a case whose dates had passed would ask about them, or draft them, on every branch, and hide a real regression among those failures. A case file's top-level `today` (YYYY-MM-DD) is the day each of its cases runs on, and a case can set its own `today` when its prompt reads right only on some days: `ev_030`'s "Saturday, June 5" runs on a day in late 2026, so the next June 5 is a Saturday. `dev-evals.json` runs on Monday 5 January 2026, before every date in it, so "Potluck Friday" and "the last Friday of the month" mean the same days on every run. A case file without a `today`, or a day that doesn't exist, stops the run before anything is sent. `scripts/lib/eval-harness.test.ts` fails when a date a case expects (or answers with) comes before the day it runs on.
+
 ## Running
 
 Opt-in script `scripts/eval-magic-compose.ts` gated on `LLM_BASE_URL` + `LLM_MODEL` being set. It calls our real `buildMessages()` against the configured provider, parses with `MagicComposeDraftSchema`, and reports per-case pass/fail with diffs.
@@ -128,7 +132,7 @@ Per-run JSON snapshots are written to `evals/magic-compose/snapshots/` for local
 
 `scripts/eval-mcp.ts` (`pnpm eval:mcp`) runs the same cases against what a connected AI assistant builds through the MCP tools, and scores them with the same checks (`scripts/lib/eval-harness.ts`). It uses the same `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` as Magic Compose and the same OpenAI-compatible Chat Completions endpoint, so the model has to support tool calling.
 
-- The model gets a system message with today's date and the server instructions (`src/mcp/instructions.ts`), every tool as `tools/list` describes it, and the case's prompt as the organizer's one message.
+- The model gets a system message with the case's `today` as today's date (see Today above) and the server instructions (`src/mcp/instructions.ts`), every tool as `tools/list` describes it, and the case's prompt as the organizer's one message.
 - The arguments of its `create_signup` call are the draft that gets scored. Arguments `create_signup` would refuse go back to the model as the same `invalid_input` error the server sends, so it can retry; the snapshot's `trace.rejectedCreates` counts them.
 - `list_workspaces` and `list_signups` answer as a new account with one workspace and no signups; any other tool says nothing matches. Nothing touches a database.
 - A reply with no `create_signup` call is scored as the refusal arm, so `ev_013` passes when the assistant declines. On most other cases it fails as `unexpected_refusal`, with the reply as its detail: an assistant that asks a question first did not build anything.
@@ -142,6 +146,7 @@ Per-run JSON snapshots are written to `evals/magic-compose/snapshots/` for local
 
 - Every tool call is answered by the real MCP tools against the local Postgres (`DATABASE_URL`; start it and run migrations as for `pnpm test:db`), so the model gets real signup ids, slot ids and links. Each case gets a new organizer and workspace, deleted afterwards (`src/mcp/evals/followups.ts`).
 - The first message has to create the signup. If it doesn't, the case fails as `no_signup`.
+- The model is told the file's `today`, but the tools go by the real clock where they judge whether a time has passed (a closing time, say), so a case that relies on that needs dates that haven't passed for real.
 - Checks (`src/mcp/evals/followup-checks.ts`) look at the tools called after the first message (`followups.tools_must_include`, `followups.tools_must_not_include`), the signup's slots after the first message and after the last (`slots.added_count`, `slots.removed_count`, `slots.first_is_new`, `slots.first_values_must_mention_any`, `slots.no_duplicates`, `slots.capacities_changed`, `slots.capacity_sum_range`), and the last reply (`reply.table_row_per_slot`, `reply.must_include_edit_link`). The reply checks are plain text checks, not a model grading it.
 - Each case costs several model calls, more than a single-message case.
 - The real tools log each call. `LOG_LEVEL=warn pnpm eval:mcp` keeps those lines out of the eval's output.
@@ -152,6 +157,7 @@ Snapshots go to `evals/mcp/snapshots/` (gitignored).
 
 When adding a case:
 
+- Give dates after the file's `today`, or give the case a `today` of its own before them. A prompt that names a weekday with no date ("Saturday, June 5", "Potluck Friday") depends on the day it runs on: check that it reads right on that day.
 - Write the prompt the way a real organizer would type it. Slightly run-on sentences and parentheticals are fine; clean marketing prose makes the generator look better than it is.
 - Don't reuse a worked example's prompt from `prompt.ts`: a case that matches one scores recall of the example, not the rules. `prompt.test.ts` fails when a case's prompt is, or holds, an example's.
 - Cover at least one `fieldType`, edge case, or principle that existing cases don't.

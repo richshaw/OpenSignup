@@ -525,7 +525,7 @@ export function useBuildState(
     );
   }
 
-  function markError(err: SaveError = { code: 'internal' }) {
+  function markError(err: SaveError) {
     clearSavedTimer();
     dispatch({ type: 'SET_SAVE_STATUS', status: { kind: 'error', ...err } });
   }
