@@ -29,8 +29,15 @@ export function todayUtc(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Midnight UTC on `date` (YYYY-MM-DD), in milliseconds. */
-function utcDay(date: string): number {
+/**
+ * Midnight UTC on `date` (YYYY-MM-DD), in milliseconds.
+ *
+ * For a real date (`dateValue` / `isRealDate`) only: `Date.UTC` reads years
+ * 0 to 99 as 1900 to 1999, harmless only while `isRealDate` requires 1900 or
+ * later (see `isCalendarDate` in `reminder-fields.ts`, which avoids it for
+ * this reason). Do not pass unchecked input here.
+ */
+export function utcDay(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
   return Date.UTC(y ?? NaN, (m ?? NaN) - 1, d ?? NaN);
 }
@@ -50,7 +57,7 @@ export function addDays(date: string, days: number): string {
 }
 
 /** A value of a date field that is a real date (`isRealDate`), and so one to move. */
-function dateValue(value: unknown): value is string {
+export function dateValue(value: unknown): value is string {
   return typeof value === 'string' && isRealDate(value);
 }
 

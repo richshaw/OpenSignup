@@ -1,12 +1,12 @@
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import {
-  isRealDate,
   isRealTime,
   pairedTimeField,
   resolveAnchorRef,
   type AnchorCandidate,
 } from '@/lib/reminder-fields';
+import { addDays, dateValue } from '@/lib/shift-dates';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import { spotCounts, spotsLeft } from '@/lib/spot-counts';
 
@@ -104,12 +104,7 @@ function dateSpan(
   const slots = withRoom.length > 0 ? withRoom : open.length > 0 ? open : all;
   const dateRef = resolveAnchorRef(settings, fields);
   const timeRef = pairedTimeField(fields.find((f) => f.ref === dateRef) ?? null, fields)?.ref;
-  const dated = dateRef
-    ? slots.filter((s) => {
-        const v = s.values[dateRef];
-        return typeof v === 'string' && isRealDate(v);
-      })
-    : [];
+  const dated = dateRef ? slots.filter((s) => dateValue(s.values[dateRef])) : [];
   // YYYY-MM-DD strings sort as the days they name.
   const days = [...new Set(dated.map((s) => s.values[dateRef ?? ''] as string))].sort();
   const time = timeRef ? sharedTime(dated.length > 0 ? dated : slots, timeRef, locale) : null;
@@ -144,17 +139,10 @@ function dayList(
   const first = named[0]!;
   const last = named[named.length - 1]!;
   if (named.length === 1) return first;
-  const runsOn = days.every((d, i) => i === 0 || d === nextDay(days[i - 1]!));
+  const runsOn = days.every((d, i) => i === 0 || d === addDays(days[i - 1]!, 1));
   if (runsOn || named.length >= 4) return t('dayRange', { first, last });
   if (named.length === 2) return t('twoDays', { first, second: last });
   return t('threeDays', { first, second: named[1]!, third: last });
-}
-
-/** The calendar day after a YYYY-MM-DD day, in the same form. */
-function nextDay(day: string): string {
-  const at = new Date(`${day}T00:00:00Z`);
-  at.setUTCDate(at.getUTCDate() + 1);
-  return at.toISOString().slice(0, 10);
 }
 
 /**
