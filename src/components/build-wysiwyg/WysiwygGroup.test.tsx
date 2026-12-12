@@ -301,7 +301,16 @@ describe('WysiwygGroup', () => {
     expect(set.onRenameGroup).not.toHaveBeenCalled();
   });
 
-  it('offers a start and an end for a Time header', () => {
+  it('shows no end list in a Time header whose group has no end', () => {
+    renderGroup({
+      group: { key: '09:00', rawValue: '09:00', rows: [makeRow()] },
+      groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
+    });
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.queryByRole('combobox', { name: /Group header end time/ })).toBeNull();
+  });
+
+  it('offers a start and an end for a Time header whose group has an end', () => {
     const { onRenameGroup } = renderGroup({
       group: { key: '09:00-12:00', rawValue: '09:00-12:00', rows: [makeRow()] },
       groupField: makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } }),

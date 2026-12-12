@@ -296,7 +296,7 @@ export function SlotEditor({
                   noTimeLabel={t('editor.noTime')}
                   noEndLabel={t('editor.noEndTime')}
                   locale={locale}
-                  className={`${FIELD_VALUE_INPUT_CLASS} flex-1`}
+                  className={FIELD_VALUE_INPUT_CLASS}
                 />
               ) : (
                 <input

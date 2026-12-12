@@ -230,6 +230,7 @@ function GroupHeader({
         noTimeLabel={placeholder}
         noEndLabel={t('editor.noEndTime')}
         locale={locale}
+        variant="heading"
         className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
       />
     );
