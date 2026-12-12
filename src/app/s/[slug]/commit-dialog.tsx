@@ -54,6 +54,8 @@ interface CommitDialogProps {
    * all-day event.
    */
   slotHasTime: boolean;
+  /** When the slot ends, the row's `endAt`, so its calendar event does too. */
+  slotEndAt: string | null;
   /**
    * Places still open on the slot when the page rendered, or `null` when it is
    * unlimited. At 1 the only quantity the server can accept is 1, so the
@@ -149,6 +151,7 @@ export default function CommitDialog({
   slotContext,
   slotAt,
   slotHasTime,
+  slotEndAt,
   spotsLeft,
   capacity,
   signupTitle,
@@ -393,6 +396,7 @@ export default function CommitDialog({
       description: t('calendarDescription', { url: success.editUrl }),
       url: success.editUrl,
       start,
+      end: slotEndAt ? new Date(slotEndAt) : null,
       allDay: !slotHasTime,
     });
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });

@@ -9,7 +9,7 @@ import { prettyHeader, emptyHeaderCopy } from './prettyHeader';
 import { neighborInGroup } from './slotRow';
 import { useSignupLanguage } from './signup-language';
 import { fieldValueControl } from '../build-shared/fieldTypes';
-import { TimeSelect } from '../build-shared/TimeSelect';
+import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
@@ -169,8 +169,9 @@ export function WysiwygGroup({
   );
 }
 
-const HEADER_CLASSES =
-  'rounded px-1.5 py-0.5 break-words text-lg font-semibold tracking-tight text-ink';
+/** A header's type, which a time header's dash takes too. */
+const HEADER_TYPE = 'text-lg font-semibold tracking-tight text-ink';
+const HEADER_CLASSES = `rounded px-1.5 py-0.5 break-words ${HEADER_TYPE}`;
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
@@ -181,8 +182,9 @@ type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onA
 /**
  * A group's header, edited with the same control as the slot editor's cell for
  * that field (`fieldValueControl`), so it can only be set to a value the server
- * takes: the list's choices for a List field, the time list for a Time field,
- * a date or number input for a Date or Number field, free text for Text.
+ * takes: the list's choices for a List field, a start and an end time list
+ * for a Time field, a date or number input for a Date or Number field, free
+ * text for Text.
  */
 function GroupHeader({
   group,
@@ -192,9 +194,9 @@ function GroupHeader({
   onRenameGroup,
   onAddEnumOption,
 }: GroupHeaderProps) {
-  const t = useTranslations('organizer.build.group');
+  const t = useTranslations('organizer.build');
   const { lang, locale } = useSignupLanguage();
-  const ariaLabel = t('header', { heading: display });
+  const ariaLabel = t('group.header', { heading: display });
   const rename = (next: string) => onRenameGroup(group.key, next);
   const control = fieldValueControl(groupField.config);
 
@@ -217,17 +219,25 @@ function GroupHeader({
 
   if (control.kind === 'time') {
     return (
-      <TimeSelect
+      <TimeRangeSelect
         value={group.rawValue}
         // The empty choice prompts for a time in a group that has none. A
         // header is never cleared from here, as a date header isn't.
         onChange={(next) => {
           if (next !== '' && next !== group.rawValue) rename(next);
         }}
+        // With an end beside it, the start is named as the start.
+        startLabel={
+          group.rawValue.includes('-') ? t('group.headerStart', { heading: display }) : ariaLabel
+        }
+        endLabel={t('group.headerEnd', { heading: display })}
         noTimeLabel={placeholder}
+        noEndLabel={t('editor.noEndTime')}
+        nextDayLabel={t('editor.nextDay')}
         locale={locale}
-        aria-label={ariaLabel}
+        variant="heading"
         className={`${HEADER_CLASSES} cursor-pointer border-none bg-transparent hover:bg-brand-soft focus:bg-brand-soft focus:outline-none`}
+        dashClassName={HEADER_TYPE}
       />
     );
   }

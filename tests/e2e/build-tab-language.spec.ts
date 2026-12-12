@@ -275,7 +275,9 @@ for (const signupLocale of CATALOG_LOCALES) {
       for (const { label } of signup.fields) {
         await marked(editor.getByText(label, { exact: true }));
       }
-      const start = editor.getByRole('combobox', { name: t('editor.value', { field: 'Start' }) });
+      const start = editor.getByRole('combobox', {
+        name: t('editor.startTime', { field: 'Start' }),
+      });
       await expect(start.locator('option:checked')).toHaveText(
         asRead(formatSlotTime(first!.values.start, signupLocale)!),
       );

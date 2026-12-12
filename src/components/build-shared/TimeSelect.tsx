@@ -11,6 +11,12 @@ type TimeSelectProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'value' | '
   onChange: (value: string) => void;
   /** List only times after this one. */
   after?: string;
+  /**
+   * With `after`, go on round the clock to the times before it (`timeOptions`),
+   * listed under this heading ("Next day"), so an end the next morning is
+   * never picked for one the same day.
+   */
+  nextDayLabel?: string;
   /** Text after each listed time, in brackets, like its length from `after`. */
   note?: (time: string) => string;
   /** The choice for no time, in the reader's language. */
@@ -33,20 +39,26 @@ export function TimeSelect({
   value,
   onChange,
   after,
+  nextDayLabel,
   note,
   noTimeLabel,
   locale,
   ...rest
 }: TimeSelectProps) {
+  const times = timeOptions(value, after, nextDayLabel !== undefined);
+  // Going round the clock, the times not after `after` come last: the next day's.
+  const nextDay = after && nextDayLabel !== undefined ? times.findIndex((t) => t <= after) : -1;
+  const option = (t: string) => (
+    <option key={t} value={t}>
+      {formatSlotTime(t, locale) ?? t}
+      {note && (!after || t > after) ? ` (${note(t)})` : ''}
+    </option>
+  );
   return (
     <select {...rest} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">{noTimeLabel}</option>
-      {timeOptions(value, after).map((t) => (
-        <option key={t} value={t}>
-          {formatSlotTime(t, locale) ?? t}
-          {note && (!after || t > after) ? ` (${note(t)})` : ''}
-        </option>
-      ))}
+      {(nextDay < 0 ? times : times.slice(0, nextDay)).map(option)}
+      {nextDay >= 0 && <optgroup label={nextDayLabel}>{times.slice(nextDay).map(option)}</optgroup>}
     </select>
   );
 }

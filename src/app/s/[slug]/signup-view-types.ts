@@ -19,6 +19,11 @@ export interface SignupViewSlot {
    * `slotTimeOfDay`, the rule that built `slotAt`.
    */
   hasTime: boolean;
+  /**
+   * When the slot ends, for "Add to calendar": null unless its time has an
+   * end (`slotEndAt`). The calendar event lasts an hour without one.
+   */
+  endAt: string | null;
   capacity: number | null;
   status: SlotStatus;
   committed: number;

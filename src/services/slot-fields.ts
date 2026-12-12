@@ -12,8 +12,8 @@ import {
   byOrder,
   isCalendarDate,
   isRealDate,
-  isRealTime,
   MIN_DATE_YEAR,
+  parseTimeValue,
   resolveAnchorRef,
 } from '@/lib/reminder-fields';
 import { err, ok, type Result } from '@/lib/result';
@@ -816,12 +816,18 @@ function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<vo
       return ok(undefined);
     }
     case 'time': {
-      if (typeof value !== 'string' || !isRealTime(value)) {
+      // A start alone, or a start and its end: the end is optional on every
+      // time field, since a slot may not know when it ends.
+      if (!parseTimeValue(value)) {
         return err(
-          serviceError('invalid_input', `"${field.ref}" must be a real time as HH:MM`, {
-            field: field.ref,
-            received: value,
-          }),
+          serviceError(
+            'invalid_input',
+            `"${field.ref}" must be a real time as HH:MM, or as HH:MM-HH:MM with its end`,
+            {
+              field: field.ref,
+              received: value,
+            },
+          ),
         );
       }
       return ok(undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toPublicSignup } from './public-signup';
+import { toPublicSignup, toSignupViewSlots } from './public-signup';
 
 // A row as getPublicSignup loads it, with every server-only column filled in,
 // so a key that leaks shows up in the lists below.
@@ -80,9 +80,23 @@ describe('toPublicSignup', () => {
   it('sends each slot in the shape the page renders', () => {
     expect(pub.slots).toHaveLength(1);
     expect(Object.keys(pub.slots[0]!).sort()).toEqual(
-      ['capacity', 'committed', 'hasTime', 'id', 'ref', 'slotAt', 'status', 'values'].sort(),
+      [
+        'capacity',
+        'committed',
+        'endAt',
+        'hasTime',
+        'id',
+        'ref',
+        'slotAt',
+        'status',
+        'values',
+      ].sort(),
     );
-    expect(pub.slots[0]).toMatchObject({ committed: 2, slotAt: '2030-04-06T12:00:00.000Z' });
+    expect(pub.slots[0]).toMatchObject({
+      committed: 2,
+      slotAt: '2030-04-06T12:00:00.000Z',
+      endAt: null,
+    });
   });
 
   it('sends each field without its id or sort order', () => {
@@ -128,5 +142,44 @@ describe('toPublicSignup', () => {
     expect(toPublicSignup({ ...ROW, description: '  Bring a dish \n' }, 'en').description).toBe(
       'Bring a dish',
     );
+  });
+});
+
+describe('toSignupViewSlots', () => {
+  // A night shift: a time with an end before its start.
+  const shift = {
+    ...ROW,
+    fields: [
+      ...ROW.fields,
+      {
+        id: 'fld_shift',
+        ref: 'shift',
+        label: 'Shift',
+        fieldType: 'time' as const,
+        sortOrder: 1,
+        config: { fieldType: 'time' as const },
+      },
+    ],
+  };
+  const slotWith = (shiftValue: string) => ({
+    ...shift,
+    slots: [
+      {
+        ...ROW.slots[0]!,
+        values: { date: '2030-04-06', shift: shiftValue },
+        slotAt: new Date('2030-04-06T22:00:00Z'),
+      },
+    ],
+  });
+  const now = Date.parse('2030-01-01T00:00:00Z');
+
+  it('gives a slot whose time has an end the instant it ends, the next morning for a night shift', () => {
+    const [slot] = toSignupViewSlots(slotWith('22:00-02:00'), {}, now);
+    expect(slot).toMatchObject({ hasTime: true, endAt: '2030-04-07T02:00:00.000Z' });
+  });
+
+  it('gives a slot with a start alone no end', () => {
+    const [slot] = toSignupViewSlots(slotWith('22:00'), {}, now);
+    expect(slot).toMatchObject({ hasTime: true, endAt: null });
   });
 });

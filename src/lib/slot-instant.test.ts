@@ -20,6 +20,14 @@ describe('slotInstantOf', () => {
     expect(slotInstantOf('return', fields, values)).toBe('2030-05-03T17:00');
   });
 
+  it('takes the start of a time with an end, so an end never moves the slot', () => {
+    const values = { depart: '2030-05-01', leaves: '09:30-12:00' };
+    expect(slotInstantOf('depart', fields, values)).toBe('2030-05-01T09:30');
+    expect(slotInstantOf('depart', fields, { ...values, leaves: '09:30-16:00' })).toBe(
+      slotInstantOf('depart', fields, { ...values, leaves: '09:30' }),
+    );
+  });
+
   it('anchors a slot with no time at 12:00', () => {
     expect(slotInstantOf('depart', fields, { depart: '2030-05-01' })).toBe('2030-05-01T12:00');
     expect(slotInstantOf('depart', fields, { depart: '2030-05-01', leaves: '99:99' })).toBe(

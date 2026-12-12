@@ -2,7 +2,6 @@ import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import {
   isRealDate,
-  isRealTime,
   pairedTimeField,
   resolveAnchorRef,
   type AnchorCandidate,
@@ -127,9 +126,7 @@ function sharedTime(
 ): string | null {
   const times = new Set(slots.map((s) => s.values[timeRef]));
   const [only] = times;
-  if (slots.length === 0 || times.size !== 1 || typeof only !== 'string' || !isRealTime(only)) {
-    return null;
-  }
+  if (slots.length === 0 || times.size !== 1 || typeof only !== 'string') return null;
   return formatSlotTime(only, locale);
 }
 

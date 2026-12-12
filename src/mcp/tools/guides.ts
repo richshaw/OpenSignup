@@ -10,7 +10,7 @@ import { FIELD_TYPES, type FieldType } from '@/schemas/slot-fields';
  */
 
 const DATE_VALUES = `ISO dates like 2026-10-03, in ${MIN_DATE_YEAR} or later`;
-const TIME_VALUES = 'HH:MM';
+const TIME_VALUES = 'HH:MM, or HH:MM-HH:MM for a start and end time';
 
 /** How slot values are keyed and what an omitted or null capacity means. */
 export const SLOT_VALUES_GUIDE =

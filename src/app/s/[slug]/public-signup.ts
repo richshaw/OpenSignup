@@ -1,5 +1,5 @@
 import type { CatalogLocale } from '@/i18n/config';
-import { slotTimeOfDay } from '@/lib/reminder-fields';
+import { slotEndAt, slotTimeOfDay } from '@/lib/reminder-fields';
 import { shownSignupStatus, slotInLockout } from '@/lib/signup-closing';
 import {
   requiresEmail,
@@ -74,6 +74,7 @@ export function toSignupViewSlots(
       slotAt: slot.slotAt ? slot.slotAt.toISOString() : null,
       hasTime:
         slot.slotAt !== null && slotTimeOfDay(signup.settings, signup.fields, values) !== null,
+      endAt: slotEndAt(slot.slotAt, signup.settings, signup.fields, values)?.toISOString() ?? null,
       capacity: slot.capacity,
       status: slotInLockout(signup.settings, slot.slotAt, now)
         ? 'closed'

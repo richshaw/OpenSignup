@@ -142,7 +142,17 @@ describe('GET /api/public/signups/[slug]', () => {
     expect(data.slots.length).toBeGreaterThan(0);
     for (const s of data.slots) {
       expect(Object.keys(s).sort()).toEqual(
-        ['capacity', 'committed', 'hasTime', 'id', 'ref', 'slotAt', 'status', 'values'].sort(),
+        [
+          'capacity',
+          'committed',
+          'endAt',
+          'hasTime',
+          'id',
+          'ref',
+          'slotAt',
+          'status',
+          'values',
+        ].sort(),
       );
     }
     expect(data.slots.find((s) => s.id === slot.value.id)).toMatchObject({ committed: 1 });

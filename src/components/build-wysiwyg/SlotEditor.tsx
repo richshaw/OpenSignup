@@ -10,7 +10,7 @@ import {
 } from '../build-shared/fieldTypes';
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
-import { TimeSelect } from '../build-shared/TimeSelect';
+import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
@@ -264,8 +264,10 @@ export function SlotEditor({
           // where the click came from, so the click reached the trigger too:
           // picking reopened the menu, and "Add to list" closed its input as
           // soon as it appeared. The trigger has its own aria-label.
+          // A time cell is a div too: its two lists, start and end, are named
+          // each on its own.
           const control = fieldValueControl(f.config);
-          const Cell = control.kind === 'enum' ? 'div' : 'label';
+          const Cell = control.kind === 'enum' || control.kind === 'time' ? 'div' : 'label';
           return (
             <Cell
               key={f.id}
@@ -286,13 +288,16 @@ export function SlotEditor({
                   onAddOption={(v) => onAddEnumOption(f.id, v)}
                 />
               ) : control.kind === 'time' ? (
-                <TimeSelect
+                <TimeRangeSelect
                   value={row.values[f.ref] ?? ''}
                   onChange={(v) => onCellChange(f.ref, v)}
+                  startLabel={t('editor.startTime', { field: f.name })}
+                  endLabel={t('editor.endTime', { field: f.name })}
                   noTimeLabel={t('editor.noTime')}
+                  noEndLabel={t('editor.noEndTime')}
+                  nextDayLabel={t('editor.nextDay')}
                   locale={locale}
                   className={FIELD_VALUE_INPUT_CLASS}
-                  aria-label={t('editor.value', { field: f.name })}
                 />
               ) : (
                 <input

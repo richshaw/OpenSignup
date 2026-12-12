@@ -352,6 +352,7 @@ export function SignupViewBody(props: SignupViewProps) {
                             slotContext={slotContext(nameGroup, meta)}
                             slotAt={slot.slotAt}
                             slotHasTime={slot.hasTime}
+                            slotEndAt={slot.endAt}
                             spotsLeft={left}
                             capacity={slot.capacity}
                             signupTitle={signup.title}

@@ -273,7 +273,7 @@ describe('WysiwygGroup', () => {
     });
     expect(screen.queryByRole('textbox')).toBeNull();
     const select = screen.getByRole('combobox', {
-      name: /Group header.*9:00/,
+      name: /^Group header — 9:00/,
     }) as HTMLSelectElement;
     expect(select.value).toBe('09:00');
     fireEvent.change(select, { target: { value: '09:30' } });
@@ -285,7 +285,7 @@ describe('WysiwygGroup', () => {
       group: { key: '__empty__', rawValue: '', rows: [makeRow()] },
       groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
     });
-    const select = screen.getByRole('combobox', { name: /Group header.*Set a time/ });
+    const select = screen.getByRole('combobox', { name: /^Group header — Set a time/ });
     expect((select as HTMLSelectElement).selectedOptions[0]?.textContent).toBe('Set a time');
     fireEvent.change(select, { target: { value: '18:00' } });
     expect(empty.onRenameGroup).toHaveBeenCalledWith('__empty__', '18:00');
@@ -295,8 +295,38 @@ describe('WysiwygGroup', () => {
       group: { key: '09:00', rawValue: '09:00', rows: [makeRow()] },
       groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
     });
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '' } });
+    fireEvent.change(screen.getByRole('combobox', { name: /^Group header — 9:00/ }), {
+      target: { value: '' },
+    });
     expect(set.onRenameGroup).not.toHaveBeenCalled();
+  });
+
+  it('shows no end list in a Time header whose group has no end', () => {
+    renderGroup({
+      group: { key: '09:00', rawValue: '09:00', rows: [makeRow()] },
+      groupField: makeField({ ref: 'start', name: 'Start', config: { fieldType: 'time' } }),
+    });
+    expect(screen.getAllByRole('combobox')).toHaveLength(1);
+    expect(screen.queryByRole('combobox', { name: /Group header end time/ })).toBeNull();
+    // With no end beside it, it is named as any other header is.
+    expect(screen.getByRole('combobox')).toHaveAccessibleName('Group header — 9:00\u00a0AM');
+  });
+
+  it('offers a start and an end for a Time header whose group has an end', () => {
+    const { onRenameGroup } = renderGroup({
+      group: { key: '09:00-12:00', rawValue: '09:00-12:00', rows: [makeRow()] },
+      groupField: makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } }),
+    });
+    // The heading reads as the slots do, start and end together, and its
+    // start list is named as the start.
+    const start = screen.getByRole('combobox', {
+      name: 'Group header start time — 9:00\u00a0AM\u00a0– 12:00\u00a0PM',
+    });
+    expect(start).toHaveValue('09:00');
+    const end = screen.getByRole('combobox', { name: /Group header end time/ });
+    expect(end).toHaveValue('12:00');
+    fireEvent.change(end, { target: { value: '13:00' } });
+    expect(onRenameGroup).toHaveBeenCalledWith('09:00-12:00', '09:00-13:00');
   });
 
   it("stops a Short text header at its field's maxLength", () => {
