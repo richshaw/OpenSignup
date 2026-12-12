@@ -42,7 +42,7 @@ export function activityPayload(
   return actor.clientId ? { ...given, viaClientId: actor.clientId } : given;
 }
 
-interface RecordActivityArgs {
+export interface RecordActivityArgs {
   signupId?: string | null;
   workspaceId?: string | null;
   actor: ActivityActor;

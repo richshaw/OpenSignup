@@ -20,7 +20,7 @@ import type { Actor } from '@/lib/policy';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { addField } from '@/services/slot-fields';
-import { addSlot, updateSlot } from '@/services/slots';
+import { addSlot, updateSlot, updateSlotsBulk } from '@/services/slots';
 import { slotMovedSinceToldQuery } from './notify-rules';
 import { sendReminderJob } from './reminders';
 import { dueOnSlotsQuery, selectDueSlotChanges, sendSlotChangeJob } from './slot-changes';
@@ -230,6 +230,19 @@ describe('slot-change emails (db)', () => {
         to: moved.slotAt!.toISOString(),
       },
     ]);
+  });
+
+  it('picks the people holding a slot moved by a bulk update, once the move settles', async () => {
+    const s = await makeScenario(fx, 'Bulk move');
+    const [commitmentId] = s.commitmentIds;
+    const moved = await updateSlotsBulk(fx.db, fx.actor, s.signupId, {
+      slots: [{ slotId: s.slotId, values: { day: dayFromNow(23) } }],
+    });
+    if (!moved.ok) throw new Error(`updateSlotsBulk failed: ${moved.error.message}`);
+
+    expect(await dueIds()).not.toContain(commitmentId);
+    await ageMoves(fx.db, s.signupId, 11);
+    expect(await dueIds()).toContain(commitmentId);
   });
 
   it('emails someone who signed up less than a day before the slot, who gets no reminder', async () => {
