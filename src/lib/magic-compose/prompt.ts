@@ -230,7 +230,7 @@ LANGUAGE — write the title, description, field labels, enum choices, text valu
 
 ${FIELD_TYPE_GUIDE}
 
-DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B.
+DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. With no date or time, keep a field that says what each slot is, even when there is only one slot ("task" text "Set up chairs").
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
@@ -371,11 +371,11 @@ LOAD-BEARING RULES:
 
 5. ref must be lowercase-kebab-case, max ${REF_MAX_LENGTH} chars. One ref per field, unique.
 
-6. Every slot's "values" MUST be non-empty and MUST contain a value for every declared field "ref". Date values use YYYY-MM-DD. Time values use 24-hour HH:MM. Enum values must match one of the declared choices exactly.
+6. "fields" is never empty: even one slot with no date has a field saying what it is. Every slot's "values" MUST be non-empty and MUST contain a value for every declared field "ref". Date values use YYYY-MM-DD. Time values use 24-hour HH:MM. Enum values must match one of the declared choices exactly.
 
 7. Do not emit slugs, IDs, workspace IDs, organizer IDs (sig_…, ws_…, org_…, mem_…), or a status field. The server generates IDs and always sets status to draft.
 
-8. Max ${MAX_FIELDS} fields. Max ${MAX_SLOTS} slots. If a literal expansion would exceed ${MAX_SLOTS} slots, cap by the less-informative dimension and note the cap in description.
+8. At least 1 field, max ${MAX_FIELDS} fields. Max ${MAX_SLOTS} slots. If a literal expansion would exceed ${MAX_SLOTS} slots, cap by the less-informative dimension and note the cap in description.
 
 9. capacity is 1 (one participant per slot) unless the user gives a count. No limit ("unlimited", "as many as want") means null; never null as a guess.
 
