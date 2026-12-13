@@ -2,6 +2,7 @@
 
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { parseTimeValue } from '@/lib/reminder-fields';
 import { Editable } from './Editable';
 import { EnumPicker } from './EnumPicker';
 import { WysiwygSlot } from './WysiwygSlot';
@@ -228,7 +229,9 @@ function GroupHeader({
         }}
         // With an end beside it, the start is named as the start.
         startLabel={
-          group.rawValue.includes('-') ? t('group.headerStart', { heading: display }) : ariaLabel
+          parseTimeValue(group.rawValue)?.end
+            ? t('group.headerStart', { heading: display })
+            : ariaLabel
         }
         endLabel={t('group.headerEnd', { heading: display })}
         noTimeLabel={placeholder}
