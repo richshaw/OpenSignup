@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ParticipantErrorCopy } from './participant-error';
 import type { ErrorReason } from '@/lib/errors';
 import { NAME_MAX_LENGTH, NOTES_MAX_LENGTH, QUANTITY_MAX } from '@/lib/participant-limits';
 
@@ -15,9 +16,9 @@ import { NAME_MAX_LENGTH, NOTES_MAX_LENGTH, QUANTITY_MAX } from '@/lib/participa
  * Null for any other error.
  */
 export function inputMessage(
-  error: { code?: string; details?: { reason?: unknown } } | null | undefined,
+  error: ApiErrorLike | null | undefined,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion?: string } | null {
+): ParticipantErrorCopy | null {
   if (error?.code !== 'invalid_input') return null;
   // From the server's JSON, so any string; a reason outside the set falls
   // through to the code's line.

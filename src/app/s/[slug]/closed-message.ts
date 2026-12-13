@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participant-error';
 
 /**
  * Participant-facing copy for a `closed` error. The server's messages ("signup
@@ -18,10 +19,10 @@ import type { Translator } from '@/i18n/translator';
  * Null for any other error.
  */
 export function closedMessage(
-  error: { code?: string } | null | undefined,
-  context: 'join' | 'change',
+  error: ApiErrorLike | null | undefined,
+  context: ErrorPage,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion: string } | null {
+): ParticipantErrorCopy | null {
   if (error?.code !== 'closed') return null;
   return context === 'join'
     ? { message: t('closed.join'), suggestion: t('closed.reload') }
