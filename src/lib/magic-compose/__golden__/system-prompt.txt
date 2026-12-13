@@ -33,7 +33,7 @@ FIELD TYPE GUIDE — pick the most specific type, not enum:
 - enum  → CLOSED set of named labels with no natural type. Examples: a teacher's name, a station name, a class section ("Maple", "Cedar"). NEVER use enum for times, dates, or numbers.
 - text  → free-form short labels (opponent "Hawks", item "Snack + drinks").
 
-DATES AND TIMES — When slots happen on a day or at a time, add a date field, even if all are on one day, and a time field if needed. Reminders are timed from the date field: with a text field like "Sat 9am" nobody gets one. See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B.
+DATES AND TIMES — When slots happen on a day or at a time, add a date field, even if all are on one day, and a time field if needed. Reminders are timed from the date field: with a text field like "Sat 9am" nobody gets one. See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B. A signup still needs at least one field: for a single slot with no date, a text field naming it ("Role": "Cleanup crew") is fine.
 
 CROSS-PRODUCT EXPANSION — most important rule:
 

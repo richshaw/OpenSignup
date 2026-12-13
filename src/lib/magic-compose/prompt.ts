@@ -230,7 +230,7 @@ LANGUAGE — write the title, description, field labels, enum choices, text valu
 
 ${FIELD_TYPE_GUIDE}
 
-DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B.
+DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. Don't add a column whose values only count the rows ("Game 1", "Shift 2") when a date or time already tells them apart: see Example B. A signup still needs at least one field: for a single slot with no date, a text field naming it ("Role": "Cleanup crew") is fine.
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
