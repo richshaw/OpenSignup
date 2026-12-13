@@ -1,10 +1,6 @@
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
-import {
-  pairedTimeField,
-  resolveAnchorRef,
-  type AnchorCandidate,
-} from '@/lib/reminder-fields';
+import { pairedTimeField, resolveAnchorRef, type AnchorCandidate } from '@/lib/reminder-fields';
 import { addDays, dateValue } from '@/lib/shift-dates';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import { spotCounts, spotsLeft } from '@/lib/spot-counts';
