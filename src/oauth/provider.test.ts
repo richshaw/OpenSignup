@@ -476,8 +476,8 @@ describe('a CIMD client that lists none among its token endpoint auth methods', 
     });
     expect(response.status).toBe(400);
     const body = await response.text();
-    expect(body).toContain('invalid_client_metadata');
-    expect(body).toContain('token_endpoint_auth_method must be');
+    expect(body).toContain('<code>invalid_client</code>');
+    expect(body).toContain('token_endpoint_auth_methods_supported includes no supported values');
   });
 });
 

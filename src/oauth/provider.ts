@@ -150,7 +150,7 @@ export function buildProvider(deps: ProviderDeps): Provider {
       pushedAuthorizationRequests: { enabled: true },
       clientIdMetadataDocument: {
         enabled: true,
-        ack: 'draft-02',
+        ack: 'draft-03',
         allowFetch: (_ctx, clientId) => deps.allowCimdFetch(clientId),
         cacheDuration: { min: 300, max: 3600 },
       },
