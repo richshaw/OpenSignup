@@ -5,7 +5,7 @@ import {
   WHAT_ITEMS_MAX,
   WHEN_TEXT_MAX_LENGTH,
 } from '@/lib/magic-compose/limits';
-import { isRealDate } from '@/lib/reminder-fields';
+import { isRealDate, rangeMinutes } from '@/lib/reminder-fields';
 import {
   followUpItems,
   tidyText,
@@ -249,11 +249,11 @@ function lengthFormatsFor(locale: string) {
 
 /**
  * How long from `start` to `end`, both "HH:MM", in short units: "15 min",
- * "4 hr", "1 hr 30 min" in English, "1 tim 30 min" in Swedish.
+ * "4 hr", "1 hr 30 min" in English, "1 tim 30 min" in Swedish. An end at or
+ * before the start is the next day's (`rangeMinutes`).
  */
 export function timeLength(start: string, end: string, locale: string): string {
-  const minutes = (hhmm: string) => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3);
-  const length = minutes(end) - minutes(start);
+  const length = rangeMinutes(start, end);
   const h = Math.floor(length / 60);
   const m = length % 60;
   const { hour, minute, pair } = lengthFormatsFor(locale);
