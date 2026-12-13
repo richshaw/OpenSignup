@@ -77,13 +77,15 @@ export function buildProvider(deps: ProviderDeps): Provider {
       // Also the default alg for JWT access tokens; our keystore is EC only.
       id_token_signed_response_alg: SIGNING_ALG,
     },
-    // For a CIMD client the library tries the method its document names, then
-    // each one it lists in `token_endpoint_auth_methods_supported`, and keeps
-    // the first allowed here. So ChatGPT's, which names `private_key_jwt` but
-    // lists `none` too, connects as a public client, but only while this list
-    // leaves `private_key_jwt` out: add it and the library picks that for
-    // ChatGPT instead. A document that lists a shared-secret method is refused,
-    // even beside `none` (CIMD draft-03).
+    // For a CIMD client the library keeps the first method allowed here from:
+    // `private_key_jwt` if the document lists it in
+    // `token_endpoint_auth_methods_supported` and it is allowed, then the
+    // method the document names, then the rest of that list. So ChatGPT's,
+    // which names `private_key_jwt` but lists `none` too, connects as a public
+    // client only while this leaves `private_key_jwt` out; add it and every
+    // client that lists it switches to it, even one that names `none`. A
+    // document that lists a shared-secret method is refused, even beside
+    // `none` (CIMD draft-03).
     clientAuthMethods: ['none'],
     responseTypes: ['code'],
     scopes: PROVIDER_SCOPES,
