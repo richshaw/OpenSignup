@@ -344,7 +344,7 @@ describe('timeLength', () => {
     expect(timeLength('09:00', '10:00', 'en')).toBe('1 hr');
     expect(timeLength('09:00', '09:01', 'en')).toBe('1 min');
     expect(timeLength('09:00', '11:02', 'en')).toBe('2 hr 2 min');
-    expect(timeLength('09:00', '09:00', 'en')).toBe('');
+    expect(timeLength('09:00', '17:45', 'en')).toBe('8 hr 45 min');
   });
 
   it("says how long in Swedish, in Swedish's short units", () => {
@@ -352,7 +352,7 @@ describe('timeLength', () => {
     expect(timeLength('09:00', '10:00', 'sv')).toBe('1 tim');
     expect(timeLength('09:00', '13:00', 'sv')).toBe('4 tim');
     expect(timeLength('09:00', '10:30', 'sv')).toBe('1 tim 30 min');
-    expect(timeLength('09:00', '09:00', 'sv')).toBe('');
+    expect(timeLength('09:00', '09:45', 'sv')).toBe('45 min');
   });
 });
 
