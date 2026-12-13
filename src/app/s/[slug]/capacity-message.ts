@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participant-error';
 
 /**
  * Participant-facing copy for a `capacity_full` error.
@@ -12,27 +13,6 @@ import type { Translator } from '@/i18n/translator';
  * label changing. It comes from `participant.errors` through `t`, which the
  * sign-up dialog and the edit page get from `useTranslations`.
  */
-
-/**
- * `'join'` is the sign-up dialog, `'change'` the edit page. `remaining` means
- * different things on the two: on join it is the spots still free, on change
- * it is the most this commitment can hold (capacity minus everyone else's
- * spots), which already counts the ones the participant has. Reading it as
- * "left" on the edit page told someone holding a slot's only spot that just 1
- * was left, when that 1 was theirs.
- */
-export type CapacityContext = 'join' | 'change';
-
-export interface CapacityCopy {
-  message: string;
-  /** Left out when there is nothing useful to suggest. */
-  suggestion?: string;
-}
-
-interface ApiErrorLike {
-  code?: string;
-  details?: { remaining?: unknown; requested?: unknown; alternatives?: unknown };
-}
 
 /**
  * Whether this error should point the participant at other slots at all.
@@ -54,13 +34,20 @@ export function offersAlternatives(error: ApiErrorLike | null | undefined): bool
 
 /**
  * Returns null for any other error, or a `capacity_full` without the numbers,
- * so callers fall back on their general copy rather than guess.
+ * so callers fall back on their general copy rather than guess. The suggestion
+ * is left out when there is nothing useful to suggest.
+ *
+ * `remaining` means different things on the two pages: on `'join'` it is the
+ * spots still free, on `'change'` it is the most this commitment can hold
+ * (capacity minus everyone else's spots), which already counts the ones the
+ * participant has. Reading it as "left" on the edit page told someone holding
+ * a slot's only spot that just 1 was left, when that 1 was theirs.
  */
 export function capacityMessage(
   error: ApiErrorLike | null | undefined,
-  context: CapacityContext,
+  context: ErrorPage,
   t: Translator<'participant.errors'>,
-): CapacityCopy | null {
+): ParticipantErrorCopy | null {
   if (error?.code !== 'capacity_full') return null;
   const remaining = error.details?.remaining;
   const requested = error.details?.requested;

@@ -12,7 +12,7 @@
 import type { CatalogLocale } from '@/i18n/config';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
-import { isRealDate, isRealTime } from '@/lib/reminder-fields';
+import { isRealDate, parseTimeValue } from '@/lib/reminder-fields';
 
 /** The shape both `SlotFieldDefinition` and the view's field type satisfy. */
 export interface LabelledField {
@@ -78,24 +78,31 @@ export function formatSlotDate(
 }
 
 /**
- * A `time` field's stored 24-hour HH:MM as people read it. Each language gets
- * its own short time from `Intl` ("18:30" in Swedish), except English, which
- * keeps the 12-hour clock it has always had ("18:30" → "6:30 PM") written out
- * here: which space `Intl` puts before PM depends on the runtime's ICU (Node's
- * is a narrow U+202F), so a page could read differently on the server and in
- * the browser. Ours is a no-break space, so a narrow column never strands "PM".
+ * A `time` field's stored value as people read it: a 24-hour HH:MM, or a start
+ * and end ("09:00-12:00") for a slot with an end time, joined by an en dash
+ * ("9:00 AM – 12:00 PM") in every language. Each language gets its own short
+ * time from `Intl` ("18:30" in Swedish), except English, which keeps the
+ * 12-hour clock it has always had ("18:30" → "6:30 PM") written out here:
+ * which space `Intl` puts before PM depends on the runtime's ICU (Node's is a
+ * narrow U+202F), so a page could read differently on the server and in the
+ * browser. Ours is a no-break space, so a narrow column never strands "PM",
+ * and the space before the dash doesn't break either, so a line never starts
+ * with it. Null for a value that isn't a time.
  */
 export function formatSlotTime(
-  hhmm: string | null | undefined,
+  value: string | null | undefined,
   locale: CatalogLocale,
 ): string | null {
-  if (!hhmm || !isRealTime(hhmm)) return null;
-  const hour = Number(hhmm.slice(0, 2));
-  if (locale === 'en') {
-    const period = hour < 12 ? 'AM' : 'PM';
-    return `${hour % 12 || 12}:${hhmm.slice(3)}\u00a0${period}`;
-  }
-  return timeFormat(locale).format(Date.UTC(1970, 0, 1, hour, Number(hhmm.slice(3))));
+  const time = parseTimeValue(value);
+  if (!time) return null;
+  const clock = (hhmm: string) => {
+    const hour = Number(hhmm.slice(0, 2));
+    if (locale !== 'en') {
+      return timeFormat(locale).format(Date.UTC(1970, 0, 1, hour, Number(hhmm.slice(3))));
+    }
+    return `${hour % 12 || 12}:${hhmm.slice(3)}\u00a0${hour < 12 ? 'AM' : 'PM'}`;
+  };
+  return time.end ? `${clock(time.start)}\u00a0– ${clock(time.end)}` : clock(time.start);
 }
 
 /**

@@ -1,8 +1,14 @@
-import { isRealDate, isRealTime, pairedTimeField, type AnchorCandidate } from './reminder-fields';
+import {
+  isRealDate,
+  parseTimeValue,
+  pairedTimeField,
+  type AnchorCandidate,
+} from './reminder-fields';
 
 /**
  * When a slot happens, as `YYYY-MM-DDTHH:MM` in UTC: the date field `dateRef`
- * names, the time field paired with it, and 12:00 for a slot with no time.
+ * names, the time field paired with it (its start, for a time with an end),
+ * and 12:00 for a slot with no time.
  * Null when the slot has no real date. A value that isn't a string counts as
  * blank, since the services never store one.
  *
@@ -24,6 +30,6 @@ export function slotInstantOf(
   const date = dateField ? values[dateField.ref] : undefined;
   if (typeof date !== 'string' || !isRealDate(date)) return null;
   const timeField = pairedTimeField(dateField, fields);
-  const time = timeField ? values[timeField.ref] : undefined;
-  return `${date}T${typeof time === 'string' && isRealTime(time) ? time : '12:00'}`;
+  const time = timeField ? parseTimeValue(values[timeField.ref]) : null;
+  return `${date}T${time?.start ?? '12:00'}`;
 }

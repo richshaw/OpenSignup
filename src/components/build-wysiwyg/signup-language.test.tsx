@@ -155,12 +155,16 @@ describe('the Build tab, for a signup in another language than its organizer’s
       }
       unmarked(within(picker).getByText(t('list.addToList')));
       const start = within(editor).getByRole('combobox', {
-        name: t('editor.value', { field: 'Start' }),
+        name: t('editor.startTime', { field: 'Start' }),
       });
       expect(within(start).getByRole('option', { selected: true })).toHaveTextContent(
         asRead(formatSlotTime('18:30', signup)!),
       );
       expect(within(start).getByRole('option', { name: t('editor.noTime') })).toBeInTheDocument();
+      const end = within(editor).getByRole('combobox', {
+        name: t('editor.endTime', { field: 'Start' }),
+      });
+      expect(within(end).getByRole('option', { name: t('editor.noEndTime') })).toBeInTheDocument();
       fireEvent.click(within(editor).getByRole('button', { name: t('editor.done') }));
 
       // The Fields dialog: in the organizer's language, its fields' names in
