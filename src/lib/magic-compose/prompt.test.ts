@@ -138,8 +138,8 @@ describe('system prompt', () => {
     ...sys.matchAll(/^Example ([A-Z]) — [^\n]*\n\nUSER: "([^"]*)"\n\nOUTPUT:\n(\{[\s\S]*?\n\})$/gm),
   ].map(([, name, user, output]) => ({ name, user, reply: JSON.parse(output!) as unknown }));
 
-  it('has worked examples A to F, each a reply MagicComposeDraftSchema takes', () => {
-    expect(examples.map((e) => e.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+  it('has worked examples A to G, each a reply MagicComposeDraftSchema takes', () => {
+    expect(examples.map((e) => e.name)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
     for (const e of examples) expect(MagicComposeDraftSchema.safeParse(e.reply).success).toBe(true);
   });
 
@@ -199,6 +199,33 @@ describe('system prompt', () => {
       'Lantern',
     ]);
     expect(draft.slots.every((s) => s.capacity === 1)).toBe(true);
+  });
+
+  // A lone Date field read as a whole signup to some models, which drafted "Team party on
+  // Saturday, June 5" instead of asking what (#1029).
+  it('asks what and how many, not when, in Example G, which gives a date but not what', () => {
+    const g = examples.find((e) => e.name === 'G')!;
+    expect(QuestionsSchema.parse(g.reply).questions.topics).toEqual(['what', 'how_many']);
+  });
+
+  it('decides between drafting and asking in one place, before the questions shape', () => {
+    const decide = sys.indexOf('DRAFT OR ASK — decide this first');
+    const shape = sys.indexOf('To ask, return ONLY this object instead of a draft:');
+    expect(decide).toBeGreaterThan(-1);
+    expect(shape).toBeGreaterThan(decide);
+    // The name of an occasion doesn't say what, even with a date.
+    expect(sys).toContain(
+      'If nothing says what, ask "what" (Examples C and G), even when there is a date and a time.',
+    );
+    // Items and tasks draft with or without dates; untimed occasions ask when.
+    expect(sys).toContain(
+      "A list of different items or tasks is slots by themselves, so it always drafts, with no question about when: with the date and time in every slot when the prompt gives them (Example F), and with no date field when it doesn't (Example E).",
+    );
+    expect(sys).toContain(
+      'every slot would be a "TBD:" placeholder, so ask "when", not "what" (Example D).',
+    );
+    // The model knows what each reply leads to.
+    expect(sys).toContain('You then get their answers and draft from them');
   });
 
   // A one-day draft with its date only in the description gets no reminders (#685).

@@ -950,6 +950,81 @@
         "slot_values_must_cover_all": ["sill", "potato", "strawberr", "drink"],
         "rationale": "#993: a few Swedish words must not flip an English description to Swedish, even when the organizer's own language is Swedish. eval:mcp skips it, since an assistant isn't told the organizer's language."
       }
+    },
+    {
+      "id": "ev_051_occasion_with_date_and_time_asks_what",
+      "tags": ["questions", "edge:vague", "field_type:date"],
+      "runner": "llm",
+      "prompt": "Graduation party for the seniors, Friday June 12, 2026 at 6pm",
+      "expect": {
+        "questions.must_ask": true,
+        "questions.topics_must_include": ["what"],
+        "questions.topics_must_not_include": ["when"],
+        "questions.options_count_range": [2, 4],
+        "questions.options_must_not_contain_date_or_number": true,
+        "rationale": "#1029: a date and a time name the occasion, not what people do at it, so it asks what, and not when. With only a date in the examples' drafts, some models drafted a lone Date column instead."
+      }
+    },
+    {
+      "id": "ev_052_block_party_without_items_asks_what",
+      "tags": ["questions", "edge:vague", "field_type:date"],
+      "runner": "llm",
+      "prompt": "Neighborhood block party on Saturday, August 8, 2026",
+      "expect": {
+        "questions.must_ask": true,
+        "questions.topics_must_include": ["what"],
+        "questions.topics_must_not_include": ["when"],
+        "questions.options_count_range": [2, 4],
+        "questions.options_must_not_contain_date_or_number": true,
+        "rationale": "#1029: ev_039's block party with nothing to bring. The date alone says when, not what, so it asks what, not when."
+      }
+    },
+    {
+      "id": "ev_053_dated_driver_roster_drafts",
+      "tags": ["questions", "near_miss", "field_type:date", "groupBy"],
+      "runner": "llm",
+      "prompt": "Carpool to Sunday school: one driver each Sunday in March 2026",
+      "expect": {
+        "slots.count": 5,
+        "slot_dates.set_must_equal": [
+          "2026-03-01",
+          "2026-03-08",
+          "2026-03-15",
+          "2026-03-22",
+          "2026-03-29"
+        ],
+        "fields.must_include_field_type": "date",
+        "slots.all_capacities_equal": 1,
+        "groupBy_should_be_null": true,
+        "must_not_exceed_limits": { "max_fields": 2 },
+        "rationale": "#1029: the near miss for ev_051 and ev_052. A role (driver) on a date list says what, so it drafts one slot per Sunday, like Example B, rather than asking. At most the date and one field saying what."
+      }
+    },
+    {
+      "id": "ev_054_snacks_for_one_dated_meet_drafts",
+      "tags": ["questions", "near_miss", "field_type:date", "edge:single_day_date_field"],
+      "runner": "llm",
+      "prompt": "Bring snacks to the swim meet on Saturday, April 11, 2026. We need 4 families.",
+      "expect": {
+        "slots.count_range": [1, 2],
+        "fields.must_include_field_type": "date",
+        "slot_dates.set_must_equal": ["2026-04-11"],
+        "slots.any_capacity_equals_or_sums_to": 4,
+        "rationale": "#1029: one occasion with a date, like ev_051, but it says what (snacks), so it drafts rather than asking."
+      }
+    },
+    {
+      "id": "ev_055_ushers_with_dates_drafts",
+      "tags": ["questions", "near_miss", "field_type:date", "edge:capacity_gt_1"],
+      "runner": "llm",
+      "prompt": "Ushers for the spring play on Friday March 20 and Saturday March 21, 2026, two per night",
+      "expect": {
+        "slots.count": 2,
+        "slot_dates.set_must_equal": ["2026-03-20", "2026-03-21"],
+        "fields.must_include_field_type": "date",
+        "slots.all_capacities_equal": 2,
+        "rationale": "#1029: Example D's ushers with the nights given, so every slot is real and it drafts rather than asking when."
+      }
     }
   ]
 }
