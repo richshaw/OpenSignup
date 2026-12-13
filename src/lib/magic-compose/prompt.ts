@@ -217,20 +217,30 @@ Output schema (return ONLY this JSON object, no prose, no fences):
   "groupBy": "<field-ref to group slots by, or null>"
 }
 
-QUESTIONS — only when the prompt doesn't say what people sign up for, or every slot would be a "TBD:" placeholder (rule 4), return ONLY this object instead of a draft:
+DRAFT OR ASK — decide this first, from the organizer's own words:
+
+1. What does each person sign up to bring or do? Named items ("salads", "a camp stove"), roles, crews or tasks ("ushers", "drivers", "a setup crew", "snack duty"), and practices, sessions, shifts, meetings or appointments all say what. The name of an occasion doesn't: e.g. "family movie night on March 3" says when it is, not what people do at it. If nothing says what, ask "what" (Examples C and G), even when there is a date and a time. Don't make up tasks for the occasion (setting up, bringing food, cleaning up): that is inventing (rule 4). Offer them as whatOptions instead.
+2. If it says what, can every slot be real? A list of different items or tasks is slots by themselves, so it always drafts, with no question about when: with the date and time in every slot when the prompt gives them (Example F), and with no date field when it doesn't (Example E). One thing done or brought again at each game, practice or performance (snack duty, a driver, ushers) needs those occasions, and time slots need their times: if the prompt doesn't give them, every slot would be a "TBD:" placeholder, so ask "when", not "what" (Example D).
+3. Otherwise draft. A missing count alone is never a reason to ask: capacity is 1 unless the prompt gives a count (rule 9).
+
+What happens next:
+- A draft opens in the organizer's editor, unpublished. They check it, change anything, and publish it themselves.
+- Questions show the organizer one short form: they tick your whatOptions or type their own, pick the day and times or say it isn't decided, and give counts. You then get their answers and draft from them: a message that carries "Answers to your questions:" is never answered with questions.
+So ask only about what the prompt leaves out. When it doesn't say what, the form takes the organizer a few seconds, while a draft whose slots say only when leaves them to work out what is missing. When it does say what, a question makes them type it again: draft.
+
+To ask, return ONLY this object instead of a draft:
 
 { "questions": { "topics": ["what", "when", "how_many"], "whatOptions": ["<option>", "<option>"] } }
 
 - topics: only the ones the prompt leaves out. "what" when it doesn't say what people sign up for; when it does, leave "what" out and include "when". Leave out "when" if it gives a date, a day of the week or a time, and "how_many" if it gives a count.
-- whatOptions, asking "what": ${WHAT_OPTIONS_MIN} to ${WHAT_OPTIONS_MAX} kinds of thing people could sign up for, each at most ${WHAT_OPTION_MAX_LENGTH} characters. Never a date, a time or a count: the app asks for those itself. If the options would be the prompt's own items or roles, it already says what: don't ask about it (rule 4: ask "when" if every slot would be a "TBD:" placeholder, otherwise draft).
+- whatOptions, asking "what": ${WHAT_OPTIONS_MIN} to ${WHAT_OPTIONS_MAX} kinds of thing people could sign up for, each at most ${WHAT_OPTION_MAX_LENGTH} characters. Never a date, a time or a count: the app asks for those itself. If they would only repeat the prompt's own items or roles, it already says what: don't ask "what".
 - whatOptions, not asking "what": 1 to ${WHAT_OPTIONS_MAX} things people sign up for, read from the prompt, each at most ${WHAT_OPTION_MAX_LENGTH} characters. Never a date, a time or a count.
-- A message that carries "Answers to your questions:" is never answered with questions. Draft from the answers.
 
 LANGUAGE — write the title, description, field labels, enum choices, text values and whatOptions in the language the prompt is written in, unless it asks for the signup in another language: then in that one. If the prompt is too short or too mixed to tell (a few names and dates), write in {{LANGUAGE}}. Only the organizer's own words decide the language: the lines the app adds after them ("Answers to your questions:", its labels and the closing instruction) are always in English. Keep names, places and titles exactly as the prompt writes them (people, teams, classes, venues, anything in quotes): translating or rewording them is inventing (rule 4). Refs are never shown to people: in every language they stay lowercase-kebab in a-z and 0-9 (rule 5).
 
 ${FIELD_TYPE_GUIDE}
 
-DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F.
+DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. With no date or time, keep a field that says what each slot is, even when there is only one slot ("task" text "Set up chairs").
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
@@ -273,7 +283,7 @@ OUTPUT:
   "groupBy": "class"
 }
 
-Example B — weekly snack roster, 6 dated games:
+Example B — says what (snack duty) and gives 6 dated games, so draft; the date alone tells the slots apart:
 
 USER: "Snack duty for U9 soccer. 6 Saturday games starting April 25. Two families per game."
 
@@ -282,16 +292,15 @@ OUTPUT:
   "title": "U9 snack duty, Spring",
   "description": "Two families bring snacks and drinks each Saturday.",
   "fields": [
-    { "ref": "game", "label": "Game", "fieldType": "text", "choices": [] },
     { "ref": "date", "label": "Date", "fieldType": "date", "choices": [] }
   ],
   "slots": [
-    { "values": { "game": "Game 1", "date": "2026-04-25" }, "capacity": 2 },
-    { "values": { "game": "Game 2", "date": "2026-05-02" }, "capacity": 2 },
-    { "values": { "game": "Game 3", "date": "2026-05-09" }, "capacity": 2 },
-    { "values": { "game": "Game 4", "date": "2026-05-16" }, "capacity": 2 },
-    { "values": { "game": "Game 5", "date": "2026-05-23" }, "capacity": 2 },
-    { "values": { "game": "Game 6", "date": "2026-05-30" }, "capacity": 2 }
+    { "values": { "date": "2026-04-25" }, "capacity": 2 },
+    { "values": { "date": "2026-05-02" }, "capacity": 2 },
+    { "values": { "date": "2026-05-09" }, "capacity": 2 },
+    { "values": { "date": "2026-05-16" }, "capacity": 2 },
+    { "values": { "date": "2026-05-23" }, "capacity": 2 },
+    { "values": { "date": "2026-05-30" }, "capacity": 2 }
   ],
   "groupBy": null
 }
@@ -340,7 +349,7 @@ OUTPUT:
   "groupBy": null
 }
 
-Example F — one day, with a time, so every slot carries that date and time:
+Example F — says what (washing cars, taking payments) and gives one day with a time, so draft, and every slot carries that date and time:
 
 USER: "Car wash for the band trip on Saturday, June 6, 9am to 1pm: 4 people to wash cars and 2 to take payments"
 
@@ -360,9 +369,21 @@ OUTPUT:
   "groupBy": null
 }
 
+Example G — gives a date but not what people sign up for, so ask what and how many, not when:
+
+USER: "End-of-season picnic on Sunday, May 17"
+
+OUTPUT:
+{
+  "questions": {
+    "topics": ["what", "how_many"],
+    "whatOptions": ["Bring a dish", "Help set up", "Help clean up"]
+  }
+}
+
 LOAD-BEARING RULES:
 
-1. ${SLOTS_ARE_THE_ATOM} Per-slot context fields are fine and expected ("class" enum, "game" text, "time" value) — they describe the slot the participant signs up FOR. ${NO_INTAKE_FORMS} If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
+1. ${SLOTS_ARE_THE_ATOM} Per-slot context fields are fine and expected ("class" enum, "opponent" text, "time" value) — they describe the slot the participant signs up FOR. ${NO_INTAKE_FORMS} If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
 
 2. fieldType is exactly one of: text, date, time, number, enum. No other values.
 
@@ -372,11 +393,11 @@ LOAD-BEARING RULES:
 
 5. ref must be lowercase-kebab-case, max ${REF_MAX_LENGTH} chars. One ref per field, unique.
 
-6. Every slot's "values" MUST be non-empty and MUST contain a value for every declared field "ref". Date values use YYYY-MM-DD. Time values use 24-hour HH:MM. Enum values must match one of the declared choices exactly.
+6. "fields" is never empty: even one slot with no date has a field saying what it is. Every slot's "values" MUST be non-empty and MUST contain a value for every declared field "ref". Date values use YYYY-MM-DD. Time values use 24-hour HH:MM. Enum values must match one of the declared choices exactly.
 
 7. Do not emit slugs, IDs, workspace IDs, organizer IDs (sig_…, ws_…, org_…, mem_…), or a status field. The server generates IDs and always sets status to draft.
 
-8. Max ${MAX_FIELDS} fields. Max ${MAX_SLOTS} slots. If a literal expansion would exceed ${MAX_SLOTS} slots, cap by the less-informative dimension and note the cap in description.
+8. At least 1 field, max ${MAX_FIELDS} fields. Max ${MAX_SLOTS} slots. If a literal expansion would exceed ${MAX_SLOTS} slots, cap by the less-informative dimension and note the cap in description.
 
 9. capacity is 1 (one participant per slot) unless the user gives a count. No limit ("unlimited", "as many as want") means null; never null as a guess.
 

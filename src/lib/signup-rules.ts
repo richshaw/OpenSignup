@@ -15,7 +15,7 @@ export const FIELD_TYPE_GUIDE = `FIELD TYPE GUIDE — pick the most specific typ
 - time  → times of day. Values are "HH:MM" 24-hour. Use for appointment slots, shift starts. NEVER use enum to fake a time column.
 - number → quantities. Use for counts (e.g. cookies needed = 80).
 - enum  → CLOSED set of named labels with no natural type. Examples: a teacher's name, a station name, a class section ("Maple", "Cedar"). NEVER use enum for times, dates, or numbers.
-- text  → free-form short labels (game name "Game 1", opponent "Hawks", item "Snack + drinks").`;
+- text  → free-form short labels (opponent "Hawks", item "Snack + drinks").`;
 
 /** Starts mid-sentence: each side supplies its own "when there is a grid" opening. */
 export const ONE_SLOT_PER_COMBINATION = `produce ONE slot per combination, not one slot per dimension. That means N×M slots total.`;
@@ -43,16 +43,16 @@ export const USE_DATE_AND_TIME_FIELDS = `When slots happen on a day or at a time
 // run first.
 export const NO_FIELDS_FOR_PARTICIPANT_DETAILS = `Fields are columns the organizer fills in. People who sign up give a name, email and optional note, so add no fields for those.`;
 
-// The middle differs by reader. The drafter asks only when the prompt doesn't
-// say what people sign up for, and only once: the app words the questions and
-// sends the answers back. A missing date or count becomes a placeholder
-// instead, for the organizer to fill in in the builder. An assistant is in a
+// The middle differs by reader. The drafter asks once, by the criteria in the
+// Magic Compose prompt's DRAFT OR ASK section: the app words the questions and
+// sends the answers back. A date the answers still leave out becomes a
+// placeholder, for the organizer to fill in in the builder. An assistant is in a
 // conversation and can ask for anything the slots need, and only that: a
 // draft is invisible and cheap, so it need not hold up the first create over
 // every missing detail.
 // No spaces at either end: `neverInventRule` owns the joins.
 const NEVER_INVENT_MIDDLE = {
-  drafter: `that aren't in the user's prompt. If the prompt doesn't say what people sign up for (e.g. "make a signup for my kid's soccer team") and carries no answers to your questions, don't draft: ask, with the QUESTIONS reply. Named items, roles or tasks, or dated practices, sessions or shifts, already say what: don't ask about it. An event with no item or role ("family movie night on March 3") doesn't: ask. If it says what, but its slots need dates or times it doesn't give and nothing in it could make a real slot, so every slot would be a "TBD:" placeholder (e.g. "snack duty for the soccer team"), ask about "when", not "what". A prompt that lists items or roles drafts, with or without dates. Where the answers leave the dates or times out, produce 1-3 placeholder slots with labels like "TBD: game 1", "TBD: shift 1" and call out the gap in description ("Add specific dates/details here").`,
+  drafter: `that aren't in the user's prompt. When it doesn't give what the slots need, ask (DRAFT OR ASK) rather than guess. Where the answers leave the dates or times out, produce 1-3 placeholder slots with labels like "TBD: game 1", "TBD: shift 1" and call out the gap in description ("Add specific dates/details here").`,
   assistant: `the organizer has not given you. If something the slots need is missing, ask for it.`,
 } as const;
 
