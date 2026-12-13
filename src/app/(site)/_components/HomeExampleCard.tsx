@@ -37,6 +37,7 @@ export function HomeExampleCard({ locale }: { locale: CatalogLocale }) {
     values: { date: row.date, team: t(`teams.${row.team}`) },
     slotAt: null,
     hasTime: false,
+    endAt: null,
     capacity: 2,
     status: 'open',
     committed: 0,

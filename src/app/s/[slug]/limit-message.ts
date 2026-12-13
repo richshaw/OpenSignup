@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participant-error';
 
 /**
  * Participant-facing copy for a `conflict` whose `details.reason` is
@@ -8,7 +9,7 @@ import type { Translator } from '@/i18n/translator';
  * server's English.
  *
  * `remaining` means different things on the two pages, as `capacity_full`'s
- * does (see `CapacityContext`): on the sign-up sheet (`'join'`) it is how many
+ * does (see `capacityMessage`): on the sign-up sheet (`'join'`) it is how many
  * more spots the person can take, on the edit page (`'change'`) the most this
  * sign-up may hold, which already counts the spots it has.
  *
@@ -20,13 +21,10 @@ import type { Translator } from '@/i18n/translator';
  * back on its other copy.
  */
 export function limitMessage(
-  error:
-    | { code?: string; details?: { reason?: unknown; limit?: unknown; remaining?: unknown } }
-    | null
-    | undefined,
-  context: 'join' | 'change',
+  error: ApiErrorLike | null | undefined,
+  context: ErrorPage,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion: string } | null {
+): ParticipantErrorCopy | null {
   if (error?.code !== 'conflict' || error.details?.reason !== 'spots_per_participant') return null;
   const { limit, remaining } = error.details;
   if (typeof limit !== 'number' || !Number.isFinite(limit)) return null;

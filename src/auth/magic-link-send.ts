@@ -17,7 +17,7 @@ export const MAGIC_LINK_SEND_TIMEOUT_MS = 30_000;
  * the mail server, so how a send that outlives the limit ends is logged: the
  * real error if it fails, and that it went out if it succeeds. Like the
  * on-time "magic link dispatched" line, they name the recipient's domain,
- * never the address (see "Logs and rate-limiting" on /privacy).
+ * never the address.
  *
  * A send that fails in time rejects with sendScrubbed's copy of the error,
  * which names no address, since it goes on to Auth.js and its logger.

@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike } from './participant-error';
 
 /**
  * What the edit page (`./c/[id]/page.tsx`) shows in place of the form for a
@@ -41,8 +42,6 @@ export function cancelledPage(t: Translator<'participant.cancelledPage'>) {
  * alone, since a `conflict` can mean something else. The edit form then
  * reloads the page, which says so (`cancelledPage`).
  */
-export function wasCancelled(
-  error: { code?: string; details?: Record<string, unknown> } | null | undefined,
-): boolean {
+export function wasCancelled(error: ApiErrorLike | null | undefined): boolean {
   return error?.code === 'conflict' && error.details?.status === 'cancelled';
 }

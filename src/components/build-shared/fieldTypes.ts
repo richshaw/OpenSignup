@@ -18,7 +18,7 @@ export const FIELD_TYPE_META: Record<FieldType, FieldTypeMeta> = {
 
 /** The boxed look of that input, wherever a value is typed into one. */
 export const FIELD_VALUE_INPUT_CLASS =
-  'rounded-md border border-surface-sunk bg-white px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-brand';
+  'field-value-input rounded-md border border-surface-sunk bg-white px-2.5 py-1.5 text-[13px] text-ink outline-none focus:border-brand';
 
 /**
  * The input a value of each type is typed into. List values use EnumPicker and
@@ -46,8 +46,9 @@ const FIELD_VALUE_INPUTS: Record<InputFieldType, FieldValueInput> = {
 /**
  * The control a value of `config`'s field is set with, wherever the Build tab
  * sets one (a slot editor's cell, a group's heading), so each can only offer a
- * value the server takes: a List field's choices, the time list for a Time
- * field, else the input for its type, a Text field's held to its length.
+ * value the server takes: a List field's choices, a start and an end time
+ * list for a Time field, else the input for its type, a Text field's held to
+ * its length.
  */
 export type FieldValueControl =
   | { kind: 'enum'; choices: string[] }

@@ -22,6 +22,7 @@ import { log } from '@/lib/log';
 import { summarizeSlotValues } from '@/lib/slot-summary';
 import { spotsLeft } from '@/lib/spot-counts';
 import { lockoutCutoff, signupShutReason, slotInLockout } from '@/lib/signup-closing';
+import { storedSignupLocale } from '@/lib/signup-locale-setting';
 import { parseInputSafe } from '@/lib/parse';
 import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { toPublicCommitment, type PublicCommitment } from '@/lib/public-commitment';
@@ -710,7 +711,7 @@ export async function getOwnCommitment(
       pname: commitmentName,
       pemail: participants.email,
       slug: signups.slug,
-      locale: sql<string | null>`${signups.settings}->>'locale'`,
+      locale: storedSignupLocale,
     })
     .from(commitments)
     .innerJoin(participants, eq(participants.id, commitments.participantId))
