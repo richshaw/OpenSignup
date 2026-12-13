@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ParticipantErrorCopy } from './participant-error';
 
 /**
  * Participant-facing copy for a `not_found` from a sign-up, edit or cancel:
@@ -9,9 +10,9 @@ import type { Translator } from '@/i18n/translator';
  * Null for any other error.
  */
 export function goneMessage(
-  error: { code?: string } | null | undefined,
+  error: ApiErrorLike | null | undefined,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion: string } | null {
+): ParticipantErrorCopy | null {
   return error?.code === 'not_found'
     ? { message: t('gone.message'), suggestion: t('gone.suggestion') }
     : null;

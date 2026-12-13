@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ParticipantErrorCopy } from './participant-error';
 import { waitMinutes } from '@/lib/format-duration';
 
 /**
@@ -14,9 +15,9 @@ import { waitMinutes } from '@/lib/format-duration';
  * back to the server's text.
  */
 export function rateLimitMessage(
-  error: { code?: string; details?: { retryAfterSeconds?: unknown } } | null | undefined,
+  error: ApiErrorLike | null | undefined,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion: string } | null {
+): ParticipantErrorCopy | null {
   if (error?.code !== 'rate_limited') return null;
   const seconds = error.details?.retryAfterSeconds;
   return {
