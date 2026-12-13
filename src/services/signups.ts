@@ -29,6 +29,7 @@ import { err, ok, type Result } from '@/lib/result';
 import { chooseAnchorRef } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { defaultTemplate, type SignupTemplate } from '@/lib/signup-templates';
+import { storedSignupLocale } from '@/lib/signup-locale-setting';
 import { slugBase, toSlug } from '@/lib/slug';
 import {
   type SlotFieldDefinition,
@@ -916,7 +917,7 @@ const signupSummaryColumns = {
  */
 const signupSummaryPageColumns = {
   ...signupSummaryColumns,
-  locale: sql<string | null>`${signups.settings}->>'locale'`,
+  locale: storedSignupLocale,
 };
 
 /** A signup as a list shows it: no description, settings or tags. */

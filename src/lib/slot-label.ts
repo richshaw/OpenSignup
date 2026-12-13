@@ -77,6 +77,9 @@ export function formatSlotDate(
   return dateFormat(locale).format(Date.UTC(year, month - 1, day));
 }
 
+/** The en dash between a slot's start and end time, on the page and in the Build tab. */
+export const TIME_RANGE_DASH = '–';
+
 /**
  * A `time` field's stored value as people read it: a 24-hour HH:MM, or a start
  * and end ("09:00-12:00") for a slot with an end time, joined by an en dash
@@ -102,7 +105,9 @@ export function formatSlotTime(
     }
     return `${hour % 12 || 12}:${hhmm.slice(3)}\u00a0${hour < 12 ? 'AM' : 'PM'}`;
   };
-  return time.end ? `${clock(time.start)}\u00a0– ${clock(time.end)}` : clock(time.start);
+  return time.end
+    ? `${clock(time.start)}\u00a0${TIME_RANGE_DASH} ${clock(time.end)}`
+    : clock(time.start);
 }
 
 /**

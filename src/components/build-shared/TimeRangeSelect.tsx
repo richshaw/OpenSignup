@@ -3,11 +3,9 @@
 import { ChevronDown } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import type { CatalogLocale } from '@/i18n/config';
-import { timeValueOf } from '@/lib/reminder-fields';
+import { parseTimeValue, timeValueOf } from '@/lib/reminder-fields';
+import { TIME_RANGE_DASH } from '@/lib/slot-label';
 import { TimeSelect } from './TimeSelect';
-
-/** Between the two lists, as between a start and an end on the page (`formatSlotTime`). */
-const DASH = '–';
 
 /**
  * How each list is drawn where it fills a slot editor's cell, and where it
@@ -96,7 +94,9 @@ export function TimeRangeSelect({
   dashClassName = 'text-ink-soft',
   variant = 'cell',
 }: TimeRangeSelectProps) {
-  const [start = '', end = ''] = value.split('-');
+  const time = parseTimeValue(value);
+  const start = time?.start ?? '';
+  const end = time?.end ?? '';
   const startList = (
     <TimeList
       variant={variant}
@@ -111,7 +111,7 @@ export function TimeRangeSelect({
   );
   const dash = (
     <span aria-hidden="true" className={dashClassName}>
-      {DASH}
+      {TIME_RANGE_DASH}
     </span>
   );
   const endList = (
