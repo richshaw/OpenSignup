@@ -80,8 +80,10 @@ export function buildProvider(deps: ProviderDeps): Provider {
     // For a CIMD client the library tries the method its document names, then
     // each one it lists in `token_endpoint_auth_methods_supported`, and keeps
     // the first allowed here. So ChatGPT's, which names `private_key_jwt` but
-    // lists `none` too, connects as a public client. A document that lists a
-    // shared-secret method is refused, even beside `none` (CIMD draft-03).
+    // lists `none` too, connects as a public client, but only while this list
+    // leaves `private_key_jwt` out: add it and the library picks that for
+    // ChatGPT instead. A document that lists a shared-secret method is refused,
+    // even beside `none` (CIMD draft-03).
     clientAuthMethods: ['none'],
     responseTypes: ['code'],
     scopes: PROVIDER_SCOPES,
