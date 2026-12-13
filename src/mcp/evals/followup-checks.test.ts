@@ -73,6 +73,36 @@ describe('runFollowupCheck', () => {
     expect(outcome('slots.no_duplicates', true, state())).toBe('pass');
   });
 
+  it('looks for exact values in any field, before and after the follow-ups', () => {
+    const range = (id: string, time: string) => ({
+      id,
+      values: { date: '2027-12-11', time },
+      capacity: 4,
+    });
+    const s = state({
+      before: [range('s1', '08:00-11:00'), range('s2', '14:00-17:00')],
+      after: [range('s1', '08:00-11:00'), range('s2', '14:00-17:30')],
+    });
+    expect(outcome('slots.before_values_must_include', ['08:00-11:00', '14:00-17:00'], s)).toBe(
+      'pass',
+    );
+    expect(outcome('slots.after_values_must_include', ['14:00-17:30', '2027-12-11'], s)).toBe(
+      'pass',
+    );
+    expect(outcome('slots.after_values_must_include', ['14:00-17:00'], s)).toBe('fail');
+    expect(outcome('slots.after_values_must_not_include', ['14:00-17:00'], s)).toBe('pass');
+    expect(outcome('slots.after_values_must_not_include', ['08:00-11:00'], s)).toBe('fail');
+    // A start and an end in two fields is not the range.
+    const split = {
+      id: 's1',
+      values: { 'start-time': '08:00', 'end-time': '11:00' },
+      capacity: 4,
+    };
+    expect(
+      outcome('slots.before_values_must_include', ['08:00-11:00'], state({ before: [split] })),
+    ).toBe('fail');
+  });
+
   it('checks capacities changed and their sum', () => {
     const s = state({ after: [slot('s1', 'Mains', 5), slot('s2', 'Sides', 5)] });
     expect(outcome('slots.capacities_changed', true, s)).toBe('pass');
