@@ -77,11 +77,16 @@ export function buildProvider(deps: ProviderDeps): Provider {
       // Also the default alg for JWT access tokens; our keystore is EC only.
       id_token_signed_response_alg: SIGNING_ALG,
     },
+    // For a CIMD client the library keeps the first method allowed here from:
+    // `private_key_jwt` if the document lists it in
+    // `token_endpoint_auth_methods_supported` and it is allowed, then the
+    // method the document names, then the rest of that list. So ChatGPT's,
+    // which names `private_key_jwt` but lists `none` too, connects as a public
+    // client only while this leaves `private_key_jwt` out; add it and every
+    // client that lists it switches to it, even one that names `none`. A
+    // document that lists a shared-secret method is refused, even beside
+    // `none` (CIMD draft-03).
     clientAuthMethods: ['none'],
-    extraClientMetadata: {
-      properties: ['token_endpoint_auth_methods_supported'],
-      validator: publicIfNoneSupported,
-    },
     responseTypes: ['code'],
     scopes: PROVIDER_SCOPES,
     claims: { openid: ['sub'] },
@@ -150,7 +155,7 @@ export function buildProvider(deps: ProviderDeps): Provider {
       pushedAuthorizationRequests: { enabled: true },
       clientIdMetadataDocument: {
         enabled: true,
-        ack: 'draft-02',
+        ack: 'draft-03',
         allowFetch: (_ctx, clientId) => deps.allowCimdFetch(clientId),
         cacheDuration: { min: 300, max: 3600 },
       },
@@ -231,29 +236,6 @@ function alwaysConsentPolicy() {
     ),
   );
   return policy;
-}
-
-/**
- * ChatGPT's CIMD document names `private_key_jwt` as its
- * `token_endpoint_auth_method` but lists `none` in
- * `token_endpoint_auth_methods_supported` (its own field, not RFC 7591). A
- * client that says it can be public is treated as one, so it gets PKCE and
- * rotating refresh tokens like every other client. The library calls this
- * before its own checks, for every client, static ones included.
- *
- * This holds only while `clientAuthMethods` is `['none']`: the library then
- * drops a `client_assertion` from token requests. Enable `private_key_jwt`
- * and a client switched here that still sends one is rejected, as is a
- * `none` client whose document carries `token_endpoint_auth_signing_alg`.
- */
-function publicIfNoneSupported(
-  _ctx: unknown,
-  key: string,
-  value: unknown,
-  metadata: ClientMetadata,
-): void {
-  if (key !== 'token_endpoint_auth_methods_supported' || !Array.isArray(value)) return;
-  if (value.includes('none')) metadata.token_endpoint_auth_method = 'none';
 }
 
 interface OidcError {

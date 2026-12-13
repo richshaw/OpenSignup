@@ -62,9 +62,19 @@ const keyOnlyDocument = {
   redirect_uris: ['https://keyonly.example/cb'],
   token_endpoint_auth_methods_supported: ['private_key_jwt'],
 };
+/** The same document, from a client that also offers a shared secret. */
+const SHARED_SECRET = 'https://sharedsecret.example/oauth/client.json';
+const sharedSecretDocument = {
+  ...chatgptDocument,
+  client_id: SHARED_SECRET,
+  redirect_uris: ['https://sharedsecret.example/cb'],
+  token_endpoint_auth_method: 'none',
+  token_endpoint_auth_methods_supported: ['none', 'client_secret_post'],
+};
 const cimdDocuments: Record<string, object> = {
   [CHATGPT]: chatgptDocument,
   [KEY_ONLY]: keyOnlyDocument,
+  [SHARED_SECRET]: sharedSecretDocument,
 };
 
 let d: Driver;
@@ -476,8 +486,22 @@ describe('a CIMD client that lists none among its token endpoint auth methods', 
     });
     expect(response.status).toBe(400);
     const body = await response.text();
-    expect(body).toContain('invalid_client_metadata');
-    expect(body).toContain('token_endpoint_auth_method must be');
+    expect(body).toContain('<code>invalid_client</code>');
+    expect(body).toContain('token_endpoint_auth_methods_supported includes no supported values');
+  });
+
+  it('is rejected when the list also offers a shared secret', async () => {
+    const { challenge } = pkcePair();
+    const { response } = await startAuthorization(d, {
+      clientId: SHARED_SECRET,
+      redirectUri: 'https://sharedsecret.example/cb',
+      scope: 'signups:read',
+      challenge,
+    });
+    expect(response.status).toBe(400);
+    const body = await response.text();
+    expect(body).toContain('<code>invalid_client</code>');
+    expect(body).toContain('must not use shared-secret token endpoint authentication methods');
   });
 });
 

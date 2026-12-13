@@ -617,7 +617,7 @@ describe('authorization code flow on Postgres', () => {
     });
     const body = await r.response.text();
     expect(r.response.status).toBe(400);
-    expect(body).toContain('invalid_client_metadata');
+    expect(body).toContain('<code>invalid_client</code>');
     expect(body).toContain(
       'client_id metadata document client_id does not match the expected value',
     );
