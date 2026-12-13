@@ -370,6 +370,45 @@ describe('signup write tools on Postgres', () => {
     expect(error.suggestion).not.toContain('no value in any slot');
   });
 
+  it('create_signup takes a time with its end, as its description says, and get_signup shows it', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Shifts with an end',
+        fields: [
+          { ref: 'date', label: 'Date', fieldType: 'date' },
+          { ref: 'time', label: 'Time', fieldType: 'time' },
+        ],
+        slots: [
+          { values: { date: '2030-05-04', time: '09:00-12:00' } },
+          { values: { date: '2030-05-04', time: '22:00-02:00' } },
+          { values: { date: '2030-05-04', time: '14:00' } },
+        ],
+      },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    const id = (r.structuredContent as { signup: { id: string } }).signup.id;
+    const detail = await client.callTool({ name: 'get_signup', arguments: { signupId: id } });
+    const shown = (detail.structuredContent as { slots: { values: { time?: string } }[] }).slots;
+    expect(shown.map((s) => s.values.time)).toEqual(['09:00-12:00', '22:00-02:00', '14:00']);
+  });
+
+  it('create_signup refuses a time whose end is not a time, saying what a time looks like', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'A bad end',
+        fields: [{ ref: 'time', label: 'Time', fieldType: 'time' }],
+        slots: [{ values: { time: '09:00-noon' } }],
+      },
+    });
+    const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
+    expect(error.code).toBe('invalid_input');
+    expect(error.suggestion).toContain('09:00-12:00');
+  });
+
   it('a deleted signup reports deleted, deletes idempotently, and cannot be updated or published', async () => {
     const client = await connectTestClient(ctx, TOOLS);
     const created = await client.callTool({

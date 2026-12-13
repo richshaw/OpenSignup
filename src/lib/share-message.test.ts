@@ -258,6 +258,18 @@ describe('shareMessage: when the slots are', () => {
     );
   });
 
+  it('adds a start and end time every slot shares', () => {
+    const slots = [timed('2026-11-21', '09:00-12:00'), timed('2026-11-28', '09:00-12:00')];
+    expect(line(slots, [WHAT, DATE, TIME])).toBe(
+      'Sat, Nov 21 and Sat, Nov 28 · 9:00\u00a0AM\u00a0– 12:00\u00a0PM · 2 spots open',
+    );
+  });
+
+  it('leaves the time out when the slots share a start but not an end', () => {
+    const slots = [timed('2026-11-21', '09:00-12:00'), timed('2026-11-21', '09:00-11:00')];
+    expect(line(slots, [WHAT, DATE, TIME])).toBe('Sat, Nov 21 · 2 spots open');
+  });
+
   it('gives the time alone when there are no dates', () => {
     const slots = [timed(undefined, '11:00', 19)];
     expect(line(slots, [WHAT, TIME])).toBe('11:00\u00a0AM · 19 spots open');

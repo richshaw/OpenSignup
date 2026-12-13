@@ -391,7 +391,8 @@ describe('SlotEditor', () => {
     expect(date.type).toBe('date');
     // The services refuse a date before 1900.
     expect(date.min).toBe('1900-01-01');
-    expect(screen.getByLabelText('Time value').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Time start').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Time end').tagName).toBe('SELECT');
     const qty = screen.getByLabelText('Quantity value') as HTMLInputElement;
     expect(qty.type).toBe('number');
     expect(qty.inputMode).toBe('numeric');
@@ -402,22 +403,105 @@ describe('SlotEditor', () => {
       fields: [makeField({ ref: 'time', name: 'Time', config: { fieldType: 'time' } })],
       row: makeRow({ values: {} }),
     });
-    const time = screen.getByLabelText('Time value');
+    const time = screen.getByLabelText('Time start');
     expect(time).toHaveValue('');
     expect(screen.getByRole('option', { name: 'No time' })).toBeInTheDocument();
     fireEvent.change(time, { target: { value: '18:30' } });
     expect(onCellChange).toHaveBeenCalledWith('time', '18:30');
   });
 
+  describe('the end time a Time field may have', () => {
+    const fields = [makeField({ ref: 'shift', name: 'Shift', config: { fieldType: 'time' } })];
+
+    it('shows its start and end, and saves them as one value', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '09:00' } }),
+      });
+      expect(screen.getByLabelText('Shift start')).toHaveValue('09:00');
+      const end = screen.getByLabelText('Shift end');
+      expect(end).toHaveValue('');
+      fireEvent.change(end, { target: { value: '12:00' } });
+      expect(onCellChange).toHaveBeenCalledWith('shift', '09:00-12:00');
+    });
+
+    it('lists the end times after the start, on round the clock', () => {
+      renderEditor({ fields, row: makeRow({ values: { shift: '22:00-02:00' } }) });
+      const end = screen.getByLabelText('Shift end');
+      expect(end).toHaveValue('02:00');
+      const times = [...end.querySelectorAll('option')].map((o) => o.value);
+      expect(times.slice(0, 3)).toEqual(['', '22:15', '22:30']);
+      expect(times).toContain('02:00');
+      expect(times).not.toContain('22:00');
+    });
+
+    it("lists the next morning's end times under their own heading", () => {
+      renderEditor({ fields, row: makeRow({ values: { shift: '09:00-12:00' } }) });
+      const end = screen.getByLabelText('Shift end');
+      const nextDay = end.querySelector('optgroup');
+      expect(nextDay).toHaveAttribute('label', 'Next day');
+      const morning = [...nextDay!.querySelectorAll('option')].map((o) => o.value);
+      expect(morning[0]).toBe('00:00');
+      expect(morning.at(-1)).toBe('08:45');
+      // The same day's times are outside it, the latest just before midnight.
+      expect(end.querySelector(':scope > option:last-of-type')).toHaveValue('23:45');
+    });
+
+    it('keeps the end when the start moves, and drops it when the start moves onto it', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '09:00-12:00' } }),
+      });
+      const start = screen.getByLabelText('Shift start');
+      fireEvent.change(start, { target: { value: '10:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '10:00-12:00');
+      fireEvent.change(start, { target: { value: '12:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '12:00');
+    });
+
+    it('drops a same-day end when the start moves past it, rather than making it overnight', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '09:00-12:00' } }),
+      });
+      fireEvent.change(screen.getByLabelText('Shift start'), { target: { value: '13:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '13:00');
+    });
+
+    it('keeps an end after midnight when the start moves', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '22:00-02:00' } }),
+      });
+      fireEvent.change(screen.getByLabelText('Shift start'), { target: { value: '23:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '23:00-02:00');
+    });
+
+    it('clears the end with the start, and waits for a start before taking an end', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '09:00-12:00' } }),
+      });
+      fireEvent.change(screen.getByLabelText('Shift start'), { target: { value: '' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '');
+    });
+
+    it('offers no end before the slot has a start', () => {
+      renderEditor({ fields, row: makeRow({ values: {} }) });
+      expect(screen.getByLabelText('Shift end')).toBeDisabled();
+      expect(screen.getByRole('option', { name: 'No end time' })).toBeInTheDocument();
+    });
+  });
+
   it('keeps a time off the 15-minute grid through opening and closing the editor', () => {
     const fields = [makeField({ ref: 'time', name: 'Time', config: { fieldType: 'time' } })];
     const row = makeRow({ values: { time: '09:10' } });
     const { onCellChange, unmount } = renderEditor({ fields, row });
-    expect(screen.getByLabelText('Time value')).toHaveValue('09:10');
+    expect(screen.getByLabelText('Time start')).toHaveValue('09:10');
     expect(screen.getByRole('option', { name: '9:10\u00a0AM' })).toBeInTheDocument();
     unmount();
     renderEditor({ fields, row, onCellChange });
-    expect(screen.getByLabelText('Time value')).toHaveValue('09:10');
+    expect(screen.getByLabelText('Time start')).toHaveValue('09:10');
     expect(onCellChange).not.toHaveBeenCalled();
   });
 

@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participant-error';
 
 /**
  * Participant-facing copy for a `conflict`, and on the edit page a
@@ -24,10 +25,10 @@ import type { Translator } from '@/i18n/translator';
  * Null for any other error.
  */
 export function conflictMessage(
-  error: { code?: string } | null | undefined,
-  context: 'join' | 'change',
+  error: ApiErrorLike | null | undefined,
+  context: ErrorPage,
   t: Translator<'participant.errors'>,
-): { message: string; suggestion: string } | null {
+): ParticipantErrorCopy | null {
   if (context === 'join') {
     return error?.code === 'conflict'
       ? { message: t('conflict.message'), suggestion: t('conflict.suggestion') }

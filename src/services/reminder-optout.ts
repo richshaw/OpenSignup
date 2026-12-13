@@ -10,7 +10,7 @@
  * The opt-out lives on `participants`, which is per-signup, so unsubscribing
  * from one organizer's snack rotation never silences another's.
  */
-import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import type { Db } from '@/db/client';
 import { participants } from '@/db/schema/participants';
 import { signups } from '@/db/schema/signups';
@@ -18,6 +18,7 @@ import { recordActivity } from '@/lib/activity';
 import { err, ok, type Result } from '@/lib/result';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { editTokenFor, hashToken, verifyHash } from '@/lib/token';
+import { storedSignupLocale } from '@/lib/signup-locale-setting';
 
 const OPTOUT_SCOPE = 'reminder-optout';
 
@@ -64,7 +65,7 @@ async function loadVerified(
       signupId: signups.id,
       signupTitle: signups.title,
       signupSlug: signups.slug,
-      signupLocale: sql<string | null>`${signups.settings}->>'locale'`,
+      signupLocale: storedSignupLocale,
       workspaceId: signups.workspaceId,
     })
     .from(participants)

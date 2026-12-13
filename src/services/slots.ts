@@ -2,7 +2,12 @@ import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { commitments } from '@/db/schema/commitments';
 import { slots, type Slot as SlotRow } from '@/db/schema/slots';
-import { activityActor, recordActivities, recordActivity } from '@/lib/activity';
+import {
+  activityActor,
+  recordActivities,
+  recordActivity,
+  type RecordActivityArgs,
+} from '@/lib/activity';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import { parseInputSafe } from '@/lib/parse';
@@ -391,23 +396,15 @@ export async function updateSlotsBulk(
     // One slot.rescheduled per slot that moved, beside the call's one
     // slot.updated, as `updateSlot` writes them: the slot-change emails and
     // the reminders' settle check read them slot by slot.
-    const moved = next.flatMap(({ before }, i) => {
-      const row = out[i]!;
-      if (rows[i]!.values === undefined || sameInstant(before.slotAt, row.slotAt)) return [];
-      return [
-        {
-          signupId,
-          workspaceId: locked.workspaceId,
-          actor: by,
-          eventType: 'slot.rescheduled' as const,
-          payload: {
-            slotId: row.id,
-            from: before.slotAt?.toISOString() ?? null,
-            to: row.slotAt?.toISOString() ?? null,
-          },
-        },
-      ];
-    });
+    const moved = next.flatMap(({ before }, i) =>
+      rows[i]!.values === undefined
+        ? []
+        : rescheduled(
+            { signupId, workspaceId: locked.workspaceId, actor: by },
+            before.slotAt,
+            out[i]!,
+          ),
+    );
     await recordActivities(tx, [
       {
         signupId,
@@ -507,28 +504,20 @@ export async function updateSlot(
       .returning();
     if (!row) throw new Error('slot update returned nothing');
 
+    const by = activityActor(actor);
     await recordActivity(tx, {
       signupId: row.signupId,
       workspaceId: locked.workspaceId,
-      actor: activityActor(actor),
+      actor: by,
       eventType: 'slot.updated',
       payload: { slotId, changed: Object.keys(data) },
     });
     // A new date or time: the row the worker reads to tell the people holding
     // the slot (src/jobs/slot-changes.ts), with where it was, so it can tell
     // what a participant was last told from where the slot is now.
-    if (data.values !== undefined && !sameInstant(locked.slotAt, row.slotAt)) {
-      await recordActivity(tx, {
-        signupId: row.signupId,
-        workspaceId: locked.workspaceId,
-        actor: activityActor(actor),
-        eventType: 'slot.rescheduled',
-        payload: {
-          slotId,
-          from: locked.slotAt?.toISOString() ?? null,
-          to: row.slotAt?.toISOString() ?? null,
-        },
-      });
+    if (data.values !== undefined) {
+      const on = { signupId: row.signupId, workspaceId: locked.workspaceId, actor: by };
+      await recordActivities(tx, rescheduled(on, locked.slotAt, row));
     }
     return ok(row);
   });
@@ -714,6 +703,32 @@ function pickRef(taken: Set<string>, seed: string): string {
   for (let n = 2; taken.has(ref); n++) ref = `${base}-${n}`;
   taken.add(ref);
   return ref;
+}
+
+/**
+ * The `slot.rescheduled` row for a slot whose instant was `from` before this
+ * write, or none when the write left it where it was. Both slot writers record
+ * moves through this, because the jobs (src/jobs/notify-rules.ts,
+ * src/jobs/slot-changes.ts) and their index read the payload key by key:
+ * `slotId`, then `from` and `to` as ISO strings, or null for no time.
+ */
+function rescheduled(
+  on: Pick<RecordActivityArgs, 'signupId' | 'workspaceId' | 'actor'>,
+  from: Date | null,
+  row: { id: string; slotAt: Date | null },
+): RecordActivityArgs[] {
+  if (sameInstant(from, row.slotAt)) return [];
+  return [
+    {
+      ...on,
+      eventType: 'slot.rescheduled',
+      payload: {
+        slotId: row.id,
+        from: from?.toISOString() ?? null,
+        to: row.slotAt?.toISOString() ?? null,
+      },
+    },
+  ];
 }
 
 function sameInstant(a: Date | null, b: Date | null): boolean {

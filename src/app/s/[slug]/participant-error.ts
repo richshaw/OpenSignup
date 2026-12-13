@@ -19,6 +19,14 @@ export interface ParticipantErrorCopy {
 export type ErrorContext = 'join' | 'save' | 'cancel';
 
 /**
+ * Which page asks for the copy: `'join'` is the sign-up dialog, `'change'` the
+ * edit page (saving or cancelling there). Some errors read differently on the
+ * two; `capacity_full`'s and the per-person limit's `remaining` even mean
+ * different things (see `capacityMessage`).
+ */
+export type ErrorPage = 'join' | 'change';
+
+/**
  * An error as the API sends it, less its `message` and `suggestion`: those are
  * English, for API callers, and nothing here shows them.
  */
@@ -32,6 +40,8 @@ export interface ApiErrorLike {
     capacity?: unknown;
     alternatives?: unknown;
     retryAfterSeconds?: unknown;
+    status?: unknown;
+    commitmentId?: unknown;
   };
 }
 
@@ -56,7 +66,7 @@ export function participantErrorCopy(
   context: ErrorContext,
   t: Translator<'participant.errors'>,
 ): ParticipantErrorCopy {
-  const page = context === 'join' ? 'join' : 'change';
+  const page: ErrorPage = context === 'join' ? 'join' : 'change';
   return (
     capacityMessage(error, page, t) ??
     closedMessage(error, page, t) ??
