@@ -1,6 +1,6 @@
 import type { CatalogLocale } from '@/i18n/config';
 import { TIME_ZONE } from '@/i18n/time-zone';
-import { dateFieldRefs, dateRange } from '@/lib/shift-dates';
+import { dateFieldRefs, dateRange, utcDay } from '@/lib/shift-dates';
 
 /** What the Run it again card says about the dates a copy can move. */
 export interface CopyDates {
@@ -36,8 +36,7 @@ export function copyDates(
     dateRefs,
   );
   if (range === null) return null;
-  const [year, month, day] = range.first.split('-').map(Number) as [number, number, number];
-  const at = Date.UTC(year, month - 1, day);
+  const at = utcDay(range.first);
   return {
     first: new Intl.DateTimeFormat(locale, {
       weekday: 'short',
