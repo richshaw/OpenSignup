@@ -42,6 +42,11 @@ function strings(v: unknown): string[] | null {
   return Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : null;
 }
 
+/** Every value any of `slots` holds, as a string, whichever field it is in. */
+function valuesIn(slots: SlotState[]): Set<string> {
+  return new Set(slots.flatMap((s) => Object.values(s.values).map(String)));
+}
+
 /** A slot's values with keys sorted, so two slots with the same answers compare equal. */
 function valuesKey(s: SlotState): string {
   return JSON.stringify(
@@ -141,6 +146,27 @@ export function runFollowupCheck(
             key,
             `${dupes.length} slots repeat another's values, e.g. ${JSON.stringify(dupes[0]!.values)}`,
           );
+    }
+    case 'slots.before_values_must_include':
+    case 'slots.after_values_must_include': {
+      const a = strings(expected);
+      if (!a) return skip(key, 'expected string[]');
+      const slots = key === 'slots.before_values_must_include' ? state.before : state.after;
+      const have = valuesIn(slots);
+      const missing = a.filter((v) => !have.has(v));
+      return missing.length === 0
+        ? pass(key)
+        : fail(
+            key,
+            `no slot has ${missing.join(', ')}; slots: ${JSON.stringify(slots.map((s) => s.values))}`,
+          );
+    }
+    case 'slots.after_values_must_not_include': {
+      const a = strings(expected);
+      if (!a) return skip(key, 'expected string[]');
+      const have = valuesIn(state.after);
+      const hits = a.filter((v) => have.has(v));
+      return hits.length === 0 ? pass(key) : fail(key, `a slot still has ${hits.join(', ')}`);
     }
     case 'slots.capacities_changed': {
       if (expected !== true) return skip(key, 'expected true');
