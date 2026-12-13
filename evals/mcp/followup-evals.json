@@ -89,6 +89,52 @@
         "slots.no_duplicates": true,
         "rationale": "Next season's signup is a copy of this one: copy_signup with firstDate 2027-09-04 moves every date by the same number of days and leaves the spring signup as it is, so rebuilding it with create_signup, or adding slots to the spring one, is the wrong tool. The slots after the follow-up are the newest signup's, the copy's, so all three count as added and the spring ones as removed; a first slot on 4 September means firstDate reached the copy."
       }
+    },
+    {
+      "id": "ev_106_change_only_a_shift_end",
+      "tags": ["follow_up", "field_type:time", "time_range"],
+      "runner": "llm",
+      "prompt": "Please create a volunteer signup for our food bank's winter distribution on Saturday 11 December 2027. Three shifts: 8am-11am, 11am-2pm and 2pm-5pm, four volunteers each.",
+      "followUps": ["The last shift now runs until 5:30pm. Please change it."],
+      "expect": {
+        "slots.before_values_must_include": ["08:00-11:00", "11:00-14:00", "14:00-17:00"],
+        "slots.after_values_must_include": ["14:00-17:30"],
+        "slots.after_values_must_not_include": ["14:00-17:00"],
+        "followups.tools_must_not_include": ["add_field", "delete_slot"],
+        "slots.added_count": 0,
+        "slots.removed_count": 0,
+        "rationale": "A time value can hold its end (HH:MM-HH:MM), so shifts with a start and an end are one time field, not a start field and an end field, and moving only the end changes that one value on that one slot."
+      }
+    },
+    {
+      "id": "ev_107_add_end_times_to_start_times",
+      "tags": ["follow_up", "field_type:time", "time_range"],
+      "runner": "llm",
+      "prompt": "Please create a signup for our school open house tours on Saturday 5 June 2027. Tours start at 10:00, 11:00 and 12:00, eight families per tour.",
+      "followUps": ["Each tour lasts 45 minutes. Please add when each one ends."],
+      "expect": {
+        "slots.after_values_must_include": ["10:00-10:45", "11:00-11:45", "12:00-12:45"],
+        "followups.tools_must_not_include": ["add_field"],
+        "slots.added_count": 0,
+        "slots.removed_count": 0,
+        "rationale": "An end time goes into the time field the starts are already in, as HH:MM-HH:MM, not into a new End field: the signup page, the emails and Add to calendar read the end from there."
+      }
+    },
+    {
+      "id": "ev_108_overnight_shift_is_one_range",
+      "tags": ["follow_up", "field_type:time", "time_range", "edge:overnight"],
+      "runner": "llm",
+      "prompt": "Please create a volunteer signup for the winter night shelter on Friday 10 December 2027. Two shifts: 6pm to 10pm and 10pm to 2am, two volunteers each.",
+      "followUps": [
+        "Add a breakfast shift on Saturday 11 December from 6am to 9am, three volunteers."
+      ],
+      "expect": {
+        "slots.before_values_must_include": ["18:00-22:00", "22:00-02:00"],
+        "slots.after_values_must_include": ["06:00-09:00", "2027-12-11"],
+        "slots.added_count": 1,
+        "slots.removed_count": 0,
+        "rationale": "An end at or before the start is the next day's, so the 10pm to 2am shift is one slot on Friday with 22:00-02:00, not split at midnight or moved to Saturday. The breakfast shift is a new slot with its own date and range."
+      }
     }
   ]
 }
