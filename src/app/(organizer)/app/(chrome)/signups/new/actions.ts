@@ -14,7 +14,7 @@ import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { createSignup } from '@/services/signups';
 import { createFromStarter } from '@/services/starters';
 import { lfLineBreaks } from './line-breaks';
-import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
+import { DASHBOARD_PATH, NEW_SIGNUP_PATH, signupTabPath } from '@/lib/organizer-paths';
 
 /**
  * Why the form was refused, in the organizer's language, with what was typed
@@ -80,7 +80,7 @@ export async function createSignupAction(
  */
 export async function createFromStarterAction(key: string, query: string) {
   const session = await requireOrganizerSession();
-  if (!session.defaultWorkspaceId) redirect('/app');
+  if (!session.defaultWorkspaceId) redirect(DASHBOARD_PATH);
   const workspaceId = session.defaultWorkspaceId;
   const result = await refusalAsResult(() =>
     createFromStarter(getDb(), toActor(session), workspaceId, key),
@@ -88,7 +88,7 @@ export async function createFromStarterAction(key: string, query: string) {
   if (!result.ok) {
     // The query comes back from the browser, so it's read again rather than
     // trusted: whatever it holds stays in the query of this one page.
-    redirect(copyRefusalPath(`/app/signups/new?${new URLSearchParams(query)}`, result.error));
+    redirect(copyRefusalPath(`${NEW_SIGNUP_PATH}?${new URLSearchParams(query)}`, result.error));
   }
   redirect(`${signupTabPath(result.value.id, 'build')}?exampleDraft=1`);
 }
