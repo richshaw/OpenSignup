@@ -55,6 +55,15 @@ export default {
       boxShadow: {
         card: '0 1px 2px rgba(11,18,32,0.04), 0 4px 16px rgba(11,18,32,0.06)',
       },
+      // A slot editor's fields (SlotEditor): as many columns as fit, each at
+      // least 160px, or 240px where a Time field is among them. A Time cell
+      // holds two lists, start and end, which need about 230px side by side
+      // in English and Swedish; in the 204px columns four fields get on a
+      // computer, the end went under the start.
+      gridTemplateColumns: {
+        'slot-fields': 'repeat(auto-fit, minmax(160px, 1fr))',
+        'slot-fields-timed': 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))',
+      },
       transitionDuration: {
         180: '180ms',
       },

@@ -79,5 +79,36 @@ for (const [name, viewport] of [
         expect(shown.row.height).toBeCloseTo(rest.row.height, 0);
       }
     });
+
+    test("a Time field's start and end lists share one line beside three other fields", async ({
+      page,
+    }) => {
+      // Four fields: on a computer that made three 204px columns, too narrow
+      // for both lists, so the end went under the start on every desktop.
+      const draft = await createDraft(page.request, { title: `Time cell ${Date.now()}` });
+      for (const field of [
+        { ref: 'time', label: 'Time', fieldType: 'time', config: { fieldType: 'time' } },
+        { ref: 'grades', label: 'Grades', fieldType: 'text', config: { fieldType: 'text' } },
+      ]) {
+        const added = await page.request.post(`/api/signups/${draft.id}/fields`, { data: field });
+        expect(added.ok(), await added.text()).toBe(true);
+      }
+      const filled = await page.request.patch(`/api/slots/${draft.slotId}`, {
+        data: { values: { what: 'Art club', date: '2030-04-06', time: '14:30' } },
+      });
+      expect(filled.ok(), await filled.text()).toBe(true);
+      await page.goto(`/app/signups/${draft.id}/build`);
+      await page.waitForLoadState('networkidle');
+      await page.getByRole('button', { name: /^Edit slot — Art club,/ }).click();
+
+      const editor = page.getByTestId(`slot-editor-${draft.slotId}`);
+      const start = await box(editor.getByRole('combobox', { name: 'Time start' }));
+      const end = await box(editor.getByRole('combobox', { name: 'Time end' }));
+      expect(end.y, `start ${JSON.stringify(start)}, end ${JSON.stringify(end)}`).toBeCloseTo(
+        start.y,
+        0,
+      );
+      expect(end.x).toBeGreaterThan(start.x + start.width);
+    });
   });
 }

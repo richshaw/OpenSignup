@@ -43,7 +43,9 @@ type Variant = keyof typeof LOOKS;
  * the dash, while each half is at least as wide as its words. Where the two
  * don't fit side by side, in whatever language, the end goes under the start
  * with its dash, as one: "9:00 AM", then "– 12:00 PM". A half wider than the
- * whole cell is cut to it (`max-w-full`) rather than spilling out.
+ * whole cell is cut to it (`max-w-full`) rather than spilling out. The slot
+ * editor makes its columns wide enough for both wherever a Time field is in
+ * them (`FIELD_GRID`), so stacking is a fallback, not the rule.
  */
 const CELL_ROW = 'flex flex-wrap items-center gap-x-1 gap-y-1.5';
 const CELL_HALF = 'max-w-full flex-[1_1_0%]';
