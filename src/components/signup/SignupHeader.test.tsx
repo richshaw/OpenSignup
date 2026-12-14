@@ -40,8 +40,10 @@ function renderHeader(
       signupId="sig_1"
       title="Bake sale helpers"
       status={status}
+      slug="bake-sale-k3x"
       publicUrl={LINK}
       embedUrl={null}
+      printUrl={`${LINK}/print`}
       spots={status === 'draft' ? null : spots}
       closeQuestionAction={async () => ({ question: '' })}
       shareMessage={`Bake sale helpers\n${LINK}`}

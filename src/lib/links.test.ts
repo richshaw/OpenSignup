@@ -9,6 +9,7 @@ const {
   publicSignupUrl,
   reminderUnsubscribePostUrl,
   signupEmbedUrl,
+  signupPrintUrl,
   unsubscribePath,
 } = await import('./links');
 
@@ -23,6 +24,10 @@ describe('absolute links', () => {
 
   it("gives a signup's embed address", () => {
     expect(signupEmbedUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale/embed');
+  });
+
+  it("gives a signup's sheet to print", () => {
+    expect(signupPrintUrl('bake-sale')).toBe('https://signup.example.org/s/bake-sale/print');
   });
 
   it('does not double the slash when the origin ends in one', () => {

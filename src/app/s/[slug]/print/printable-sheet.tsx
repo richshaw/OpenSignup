@@ -1,9 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
-import { correction, generate } from 'lean-qr/nano';
 import { QrSvg } from '@/components/share/QrSvg';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
-import { qrSide, qrSvgPath } from '@/lib/qr';
+import { encodeQr, qrSide, qrSvgPath } from '@/lib/qr';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import type { SignupViewField, SignupViewSignup, SignupViewSlot } from '../signup-view-types';
@@ -91,7 +90,7 @@ export function PrintableSheet({
   const primaryRef = primary?.ref;
   const groups = groupSlots(slots, groupField, locale, tSlot);
   const last = groups.at(-1);
-  const code = generate(url, { minCorrectionLevel: correction.M });
+  const code = encodeQr(url);
 
   // A slot's row, with its spots left, ruled off from the one above unless
   // it's a group's first (`idx`).

@@ -51,8 +51,10 @@ describe('when the share panel can’t load', () => {
         publishAction={async () => null}
         signupId="sig_1"
         title="Bake sale"
+        slug="bake-sale-k3x"
         url={LINK}
         embedUrl={null}
+        printUrl={`${LINK}/print`}
         message=""
       >
         <ShareButton variant="desktop" />
@@ -84,8 +86,10 @@ describe('when the share panel can’t load', () => {
         publishAction={async () => null}
         signupId="sig_1"
         title="Bake sale"
+        slug="bake-sale-k3x"
         url={LINK}
         embedUrl={null}
+        printUrl={`${LINK}/print`}
         message=""
       >
         <Share variant="desktop" />

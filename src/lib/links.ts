@@ -1,6 +1,6 @@
 import { getEnv } from './env';
 import { signupTabPath } from './organizer-paths';
-import { commitmentApiPath, publicSignupPath } from './participant-paths';
+import { commitmentApiPath, printSheetPath, publicSignupPath } from './participant-paths';
 
 export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
@@ -42,6 +42,11 @@ export function newSignupLinks(signup: { id: string; slug: string }) {
  */
 export function signupEmbedUrl(slug: string): string {
   return absoluteUrl(`${publicSignupPath(slug)}/embed`);
+}
+
+/** A signup's sheet to print (`printSheetPath`), which the share panel's Print sheet opens. */
+export function signupPrintUrl(slug: string): string {
+  return absoluteUrl(printSheetPath(slug));
 }
 
 /** The organizer's build page for a signup, absolute so an assistant can hand it to a person. */

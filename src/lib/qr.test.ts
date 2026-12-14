@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { correction, generate } from 'lean-qr/nano';
 import {
   QR_QUIET_ZONE,
+  encodeQr,
   qrFileName,
   qrPngLayout,
   qrRuns,
@@ -179,22 +179,14 @@ describe('textDirection', () => {
 });
 
 describe('qrFileName', () => {
-  it('names the picture after the signup the link is for', () => {
-    expect(qrFileName('https://your-site.example/s/book-fair-k3x')).toBe('book-fair-k3x-qr.png');
-  });
-
-  it('ignores a trailing slash, a query and a fragment', () => {
-    expect(qrFileName('https://your-site.example/s/book-fair-k3x/?ref=a#top')).toBe(
-      'book-fair-k3x-qr.png',
-    );
+  it('names the picture after the signup', () => {
+    expect(qrFileName('book-fair-k3x')).toBe('book-fair-k3x-qr.png');
   });
 });
 
 describe('with the encoder the share panel loads', () => {
   it('reads its grid the right way round: the finder patterns sit in three corners', () => {
-    const code = generate('https://your-site.example/s/snack-duty-spring-season', {
-      minCorrectionLevel: correction.M,
-    });
+    const code = encodeQr('https://your-site.example/s/snack-duty-spring-season');
     // A version's side is 4 × version + 17 modules.
     expect((code.size - 17) % 4).toBe(0);
     const path = qrSvgPath(code);

@@ -103,8 +103,10 @@ function Header({
           publishAction={action}
           signupId="sig_1"
           title="Bake sale helpers"
+          slug="bake-sale-k3x"
           url={LINK}
           embedUrl={null}
+          printUrl={`${LINK}/print`}
           message=""
         >
           <div data-testid="desktop">

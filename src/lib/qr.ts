@@ -1,11 +1,23 @@
 /**
- * Drawing a QR code that the browser made itself, with no outside service:
- * the share panel's preview (an SVG path) and the layout and name of its
- * picture (a PNG drawn on a canvas, the signup's title under the code).
- * These helpers only read the encoder's module grid and take the canvas's
- * text measuring as an argument, so they stay pure and testable without
- * either.
+ * Drawing a QR code made here, with no outside service: the one encoder call
+ * the share panel and the printed sheet both use (`encodeQr`), so their codes
+ * match; the share panel's preview (an SVG path); and the layout and name of
+ * its picture (a PNG drawn on a canvas, the signup's title under the code).
+ * The drawing helpers only read the encoder's module grid and take the
+ * canvas's text measuring as an argument, so they stay pure and testable
+ * without either. Only modules that already load the encoder import this: the
+ * share panel, in its own lazily loaded code, and the sheet, on the server.
  */
+
+import { correction, generate } from 'lean-qr/nano';
+
+/**
+ * A signup link's QR code, at error correction level M or above: the share
+ * panel's and the printed sheet's, so the two look alike.
+ */
+export function encodeQr(url: string) {
+  return generate(url, { minCorrectionLevel: correction.M });
+}
 
 /** A QR code's square grid of modules, as `lean-qr` returns it. */
 export interface QrModules {
@@ -174,15 +186,7 @@ function graphemes(text: string): string[] {
 
 let segmenter: Intl.Segmenter | undefined;
 
-/**
- * The downloaded picture's name, from the link's last path segment (the
- * signup's slug): `book-fair-k3x-qr.png`.
- */
-export function qrFileName(url: string): string {
-  const slug = url
-    .replace(/[?#].*$/, '')
-    .replace(/\/+$/, '')
-    .split('/')
-    .pop();
-  return `${slug || 'signup'}-qr.png`;
+/** The downloaded picture's name, after the signup's slug: `book-fair-k3x-qr.png`. */
+export function qrFileName(slug: string): string {
+  return `${slug}-qr.png`;
 }

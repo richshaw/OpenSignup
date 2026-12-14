@@ -3,7 +3,7 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { countActiveCommitmentsForSignup } from '@/services/commitments';
 import { embedsEnabled } from '@/lib/env';
-import { publicSignupUrl, signupEmbedUrl } from '@/lib/links';
+import { publicSignupUrl, signupEmbedUrl, signupPrintUrl } from '@/lib/links';
 import { canWriteWorkspace } from '@/lib/policy';
 import { lastSlotAt, signupFinished } from '@/lib/run-again';
 import { shownSignupStatus } from '@/lib/signup-closing';
@@ -73,6 +73,8 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // What the share panel's website code frames; none while this site
   // serves no embeds, and then the panel offers no code.
   const embedUrl = embedsEnabled() ? signupEmbedUrl(sig.slug) : null;
+  // The sheet to print, which the share panel's Print sheet opens.
+  const printUrl = signupPrintUrl(sig.slug);
   // The status people see (`shownSignupStatus`, the public page's rule): an
   // open signup whose closing time has passed takes no sign-ups, so its header
   // says closed and offers Reopen signup.
@@ -129,8 +131,10 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             signupId={id}
             title={sig.title}
             status={status}
+            slug={sig.slug}
             publicUrl={publicUrl}
             embedUrl={embedUrl}
+            printUrl={printUrl}
             spots={filled ? spotCounts(sig.slots, filled.value) : null}
             closeQuestionAction={closeQuestionAction.bind(null, id)}
             shareMessage={message}

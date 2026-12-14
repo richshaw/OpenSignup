@@ -45,8 +45,10 @@ function Phone({
         publishAction={action}
         signupId="sig_1"
         title="Bake sale helpers"
+        slug="bake-sale-k3x"
         url={LINK}
         embedUrl={null}
+        printUrl={`${LINK}/print`}
         message={`Bake sale helpers\n${LINK}`}
       >
         <MobileSignupHeader

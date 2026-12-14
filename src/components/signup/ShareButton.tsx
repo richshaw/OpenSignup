@@ -46,8 +46,10 @@ export function ShareButton({ variant }: { variant: 'desktop' | 'phone' }) {
         firstTime={share.firstTime}
         signupId={share.signupId}
         title={share.title}
+        slug={share.slug}
         url={share.url}
         embedUrl={share.embedUrl}
+        printUrl={share.printUrl}
         message={share.message}
         messageLang={share.messageLang}
         onMessageChange={share.setMessage}

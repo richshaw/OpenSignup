@@ -42,12 +42,16 @@ interface SignupHeaderProps {
   signupId: string;
   title: string;
   status: SignupStatus;
+  /** The signup's slug, which names the share panel's QR code picture. */
+  slug: string;
   publicUrl: string;
   /**
    * The signup's embed address, which the share panel's code for a website
    * frames; null where this site serves no embeds, and the panel offers none.
    */
   embedUrl: string | null;
+  /** The signup's sheet to print, which the share panel's Print sheet opens. */
+  printUrl: string;
   /**
    * Spots taken, in all and still open, which Close signup's question starts
    * from. Null for a draft, which can't be closed.
@@ -79,8 +83,10 @@ export function SignupHeader({
   signupId,
   title,
   status,
+  slug,
   publicUrl,
   embedUrl,
+  printUrl,
   spots,
   closeQuestionAction,
   shareMessage,
@@ -118,8 +124,10 @@ export function SignupHeader({
       publishAction={publishAction}
       signupId={signupId}
       title={title}
+      slug={slug}
       url={publicUrl}
       embedUrl={embedUrl}
+      printUrl={printUrl}
       message={shareMessage}
       messageLang={contentLang}
       text={share}
