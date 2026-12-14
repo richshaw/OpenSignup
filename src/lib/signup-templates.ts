@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n/translator';
-import { TEXT_DEFAULT_MAX_LENGTH, type SlotFieldInput } from '@/schemas/slot-fields';
+import { configFor } from '@/schemas/slot-field-basics';
+import type { SlotFieldInput } from '@/schemas/slot-fields';
 
 export interface SignupTemplateSlot {
   capacity: number | null;
@@ -30,14 +31,14 @@ export function defaultTemplate(t: Translator<'participant.defaults'>): SignupTe
         label: t('what'),
         fieldType: 'text',
         sortOrder: 0,
-        config: { fieldType: 'text', maxLength: TEXT_DEFAULT_MAX_LENGTH },
+        config: configFor('text', undefined),
       },
       {
         ref: 'date',
         label: t('date'),
         fieldType: 'date',
         sortOrder: 1,
-        config: { fieldType: 'date' },
+        config: configFor('date', undefined),
       },
     ],
     slots: [{ capacity: 1, values: {}, sortOrder: 0 }],

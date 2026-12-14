@@ -2,6 +2,7 @@ import { CalendarDays, CircleCheck } from 'lucide-react';
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import { REFUSAL_KEYS } from '@/lib/copy-refusal';
+import { NEW_SIGNUP_PATH } from '@/lib/organizer-paths';
 import type { SignupStarter } from '@/lib/signup-starters';
 import { formatSlotDate } from '@/lib/slot-label';
 import type { StarterPreview } from '@/lib/starter-preview';
@@ -92,7 +93,7 @@ export function StarterCard({
         >
           {make('w-full sm:w-auto')}
           <a
-            href={scratch ? `/app/signups/new?${scratch}` : '/app/signups/new'}
+            href={scratch ? `${NEW_SIGNUP_PATH}?${scratch}` : NEW_SIGNUP_PATH}
             className="text-center text-sm text-ink-muted underline decoration-ink-soft/40 underline-offset-4 transition hover:text-ink hover:decoration-ink"
           >
             {t('scratch')}

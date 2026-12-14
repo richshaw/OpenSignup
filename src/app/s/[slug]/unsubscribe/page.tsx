@@ -6,7 +6,7 @@ import { getDb } from '@/db/client';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfSignup } from '@/i18n/locale';
-import { unsubscribePath } from '@/lib/links';
+import { readUnsubscribeStatus, REMINDER_OPTOUT_API_PATH, unsubscribePath } from '@/lib/links';
 import { publicSignupPath } from '@/lib/participant-paths';
 import { previewReminderOptOut } from '@/services/reminder-optout';
 import { requestedSignupLocale } from '../signup-locale';
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 type PageParams = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ p?: string; token?: string; done?: 'on' | 'off'; error?: string }>;
+  searchParams: Promise<{ p?: string; token?: string; done?: string; error?: string }>;
 };
 
 function Shell({
@@ -56,7 +56,9 @@ function Shell({
 
 export default async function UnsubscribePage({ params, searchParams }: PageParams) {
   const { slug } = await params;
-  const { p: participantId, token, done, error } = await searchParams;
+  const query = await searchParams;
+  const { p: participantId, token } = query;
+  const { done, error } = readUnsubscribeStatus(query);
 
   // Nothing below is decided by the query string alone. `?done=off` used to
   // render "Reminders turned off" to anyone handed the URL, on any slug, with
@@ -146,11 +148,7 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
           email, so without a way back someone who unsubscribes from this signup
           in September and signs up again in November silently gets nothing.
         */}
-        <form
-          action="/api/public/reminder-optout"
-          method="post"
-          className="flex items-center gap-3"
-        >
+        <form action={REMINDER_OPTOUT_API_PATH} method="post" className="flex items-center gap-3">
           {credentials}
           <input type="hidden" name="action" value="start" />
           <button type="submit" className="text-sm text-brand underline">
@@ -182,7 +180,7 @@ export default async function UnsubscribePage({ params, searchParams }: PagePara
         {done === 'on' ? sentence('turnedOn') : sentence('confirm')}
       </p>
       {/* A POST, so a link scanner following the URL can't unsubscribe anyone. */}
-      <form action="/api/public/reminder-optout" method="post" className="flex gap-3">
+      <form action={REMINDER_OPTOUT_API_PATH} method="post" className="flex gap-3">
         {credentials}
         <button
           type="submit"

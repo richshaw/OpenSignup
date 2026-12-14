@@ -23,7 +23,7 @@ import { slots } from '@/db/schema/slots';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { TEXT_DEFAULT_MAX_LENGTH } from '@/schemas/slot-fields';
 import { cancelOwnCommitment, commitToSlot, type CommitResult } from '@/services/commitments';
-import { optOutOfReminders, reminderOptOutTokenFor } from '@/services/reminder-optout';
+import { reminderOptOutTokenFor, setReminderOptOut } from '@/services/reminder-optout';
 import {
   archiveSignup,
   closeSignup,
@@ -540,8 +540,8 @@ async function makeOpenSignupIn(
   const optedOutPerson = made[2]!;
   const optedOut = optedOutPerson.commitment.participantId;
   unwrap(
-    await optOutOfReminders(db, optedOut, reminderOptOutTokenFor(optedOut)),
-    'optOutOfReminders',
+    await setReminderOptOut(db, optedOut, reminderOptOutTokenFor(optedOut), true),
+    'setReminderOptOut',
   );
 
   const noValue = getTranslator(locale, 'participant.slot', {
@@ -950,8 +950,8 @@ export async function seedE2E(): Promise<SeedData> {
     'commitToSlot(Monday story time)',
   ).commitment.participantId;
   unwrap(
-    await optOutOfReminders(db, optedOut, reminderOptOutTokenFor(optedOut)),
-    'optOutOfReminders(Reading Rota)',
+    await setReminderOptOut(db, optedOut, reminderOptOutTokenFor(optedOut), true),
+    'setReminderOptOut(Reading Rota)',
   );
 
   const languages = {} as Record<TestLocale, LanguageSeed>;
