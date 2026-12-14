@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { commitmentApiPath, publicSignupPath } from './participant-paths';
+import { commitmentApiPath, printSheetPath, publicSignupPath } from './participant-paths';
 
 describe('publicSignupPath', () => {
   it('is the signup page under /s', () => {
     expect(publicSignupPath('snack-duty-4k7qz')).toBe('/s/snack-duty-4k7qz');
+  });
+});
+
+describe('printSheetPath', () => {
+  it('is the signup page with /print after it', () => {
+    expect(printSheetPath('snack-duty-4k7qz')).toBe('/s/snack-duty-4k7qz/print');
   });
 });
 

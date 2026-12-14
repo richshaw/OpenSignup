@@ -73,6 +73,7 @@ function renderQr(variant: 'desktop' | 'phone') {
       text={TEXT}
       signupId="sig_1"
       title=" Bake sale helpers "
+      slug="bake-sale-k3x"
       url={LINK}
       variant={variant}
     />,
@@ -131,7 +132,16 @@ describe('<ShareQrCode text={TEXT} /> on a computer', () => {
     // Too long for two lines at 20px a character, so the second ends in "…".
     const title =
       'מתנדבים ליריד הספרים של בית הספר, הקמה, מכירה ופירוק בשבת בבוקר, ואחר כך ניקיון האולם וסידור הכיסאות';
-    render(<ShareQrCode text={TEXT} signupId="sig_1" title={title} url={LINK} variant="desktop" />);
+    render(
+      <ShareQrCode
+        text={TEXT}
+        signupId="sig_1"
+        title={title}
+        slug="bake-sale-k3x"
+        url={LINK}
+        variant="desktop"
+      />,
+    );
     fireEvent.click(screen.getByRole('link', { name: 'Download QR code' }));
     restore();
     const drawn = ctx.fillText.mock.calls.map(([text]) => text as string);
@@ -348,7 +358,14 @@ describe.each(TEST_LOCALES)('<ShareQrCode /> in %s', (locale) => {
   it('takes its words on a computer from the catalog in that language', () => {
     giveCanvas();
     render(
-      <ShareQrCode text={text} signupId="sig_1" title="Bake sale" url={LINK} variant="desktop" />,
+      <ShareQrCode
+        text={text}
+        signupId="sig_1"
+        title="Bake sale"
+        slug="bake-sale-k3x"
+        url={LINK}
+        variant="desktop"
+      />,
     );
     expect(screen.getByRole('img', { name: words('alt') })).toBeInTheDocument();
     expect(screen.getByText(words('lead'))).toBeInTheDocument();
@@ -360,7 +377,14 @@ describe.each(TEST_LOCALES)('<ShareQrCode /> in %s', (locale) => {
   it('takes its words on a phone from the catalog in that language', () => {
     giveCanvas();
     render(
-      <ShareQrCode text={text} signupId="sig_1" title="Bake sale" url={LINK} variant="phone" />,
+      <ShareQrCode
+        text={text}
+        signupId="sig_1"
+        title="Bake sale"
+        slug="bake-sale-k3x"
+        url={LINK}
+        variant="phone"
+      />,
     );
     fireEvent.click(screen.getByRole('button', { name: words('show') }));
     expect(screen.getByRole('button', { name: words('hide') })).toBeInTheDocument();

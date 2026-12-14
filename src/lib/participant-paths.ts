@@ -10,6 +10,14 @@ export function publicSignupPath(slug: string): string {
 }
 
 /**
+ * A signup's sheet to print and put up (`src/app/s/[slug]/print`), with its
+ * slots, the spots left and a QR code: the share panel's Print sheet.
+ */
+export function printSheetPath(slug: string): string {
+  return `${publicSignupPath(slug)}/print`;
+}
+
+/**
  * A sign-up's own API path, which reads, changes and cancels it with its edit
  * token. Relative, like the rest of the API's links.
  */

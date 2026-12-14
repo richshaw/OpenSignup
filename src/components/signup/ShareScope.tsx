@@ -27,9 +27,13 @@ interface Share {
   /** The signup the link is for, so a copy or a share is recorded against it. */
   signupId: string;
   title: string;
+  /** The signup's slug, which names the QR code picture. */
+  slug: string;
   url: string;
   /** The embed address the website code frames, or null for no code. */
   embedUrl: string | null;
+  /** The signup's sheet to print. */
+  printUrl: string;
   /** The message to send with the link, as the organizer last left it. */
   message: string;
   /** The message's `lang`: the signup's language, where it isn't the panel's. */
@@ -85,8 +89,10 @@ export function ShareScope({
 interface ShareStateProps {
   signupId: string;
   title: string;
+  slug: string;
   url: string;
   embedUrl: string | null;
+  printUrl: string;
   message: string;
   /** The message's `lang`: the signup's language, where it isn't the organizer's. */
   messageLang?: CatalogLocale;
@@ -97,8 +103,10 @@ interface ShareStateProps {
 function ShareState({
   signupId,
   title,
+  slug,
   url,
   embedUrl,
+  printUrl,
   message: serverMessage,
   messageLang,
   text,
@@ -137,8 +145,10 @@ function ShareState({
       desktop,
       signupId,
       title,
+      slug,
       url,
       embedUrl,
+      printUrl,
       message: edited ?? serverMessage,
       messageLang,
       setMessage: setEdited,
@@ -152,8 +162,10 @@ function ShareState({
       desktop,
       signupId,
       title,
+      slug,
       url,
       embedUrl,
+      printUrl,
       edited,
       serverMessage,
       messageLang,

@@ -2,8 +2,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Check, Download, QrCode } from 'lucide-react';
-import { correction, generate, type Bitmap2D } from 'lean-qr/nano';
-import { QR_QUIET_ZONE, qrFileName, qrPngLayout, qrSide, qrSvgPath } from '@/lib/qr';
+import type { Bitmap2D } from 'lean-qr/nano';
+import { QR_QUIET_ZONE, encodeQr, qrFileName, qrPngLayout, qrSide, qrSvgPath } from '@/lib/qr';
 import { emitSignupLinkEvent } from '@/lib/signup-link-events';
 import { QrSvg } from './QrSvg';
 import type { ShareQrText } from './share-text';
@@ -73,7 +73,7 @@ function toPngDataUrl(code: Bitmap2D, title: string): string | null {
 function makeQr(url: string): Qr | null {
   try {
     if (document.createElement('canvas').getContext('2d') === null) return null;
-    const code = generate(url, { minCorrectionLevel: correction.M });
+    const code = encodeQr(url);
     return { code, side: qrSide(code), path: qrSvgPath(code) };
   } catch {
     return null;
@@ -101,6 +101,7 @@ function makeQr(url: string): Qr | null {
 export function ShareQrCode({
   signupId,
   title,
+  slug,
   url,
   variant,
   text,
@@ -109,6 +110,8 @@ export function ShareQrCode({
   signupId: string;
   /** The signup's title, printed under the code in the picture. */
   title: string;
+  /** The signup's slug, which names the saved picture. */
+  slug: string;
   url: string;
   variant: 'desktop' | 'phone';
   /** Its words, in the organizer's language, its name included. */
@@ -133,7 +136,7 @@ export function ShareQrCode({
 
   if (!qr || refused) return null;
   const { code, side, path } = qr;
-  const name = qrFileName(url);
+  const name = qrFileName(slug);
 
   function record() {
     if (recorded.current) return;

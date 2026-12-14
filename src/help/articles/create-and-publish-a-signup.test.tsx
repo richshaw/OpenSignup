@@ -87,8 +87,10 @@ describe('create-and-publish-a-signup: a phone’s share menu', () => {
         firstTime
         signupId="sig_1"
         title="Snack duty — Spring season"
+        slug="snack-duty-spring-season"
         url="https://your-site.example/s/snack-duty-spring-season"
         embedUrl="https://your-site.example/s/snack-duty-spring-season/embed"
+        printUrl="https://your-site.example/s/snack-duty-spring-season/print"
         message="Snack duty — Spring season"
         onMessageChange={() => {}}
         text={shareText(getTestTranslator('organizer.share'), 'Snack duty — Spring season').panel}

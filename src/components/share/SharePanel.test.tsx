@@ -34,8 +34,10 @@ function Owner(props: Partial<SharePanelProps>) {
       firstTime={false}
       signupId="sig_1"
       title="Bake sale helpers"
+      slug="bake-sale-k3x"
       url={LINK}
       embedUrl={EMBED}
+      printUrl={`${LINK}/print`}
       message={message}
       onMessageChange={setMessage}
       text={TEXT}
@@ -431,14 +433,6 @@ describe('<SharePanel /> Print sheet', () => {
   it('is there beside a phone’s share menu too', () => {
     giveShareMenu(async () => {});
     render(<Owner variant="phone" />);
-    expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
-      'href',
-      `${LINK}/print`,
-    );
-  });
-
-  it('adds /print to a link that ends in a slash without doubling it', () => {
-    render(<Owner url={`${LINK}/`} />);
     expect(screen.getByRole('link', { name: 'Print sheet' })).toHaveAttribute(
       'href',
       `${LINK}/print`,

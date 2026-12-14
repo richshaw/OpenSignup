@@ -19,6 +19,8 @@ export interface SharePanelProps {
   signupId: string;
   /** The signup's title: the email's subject and the shared title. */
   title: string;
+  /** The signup's slug, which names the QR code picture. */
+  slug: string;
   /** The public link. */
   url: string;
   /**
@@ -26,6 +28,11 @@ export interface SharePanelProps {
    * where the site serves no embeds, and the panel offers no code.
    */
   embedUrl: string | null;
+  /**
+   * The signup's sheet to print and put up (`signupPrintUrl`): on the same
+   * site as the link.
+   */
+  printUrl: string;
   /**
    * The message to send with the link. The panel's owner keeps it, so an
    * edit is still there when the panel opens again.
@@ -67,8 +74,10 @@ export function SharePanel({
   firstTime,
   signupId,
   title,
+  slug,
   url,
   embedUrl,
+  printUrl,
   message,
   messageLang,
   onMessageChange,
@@ -275,7 +284,7 @@ export function SharePanel({
   // code, so the two ways to share on paper or in person stay together.
   const printRow = (
     <PrintSheetRow
-      href={printSheetUrl(url)}
+      href={printUrl}
       phone={phone}
       text={text.print}
       onOpen={() => emitSignupLinkEvent(signupId, 'shared', 'print')}
@@ -321,6 +330,7 @@ export function SharePanel({
               <ShareQrCode
                 signupId={signupId}
                 title={title}
+                slug={slug}
                 url={url}
                 variant="phone"
                 text={text.qr}
@@ -344,6 +354,7 @@ export function SharePanel({
           <ShareQrCode
             signupId={signupId}
             title={title}
+            slug={slug}
             url={url}
             variant="desktop"
             text={text.qr}
@@ -448,14 +459,6 @@ function WebsiteCode({
       </p>
     </div>
   );
-}
-
-/**
- * The signup's sheet to print, at its public link with `/print` after it
- * (`src/app/s/[slug]/print`): the same page, on the same site, as the link.
- */
-function printSheetUrl(url: string): string {
-  return `${url.replace(/\/+$/, '')}/print`;
 }
 
 /**

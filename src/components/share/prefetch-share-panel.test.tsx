@@ -70,8 +70,10 @@ async function header() {
       publishAction={async () => null}
       signupId="sig_1"
       title="Bake sale helpers"
+      slug="bake-sale-k3x"
       url={LINK}
       embedUrl={null}
+      printUrl={`${LINK}/print`}
       message={`Bake sale helpers\n8 spots open\nSign up here, no account needed: ${LINK}`}
     >
       <ShareButton variant="desktop" />
