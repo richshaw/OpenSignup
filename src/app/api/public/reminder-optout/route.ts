@@ -2,15 +2,11 @@ import { getDb } from '@/db/client';
 import { extractClientIp } from '@/auth/request-context';
 import { fail, handle } from '@/lib/api-response';
 import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
-import { unsubscribePath, type UnsubscribeStatus } from '@/lib/links';
+import { unsubscribePath, type UnsubscribeSide, type UnsubscribeStatus } from '@/lib/links';
 import { log } from '@/lib/log';
 import { isSlug } from '@/lib/signup-path';
 import { readFormData } from '@/lib/request-body';
-import {
-  optInToReminders,
-  optOutOfReminders,
-  previewReminderOptOut,
-} from '@/services/reminder-optout';
+import { previewReminderOptOut, setReminderOptOut } from '@/services/reminder-optout';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -86,6 +82,7 @@ export async function POST(request: Request) {
   // Only the confirm page asks to turn reminders back on; a provider's
   // one-click POST carries no form body and always means "stop".
   const turningOn = String(form?.get('action') ?? '') === 'start';
+  const side: UnsubscribeSide = turningOn ? 'on' : 'off';
 
   return handle(async () => {
     const participantId = String(form?.get('p') ?? url.searchParams.get('p') ?? '');
@@ -95,6 +92,10 @@ export async function POST(request: Request) {
         new URL(unsubscribePath(slug, participantId, token, status), url.origin),
         303,
       );
+    // Back to the confirm page saying the submit failed, when a person sent it
+    // from there; null for a provider's one-click POST, which has no page.
+    const failedToPage = () =>
+      fromConfirmPage && fallbackSlug ? toPage(fallbackSlug, `error=${side}`) : null;
 
     try {
       const db = getDb();
@@ -104,12 +105,10 @@ export async function POST(request: Request) {
         ipSubject(extractClientIp(request.headers)),
       );
 
-      const result = turningOn
-        ? await optInToReminders(db, participantId, token)
-        : await optOutOfReminders(db, participantId, token);
+      const result = await setReminderOptOut(db, participantId, token, !turningOn);
       if (!result.ok) {
-        if (fromConfirmPage && fallbackSlug)
-          return toPage(fallbackSlug, turningOn ? 'error=on' : 'error=off');
+        const back = failedToPage();
+        if (back) return back;
         // One-click: a signup that no longer exists means there is nothing left
         // to unsubscribe from, which is the outcome the provider asked for.
         // RFC 8058 §3.2 expects 2xx, and a `List-Unsubscribe` URL that answers
@@ -121,7 +120,7 @@ export async function POST(request: Request) {
         return fail(result.error);
       }
       if (fromConfirmPage) {
-        return toPage(result.value.signupSlug, turningOn ? 'done=on' : 'done=off');
+        return toPage(result.value.signupSlug, `done=${side}`);
       }
       // One-click: the provider wants a bare success and ignores the body.
       return new Response(null, { status: 200 });
@@ -131,8 +130,8 @@ export async function POST(request: Request) {
       // without this every browser unsubscribe would render "That didn't work"
       // with not one line anywhere saying why.
       log.error({ err, participantId, turningOn }, 'reminder opt-out failed');
-      if (fromConfirmPage && fallbackSlug)
-        return toPage(fallbackSlug, turningOn ? 'error=on' : 'error=off');
+      const back = failedToPage();
+      if (back) return back;
       throw err;
     }
   });
