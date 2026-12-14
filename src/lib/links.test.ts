@@ -7,6 +7,8 @@ const {
   commitmentEditPath,
   commitmentLinks,
   publicSignupUrl,
+  readUnsubscribeStatus,
+  REMINDER_OPTOUT_API_PATH,
   reminderUnsubscribePostUrl,
   signupEmbedUrl,
   signupPrintUrl,
@@ -97,5 +99,24 @@ describe('reminder opt-out links', () => {
     expect(reminderUnsubscribePostUrl('par_1', 'a+b/c=')).toBe(
       'https://signup.example.org/api/public/reminder-optout?p=par_1&token=a%2Bb%2Fc%3D',
     );
+  });
+
+  it('posts the confirm page to the same route as the one-click URL', () => {
+    expect(REMINDER_OPTOUT_API_PATH).toBe('/api/public/reminder-optout');
+  });
+});
+
+describe('readUnsubscribeStatus', () => {
+  it('reads the side each status names', () => {
+    expect(readUnsubscribeStatus({ done: 'on' })).toEqual({ done: 'on' });
+    expect(readUnsubscribeStatus({ done: 'off' })).toEqual({ done: 'off' });
+    expect(readUnsubscribeStatus({ error: 'on' })).toEqual({ error: 'on' });
+    expect(readUnsubscribeStatus({ error: 'off' })).toEqual({ error: 'off' });
+  });
+
+  it('ignores anything else, rather than refusing it', () => {
+    expect(readUnsubscribeStatus({})).toEqual({});
+    expect(readUnsubscribeStatus({ error: '1' })).toEqual({});
+    expect(readUnsubscribeStatus({ done: 'yes', error: ['on', 'off'] })).toEqual({});
   });
 });

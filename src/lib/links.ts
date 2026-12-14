@@ -94,8 +94,32 @@ function optOutQuery(participantId: string, token: string): string {
   return `p=${encodeURIComponent(participantId)}&token=${encodeURIComponent(token)}`;
 }
 
+/** Which way a submit of the confirm page turned reminders: back on, or off. */
+export type UnsubscribeSide = 'on' | 'off';
+
 /** What the opt-out route tells the confirm page after a submit. */
-export type UnsubscribeStatus = 'done=on' | 'done=off' | 'error=on' | 'error=off';
+export type UnsubscribeStatus = `${'done' | 'error'}=${UnsubscribeSide}`;
+
+function unsubscribeSide(value: unknown): UnsubscribeSide | undefined {
+  return value === 'on' || value === 'off' ? value : undefined;
+}
+
+/**
+ * The confirm page's reading of an `UnsubscribeStatus` from its search params.
+ * Any other value (an old `error=1`, a repeated param) is dropped rather than
+ * refused: the page decides nothing from the query string alone.
+ */
+export function readUnsubscribeStatus(params: { done?: unknown; error?: unknown }): {
+  done?: UnsubscribeSide;
+  error?: UnsubscribeSide;
+} {
+  const done = unsubscribeSide(params.done);
+  const error = unsubscribeSide(params.error);
+  return { ...(done ? { done } : {}), ...(error ? { error } : {}) };
+}
+
+/** The route the confirm page's forms and a mail provider's one-click POST go to. */
+export const REMINDER_OPTOUT_API_PATH = '/api/public/reminder-optout';
 
 /**
  * The reminder opt-out confirm page's path, which the email links to and the
@@ -126,5 +150,5 @@ export function reminderUnsubscribeUrl(slug: string, participantId: string, toke
  * reputation at exactly the providers that offer the button.
  */
 export function reminderUnsubscribePostUrl(participantId: string, token: string): string {
-  return absoluteUrl(`/api/public/reminder-optout?${optOutQuery(participantId, token)}`);
+  return absoluteUrl(`${REMINDER_OPTOUT_API_PATH}?${optOutQuery(participantId, token)}`);
 }
