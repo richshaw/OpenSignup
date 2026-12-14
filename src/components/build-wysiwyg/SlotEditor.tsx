@@ -78,19 +78,20 @@ const EDITOR_ACTION_CLASS =
 const MOVE_CLASS = `${EDITOR_ACTION_CLASS} min-h-6 min-w-6 justify-center text-ink-muted hover:bg-surface-raised hover:text-ink aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent aria-disabled:hover:text-ink-muted`;
 
 /**
- * The fields' grid: as many columns as fit, each at least 160px. A Time cell
- * holds two lists, its start and its end, which need about 230px side by side
- * in English and Swedish. In a 160px column the end went under the start, and
- * with four or more fields every computer's columns are that narrow (204px
- * with four, the sheet's width set by `sheetMaxWidthClass`). So where a slot
- * has a Time field every column is at least 240px: What, Date, Time and
- * Where become two rows of two rather than a row of three with the end
- * dangling under its start. German needs 261px, so it still stacks in the
- * three-field sheet's 241px columns (`TimeRangeSelect`'s `CELL_ROW`).
+ * The fields' grid: as many columns as fit, each at least 160px, or 240px
+ * where a Time field is among them (`slot-fields-timed` in
+ * tailwind.config.ts). A Time cell holds two lists, its start and its end,
+ * which need about 230px side by side in English and Swedish. With four or
+ * more fields every computer's columns were 204px (the sheet's width is set by
+ * `sheetMaxWidthClass`), so the end always went under its start. Now What,
+ * Date, Time and Where make two rows of two, each Time on one line. German
+ * needs 261px, so it still stacks in the three-field sheet's 241px columns
+ * (`TimeRangeSelect`'s `CELL_ROW`). A Time field's lists are the only
+ * `<select>` in the editor (a List field's picker, `EnumPicker`, is a
+ * button), so the grid asks in CSS, with `:has(select)`, rather than the page
+ * shipping a check of the fields.
  */
-const FIELD_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-2.5';
-const FIELD_GRID_WITH_TIME =
-  'grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-2.5';
+const FIELD_GRID = 'grid grid-cols-slot-fields gap-2.5 has-[select]:grid-cols-slot-fields-timed';
 
 /**
  * Inline accordion editor for a single slot. Auto-fit grid keeps small
@@ -269,12 +270,7 @@ export function SlotEditor({
       <span role="status" className="sr-only">
         {needsNote ?? (taken > 0 && remindersOn && moved ? movedNote : '')}
       </span>
-      <div
-        ref={gridRef}
-        className={
-          fields.some((f) => f.config.fieldType === 'time') ? FIELD_GRID_WITH_TIME : FIELD_GRID
-        }
-      >
+      <div ref={gridRef} className={FIELD_GRID}>
         {fields.map((f) => {
           const fieldType = f.config.fieldType;
           const TypeIcon = FIELD_TYPE_META[fieldType].icon;
