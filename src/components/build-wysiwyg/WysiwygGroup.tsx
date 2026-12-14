@@ -91,7 +91,6 @@ export function WysiwygGroup({
 }: WysiwygGroupProps) {
   const t = useTranslations('organizer.build');
   const { locale } = useSignupLanguage();
-  const showHeader = groupField !== null;
   const display = groupField
     ? prettyHeader(t, group.rawValue, groupField.config.fieldType, locale, groupField.name)
     : '';
@@ -101,7 +100,7 @@ export function WysiwygGroup({
 
   return (
     <div>
-      {showHeader && groupField && (
+      {groupField && (
         <div className="-ml-1.5 mb-2">
           <GroupHeader
             group={group}
