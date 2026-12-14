@@ -112,7 +112,7 @@ export async function previewReminderOptOut(
  * times it was asked. Only the update that actually changed a row writes the
  * activity row, in the same transaction, per CLAUDE.md.
  */
-async function setOptOut(
+async function applyOptOut(
   db: Db,
   target: LoadedTarget,
   optedOut: boolean,
@@ -144,34 +144,26 @@ async function setOptOut(
   return ok({ ...publicPart(target), optedOut });
 }
 
-/** Applies the opt-out. Idempotent: unsubscribing twice is a no-op success. */
-export async function optOutOfReminders(
-  db: Db,
-  participantId: string,
-  token: string,
-): Promise<Result<OptOutTarget, ServiceError>> {
-  const found = await loadVerified(db, participantId, token);
-  if (!found.ok) return found;
-  return setOptOut(db, found.value, true);
-}
-
 /**
- * Turns reminders back on.
+ * Turns a participant's reminders off (`optedOut`), or back on. Idempotent:
+ * unsubscribing twice is a no-op success.
  *
- * Without this an opt-out is permanent and invisible: a participant with an
- * email has one `participants` row per signup, unique on (signupId, emailLower)
- * and reused, so someone who unsubscribed from the September rota and then
- * signs up again in November for the *same* signup with the same email
- * silently gets no reminder, with no signal to them or the organizer. The same
- * token authorises both directions — it proves the same thing either way, and
- * the only page offering this is the one reached by that token.
+ * Turning them back on matters: without it an opt-out is permanent and
+ * invisible. A participant with an email has one `participants` row per
+ * signup, unique on (signupId, emailLower) and reused, so someone who
+ * unsubscribed from the September rota and then signs up again in November for
+ * the *same* signup with the same email silently gets no reminder, with no
+ * signal to them or the organizer. The same token authorises both directions —
+ * it proves the same thing either way, and the only page offering the way back
+ * is the one reached by that token.
  */
-export async function optInToReminders(
+export async function setReminderOptOut(
   db: Db,
   participantId: string,
   token: string,
+  optedOut: boolean,
 ): Promise<Result<OptOutTarget, ServiceError>> {
   const found = await loadVerified(db, participantId, token);
   if (!found.ok) return found;
-  return setOptOut(db, found.value, false);
+  return applyOptOut(db, found.value, optedOut);
 }

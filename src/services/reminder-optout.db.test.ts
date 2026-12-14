@@ -17,10 +17,9 @@ import { commitToSlot } from '@/services/commitments';
 import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import {
-  optInToReminders,
-  optOutOfReminders,
   previewReminderOptOut,
   reminderOptOutTokenFor,
+  setReminderOptOut,
 } from './reminder-optout';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 
@@ -154,10 +153,11 @@ describe('reminder opt-out (db)', () => {
     const before = await selectDueReminders(fx.db);
     expect(before.map((r) => r.commitmentId)).toContain(commitmentId);
 
-    const result = await optOutOfReminders(
+    const result = await setReminderOptOut(
       fx.db,
       participantId,
       reminderOptOutTokenFor(participantId),
+      true,
     );
     expect(result.ok).toBe(true);
 
@@ -167,7 +167,7 @@ describe('reminder opt-out (db)', () => {
 
   it('rejects a wrong token without changing anything', async () => {
     const { commitmentId, participantId } = await makeDueCommitment(fx, 'Bad token');
-    const result = await optOutOfReminders(fx.db, participantId, 'not-the-token');
+    const result = await setReminderOptOut(fx.db, participantId, 'not-the-token', true);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('forbidden');
 
@@ -178,15 +178,15 @@ describe('reminder opt-out (db)', () => {
   it('rejects an edit token replayed as an unsubscribe token', async () => {
     // Both are HMACs over an id; the scope string is what keeps them distinct.
     const { participantId } = await makeDueCommitment(fx, 'Scope confusion');
-    const result = await optOutOfReminders(fx.db, participantId, editTokenFor(participantId));
+    const result = await setReminderOptOut(fx.db, participantId, editTokenFor(participantId), true);
     expect(result.ok).toBe(false);
   });
 
   it('is idempotent', async () => {
     const { participantId } = await makeDueCommitment(fx, 'Twice');
     const token = reminderOptOutTokenFor(participantId);
-    const first = await optOutOfReminders(fx.db, participantId, token);
-    const second = await optOutOfReminders(fx.db, participantId, token);
+    const first = await setReminderOptOut(fx.db, participantId, token, true);
+    const second = await setReminderOptOut(fx.db, participantId, token, true);
     expect(first.ok && second.ok).toBe(true);
     if (second.ok) expect(second.value.optedOut).toBe(true);
   });
@@ -199,7 +199,7 @@ describe('reminder opt-out (db)', () => {
     const a = await makeDueCommitment(fx, 'Signup A', shared);
     const b = await makeDueCommitment(fx, 'Signup B', shared);
     expect(a.participantId).not.toBe(b.participantId);
-    await optOutOfReminders(fx.db, a.participantId, reminderOptOutTokenFor(a.participantId));
+    await setReminderOptOut(fx.db, a.participantId, reminderOptOutTokenFor(a.participantId), true);
 
     const due = (await selectDueReminders(fx.db)).map((r) => r.commitmentId);
     expect(due).not.toContain(a.commitmentId);
@@ -213,10 +213,10 @@ describe('reminder opt-out (db)', () => {
     const { participantId } = await makeDueCommitment(fx, 'Double submit');
     const token = reminderOptOutTokenFor(participantId);
     await Promise.all([
-      optOutOfReminders(fx.db, participantId, token),
-      optOutOfReminders(fx.db, participantId, token),
+      setReminderOptOut(fx.db, participantId, token, true),
+      setReminderOptOut(fx.db, participantId, token, true),
     ]);
-    await optOutOfReminders(fx.db, participantId, token);
+    await setReminderOptOut(fx.db, participantId, token, true);
     expect(await optOutActivityRows(fx.db, participantId, 'reminder.opted_out')).toBe(1);
   });
 
@@ -226,12 +226,12 @@ describe('reminder opt-out (db)', () => {
     // silently get nothing.
     const { participantId, commitmentId } = await makeDueCommitment(fx, 'Back on');
     const token = reminderOptOutTokenFor(participantId);
-    await optOutOfReminders(fx.db, participantId, token);
+    await setReminderOptOut(fx.db, participantId, token, true);
     expect((await selectDueReminders(fx.db)).map((r) => r.commitmentId)).not.toContain(
       commitmentId,
     );
 
-    const back = await optInToReminders(fx.db, participantId, token);
+    const back = await setReminderOptOut(fx.db, participantId, token, false);
     expect(back.ok && back.value.optedOut).toBe(false);
     expect((await selectDueReminders(fx.db)).map((r) => r.commitmentId)).toContain(commitmentId);
     expect(await optOutActivityRows(fx.db, participantId, 'reminder.opted_in')).toBe(1);
@@ -239,7 +239,7 @@ describe('reminder opt-out (db)', () => {
 
   it('refuses to turn reminders back on with a bad token', async () => {
     const { participantId } = await makeDueCommitment(fx, 'Bad token opt-in');
-    const result = await optInToReminders(fx.db, participantId, 'not-the-token');
+    const result = await setReminderOptOut(fx.db, participantId, 'not-the-token', false);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('forbidden');
   });
@@ -313,7 +313,7 @@ describe('reminder opt-out (db)', () => {
 
   it('reports not_found for an unknown participant with a valid-shaped token', async () => {
     const ghost = makeId('par');
-    const result = await optOutOfReminders(fx.db, ghost, reminderOptOutTokenFor(ghost));
+    const result = await setReminderOptOut(fx.db, ghost, reminderOptOutTokenFor(ghost), true);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('not_found');
   });
