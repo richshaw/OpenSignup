@@ -2,7 +2,12 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { loadTranslatedFrom, markTranslated } from './translated-from';
+import {
+  loadTranslatedFrom,
+  markTranslated,
+  misplacedRecordEntries,
+  recordFiles,
+} from './translated-from';
 
 const EN = {
   participant: {
@@ -92,9 +97,69 @@ describe('loadTranslatedFrom', () => {
     expect(loadTranslatedFrom(path.join(dir, 'missing'))).toEqual({});
   });
 
+  it("adds a site's own messages' record, from the extensions folder, to its language's", () => {
+    dir = mkdtempSync(path.join(tmpdir(), 'translated-from-'));
+    writeFileSync(path.join(dir, 'sv.json'), '{ "email.subject": "You signed up" }');
+    mkdirSync(path.join(dir, 'extensions'));
+    writeFileSync(
+      path.join(dir, 'extensions', 'sv.json'),
+      '{ "organizer.extensions.digest": "This week" }',
+    );
+    writeFileSync(path.join(dir, 'extensions', 'de.json'), '{ "email.extensions.a": "A" }');
+    expect(loadTranslatedFrom(dir)).toEqual({
+      sv: { 'email.subject': 'You signed up', 'organizer.extensions.digest': 'This week' },
+      de: { 'email.extensions.a': 'A' },
+    });
+  });
+
   it('refuses a record that is not a flat map of keys to text', () => {
     dir = mkdtempSync(path.join(tmpdir(), 'translated-from-'));
     writeFileSync(path.join(dir, 'sv.json'), '{ "email": { "subject": "You signed up" } }');
     expect(() => loadTranslatedFrom(dir)).toThrow(/sv\.json should map each key/);
+  });
+});
+
+describe('recordFiles', () => {
+  it("splits a record into OpenSignup's file and the site's, each in the record's order", () => {
+    expect(
+      recordFiles('sv', {
+        'email.subject': 'You signed up',
+        'organizer.extensions.b': 'B',
+        'organizer.title': 'Your signups',
+        'organizer.extensions.a': 'A',
+      }),
+    ).toEqual({
+      core: ['sv.json', { 'email.subject': 'You signed up', 'organizer.title': 'Your signups' }],
+      extensions: [
+        'extensions/sv.json',
+        { 'organizer.extensions.b': 'B', 'organizer.extensions.a': 'A' },
+      ],
+    });
+    expect(recordFiles('sv', { 'email.subject': 'You signed up' }).extensions).toEqual([
+      'extensions/sv.json',
+      {},
+    ]);
+  });
+});
+
+describe('misplacedRecordEntries', () => {
+  let dir: string;
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("names an entry in the other file from the one it's written to", () => {
+    dir = mkdtempSync(path.join(tmpdir(), 'translated-from-'));
+    writeFileSync(
+      path.join(dir, 'sv.json'),
+      '{ "email.subject": "You signed up", "organizer.extensions.a": "A" }',
+    );
+    mkdirSync(path.join(dir, 'extensions'));
+    writeFileSync(
+      path.join(dir, 'extensions', 'sv.json'),
+      '{ "organizer.extensions.b": "B", "organizer.title": "Your signups" }',
+    );
+    expect(misplacedRecordEntries(dir)).toEqual([
+      "sv organizer.extensions.a: a site's own message; record it in extensions/sv.json",
+      "sv organizer.title: not a site's own message; record it in sv.json, not extensions/sv.json",
+    ]);
   });
 });

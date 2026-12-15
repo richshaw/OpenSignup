@@ -12,16 +12,79 @@
  * outside src/messages/, where next-intl reads every JSON file as a
  * language, and outside any path starting `src/messages`, which its catalog
  * loader takes in (next.config.mjs).
+ *
+ * A site's own messages (src/messages/extensions/, ../extensions.ts) have
+ * records of their own, in the `extensions` folder beside these, so a site's
+ * copy of this repo never changes a file OpenSignup changes. Read, the two are
+ * one record; `recordFiles` splits one to write.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { EXTENSIONS_SECTION, isExtensionKey } from '../extensions';
 import { type Catalog, messagesIn, type TranslatedFrom } from './catalog-check';
 
 /** Where the records are, from the repo's root. */
 export const TRANSLATED_FROM_DIR = 'src/i18n/translated-from';
 
-/** Every `<locale>.json` in `dir`, by locale; none if there's no `dir`. */
+/**
+ * Every `<locale>.json` in `dir`, by locale, with the record of a site's own
+ * messages in that language (`<dir>/extensions/<locale>.json`) added to it;
+ * none if there's no `dir`.
+ */
 export function loadTranslatedFrom(dir: string): Record<string, TranslatedFrom> {
+  const records = readRecords(dir);
+  for (const [locale, record] of Object.entries(readRecords(path.join(dir, EXTENSIONS_SECTION)))) {
+    records[locale] = { ...records[locale], ...record };
+  }
+  return records;
+}
+
+/**
+ * `record` as the files it is written to, by path from the records' folder:
+ * a site's own messages' entries in `extensions/<locale>.json`, the rest in
+ * `<locale>.json`, each in the record's order.
+ */
+export function recordFiles(
+  locale: string,
+  record: TranslatedFrom,
+): { core: [string, TranslatedFrom]; extensions: [string, TranslatedFrom] } {
+  const core: Record<string, string> = {};
+  const extensions: Record<string, string> = {};
+  for (const [key, text] of Object.entries(record)) {
+    (isExtensionKey(key) ? extensions : core)[key] = text;
+  }
+  return {
+    core: [`${locale}.json`, core],
+    extensions: [`${EXTENSIONS_SECTION}/${locale}.json`, extensions],
+  };
+}
+
+/**
+ * Entries in `dir`'s records that are in the other file from the one
+ * `recordFiles` writes them to, one line each: a site's own message's entry
+ * goes in `extensions/<locale>.json`, and only those go there.
+ */
+export function misplacedRecordEntries(dir: string): string[] {
+  const lines: string[] = [];
+  for (const [locale, record] of Object.entries(readRecords(dir))) {
+    for (const key of Object.keys(record).filter(isExtensionKey)) {
+      lines.push(
+        `${locale} ${key}: a site's own message; record it in ${EXTENSIONS_SECTION}/${locale}.json`,
+      );
+    }
+  }
+  for (const [locale, record] of Object.entries(readRecords(path.join(dir, EXTENSIONS_SECTION)))) {
+    for (const key of Object.keys(record).filter((key) => !isExtensionKey(key))) {
+      lines.push(
+        `${locale} ${key}: not a site's own message; record it in ${locale}.json, not ${EXTENSIONS_SECTION}/${locale}.json`,
+      );
+    }
+  }
+  return lines;
+}
+
+/** Every `<locale>.json` in `dir`, by locale; none if there's no `dir`. */
+function readRecords(dir: string): Record<string, TranslatedFrom> {
   const records: Record<string, TranslatedFrom> = {};
   if (!existsSync(dir)) return records;
   for (const file of readdirSync(dir)) {

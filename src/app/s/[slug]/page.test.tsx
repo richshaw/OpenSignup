@@ -76,9 +76,11 @@ vi.mock('@/auth/session', () => ({
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
 vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => [] }));
 vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
+// What the page asked to record of the visit.
+const tracked = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/view-tracker', () => ({
   recordPublicView: vi.fn(),
-  trackAfterResponse: async () => {},
+  trackAfterResponse: async (_record: unknown, args: unknown) => tracked(args),
 }));
 
 const { default: PublicSignupPage, generateMetadata } = await import('./page');
@@ -131,6 +133,7 @@ afterEach(() => {
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
   vi.mocked(findDraftForOrganizer).mockReset();
+  tracked.mockReset();
 });
 
 describe('the public signup page, in its signup’s language', () => {
@@ -291,6 +294,34 @@ describe('the organizer’s own text on the public signup page', () => {
     expect(strip).toHaveAttribute('lang', 'en');
     expect(strip).toHaveTextContent('Your signup. Only organizers see this bar.');
     expect(screen.getByRole('main')).toHaveAttribute('lang', OTHER_LOCALE);
+  });
+});
+
+describe('the visit the public signup page records', () => {
+  it('says a visitor is not one of its organizers', async () => {
+    storeSignup({});
+    await renderPage();
+    expect(tracked).toHaveBeenCalledWith(
+      expect.objectContaining({ signupId: 'sig_1', isOrganizer: false }),
+    );
+  });
+
+  it('says a member of its workspace is one of its organizers', async () => {
+    signInItsOrganizer();
+    storeSignup({});
+    await renderPage();
+    expect(tracked).toHaveBeenCalledWith(
+      expect.objectContaining({ signupId: 'sig_1', isOrganizer: true }),
+    );
+  });
+
+  it("says an organizer of another workspace isn't one", async () => {
+    signInItsOrganizer();
+    storeSignup({ workspaceId: 'ws_other' });
+    await renderPage();
+    expect(tracked).toHaveBeenCalledWith(
+      expect.objectContaining({ signupId: 'sig_1', isOrganizer: false }),
+    );
   });
 });
 

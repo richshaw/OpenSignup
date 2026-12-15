@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-12';
+const PAGE_UPDATED = '2026-12-15';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -135,10 +135,10 @@ export default function PrivacyPage() {
           We count visits to our pages and to signup pages, and clicks on some buttons, to see how
           the site is used. A count records the page or button, the kind of browser, the site, or
           which of our own links, you came from and, on a signup page, whether this browser has
-          signed up to it; not your name, email address or IP address. We don&apos;t make these
-          counts when your browser sends a Do Not Track or Global Privacy Control signal. That
-          doesn&apos;t apply to the record of activity in an organizer&apos;s own account, described
-          above.
+          signed up to it and whether you&apos;re signed in as one of its organizers; not your name,
+          email address or IP address. We don&apos;t make these counts when your browser sends a Do
+          Not Track or Global Privacy Control signal. That doesn&apos;t apply to the record of
+          activity in an organizer&apos;s own account, described above.
         </p>
         <p>
           To prevent abuse, we keep the IP address behind sign-ins, sign-ups and some other

@@ -10,13 +10,14 @@
  * message, and a test of text sent from both processes, like an email,
  * can check its own.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { cloneElement, isValidElement } from 'react';
 import catalogLoader from 'next-intl/extractor/catalogLoader';
 import { _createCache, _createIntlFormatters } from 'use-intl/core';
 import formatPrecompiled from 'use-intl/format-message/format-only';
 import type { CatalogLocale } from '../config';
+import { EXTENSIONS_SECTION, withExtensions } from '../extensions';
 import { TIME_ZONE } from '../time-zone';
 import {
   namespaceMessages,
@@ -52,9 +53,20 @@ export function precompile(resourcePath: string, source: string): Promise<Catalo
   });
 }
 
-export function precompiledCatalog(locale: string): Promise<Catalog> {
-  const file = path.join(ROOT, 'src/messages', `${locale}.json`);
-  return precompile(file, readFileSync(file, 'utf8'));
+/**
+ * `locale`'s catalog as the web process has it: each file compiled as the
+ * plugin compiles it, a site's own messages laid in as the translator lays
+ * them (../extensions.ts).
+ */
+export async function precompiledCatalog(locale: string): Promise<Catalog> {
+  const compiled = (file: string) => precompile(file, readFileSync(file, 'utf8'));
+  const own = path.join(ROOT, 'src/messages', `${locale}.json`);
+  const extensions = path.join(ROOT, 'src/messages', EXTENSIONS_SECTION, `${locale}.json`);
+  const [catalog, added] = await Promise.all([
+    compiled(own),
+    existsSync(extensions) ? compiled(extensions) : {},
+  ]);
+  return withExtensions(catalog, added);
 }
 
 /**

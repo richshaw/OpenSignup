@@ -35,8 +35,12 @@ import {
 } from 'use-intl/core';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
+import deExtensions from '@/messages/extensions/de.json';
+import enExtensions from '@/messages/extensions/en.json';
+import svExtensions from '@/messages/extensions/sv.json';
 import sv from '@/messages/sv.json';
 import type { CatalogLocale } from './config';
+import { withExtensions } from './extensions';
 import { TIME_ZONE } from './time-zone';
 
 /** A top-level namespace of the catalog (`common`) or one inside it (`common.footer`). */
@@ -61,7 +65,16 @@ function isSection(value: unknown): value is Catalog {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const CATALOGS: Record<CatalogLocale, Catalog> = { en, sv, de };
+/**
+ * Each language's catalog, with a site's own messages
+ * (src/messages/extensions/, empty in OpenSignup) laid into it: from here on,
+ * one is a message like any other (./extensions.ts).
+ */
+const CATALOGS: Record<CatalogLocale, Catalog> = {
+  en: withExtensions(en, enExtensions),
+  sv: withExtensions(sv, svExtensions),
+  de: withExtensions(de, deExtensions),
+};
 
 /** What `messagesFor` has built, by language and namespace. */
 const built = new Map<string, Catalog>();
