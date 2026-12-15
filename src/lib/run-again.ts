@@ -3,16 +3,18 @@
 // only lead to it, from where an organizer is once their event is over.
 import type { SignupStatus } from '@/schemas/signups';
 import { signupTabPath } from './organizer-paths';
+import { SITE_RUN_AGAIN_ENTRY_POINTS } from './site-run-again';
 import { shownSignupStatus } from './signup-closing';
 
 /**
  * Where an organizer chose Run it again: the signup's header on a computer
- * (`header`) or its ⋯ sheet on a phone (`menu`). The link carries it to the
- * Settings tab as `?via=`, the card's form sends it on, and `signup.created`
- * records it as `via`. A closed list, so the activity log never holds a value
- * someone typed into a link.
+ * (`header`) or its ⋯ sheet on a phone (`menu`), or a way in a site added of
+ * its own (`SITE_RUN_AGAIN_ENTRY_POINTS`, each starting `site.`). The link
+ * carries it to the Settings tab as `?via=`, the card's form sends it on, and
+ * `signup.created` records it as `via`. A closed list, so the activity log
+ * never holds a value someone typed into a link.
  */
-export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu'] as const;
+export const RUN_AGAIN_ENTRY_POINTS = ['header', 'menu', ...SITE_RUN_AGAIN_ENTRY_POINTS] as const;
 export type RunAgainEntryPoint = (typeof RUN_AGAIN_ENTRY_POINTS)[number];
 
 /** `value` if it's one of `RUN_AGAIN_ENTRY_POINTS`, else undefined: anything else is dropped. */

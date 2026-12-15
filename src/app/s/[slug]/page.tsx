@@ -135,6 +135,9 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
     workspaceId: sig.workspaceId,
     signupStatus: sig.status,
     isReturning: ownCommitments.length > 0,
+    // From the read above, so it costs no statement: a visit by one of the
+    // signup's own organizers, told apart from anyone else's.
+    isOrganizer: organizerSignupId !== null,
   });
 
   // The organizer strip sits above <main>, so the page under it is exactly
