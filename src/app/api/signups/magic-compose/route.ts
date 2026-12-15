@@ -8,7 +8,7 @@ import { activityActor, recordActivityBestEffort } from '@/lib/activity';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
 import { serviceError, ServiceException } from '@/lib/errors';
-import { link, publicSignupUrl } from '@/lib/links';
+import { link, newSignupLinks } from '@/lib/links';
 import { log } from '@/lib/log';
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import {
@@ -370,11 +370,7 @@ export async function POST(req: NextRequest) {
         draft: buildDraftPreview(draft.data, template),
       },
       {
-        links: {
-          build: link(signupTabPath(created.id, 'build')),
-          self: link(`/api/signups/${created.id}`),
-          public: link(publicSignupUrl(created.slug)),
-        },
+        links: { build: link(signupTabPath(created.id, 'build')), ...newSignupLinks(created) },
       },
     );
   });

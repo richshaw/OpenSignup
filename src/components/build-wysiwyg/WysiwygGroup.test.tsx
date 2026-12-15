@@ -3,6 +3,7 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent } from '@testing-library/react';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
+import type { UseReorderableResult } from '../build-shared/useReorderable';
 import { FIELD_VALUE_INPUT_CLASS } from '../build-shared/fieldTypes';
 import { useState, type ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
@@ -11,6 +12,14 @@ import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 /** Renders `ui` with the Build tab's messages in English, as its page gives them. */
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
+
+/** Drag-reorder bindings for a test that doesn't drag: nothing held, nothing bound. */
+const NO_REORDER: UseReorderableResult = {
+  dragId: null,
+  overId: null,
+  source: () => ({ draggable: true, onDragStart: () => {}, onDragEnd: () => {} }),
+  target: () => ({ onDragOver: () => {}, onDrop: () => {} }),
+};
 
 function makeRow(overrides: Partial<BuildRow> = {}): BuildRow {
   return {
@@ -37,7 +46,6 @@ function renderGroup(
   overrides: {
     group?: Partial<SlotGroup>;
     groupField?: BuildField | null;
-    displayFields?: BuildField[];
     fields?: BuildField[];
     expandedRowId?: string | null;
     onExpandRow?: Mock<(rowId: string | null) => void>;
@@ -75,7 +83,6 @@ function renderGroup(
     <WysiwygGroup
       group={group}
       groupField={groupField}
-      displayFields={overrides.displayFields ?? []}
       fields={overrides.fields ?? (groupField ? [groupField] : [])}
       takenBySlot={{}}
       remindersOn={false}
@@ -89,6 +96,12 @@ function renderGroup(
       onDeleteRow={onDeleteRow}
       onAddSlot={onAddSlot}
       onRenameGroup={onRenameGroup}
+      slotMoved={() => false}
+      capacityRefusal={() => undefined}
+      focusRowId={null}
+      onRowFocused={vi.fn()}
+      renameFailed={false}
+      reorder={NO_REORDER}
     />,
   );
   return {
@@ -347,7 +360,6 @@ describe('WysiwygGroup', () => {
       <WysiwygGroup
         group={{ key: '2026-05-21', rawValue: '2026-05-21', rows: [] }}
         groupField={makeField()}
-        displayFields={[]}
         fields={[makeField()]}
         takenBySlot={{}}
         remindersOn={false}
@@ -361,7 +373,12 @@ describe('WysiwygGroup', () => {
         onDeleteRow={vi.fn()}
         onAddSlot={vi.fn()}
         onRenameGroup={vi.fn()}
+        slotMoved={() => false}
+        capacityRefusal={() => undefined}
+        focusRowId={null}
+        onRowFocused={vi.fn()}
         renameFailed
+        reorder={NO_REORDER}
       />,
     );
     expect(screen.getByRole('alert').textContent).toMatch(/didn.t save/);
@@ -403,7 +420,6 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
       <WysiwygGroup
         group={{ key: '__flat__', rawValue: '', rows }}
         groupField={null}
-        displayFields={[]}
         fields={[]}
         takenBySlot={{}}
         remindersOn={false}
@@ -427,6 +443,12 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
         onDeleteRow={vi.fn()}
         onAddSlot={vi.fn()}
         onRenameGroup={vi.fn()}
+        slotMoved={() => false}
+        capacityRefusal={() => undefined}
+        focusRowId={null}
+        onRowFocused={vi.fn()}
+        renameFailed={false}
+        reorder={NO_REORDER}
       />
     );
   }

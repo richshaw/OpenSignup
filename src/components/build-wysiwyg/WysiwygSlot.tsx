@@ -21,9 +21,9 @@ type WysiwygSlotProps = {
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** A save has moved the slot since the page loaded, so its people are to be emailed. */
-  moved?: boolean;
+  moved: boolean;
   /** The spots taken the server refused this slot's Spots number below, while that stands. */
-  refusedTaken?: number | undefined;
+  refusedTaken: number | undefined;
   fields: BuildField[];
   /**
    * All non-group fields in organizer-chosen order. `displayFields[0]` becomes
@@ -33,9 +33,9 @@ type WysiwygSlotProps = {
   displayFields: BuildField[];
   expanded: boolean;
   /** Move focus into the editor when it opens. */
-  focusOnOpen?: boolean;
+  focusOnOpen: boolean;
   /** Called once the editor has taken focus. */
-  onFocused?: () => void;
+  onFocused: () => void;
   /**
    * Opens the editor. `byKeyboard` is true when Enter or Space pressed the
    * row or the toolbar's Edit, so the editor can take focus without a click or
@@ -53,8 +53,8 @@ type WysiwygSlotProps = {
   onMove: (direction: 'up' | 'down') => void;
   onDuplicate: () => void;
   onDelete: () => void;
-  /** Optional drag-reorder bindings. When omitted, the grip is hidden. */
-  reorder?: UseReorderableResult;
+  /** Drag-reorder bindings, shared by every slot row. */
+  reorder: UseReorderableResult;
 };
 
 /**
@@ -67,12 +67,12 @@ export function WysiwygSlot({
   row,
   taken,
   remindersOn,
-  moved = false,
+  moved,
   refusedTaken,
   fields,
   displayFields,
   expanded,
-  focusOnOpen = false,
+  focusOnOpen,
   onFocused,
   onExpand,
   onCollapse,
@@ -143,7 +143,7 @@ export function WysiwygSlot({
           label={actions.editing}
           fields={fields}
           focusOnOpen={focusOnOpen}
-          {...(onFocused ? { onFocused } : {})}
+          onFocused={onFocused}
           taken={taken}
           remindersOn={remindersOn}
           moved={moved}
@@ -166,9 +166,9 @@ export function WysiwygSlot({
 
   const anchorSizing = summary ? 'max-w-[60%] shrink-0' : 'min-w-0';
 
-  const isDragging = reorder?.dragId === row.id;
-  const isDropTarget = reorder?.overId === row.id && reorder?.dragId && reorder?.dragId !== row.id;
-  const dragTargetProps = reorder?.target(row.id) ?? {};
+  const isDragging = reorder.dragId === row.id;
+  const isDropTarget = reorder.overId === row.id && reorder.dragId && reorder.dragId !== row.id;
+  const dragTargetProps = reorder.target(row.id);
 
   return (
     <div
@@ -191,15 +191,13 @@ export function WysiwygSlot({
             : 'border-transparent focus-within:bg-surface-raised/50 hover:bg-surface-raised/50')
       }
     >
-      {reorder && (
-        <span
-          {...reorder.source(row.id)}
-          aria-hidden="true"
-          className="absolute -left-1 top-1/2 z-10 inline-flex h-6 w-4 -translate-y-1/2 cursor-grab items-center justify-center text-ink-soft opacity-0 transition-opacity duration-180 group-focus-within:opacity-95 group-hover:opacity-95"
-        >
-          <GripVertical size={11} />
-        </span>
-      )}
+      <span
+        {...reorder.source(row.id)}
+        aria-hidden="true"
+        className="absolute -left-1 top-1/2 z-10 inline-flex h-6 w-4 -translate-y-1/2 cursor-grab items-center justify-center text-ink-soft opacity-0 transition-opacity duration-180 group-focus-within:opacity-95 group-hover:opacity-95"
+      >
+        <GripVertical size={11} />
+      </span>
       <button
         type="button"
         onClick={(e) => onExpand(e.detail === 0)}

@@ -23,9 +23,10 @@ export function publicSignupUrl(slug: string): string {
 }
 
 /**
- * The `_links` of a signup just made, as `POST /api/signups` and
- * `POST /api/signups/[id]/copy` return them: the signup in the API, how to
- * publish it, and the address participants will use once it's published.
+ * The `_links` of a signup just made, as `POST /api/signups`,
+ * `POST /api/signups/[id]/copy` and `POST /api/signups/magic-compose` return
+ * them: the signup in the API, how to publish it, and the address participants
+ * will use once it's published.
  */
 export function newSignupLinks(signup: { id: string; slug: string }) {
   return {
