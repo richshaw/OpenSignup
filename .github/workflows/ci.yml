@@ -10,6 +10,15 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same pull request, or a newer commit on main, makes a run
+# still in progress pointless, so it's cancelled rather than left to finish:
+# in a private copy of this repo every minute of Actions is billed. Only the
+# newest commit on main needs a result, since that's what gets deployed, and
+# its run is never the one cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-type-test:
     runs-on: ubuntu-latest
