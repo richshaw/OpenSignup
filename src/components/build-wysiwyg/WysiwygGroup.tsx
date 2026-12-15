@@ -25,25 +25,20 @@ export type SlotGroup = {
 type WysiwygGroupProps = {
   group: SlotGroup;
   groupField: BuildField | null;
-  /**
-   * All non-group fields in organizer-chosen order. The first becomes the
-   * collapsed row's primary anchor; the rest form the summary.
-   */
-  displayFields: BuildField[];
   fields: BuildField[];
   /** Spots taken per slot id; a slot with none is absent. */
   takenBySlot: Record<string, number>;
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** Whether a save has moved a slot, so its people are to be emailed (`slotMoved`). */
-  slotMoved?: (rowId: string) => boolean;
+  slotMoved: (rowId: string) => boolean;
   /** The spots taken a slot's refused Spots number was below (`capacityRefusal`). */
-  capacityRefusal?: (rowId: string) => number | undefined;
+  capacityRefusal: (rowId: string) => number | undefined;
   expandedRowId: string | null;
   /** The row whose editor takes focus when it opens: a copy just made by Duplicate. */
-  focusRowId?: string | null;
+  focusRowId: string | null;
   /** Called once that row's editor has taken focus. */
-  onRowFocused?: () => void;
+  onRowFocused: () => void;
   /** Opens a row's editor (`byKeyboard` as `WysiwygSlot`'s `onExpand`), or closes it with null. */
   onExpandRow: (rowId: string | null, byKeyboard?: boolean) => void;
   onEditCell: (rowId: string, fieldRef: string, value: string) => void;
@@ -60,22 +55,21 @@ type WysiwygGroupProps = {
   onAddSlot: (groupKey: string) => void;
   onRenameGroup: (oldKey: string, newKey: string) => void;
   /** The last change to this header didn't save, and it is back to its saved value. */
-  renameFailed?: boolean;
+  renameFailed: boolean;
   /** Shared drag-reorder bindings for slot rows. */
-  reorder?: UseReorderableResult;
+  reorder: UseReorderableResult;
 };
 
 export function WysiwygGroup({
   group,
   groupField,
-  displayFields,
   fields,
   takenBySlot,
   remindersOn,
   slotMoved,
   capacityRefusal,
   expandedRowId,
-  focusRowId = null,
+  focusRowId,
   onRowFocused,
   onExpandRow,
   onEditCell,
@@ -86,11 +80,14 @@ export function WysiwygGroup({
   onDeleteRow,
   onAddSlot,
   onRenameGroup,
-  renameFailed = false,
+  renameFailed,
   reorder,
 }: WysiwygGroupProps) {
   const t = useTranslations('organizer.build');
   const { locale } = useSignupLanguage();
+  // Non-group fields in organizer order. WysiwygSlot treats index 0 as the
+  // collapsed row's anchor — order matters, no type-based promotion here.
+  const displayFields = fields.filter((f) => f.ref !== groupField?.ref);
   const display = groupField
     ? prettyHeader(t, group.rawValue, groupField.config.fieldType, locale, groupField.name)
     : '';
@@ -129,13 +126,13 @@ export function WysiwygGroup({
             row={row}
             taken={takenBySlot[row.id] ?? 0}
             remindersOn={remindersOn}
-            moved={slotMoved?.(row.id) ?? false}
-            refusedTaken={capacityRefusal?.(row.id)}
+            moved={slotMoved(row.id)}
+            refusedTaken={capacityRefusal(row.id)}
             fields={fields}
             displayFields={displayFields}
             expanded={expandedRowId === row.id}
             focusOnOpen={focusRowId === row.id}
-            {...(onRowFocused ? { onFocused: onRowFocused } : {})}
+            onFocused={onRowFocused}
             onExpand={(byKeyboard) => onExpandRow(row.id, byKeyboard)}
             onCollapse={() => onExpandRow(null)}
             onEditCell={(ref, v) => onEditCell(row.id, ref, v)}
@@ -149,7 +146,7 @@ export function WysiwygGroup({
             }}
             onDuplicate={() => onDuplicateRow(row.id)}
             onDelete={() => onDeleteRow(row.id)}
-            {...(reorder ? { reorder } : {})}
+            reorder={reorder}
           />
         ))}
         <button

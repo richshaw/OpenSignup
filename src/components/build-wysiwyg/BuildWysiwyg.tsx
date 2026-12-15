@@ -197,9 +197,6 @@ function BuildSheet({
   const groupField = state.groupByFieldRef
     ? (state.fields.find((f) => f.ref === state.groupByFieldRef) ?? null)
     : null;
-  // Non-group fields in organizer order. WysiwygSlot treats index 0 as the
-  // collapsed row's anchor — order matters, no type-based promotion here.
-  const displayFields = state.fields.filter((f) => f.ref !== groupField?.ref);
 
   const groups = useMemo(
     () => partitionRows(state.rows, groupField, locale),
@@ -418,7 +415,6 @@ function BuildSheet({
                 key={groupKey(g.key)}
                 group={g}
                 groupField={groupField}
-                displayFields={displayFields}
                 fields={state.fields}
                 takenBySlot={committedBySlot}
                 remindersOn={state.reminderFieldRef !== null}
