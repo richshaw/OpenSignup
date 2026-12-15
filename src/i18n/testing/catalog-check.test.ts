@@ -216,6 +216,12 @@ describe('checkCatalogs', () => {
       'en admin: no audience reads this namespace; add it to AUDIENCE_NAMESPACES in src/i18n/config.ts',
     ]);
   });
+
+  it('fails an empty namespace no audience reads, which holds no site messages either', () => {
+    expect(check({ en: { ...EN, admin: {} } })).toEqual([
+      'en admin: no audience reads this namespace; add it to AUDIENCE_NAMESPACES in src/i18n/config.ts',
+    ]);
+  });
   describe("against the record of the English it's translated from", () => {
     /** EN once the guide's English has changed, after SV was translated. */
     const EN_NOW = {

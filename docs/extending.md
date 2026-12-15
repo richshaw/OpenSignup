@@ -210,7 +210,7 @@ export async function sendFullEmailJob({ signupId }: FullEmailJob): Promise<void
 
 A few things it does on purpose:
 
-- **It counts spots the way the signup's page does.** `spotCounts` with `listSlotsForSignup` and `committedBySlot` is how OpenSignup's own screens count, so "full" means what the organizer sees. A slot with no limit is never full (`open` is null), and a closed slot doesn't count as taken.
+- **It counts spots the way the signup's page does.** `spotCounts` with `listSlotsForSignup` and `committedBySlot` is how OpenSignup's own screens count, so "full" means what the organizer sees. A slot with no limit is never full (`open` is null). A signup with a closed slot never counts as full either (`allSlotsOpen` is false), because a closed slot can still have free spots, though the people signed up to it do count as taken.
 - **It checks `deletedAt` itself.** A job reads the database directly, so nothing else skips a deleted signup for it.
 - **It records a refusal too.** When the mail server refuses the address for good, the job records `site.full_email.refused` instead of failing, so the next scan doesn't queue it again. Any other failure throws, and pg-boss tries again.
 - **It sends through `sendScrubbed`,** which takes the address out of a failure before anything logs it.
