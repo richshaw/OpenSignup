@@ -74,6 +74,15 @@ messages was translated from, `src/i18n/translated-from/<language>.json`, so
 the catalog check can tell when a translation has fallen behind its English
 (see "Stale translations").
 
+A site that runs its own copy keeps the words of what it adds (an email its
+worker sends, say) in `src/messages/extensions/<language>.json`, which are
+empty in OpenSignup, under a namespace's `extensions` section
+(`organizer.extensions.…`). The translator lays each into its language's
+catalog (`withExtensions` in `src/i18n/extensions.ts`), so they're checked,
+typed, precompiled and translated like OpenSignup's own, and their records go
+in `src/i18n/translated-from/extensions/`. OpenSignup's catalogs never use
+that section name. `src/messages/extensions/README.md` says how to add them.
+
 ## How a message reaches the screen
 
 **Which language.** Every page, email and new signup gets its language by
@@ -594,11 +603,13 @@ row of this table against it.
 
 ## Adding a language
 
-1. **Make its catalog.** Add `src/messages/<code>.json`, add the code to
-   `CATALOG_LOCALES`, and import the catalog into `CATALOGS` in
-   `src/i18n/translator.ts`. Use a bare language code, like `sv`, never a
-   region (`sv-SE`). Its record, `src/i18n/translated-from/<code>.json`,
-   comes with the first messages you mark as translated.
+1. **Make its catalog.** Add `src/messages/<code>.json`, and an empty
+   `src/messages/extensions/<code>.json` (`{}`) for a site's own messages,
+   add the code to `CATALOG_LOCALES`, and import both into `CATALOGS` in
+   `src/i18n/translator.ts`, as `sv`'s are. Use a bare language code, like
+   `sv`, never a region (`sv-SE`). Its record,
+   `src/i18n/translated-from/<code>.json`, comes with the first messages you
+   mark as translated.
 2. **Write its glossary** below, before translating: the product's own terms,
    the tone and the date style. The `translate` skill's "Adding a language"
    says how: look up what the language's own sign-up sites say, see what the

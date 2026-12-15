@@ -161,10 +161,12 @@ const nextConfig = {
 // next-intl's plugin finds the request config at src/i18n/request.ts. It also
 // writes src/messages/en.d.json.ts on every dev start and build, which gives
 // the English messages their literal text in src/types/next-intl.d.ts, so
-// TypeScript checks each message's arguments.
+// TypeScript checks each message's arguments, and the same for a site's own
+// English messages, src/messages/extensions/en.d.json.ts.
 //
 // `messages` precompiles the catalogs. The plugin's loader compiles every
-// src/messages/*.json the app imports, for the server and the browser alike,
+// src/messages/*.json the app imports (src/messages/extensions/*.json too),
+// for the server and the browser alike,
 // and the plugin swaps use-intl's formatter for one that only formats compiled
 // messages, so a client component that shows translated text ships about 3 KB
 // of formatter rather than about 12 KB with an ICU parser. Catalogs must
@@ -176,7 +178,7 @@ const nextConfig = {
 // Next 16.
 const withNextIntl = createNextIntlPlugin({
   experimental: {
-    createMessagesDeclaration: './src/messages/en.json',
+    createMessagesDeclaration: ['./src/messages/en.json', './src/messages/extensions/en.json'],
     messages: { path: './src/messages', format: 'json', locales: 'infer', precompile: true },
   },
 });

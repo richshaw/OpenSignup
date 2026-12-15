@@ -45,10 +45,15 @@ function createAppProgram(
   const options = { ...parsed.options, incremental: false, noEmit: true };
   const host = ts.createCompilerHost(options);
   // What TypeScript reads for en.json's types (allowArbitraryExtensions).
+  // `english` has a site's own messages in it already (loadCatalogs), so
+  // their own declaration is left empty rather than read from disk, where it
+  // can lag the same way.
+  const declaration = (messages: Catalog) =>
+    `declare const messages: ${JSON.stringify(messages)};\nexport default messages;\n`;
   const overlay: Readonly<Record<string, string>> = {
     ...fixtures,
-    [path.join(rootDir, 'src/messages/en.d.json.ts')]:
-      `declare const messages: ${JSON.stringify(english)};\nexport default messages;\n`,
+    [path.join(rootDir, 'src/messages/en.d.json.ts')]: declaration(english),
+    [path.join(rootDir, 'src/messages/extensions/en.d.json.ts')]: declaration({}),
   };
   const { getSourceFile, fileExists, readFile, directoryExists } = host;
   host.getSourceFile = (fileName, languageVersion, ...rest) => {

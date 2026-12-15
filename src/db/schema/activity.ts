@@ -85,4 +85,14 @@ export const ACTIVITY_EVENTS = [
   'mcp.call_failed',
 ] as const;
 
-export type ActivityEvent = (typeof ACTIVITY_EVENTS)[number];
+/**
+ * An event a site's own code records (a job in src/jobs/extensions/, say):
+ * any name starting `site.`, so it never meets one of OpenSignup's, and a site
+ * that runs its own copy adds events without editing the list above. Which
+ * ones a site records, and what their rows hold, is the site's to document.
+ * OpenSignup's code never records or acts on one, though it lists them with
+ * the rest wherever it lists a signup's activity (`listActivity`).
+ */
+export type SiteActivityEvent = `site.${string}`;
+
+export type ActivityEvent = (typeof ACTIVITY_EVENTS)[number] | SiteActivityEvent;

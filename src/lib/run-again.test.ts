@@ -6,6 +6,7 @@ import {
   runAgainPath,
   signupFinished,
 } from './run-again';
+import { SITE_RUN_AGAIN_ENTRY_POINTS } from './site-run-again';
 
 const NOW = Date.parse('2026-06-15T12:00:00Z');
 const HOUR = 60 * 60 * 1000;
@@ -32,6 +33,18 @@ describe('runAgainEntryPoint', () => {
       expect(runAgainEntryPoint(value)).toBeUndefined();
     },
   );
+});
+
+describe('SITE_RUN_AGAIN_ENTRY_POINTS', () => {
+  // A site's list (./site-run-again.ts), empty in OpenSignup: each goes into a
+  // link's query as it is, and into the activity log.
+  it.each(SITE_RUN_AGAIN_ENTRY_POINTS)('names %s as site. and a lowercase word', (via) => {
+    expect(via).toMatch(/^site\.[a-z][a-z0-9_]*$/);
+  });
+
+  it('names each way in once', () => {
+    expect(new Set(RUN_AGAIN_ENTRY_POINTS).size).toBe(RUN_AGAIN_ENTRY_POINTS.length);
+  });
 });
 
 describe('lastSlotAt', () => {

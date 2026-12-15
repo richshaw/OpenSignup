@@ -68,7 +68,12 @@ pnpm exec tsx .claude/skills/translate/scripts/to-translate.mjs <code> --audienc
 ```
 
 Then translate what both lists name in `src/messages/<code>.json`, one
-namespace at a time, from `en.json`:
+namespace at a time, from `en.json`. A key with an `extensions` section
+(`organizer.extensions.digest.subject`) is a site's own message, not
+OpenSignup's: the list names its file, `src/messages/extensions/<code>.json`,
+and you translate it there, from `src/messages/extensions/en.json`, by the
+same rules. Marking it writes its record to
+`src/i18n/translated-from/extensions/<code>.json`.
 
 - Keep the keys in `en.json`'s order, and `pnpm format` the file after.
 - Keep every placeholder, tag and select branch, with the same names. Move

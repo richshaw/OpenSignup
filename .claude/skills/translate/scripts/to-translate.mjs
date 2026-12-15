@@ -8,7 +8,10 @@
 //
 // Reads src/messages/en.json, src/messages/<locale>.json and the language's
 // record of the English each message was translated from,
-// src/i18n/translated-from/<locale>.json, as they are in the working tree,
+// src/i18n/translated-from/<locale>.json, each with a site's own messages
+// and their record laid in (src/messages/extensions/, src/i18n/extensions.ts;
+// a message under a namespace's `extensions` section is one, and is
+// translated in src/messages/extensions/<locale>.json), as they are in the working tree,
 // uncommitted changes included, and lists, namespace by namespace, in the
 // namespaces the audience reads (participant by default):
 //   - missing:    a message English has and <locale>.json doesn't;
@@ -25,9 +28,10 @@
 // (pnpm test src/i18n) reads the same record, and is still the judge of
 // placeholders, tags and completeness.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { AUDIENCE_NAMESPACES } from '@/i18n/config';
-import { messagesIn, recordFindings } from '@/i18n/testing/catalog-check';
+import { isExtensionKey } from '@/i18n/extensions';
+import { loadCatalogs, messagesIn, recordFindings } from '@/i18n/testing/catalog-check';
 import { TRANSLATED_FROM_DIR, loadTranslatedFrom } from '@/i18n/testing/translated-from';
 
 const fail = (message) => {
@@ -62,9 +66,9 @@ if (!existsSync(catalogPath(locale))) {
   );
 }
 
-const read = (code) => JSON.parse(readFileSync(catalogPath(code), 'utf8'));
-const englishCatalog = read('en');
-const ownCatalog = read(locale);
+const catalogs = loadCatalogs('src/messages');
+const englishCatalog = catalogs.en;
+const ownCatalog = catalogs[locale];
 const english = messagesIn(englishCatalog);
 const own = messagesIn(ownCatalog);
 const record = loadTranslatedFrom(TRANSLATED_FROM_DIR)[locale] ?? {};
@@ -102,7 +106,9 @@ for (const item of found.sort((a, b) => a.key.localeCompare(b.key))) {
     section = sectionOf(item.key);
     console.log(`\n## ${section}`);
   }
-  console.log(`${item.status.padEnd(11)}${item.key}`);
+  // A site's own message is translated in its own file.
+  const where = isExtensionKey(item.key) ? `  (src/messages/extensions/${locale}.json)` : '';
+  console.log(`${item.status.padEnd(11)}${item.key}${where}`);
   if (item.was !== undefined) console.log(`${label('en was')}${show(item.was)}`);
   if (item.text !== undefined) console.log(`${label('en')}${show(item.text)}`);
   if (item.translation !== undefined) console.log(`${label(locale)}${show(item.translation)}`);
