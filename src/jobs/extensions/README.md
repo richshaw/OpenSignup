@@ -2,6 +2,8 @@
 
 This folder is empty in OpenSignup. It's for a site that runs its own copy, a clone or a fork it updates from here, and wants background jobs of its own: a weekly summary for whoever runs the site, say, or a nightly export to another system. Files you add here are files OpenSignup never has, so updating your copy never conflicts with them.
 
+[Extending OpenSignup](../../../docs/extending.md) walks through one such job from start to finish, an email to an organizer whose signup has filled up, with its words, template and tests. This README is the reference for the folder itself.
+
 ## Adding jobs
 
 Add a file whose name ends in `.jobs.ts`, such as `digest.jobs.ts`, that exports a `jobs` array:
@@ -35,7 +37,7 @@ When the worker (`pnpm worker`) starts, it imports every `*.jobs.ts` file here, 
 Each of these is a file or a name of the site's own, so updating your copy never conflicts with it:
 
 - **Words.** An email or a page people read takes its text from your own messages in `src/messages/extensions/`, translated like OpenSignup's. [That folder's README](../../messages/extensions/README.md) says how.
-- **Activity.** Record what a job did in the activity log under any event name starting `site.` (`SiteActivityEvent` in `src/db/schema/activity.ts`), with `recordActivity` from `@/lib/activity`. That's how a job that sends an email notes it sent it, and how it checks before sending again. OpenSignup never reads or writes those rows, so the site documents them.
+- **Activity.** Record what a job did in the activity log under any event name starting `site.` (`SiteActivityEvent` in `src/db/schema/activity.ts`), with `recordActivity` from `@/lib/activity`. That's how a job that sends an email notes it sent it, and how it checks before sending again. OpenSignup never records those rows or acts on them, so the site documents them. They do show with the rest of a signup's activity, such as in `GET /api/signups/{id}/activity`, so keep anything a member of the workspace shouldn't see out of them.
 - **A way into Run it again.** A link to a signup's Run it again card from an email of your own (`runAgainPath` in `@/lib/run-again`) carries a `via`, which the copy records. Name yours in `src/lib/site-run-again.ts`, each starting `site.`; a `via` not listed there is dropped.
 - **Visits.** A signup's `signup.viewed` rows say whether the visitor was signed in as one of its organizers (`isOrganizer`), so a job can tell whether anyone else has looked at it.
 - **An unsubscribe page.** An email of your own that people can stop needs a page its link opens on: `UnsubscribeCard` (`@/components/unsubscribe-card`) is the card a participant's reminder link opens on, for yours to look the same.

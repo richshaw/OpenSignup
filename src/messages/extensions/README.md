@@ -1,6 +1,6 @@
 # A site's own messages
 
-These catalogs are empty in OpenSignup. They're for a site that runs its own copy, a clone or a fork it updates from here, and adds things of its own that people read: an email its worker sends (see [`src/jobs/extensions/`](../../jobs/extensions/README.md)), say, or a page of its own. Files here are files OpenSignup never changes, so updating your copy never conflicts with your words.
+These catalogs are empty in OpenSignup. They're for a site that runs its own copy, a clone or a fork it updates from here, and adds things of its own that people read: an email its worker sends (see [`src/jobs/extensions/`](../../jobs/extensions/README.md)), say, or a page of its own. Files here are files OpenSignup never changes, so updating your copy never conflicts with your words. [Extending OpenSignup](../../../docs/extending.md) shows them in use, in an email a site's own job sends.
 
 ## Adding messages
 
