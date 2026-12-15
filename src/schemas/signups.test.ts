@@ -134,6 +134,17 @@ describe('description', () => {
   });
 });
 
+describe('tags', () => {
+  it('are none when left out on create, and left alone when left out on update', () => {
+    expect(SignupCreateInputSchema.parse({ title: 'Bake sale', settings: {} }).tags).toEqual([]);
+    expect(SignupUpdateInputSchema.parse({ title: 'Bake sale' })).not.toHaveProperty('tags');
+  });
+
+  it('are kept on update when sent', () => {
+    expect(SignupUpdateInputSchema.parse({ tags: ['school'] }).tags).toEqual(['school']);
+  });
+});
+
 describe('visibility', () => {
   it('leaves visibility out of a create that leaves it out', () => {
     const r = SignupCreateInputSchema.parse({ title: 'Snack rota', settings: {} });

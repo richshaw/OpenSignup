@@ -1224,6 +1224,21 @@ describe('signups service (db)', () => {
   });
 
   describe('updateSignup', () => {
+    it('leaves the description and tags alone when only the title changes', async () => {
+      const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
+        ...validCreateInput('Before'),
+        description: 'Bring a plate.',
+        tags: ['school'],
+      });
+      if (!created.ok) throw new Error('setup failed');
+
+      const r = await updateSignup(fx.db, fx.actor, created.value.id, { title: 'After' });
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.value.description).toBe('Bring a plate.');
+      expect(r.value.tags).toEqual(['school']);
+    });
+
     it('updates fields and records signup.updated', async () => {
       const created = await createSignup(
         fx.db,

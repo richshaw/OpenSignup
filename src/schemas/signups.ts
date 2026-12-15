@@ -159,6 +159,11 @@ export const SignupCopyInputSchema = z
   .strict();
 
 export const SignupUpdateInputSchema = SignupCreateInputSchema.partial().extend({
+  // No defaults on update: `.partial()` keeps create's, and the AI connector
+  // advertises them, so a client that fills in defaults would send
+  // description: '' and tags: [] with every change and wipe the organizer's own.
+  description: SignupCreateInputSchema.shape.description.removeDefault().optional(),
+  tags: TagsSchema.removeDefault().optional(),
   /** `null` clears the closing time; omitted leaves it alone. */
   closesAt: z.string().datetime().nullable().optional(),
   // Refused outright on update, 'unlisted' included: there is nothing to change.
