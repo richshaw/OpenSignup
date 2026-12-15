@@ -84,16 +84,9 @@ export function WysiwygGroup({
   reorder,
 }: WysiwygGroupProps) {
   const t = useTranslations('organizer.build');
-  const { locale } = useSignupLanguage();
   // Non-group fields in organizer order. WysiwygSlot treats index 0 as the
   // collapsed row's anchor — order matters, no type-based promotion here.
   const displayFields = fields.filter((f) => f.ref !== groupField?.ref);
-  const display = groupField
-    ? prettyHeader(t, group.rawValue, groupField.config.fieldType, locale, groupField.name)
-    : '';
-  const placeholder = groupField
-    ? emptyHeaderCopy(t, groupField.config.fieldType, locale, groupField.name)
-    : '';
 
   return (
     <div>
@@ -102,8 +95,6 @@ export function WysiwygGroup({
           <GroupHeader
             group={group}
             groupField={groupField}
-            display={display}
-            placeholder={placeholder}
             onRenameGroup={onRenameGroup}
             onAddEnumOption={onAddEnumOption}
           />
@@ -172,8 +163,6 @@ const HEADER_CLASSES = `rounded px-1.5 py-0.5 break-words ${HEADER_TYPE}`;
 
 type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onAddEnumOption'> & {
   groupField: BuildField;
-  display: string;
-  placeholder: string;
 };
 
 /**
@@ -183,16 +172,12 @@ type GroupHeaderProps = Pick<WysiwygGroupProps, 'group' | 'onRenameGroup' | 'onA
  * for a Time field, a date or number input for a Date or Number field, free
  * text for Text.
  */
-function GroupHeader({
-  group,
-  groupField,
-  display,
-  placeholder,
-  onRenameGroup,
-  onAddEnumOption,
-}: GroupHeaderProps) {
+function GroupHeader({ group, groupField, onRenameGroup, onAddEnumOption }: GroupHeaderProps) {
   const t = useTranslations('organizer.build');
   const { lang, locale } = useSignupLanguage();
+  const { fieldType } = groupField.config;
+  const display = prettyHeader(t, group.rawValue, fieldType, locale, groupField.name);
+  const placeholder = emptyHeaderCopy(t, fieldType, locale, groupField.name);
   const ariaLabel = t('group.header', { heading: display });
   const rename = (next: string) => onRenameGroup(group.key, next);
   const control = fieldValueControl(groupField.config);
