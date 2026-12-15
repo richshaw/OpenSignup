@@ -28,11 +28,16 @@
  *   lists are in ./language-rules.ts.
  *
  * Each problem comes back as one line, `<locale> <key>: <what's wrong>`.
+ *
+ * A site's own messages (src/messages/extensions/, ../extensions.ts) are
+ * checked with the rest, laid into their language's catalog by
+ * `loadCatalogs`; `extensionFindings` checks they sit where they must.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import compile from 'icu-minify/compile';
 import { AUDIENCE_NAMESPACES, type Audience } from '../config';
+import { EXTENSIONS_SECTION, isExtensionKey, withExtensions } from '../extensions';
 import type { LanguageRules } from './language-rules';
 
 export type Catalog = { [key: string]: string | Catalog };
@@ -44,14 +49,86 @@ export type Catalog = { [key: string]: string | Catalog };
  */
 export type TranslatedFrom = { readonly [key: string]: string };
 
-/** Every `<locale>.json` in `dir`, by locale. */
-export function loadCatalogs(dir: string): Record<string, Catalog> {
+/** Every `<locale>.json` in `dir`, by locale; none if there's no `dir`. */
+function readCatalogFiles(dir: string): Record<string, Catalog> {
   const catalogs: Record<string, Catalog> = {};
+  if (!existsSync(dir)) return catalogs;
   for (const file of readdirSync(dir)) {
     const locale = /^([^.]+)\.json$/.exec(file)?.[1];
     if (locale) catalogs[locale] = JSON.parse(readFileSync(path.join(dir, file), 'utf8'));
   }
   return catalogs;
+}
+
+/**
+ * The catalogs in `dir` as they are on disk: each language's own
+ * (`<dir>/<locale>.json`), and a site's own messages in it
+ * (`<dir>/extensions/<locale>.json`), apart.
+ */
+export function loadCatalogParts(dir: string): {
+  core: Record<string, Catalog>;
+  extensions: Record<string, Catalog>;
+} {
+  return {
+    core: readCatalogFiles(dir),
+    extensions: readCatalogFiles(path.join(dir, EXTENSIONS_SECTION)),
+  };
+}
+
+/**
+ * Every `<locale>.json` in `dir`, by locale, with a site's own messages in
+ * that language laid into it, as the translator lays them (../extensions.ts).
+ */
+export function loadCatalogs(dir: string): Record<string, Catalog> {
+  const { core, extensions } = loadCatalogParts(dir);
+  return Object.fromEntries(
+    Object.entries(core).map(([locale, catalog]) => [
+      locale,
+      withExtensions(catalog, extensions[locale] ?? {}),
+    ]),
+  );
+}
+
+/**
+ * What keeps a site's own messages apart from OpenSignup's, one line each:
+ * a site's catalog for a language with no catalog of OpenSignup's, a site's
+ * message outside a namespace's `extensions` section (which would mix with,
+ * or be hidden by, OpenSignup's own), and a section named `extensions` in
+ * OpenSignup's own catalogs.
+ */
+export function extensionFindings({
+  core,
+  extensions,
+}: {
+  core: Readonly<Record<string, Catalog>>;
+  extensions: Readonly<Record<string, Catalog>>;
+}): string[] {
+  const problems: string[] = [];
+  for (const [locale, catalog] of Object.entries(extensions)) {
+    if (!core[locale]) {
+      problems.push(
+        `${locale} ${EXTENSIONS_SECTION}/${locale}.json: there is no ${locale}.json for it to add to; delete it, or add the language (docs/translating.md)`,
+      );
+    }
+    for (const key of messagesIn(catalog).keys()) {
+      if (!isExtensionKey(key)) {
+        const [namespace = key] = key.split('.');
+        problems.push(
+          `${locale} ${key}: a site's own message goes in an ${EXTENSIONS_SECTION} section, as ${namespace}.${EXTENSIONS_SECTION}.…; move it there in ${EXTENSIONS_SECTION}/${locale}.json`,
+        );
+      }
+    }
+  }
+  for (const [locale, catalog] of Object.entries(core)) {
+    for (const [namespace, section] of Object.entries(catalog)) {
+      if (typeof section === 'object' && Object.hasOwn(section, EXTENSIONS_SECTION)) {
+        problems.push(
+          `${locale} ${namespace}.${EXTENSIONS_SECTION}: that section is for a site's own messages (src/messages/${EXTENSIONS_SECTION}/); give it another name`,
+        );
+      }
+    }
+  }
+  return problems;
 }
 
 export function checkCatalogs({

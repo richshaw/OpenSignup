@@ -7,18 +7,24 @@ import {
   type Catalog,
   catalogNotes,
   checkCatalogs,
+  extensionFindings,
+  loadCatalogParts,
   loadCatalogs,
   messagesIn,
   type TranslatedFrom,
 } from './testing/catalog-check';
 import { LANGUAGE_RULES } from './testing/language-rules';
-import { loadTranslatedFrom, TRANSLATED_FROM_DIR } from './testing/translated-from';
+import {
+  loadTranslatedFrom,
+  misplacedRecordEntries,
+  TRANSLATED_FROM_DIR,
+} from './testing/translated-from';
 import { findUsedKeys } from './testing/used-keys';
 
 /**
- * The catalog check over the real catalogs in src/messages/, and each
- * language's record of the English it was translated from in
- * src/i18n/translated-from/: see ./testing/catalog-check.ts for what it
+ * The catalog check over the real catalogs in src/messages/ (a site's own
+ * messages in src/messages/extensions/ laid in), and each language's record
+ * of the English it was translated from in src/i18n/translated-from/: see ./testing/catalog-check.ts for what it
  * checks and ./testing/used-keys.ts for how it finds the keys the app uses.
  */
 const ROOT = path.resolve(import.meta.dirname, '../..');
@@ -80,6 +86,13 @@ describe('the message catalogs', () => {
 
   it('are read with keys the check can see', () => {
     expect(found.unresolved).toEqual([]);
+  });
+
+  it("keep a site's own messages, and their records, apart from OpenSignup's", () => {
+    // src/messages/extensions/ and its records (src/i18n/extensions.ts):
+    // checked above with the rest, laid into each language.
+    expect(extensionFindings(loadCatalogParts(path.join(ROOT, 'src/messages')))).toEqual([]);
+    expect(misplacedRecordEntries(path.join(ROOT, TRANSLATED_FROM_DIR))).toEqual([]);
   });
 });
 

@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   type Catalog,
   catalogNotes,
   checkCatalogs,
   completeness,
+  extensionFindings,
+  loadCatalogParts,
+  loadCatalogs,
   messagesIn,
   type TranslatedFrom,
 } from './catalog-check';
@@ -406,5 +412,62 @@ describe('checkCatalogs', () => {
       const en = { ...EN, organizer: { title: 'Hi {ni}' } };
       expect(check({ svRules, en, sv: { ...SV, organizer: { title: 'Hej {ni}' } } })).toEqual([]);
     });
+  });
+});
+
+describe("a site's own messages", () => {
+  let dir: string;
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  function writeCatalogs(files: Record<string, object>) {
+    dir = mkdtempSync(path.join(tmpdir(), 'catalogs-'));
+    mkdirSync(path.join(dir, 'extensions'));
+    for (const [file, catalog] of Object.entries(files)) {
+      writeFileSync(path.join(dir, file), JSON.stringify(catalog));
+    }
+  }
+
+  it('are laid into their language by loadCatalogs, and kept apart by loadCatalogParts', () => {
+    writeCatalogs({
+      'en.json': { organizer: { title: 'Your signups' } },
+      'sv.json': { organizer: { title: 'Dina listor' } },
+      'extensions/en.json': { organizer: { extensions: { digest: 'This week' } } },
+    });
+    expect(loadCatalogs(dir)).toEqual({
+      en: { organizer: { title: 'Your signups', extensions: { digest: 'This week' } } },
+      sv: { organizer: { title: 'Dina listor' } },
+    });
+    expect(loadCatalogParts(dir)).toEqual({
+      core: {
+        en: { organizer: { title: 'Your signups' } },
+        sv: { organizer: { title: 'Dina listor' } },
+      },
+      extensions: { en: { organizer: { extensions: { digest: 'This week' } } } },
+    });
+  });
+
+  it('pass where each is in an extensions section, for a language there is a catalog for', () => {
+    expect(
+      extensionFindings({
+        core: { en: { organizer: { title: 'Your signups' } } },
+        extensions: { en: { organizer: { extensions: { digest: { subject: 'This week' } } } } },
+      }),
+    ).toEqual([]);
+  });
+
+  it("fail outside an extensions section, for a language with no catalog, and where OpenSignup's own use the name", () => {
+    expect(
+      extensionFindings({
+        core: { en: { organizer: { title: 'Your signups', extensions: { mine: 'Mine' } } } },
+        extensions: {
+          en: { organizer: { digest: 'This week' } },
+          fr: { organizer: { extensions: { digest: 'Cette semaine' } } },
+        },
+      }),
+    ).toEqual([
+      "en organizer.digest: a site's own message goes in an extensions section, as organizer.extensions.…; move it there in extensions/en.json",
+      'fr extensions/fr.json: there is no fr.json for it to add to; delete it, or add the language (docs/translating.md)',
+      "en organizer.extensions: that section is for a site's own messages (src/messages/extensions/); give it another name",
+    ]);
   });
 });
