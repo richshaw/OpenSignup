@@ -3,6 +3,7 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent } from '@testing-library/react';
 import { WysiwygSlot } from './WysiwygSlot';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
+import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
@@ -10,6 +11,14 @@ import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 /** Renders `ui` with the Build tab's messages in English, as its page gives them. */
 const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
+
+/** Drag-reorder bindings for a test that doesn't drag: nothing held, nothing bound. */
+const NO_REORDER: UseReorderableResult = {
+  dragId: null,
+  overId: null,
+  source: () => ({ draggable: true, onDragStart: () => {}, onDragEnd: () => {} }),
+  target: () => ({ onDragOver: () => {}, onDrop: () => {} }),
+};
 
 function makeField(overrides: Partial<BuildField> = {}): BuildField {
   return {
@@ -85,6 +94,11 @@ function renderSlot(overrides: RenderProps = {}) {
       onMove={vi.fn()}
       onDuplicate={onDuplicate}
       onDelete={onDelete}
+      moved={false}
+      refusedTaken={undefined}
+      focusOnOpen={false}
+      onFocused={vi.fn()}
+      reorder={NO_REORDER}
     />,
   );
   return {
