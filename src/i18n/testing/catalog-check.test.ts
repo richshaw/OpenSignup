@@ -14,6 +14,7 @@ import {
   type TranslatedFrom,
 } from './catalog-check';
 import type { LanguageRules } from './language-rules';
+import { withExtensions } from '../extensions';
 import { markTranslated } from './translated-from';
 
 /** English, and a Swedish translation of everything participants read. */
@@ -469,5 +470,34 @@ describe("a site's own messages", () => {
       'fr extensions/fr.json: there is no fr.json for it to add to; delete it, or add the language (docs/translating.md)',
       "en organizer.extensions: that section is for a site's own messages (src/messages/extensions/); give it another name",
     ]);
+  });
+
+  // A namespace no audience reads has no language to be shown in. The site
+  // made it up, so the line says where its messages go, not to add it to
+  // OpenSignup's own list of namespaces.
+  it('fail under a namespace no audience reads, once per namespace, and only there', () => {
+    const core = { en: EN };
+    const extensions = {
+      en: {
+        digest: { extensions: { subject: 'This week', intro: 'Here is your week' } },
+        organizer: { extensions: { digest: { subject: 'This week' } } },
+      },
+    };
+    expect(extensionFindings({ core, extensions })).toEqual([
+      "en digest.extensions: digest isn't one of OpenSignup's namespaces, so no audience reads it; move it under the extensions section of one that is (participant, email, common, organizer, auth, site) in extensions/en.json",
+    ]);
+    const problems = checkCatalogs({
+      catalogs: { en: withExtensions(EN, extensions.en) },
+      shipped: SHIPPED,
+      used: new Set([
+        ...EVERY_KEY,
+        'digest.extensions.subject',
+        'digest.extensions.intro',
+        'organizer.extensions.digest.subject',
+      ]),
+      translatedFrom: {},
+      rules: {},
+    });
+    expect(problems.filter((line) => line.includes('no audience reads'))).toEqual([]);
   });
 });

@@ -42,6 +42,9 @@ import type { LanguageRules } from './language-rules';
 
 export type Catalog = { [key: string]: string | Catalog };
 
+/** Every namespace some audience reads (`AUDIENCE_NAMESPACES`). */
+const AUDIENCE_READS: ReadonlySet<string> = new Set(Object.values(AUDIENCE_NAMESPACES).flat());
+
 /**
  * A language's record of the English each of its messages was translated
  * from, by full key (`participant.dialog.done`): the file in
@@ -93,8 +96,9 @@ export function loadCatalogs(dir: string): Record<string, Catalog> {
  * What keeps a site's own messages apart from OpenSignup's, one line each:
  * a site's catalog for a language with no catalog of OpenSignup's, a site's
  * message outside a namespace's `extensions` section (which would mix with,
- * or be hidden by, OpenSignup's own), and a section named `extensions` in
- * OpenSignup's own catalogs.
+ * or be hidden by, OpenSignup's own), one under a namespace no audience reads
+ * (which nobody would see in the right language), and a section named
+ * `extensions` in OpenSignup's own catalogs.
  */
 export function extensionFindings({
   core,
@@ -110,11 +114,17 @@ export function extensionFindings({
         `${locale} ${EXTENSIONS_SECTION}/${locale}.json: there is no ${locale}.json for it to add to; delete it, or add the language (docs/translating.md)`,
       );
     }
+    const unread = new Set<string>();
     for (const key of messagesIn(catalog).keys()) {
+      const [namespace = key] = key.split('.');
       if (!isExtensionKey(key)) {
-        const [namespace = key] = key.split('.');
         problems.push(
           `${locale} ${key}: a site's own message goes in an ${EXTENSIONS_SECTION} section, as ${namespace}.${EXTENSIONS_SECTION}.…; move it there in ${EXTENSIONS_SECTION}/${locale}.json`,
+        );
+      } else if (!AUDIENCE_READS.has(namespace) && !unread.has(namespace)) {
+        unread.add(namespace);
+        problems.push(
+          `${locale} ${namespace}.${EXTENSIONS_SECTION}: ${namespace} isn't one of OpenSignup's namespaces, so no audience reads it; move it under the ${EXTENSIONS_SECTION} section of one that is (${[...AUDIENCE_READS].join(', ')}) in ${EXTENSIONS_SECTION}/${locale}.json`,
         );
       }
     }
@@ -151,9 +161,13 @@ export function checkCatalogs({
   const english = catalogs.en;
   if (!english) return ['en: there is no English catalog'];
 
-  const readers = new Set<string>(Object.values(AUDIENCE_NAMESPACES).flat());
-  for (const namespace of Object.keys(english)) {
-    if (!readers.has(namespace)) {
+  for (const [namespace, section] of Object.entries(english)) {
+    // A namespace that holds only a site's own messages is one a site made up:
+    // extensionFindings says where those go instead, not to add the namespace.
+    const siteOnly =
+      typeof section === 'object' &&
+      Object.keys(section).every((key) => key === EXTENSIONS_SECTION);
+    if (!AUDIENCE_READS.has(namespace) && !siteOnly) {
       problems.push(
         `en ${namespace}: no audience reads this namespace; add it to AUDIENCE_NAMESPACES in src/i18n/config.ts`,
       );

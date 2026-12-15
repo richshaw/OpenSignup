@@ -384,8 +384,12 @@ SELECT
   s.id, s.title,
   count(*) FILTER (WHERE a.event_type = 'signup.viewed' AND a.actor_type = 'system'
                      AND a.payload->>'isOrganizer' IS DISTINCT FROM 'true')                    AS views,
-  count(*) FILTER (WHERE a.event_type = 'signup.viewed' AND a.payload->>'isReturning' = 'true') AS views_returning,
-  count(*) FILTER (WHERE a.event_type = 'signup.viewed' AND a.payload->>'uaClass'    = 'bot')   AS views_bot,
+  count(*) FILTER (WHERE a.event_type = 'signup.viewed' AND a.actor_type = 'system'
+                     AND a.payload->>'isOrganizer' IS DISTINCT FROM 'true'
+                     AND a.payload->>'isReturning' = 'true')                                   AS views_returning,
+  count(*) FILTER (WHERE a.event_type = 'signup.viewed' AND a.actor_type = 'system'
+                     AND a.payload->>'isOrganizer' IS DISTINCT FROM 'true'
+                     AND a.payload->>'uaClass'    = 'bot')                                     AS views_bot,
   count(*) FILTER (WHERE a.event_type = 'commitment.created')                                  AS commits,
   count(*) FILTER (WHERE a.event_type = 'commitment.attempt_failed')                           AS attempt_failures,
   count(*) FILTER (WHERE a.event_type = 'commitment.cancelled')                                AS cancels
