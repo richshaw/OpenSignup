@@ -30,6 +30,17 @@ When the worker (`pnpm worker`) starts, it imports every `*.jobs.ts` file here, 
 - **One worker.** An instance runs exactly one worker process, so a job never runs alongside a copy of itself on another machine.
 - **Shared code.** Import what you need from OpenSignup, such as the database client (`@/db/client`) or the email transport (`@/email`).
 
+## What else a site can add without editing OpenSignup's files
+
+Each of these is a file or a name of the site's own, so updating your copy never conflicts with it:
+
+- **Words.** An email or a page people read takes its text from your own messages in `src/messages/extensions/`, translated like OpenSignup's. [That folder's README](../../messages/extensions/README.md) says how.
+- **Activity.** Record what a job did in the activity log under any event name starting `site.` (`SiteActivityEvent` in `src/db/schema/activity.ts`), with `recordActivity` from `@/lib/activity`. That's how a job that sends an email notes it sent it, and how it checks before sending again. OpenSignup never reads or writes those rows, so the site documents them.
+- **A way into Run it again.** A link to a signup's Run it again card from an email of your own (`runAgainPath` in `@/lib/run-again`) carries a `via`, which the copy records. Name yours in `src/lib/site-run-again.ts`, each starting `site.`; a `via` not listed there is dropped.
+- **Visits.** A signup's `signup.viewed` rows say whether the visitor was signed in as one of its organizers (`isOrganizer`), so a job can tell whether anyone else has looked at it.
+- **An unsubscribe page.** An email of your own that people can stop needs a page its link opens on: `UnsubscribeCard` (`@/components/unsubscribe-card`) is the card a participant's reminder link opens on, for yours to look the same.
+- **The privacy page.** Say what your jobs collect and send in `src/lib/privacy-additions.ts` (see [Branding your instance](../../../README.md#branding-your-instance)).
+
 ## Before you add one
 
 - **Your privacy page.** If a job emails people, or keeps or sends anything about them, your privacy page has to say so.
