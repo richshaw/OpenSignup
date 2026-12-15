@@ -227,7 +227,7 @@ describe('magic-compose route chain (db)', () => {
   });
 });
 
-describe('POST /api/signups/magic-compose with an over-long title or description (db)', () => {
+describe('POST /api/signups/magic-compose makes the draft, cutting an over-long title or description, and links to it (db)', () => {
   let fx: Fixture;
 
   beforeAll(async () => {
@@ -250,9 +250,10 @@ describe('POST /api/signups/magic-compose with an over-long title or description
       }),
     );
     const body = (await res.json()) as {
-      data: { id: string; warnings: string[]; codedWarnings: DraftWarning[] };
+      data: { id: string; slug: string; warnings: string[]; codedWarnings: DraftWarning[] };
+      _links?: Record<string, { href: string; method: string }>;
     };
-    return { status: res.status, ...body.data };
+    return { status: res.status, ...body.data, links: body._links };
   }
 
   async function savedSignup(id: string) {
@@ -325,6 +326,17 @@ describe('POST /api/signups/magic-compose with an over-long title or description
     expect(r.warnings).toEqual([]);
     expect(r.codedWarnings).toEqual([]);
     expect((await savedSignup(r.id)).description).toBe(CANNED_DRAFT.description);
+  });
+
+  it('links to the draft’s Build tab, the signup in the API, how to publish it, and its public page', async () => {
+    const r = await compose(CANNED_DRAFT);
+    expect(r.status).toBe(200);
+    expect(r.links).toEqual({
+      build: { href: `/app/signups/${r.id}/build`, method: 'GET' },
+      self: { href: `/api/signups/${r.id}`, method: 'GET' },
+      publish: { href: `/api/signups/${r.id}/publish`, method: 'POST' },
+      public: { href: expect.stringMatching(new RegExp(`/s/${r.slug}$`)), method: 'GET' },
+    });
   });
 });
 
