@@ -36,7 +36,7 @@ export function byOrder(a: AnchorCandidate, b: AnchorCandidate): number {
  */
 export function pickAnchorRef(fields: readonly AnchorCandidate[]): string | null {
   const [first] = fields.filter((f) => f.fieldType === 'date').sort(byOrder);
-  return first?.ref ?? null;
+  return first ? first.ref : null;
 }
 
 /**
@@ -54,12 +54,15 @@ export function resolveAnchorRef(
 }
 
 function isDateRef(fields: readonly AnchorCandidate[], ref: unknown): ref is string {
-  return dateFieldNamed(fields, ref) !== null;
+  return dateFieldNamed(fields, ref) !== undefined;
 }
 
-/** The date field whose ref is `ref`, or null: the one place that test is written. */
-function dateFieldNamed<F extends AnchorCandidate>(fields: readonly F[], ref: unknown): F | null {
-  return fields.find((f) => f.fieldType === 'date' && f.ref === ref) ?? null;
+/** The date field whose ref is `ref`: the one place that test is written. */
+function dateFieldNamed<F extends AnchorCandidate>(
+  fields: readonly F[],
+  ref: unknown,
+): F | undefined {
+  return fields.find((f) => f.fieldType === 'date' && f.ref === ref);
 }
 
 /**
@@ -106,9 +109,9 @@ function pairedTimeField<F extends AnchorCandidate>(
   fields: readonly F[],
 ): F | null {
   const timeFields = fields.filter((f) => f.fieldType === 'time').sort(byOrder);
-  if (timeFields.length === 0) return null;
-  if (!dateField) return timeFields[0] ?? null;
-  return timeFields.find((f) => byOrder(f, dateField) > 0) ?? timeFields[0] ?? null;
+  const first = timeFields[0] || null;
+  if (!dateField || !first) return first;
+  return timeFields.find((f) => byOrder(f, dateField) > 0) || first;
 }
 
 /**
@@ -126,8 +129,7 @@ export function findReminderFields<F extends AnchorCandidate>(
   settings: { reminderFromFieldRef?: string | null | undefined; [k: string]: unknown },
   fields: readonly F[],
 ): ReminderFields<F> {
-  const ref = settings.reminderFromFieldRef;
-  const dateField = ref ? dateFieldNamed(fields, ref) : null;
+  const dateField = dateFieldNamed(fields, settings.reminderFromFieldRef) || null;
   return { dateField, timeField: pairedTimeField(dateField, fields) };
 }
 
