@@ -107,13 +107,18 @@ export function extractSlotAt(
   fields: SlotFieldDefinition[],
   values: Record<string, unknown>,
 ): Date | null {
-  const instant = slotInstantOf(settings.reminderFromFieldRef ?? '', fields, values);
+  const instant = slotInstantOf(settings.reminderFromFieldRef, fields, values);
   if (instant === null) return null;
   const at = new Date(`${instant}:00.000Z`);
   // An unparseable instant is null, never an Invalid Date. A NaN date is not
   // equal to itself, so rebuildSlotAt's change check never matches
   // and it would send that row back to the database on every single pass.
   return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/** Whether two slot instants are the same moment, null (no time) equal only to null. */
+export function sameInstant(a: Date | null, b: Date | null): boolean {
+  return a === null || b === null ? a === b : a.getTime() === b.getTime();
 }
 
 /**
@@ -141,11 +146,7 @@ export async function rebuildSlotAt(
   const changed: { id: string; at: Date | null }[] = [];
   for (const row of slotRows) {
     const next = extractSlotAt(settings, fields, row.values);
-    const cur = row.slotAt;
-    const same =
-      (next === null && cur === null) ||
-      (next instanceof Date && cur instanceof Date && next.getTime() === cur.getTime());
-    if (same) continue;
+    if (sameInstant(next, row.slotAt)) continue;
     changed.push({ id: row.id, at: next });
   }
   if (changed.length === 0) return { updated: 0 };
