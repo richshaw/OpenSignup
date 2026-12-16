@@ -164,9 +164,9 @@ export function checkCatalogs({
   for (const [namespace, section] of Object.entries(english)) {
     // A namespace that holds only a site's own messages is one a site made up:
     // extensionFindings says where those go instead, not to add the namespace.
-    const siteOnly =
-      typeof section === 'object' &&
-      Object.keys(section).every((key) => key === EXTENSIONS_SECTION);
+    // An empty one holds none of them, so it gets this line like any other.
+    const keys = typeof section === 'object' && section !== null ? Object.keys(section) : [];
+    const siteOnly = keys.length > 0 && keys.every((key) => key === EXTENSIONS_SECTION);
     if (!AUDIENCE_READS.has(namespace) && !siteOnly) {
       problems.push(
         `en ${namespace}: no audience reads this namespace; add it to AUDIENCE_NAMESPACES in src/i18n/config.ts`,
