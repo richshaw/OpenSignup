@@ -100,7 +100,7 @@ const EXPECTED: Record<DroppedSummary['coercionFailures'][number]['reason'], str
   time: 'a 24-hour time like 14:30, or a start and end like 09:00-12:00',
   enum: 'one of the field choices',
   number: 'a number, not a string',
-  text: 'text',
+  text: 'text with no NUL characters',
 };
 
 /**

@@ -1,6 +1,6 @@
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import type { SignupTemplate, SignupTemplateSlot } from '@/lib/signup-templates';
-import { isRealDate, parseTimeValue } from '@/lib/reminder-fields';
+import { slotValueFits } from '@/services/slot-fields';
 import {
   TEXT_DEFAULT_MAX_LENGTH,
   configFor,
@@ -12,10 +12,15 @@ import type { MagicComposeDraft } from './prompt';
 
 type CoercedValue = string | number;
 
+/**
+ * A drafted value in the shape its field stores, or undefined when it can't
+ * take one: trimmed, text cut to the field's length rather than refused, and a
+ * number read from a string. Whether the result fits its field is the
+ * services' rule, `slotValueFits`, not this one's.
+ */
 function coerceValue(
   fieldType: SlotFieldInput['fieldType'],
   raw: unknown,
-  enumChoices?: string[],
 ): CoercedValue | undefined {
   if (raw == null) return undefined;
   switch (fieldType) {
@@ -23,26 +28,15 @@ function coerceValue(
       const s = String(raw).trim();
       return s.length === 0 ? undefined : s.slice(0, TEXT_DEFAULT_MAX_LENGTH);
     }
-    case 'date': {
-      // The services' own check, not just the shape: createSignup refuses the
-      // whole draft over a day that doesn't exist or is before `MIN_DATE_YEAR`.
-      const s = String(raw).trim();
-      return isRealDate(s) ? s : undefined;
-    }
-    case 'time': {
-      // A start alone or with its end, as the services take: the AI
-      // connector's create_signup says it takes 09:00-12:00.
-      const s = String(raw).trim();
-      return parseTimeValue(s) ? s : undefined;
-    }
     case 'number': {
+      // The finite check stays here: the services' rule takes Infinity.
       const n = typeof raw === 'number' ? raw : Number(raw);
       return Number.isFinite(n) ? n : undefined;
     }
-    case 'enum': {
-      const s = String(raw).trim();
-      return enumChoices?.includes(s) ? s : undefined;
-    }
+    case 'date':
+    case 'time':
+    case 'enum':
+      return String(raw).trim();
   }
 }
 
@@ -151,9 +145,8 @@ export function magicComposeToTemplate(
       // Blank is no value, not one that didn't fit, and never reaches
       // `Number()`, which reads '' and '  ' as 0.
       if (isBlankSlotValue(raw)) continue;
-      const enumChoices = field.config.fieldType === 'enum' ? field.config.choices : undefined;
-      const coerced = coerceValue(field.fieldType, raw, enumChoices);
-      if (coerced !== undefined) {
+      const coerced = coerceValue(field.fieldType, raw);
+      if (coerced !== undefined && slotValueFits(field, coerced)) {
         values[ref] = coerced;
       } else {
         dropped.coercionFailures.push({ slot: i, ref, reason: field.fieldType });
