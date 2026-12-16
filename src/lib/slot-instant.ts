@@ -1,7 +1,7 @@
 import {
+  findReminderFields,
   isRealDate,
   parseTimeValue,
-  pairedTimeField,
   type AnchorCandidate,
 } from './reminder-fields';
 
@@ -22,14 +22,13 @@ import {
  * page loads, so only the Build tab and the server load it.
  */
 export function slotInstantOf(
-  dateRef: string,
+  dateRef: string | undefined,
   fields: readonly AnchorCandidate[],
   values: Record<string, unknown>,
 ): string | null {
-  const dateField = fields.find((f) => f.fieldType === 'date' && f.ref === dateRef) ?? null;
+  const { dateField, timeField } = findReminderFields({ reminderFromFieldRef: dateRef }, fields);
   const date = dateField ? values[dateField.ref] : undefined;
   if (typeof date !== 'string' || !isRealDate(date)) return null;
-  const timeField = pairedTimeField(dateField, fields);
   const time = timeField ? parseTimeValue(values[timeField.ref]) : null;
   return `${date}T${time?.start ?? '12:00'}`;
 }
