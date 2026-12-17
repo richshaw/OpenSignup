@@ -18,31 +18,28 @@ export interface SlotHolderEmailProps extends ParticipantEmailProps {
 }
 
 /**
- * The body the reminder and the slot-change email share, so the two can't
- * drift apart: each picks its own words and subject, and this lays them out.
- * `stop` is the opt-out link's label, which `UnsubscribeFooter` puts last.
+ * The body every participant email shares (the confirmation, the reminder and
+ * the slot-change email), so they can't drift apart: each picks its own words
+ * and subject, and this lays them out. `unsubscribe` is the opt-out link and
+ * its label, which `UnsubscribeFooter` puts last; the confirmation has none.
  */
-export function SlotHolderEmailBody({
+export function ParticipantEmailBody({
   locale,
   slotDetails,
   notes,
   quantity,
   manageUrl,
-  unsubscribeUrl,
   preview,
   heading,
   intro,
   keep,
-  stop,
-}: Pick<
-  SlotHolderEmailProps,
-  'locale' | 'slotDetails' | 'notes' | 'quantity' | 'manageUrl' | 'unsubscribeUrl'
-> & {
+  unsubscribe,
+}: Pick<ParticipantEmailProps, 'locale' | 'slotDetails' | 'notes' | 'quantity' | 'manageUrl'> & {
   preview: string;
   heading: ReactNode;
   intro: ReactNode;
   keep: ReactNode;
-  stop: ReactNode;
+  unsubscribe?: { href: string; label: ReactNode };
 }) {
   return (
     <EmailLayout locale={locale} preview={preview}>
@@ -52,9 +49,11 @@ export function SlotHolderEmailBody({
       <NotesText locale={locale} notes={notes} />
       <ManageButton locale={locale} href={manageUrl} />
       <Text className="mt-6 text-xs text-[#8a93a4]">{keep}</Text>
-      <UnsubscribeFooter locale={locale} href={unsubscribeUrl}>
-        {stop}
-      </UnsubscribeFooter>
+      {unsubscribe && (
+        <UnsubscribeFooter locale={locale} href={unsubscribe.href}>
+          {unsubscribe.label}
+        </UnsubscribeFooter>
+      )}
     </EmailLayout>
   );
 }
