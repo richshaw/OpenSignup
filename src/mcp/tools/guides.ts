@@ -1,4 +1,4 @@
-import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { DATE_EXAMPLE, DATE_YEAR_RULE, TIME_FORMAT } from '@/lib/value-formats';
 import { FIELD_TYPES, type FieldType } from '@/schemas/slot-fields';
 
 /**
@@ -9,8 +9,8 @@ import { FIELD_TYPES, type FieldType } from '@/schemas/slot-fields';
  * cannot.
  */
 
-const DATE_VALUES = `ISO dates like 2026-10-03, in ${MIN_DATE_YEAR} or later`;
-const TIME_VALUES = 'HH:MM, or HH:MM-HH:MM for a start and end time';
+const DATE_VALUES = `ISO dates like ${DATE_EXAMPLE}, ${DATE_YEAR_RULE}`;
+const TIME_VALUES = TIME_FORMAT;
 
 /** How slot values are keyed and what an omitted or null capacity means. */
 export const SLOT_VALUES_GUIDE =
