@@ -99,3 +99,17 @@ describe('trimSlugTail', () => {
     expect(trimSlugTail('...')).toBe('');
   });
 });
+
+describe('a longer suffix', () => {
+  it('makes a suffix of the length asked for', () => {
+    expect(toSlug('Christmas dinner', { suffix: true, suffixLength: 26 })).toMatch(
+      /^christmas-dinner-[0-9a-hjkmnp-tv-z]{26}$/,
+    );
+  });
+
+  it('takes off a suffix of the length given, or of the default length', () => {
+    const long = toSlug('Christmas dinner', { suffix: true, suffixLength: 26 });
+    expect(slugBase(long, 26)).toBe('christmas-dinner');
+    expect(slugBase('christmas-dinner-1xs3v', 26)).toBe('christmas-dinner');
+  });
+});

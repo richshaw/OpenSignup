@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { booleanFlag, formatIssues, requiredString } from './zod-env';
 import { LLM_TIMEOUT_DEFAULT_MS } from './magic-compose/limits';
+import { DEFAULT_SLUG_SUFFIX_LENGTH } from './slug';
 
 const transportEnum = z.enum(['console', 'smtp', 'resend']);
 
@@ -53,6 +54,15 @@ const baseSchema = z.object({
   // Read per request (embedsEnabled), not in next.config.mjs, whose headers
   // are fixed when the image is built.
   EMBEDS_ENABLED: booleanFlag(),
+  // How many random characters end a new signup's public link (`toSlug`),
+  // 5 bits each. Unset is 5 (25 bits); 26 gives 130 bits, for an instance
+  // whose links must not be guessable. Links already made keep theirs.
+  SLUG_SUFFIX_LENGTH: z.coerce
+    .number()
+    .int()
+    .min(5, 'SLUG_SUFFIX_LENGTH must be at least 5')
+    .max(32, 'SLUG_SUFFIX_LENGTH must be at most 32')
+    .optional(),
 });
 
 const conditional = baseSchema.superRefine((env, ctx) => {
@@ -198,6 +208,11 @@ export function resetEnvCache(): void {
 export function magicComposeEnabled(): boolean {
   const env = getEnv();
   return Boolean(env.LLM_BASE_URL && env.LLM_MODEL);
+}
+
+/** The length of a new signup link's random suffix: `SLUG_SUFFIX_LENGTH`, else 5. */
+export function slugSuffixLength(): number {
+  return getEnv().SLUG_SUFFIX_LENGTH ?? DEFAULT_SLUG_SUFFIX_LENGTH;
 }
 
 /** Whether `/s/[slug]/embed` serves signups: on unless `EMBEDS_ENABLED=false`. */
