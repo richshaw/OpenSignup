@@ -1512,6 +1512,12 @@ what is still for the owner to confirm.
 | Settings (the account page); Language                  | Paramètres; Langue                                                          |                                                                                               |
 | sign in; sign-in email; sign-in code                   | se connecter; e-mail de connexion; code de connexion                        | Never _s’inscrire_, the participants' word                                                    |
 | AI; AI assistant; Magic Compose                        | IA; assistant IA; Magic Compose                                             | The feature's name stays as it is                                                             |
+| workspace; dashboard (the page Your signups)           | espace de travail; « Vos listes »                                           | The tab title and every link name the page by its title, not _tableau de bord_                |
+| magic link (the sign-in email's link)                  | lien de connexion                                                           |                                                                                               |
+| Breadcrumb (the landmark's name)                       | Fil d’Ariane                                                                |                                                                                               |
+| Organizer (the bar on a signup's own page)             | Organisation                                                                | Who the bar is for, as participants' _l’organisation_                                         |
+| slot at {time} (a slot's name for a screen reader)     | le créneau de {name}                                                        | _De_, not _à_: the time can be a range, "de 9:00 – 12:00"                                     |
+| people (in the organizer app)                          | les personnes                                                               | Not _les gens_, except in help, written plainer on purpose                                    |
 | connected apps; connect                                | applications connectées; connecter                                          |                                                                                               |
 
 ### Style

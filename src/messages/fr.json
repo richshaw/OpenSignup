@@ -17,7 +17,7 @@
       "description": "Inscription via {instance}",
       "draft": {
         "title": "Cette liste n’est pas encore prête",
-        "body": "L’organisation ne l’a pas encore publiée. Ce lien fonctionnera dès qu’elle le sera, alors revenez plus tard."
+        "body": "L’organisation ne l’a pas encore publiée. Ce lien fonctionnera dès qu’elle l’aura fait, alors revenez plus tard."
       },
       "archived": {
         "title": "Cette liste n’est plus disponible",
@@ -96,7 +96,7 @@
     },
     "errors": {
       "capacity": {
-        "filledUp": "Malheureusement, ce créneau vient d’être complet.",
+        "filledUp": "Malheureusement, ce créneau vient de se remplir.",
         "pickAnother": "Choisissez un autre créneau.",
         "onlyLeft": "Il ne reste que {remaining, plural, one {{remaining, number} place} many {{remaining, number} de places} other {{remaining, number} places}}, et vous en avez demandé {requested, number}.",
         "askForOne": "Demandez-en 1 à la place.",
@@ -118,7 +118,7 @@
       },
       "limit": {
         "reached": "Vous avez atteint la limite de {limit, plural, one {{limit, number} place} many {{limit, number} de places} other {{limit, number} places}} par personne.",
-        "giveBack": "Pour prendre celle-ci, libérez une place avec le lien de votre e-mail de confirmation.",
+        "giveBack": "Pour prendre ce créneau, libérez une place avec le lien de votre e-mail de confirmation.",
         "more": "La limite est de {limit, plural, one {{limit, number} place} many {{limit, number} de places} other {{limit, number} places}} par personne, vous pouvez donc en prendre encore {remaining, number}.",
         "atMost": "La limite est de {limit, plural, one {{limit, number} place} many {{limit, number} de places} other {{limit, number} places}} par personne, vous pouvez donc en avoir au maximum {remaining, number} ici."
       },
@@ -187,7 +187,7 @@
     "cancelledPage": {
       "title": "Votre inscription a été annulée",
       "open": "Il reste de la place si vous voulez vous réinscrire.",
-      "full": "Le créneau est complet depuis.",
+      "full": "Le créneau s’est rempli entre-temps.",
       "slotClosed": "Le créneau est fermé.",
       "signupClosed": "Les inscriptions sont closes.",
       "removed": {
@@ -218,7 +218,7 @@
       },
       "stop": "Arrêter les rappels",
       "keep": "Les garder",
-      "turnOffFailed": "Nous n’avons pas pu désactiver vos rappels. Veuillez réessayer.",
+      "turnOffFailed": "Nous n’avons pas pu désactiver vos rappels. Réessayez.",
       "turnedOff": {
         "title": "Rappels désactivés",
         "body": "Vous ne recevrez plus de rappels pour <b>{title}</b>, ni d’e-mails quand l’organisation change la date ou l’heure de votre créneau. Votre inscription ne change pas : si vous voulez aussi la libérer, ouvrez le lien de votre e-mail de confirmation et désinscrivez-vous."
@@ -229,7 +229,7 @@
         "bodyWithEmail": "Les rappels pour <b>{title}</b> sont désactivés pour {email}. Vous ne recevrez ni rappels, ni e-mails quand l’organisation change la date ou l’heure de votre créneau."
       },
       "turnBackOn": "Réactiver les rappels",
-      "turnOnFailed": "Nous n’avons pas pu réactiver vos rappels. Veuillez réessayer.",
+      "turnOnFailed": "Nous n’avons pas pu réactiver vos rappels. Réessayez.",
       "turnedOn": {
         "title": "Rappels réactivés",
         "body": "Vous recevrez de nouveau des rappels pour <b>{title}</b>, ainsi que des e-mails quand la date ou l’heure de votre créneau change. Vous pouvez les arrêter à tout moment avec le lien qu’ils contiennent.",
@@ -284,7 +284,7 @@
     },
     "slotChanged": {
       "heading": "Votre créneau a changé",
-      "intro": "Bonjour {name}, l’organisation de <b>{title}</b> a déplacé votre créneau à une nouvelle date ou une nouvelle heure. Voici les nouvelles informations.",
+      "intro": "Bonjour {name}, l’organisation de <b>{title}</b> a déplacé votre créneau : la date ou l’heure a changé. Voici les nouvelles informations.",
       "keep": "Le nouvel horaire ne vous convient pas ? Utilisez le bouton ci-dessus pour modifier ou annuler. Il ouvre directement votre inscription, sans mot de passe. Gardez cet e-mail pour vous : toute personne qui a le lien peut modifier votre inscription.",
       "stop": "Arrêter les rappels et les mises à jour pour {title}"
     }
@@ -292,7 +292,7 @@
   "organizer": {
     "publicPage": {
       "strip": {
-        "label": "Gestion",
+        "label": "Organisation",
         "note": "<b>Votre liste.</b> Seules les personnes qui l’organisent voient cette barre.",
         "responses": "Voir les inscriptions",
         "edit": "Modifier la liste"
@@ -305,12 +305,12 @@
     },
     "preview": {
       "title": "Aperçu",
-      "body": "{status, select, draft {Voici ce que les gens verront une fois la liste publiée. Aucune inscription ne sera enregistrée.} closed {Cette liste est fermée. La page ci-dessous montre ce que voient les personnes qui la consultent.} archived {Cette liste est archivée et n’est plus visible des personnes inscrites.} other {Cette liste est ouverte. La page ci-dessous montre ce que voient les personnes qui la consultent.}}",
+      "body": "{status, select, draft {Voici ce que les personnes verront une fois la liste publiée. Aucune inscription ne sera enregistrée.} closed {Cette liste est fermée. La page ci-dessous montre ce que voient les personnes qui la consultent.} archived {Cette liste est archivée et n’est pas visible pour les personnes inscrites.} other {Cette liste est ouverte. La page ci-dessous montre ce que voient les personnes qui la consultent.}}",
       "signUpDisabled": "{status, select, draft {Aperçu : publiez la liste pour ouvrir les inscriptions} other {Aperçu : les inscriptions se font par le lien public}}"
     },
     "chrome": {
-      "tabTitle": "Tableau de bord",
-      "breadcrumb": "Vous êtes ici",
+      "tabTitle": "Vos listes",
+      "breadcrumb": "Fil d’Ariane",
       "help": "Aide",
       "account": "Compte",
       "settings": "Paramètres",
@@ -324,7 +324,7 @@
     "dashboard": {
       "title": "Vos listes",
       "newSignup": "Nouvelle liste",
-      "emptyPitch": "Coordonnez les goûters, le covoiturage, un repas partagé, des créneaux de bénévolat ou tout autre chose.",
+      "emptyPitch": "Coordonnez les goûters, le covoiturage, un repas partagé, des créneaux de bénévolat ou toute autre chose.",
       "createFirst": "Créer votre première liste",
       "draftOnlyYou": "Ce brouillon n’est visible que par vous",
       "pager": {
@@ -360,12 +360,12 @@
         "closed": "Cette liste est fermée.",
         "not_found": "N’est plus disponible.",
         "invalid_input": "Certaines valeurs n’ont pas été acceptées.",
-        "rate_limited": "Trop de tentatives : réessayez dans un instant.",
+        "rate_limited": "Doucement : réessayez dans un instant.",
         "already_consumed": "Déjà utilisé.",
         "internal": "Échec de l’enregistrement."
       },
       "titleTooShort": "Le titre doit compter au moins {min, plural, one {{min, number} caractère} many {{min, number} de caractères} other {{min, number} caractères}}.",
-      "firstDatePassed": "Ce jour est passé. Choisissez aujourd’hui ou un jour suivant.",
+      "firstDatePassed": "Ce jour est passé. Choisissez aujourd’hui ou un jour ultérieur.",
       "tooManySignups": "Vous avez créé beaucoup de listes au cours de la dernière heure. Réessayez dans {minutes, plural, one {{minutes, number} minute} many {{minutes, number} de minutes} other {{minutes, number} minutes}} environ.",
       "disconnectFailed": "Impossible de déconnecter l’application. Réessayez.",
       "alreadyDisconnected": "Cette application est déjà déconnectée."
@@ -404,7 +404,7 @@
       "saving": "Enregistrement…",
       "delete": {
         "title": "Supprimer cette liste",
-        "body": "La suppression retire cette liste de votre tableau de bord et rend immédiatement son lien public inaccessible.",
+        "body": "La suppression retire cette liste de la page « Vos listes » et rend immédiatement son lien public inaccessible.",
         "start": "Supprimer la liste",
         "label": "Confirmer la suppression de la liste",
         "question": "La liste va être supprimée.",
@@ -542,7 +542,7 @@
     "responses": {
       "summary": {
         "signUps": "{count, plural, one {{count, number} inscription} many {{count, number} d’inscriptions} other {{count, number} inscriptions}}",
-        "cancelled": "{count, plural, one {{count, number} annulée} many {{count, number} de annulées} other {{count, number} annulées}}",
+        "cancelled": "{count, plural, one {{count, number} annulée} many {{count, number} d’annulées} other {{count, number} annulées}}",
         "removed": "{count, plural, one {{count, number} retirée} many {{count, number} de retirées} other {{count, number} retirées}}"
       },
       "downloadCsv": "Télécharger le CSV",
@@ -610,11 +610,11 @@
     "compose": {
       "eyebrow": "Nouvelle liste",
       "heading": "Qu’organisez-vous ?",
-      "intro": "<strong>Dites pour quoi les gens s’inscrivent, quand, et combien il en faut pour chaque chose.</strong> Nous en ferons un titre, une courte description et des créneaux que vous pourrez modifier.",
+      "intro": "<strong>Dites pour quoi les personnes s’inscrivent, quand, et combien il en faut pour chaque chose.</strong> Nous en ferons un titre, une courte description et des créneaux que vous pourrez modifier.",
       "describe": "Décrivez votre liste",
       "placeholder": "p. ex. Goûter pour notre équipe de foot U9. 6 matchs le samedi à partir du 25 avril, deux familles par match, sans fruits à coque s’il vous plaît.",
       "count": "{count, number} / {max, number} caractères",
-      "countOver": "{count, number} / {max, number} caractères. Retirez-en {over, number} pour lancer le brouillon.",
+      "countOver": "{count, number} / {max, number} caractères. Raccourcissez votre description de {over, number} caractères pour lancer la rédaction.",
       "skip": "Passer, remplir à la main",
       "draft": "Rédiger ma liste",
       "examples": "Ou partez d’un exemple",
@@ -794,7 +794,7 @@
     "starter": {
       "signedIn": "Compte connecté : {email}",
       "heading": "Utiliser l’exemple « <example>{title}</example> »",
-      "intro": "Vous obtiendrez votre propre brouillon à modifier. Une fois prêt, publiez-le et partagez son lien. Les gens s’inscrivent sans créer de compte.",
+      "intro": "Vous obtiendrez votre propre brouillon à modifier. Une fois prêt, publiez-le et partagez son lien. Les personnes s’inscrivent sans créer de compte.",
       "make": "Créer ma copie",
       "making": "Création de votre copie…",
       "scratch": "Partir plutôt d’une liste vide",
@@ -819,7 +819,7 @@
     },
     "signup": {
       "draftLine": "Ce brouillon n’est visible que par vous jusqu’à sa publication.",
-      "draftHowPeopleSignUp": "Ensuite, les gens ouvrent son lien, choisissent un créneau et saisissent leur nom.",
+      "draftHowPeopleSignUp": "Ensuite, les personnes ouvrent son lien, choisissent un créneau et saisissent leur nom.",
       "preview": "Aperçu",
       "moreActions": "Plus d’actions",
       "closeSheet": "Fermer",
@@ -908,7 +908,7 @@
       "codeRefused": "Impossible de copier. Sélectionnez le code et copiez-le vous-même.",
       "messageLabel": "Un message à envoyer avec le lien",
       "copyMessage": "Copier le message",
-      "emailIt": "Envoyer par e-mail",
+      "emailIt": "Envoyer par e‑mail",
       "shareMenu": "Partager…",
       "shareMenuHint": "Ouvre le menu de partage de votre téléphone, avec le message et le lien.",
       "shareMenuSent": "Envoyé depuis le menu de partage de votre téléphone.",
@@ -1002,13 +1002,13 @@
       "tryAgain": "Réessayer",
       "errors": {
         "invalidEmail": "Cette adresse e-mail semble incorrecte.",
-        "sendFailed": "L’envoi a échoué. Réessayez.",
+        "sendFailed": "Impossible d’envoyer le lien. Réessayez.",
         "rateLimited": "Trop de demandes de connexion. Patientez jusqu’à une heure. Si nous vous avons déjà envoyé un lien par e-mail, vous pouvez l’utiliser."
       }
     },
     "code": {
       "label": "Vous avez ouvert l’e-mail sur un autre appareil ?",
-      "hint": "Saisissez le code à six chiffres de l’e-mail pour vous connecter plutôt ici.",
+      "hint": "Saisissez le code à six chiffres reçu par e-mail pour vous connecter ici.",
       "submit": "Se connecter avec le code",
       "checking": "Vérification…",
       "errors": {
@@ -1046,9 +1046,9 @@
       "heading": "Autoriser <host>{domain}</host> à utiliser votre compte {instance} ?",
       "fromNamedApp": "<strong>{name}</strong> de <strong>{domain}</strong> souhaite se connecter à votre compte. N’autorisez l’accès que si vous faites confiance à {domain}.",
       "fromApp": "Une application de <strong>{domain}</strong> souhaite se connecter à votre compte. N’autorisez l’accès que si vous faites confiance à {domain}.",
-      "setUpBySite": "Ce site a lui-même configuré <strong>{name}</strong>.",
+      "setUpBySite": "L’application <strong>{name}</strong> a été configurée par les personnes qui gèrent ce site.",
       "permissions": "L’application pourra",
-      "sensitive": "Les personnes inscrites vous ont confié ces informations à vous, pas à cette application. N’autorisez l’accès que si vous acceptez que {domain} les traite.",
+      "sensitive": "Les personnes inscrites vous ont confié ces informations, à vous et non à cette application. N’autorisez l’accès que si vous acceptez que {domain} les traite.",
       "actsAs": "{workspaces, select, many {L’application agit en votre nom (<strong>{email}</strong>) dans tous les espaces de travail dont vous faites partie, et ne peut rien faire que vous ne pourriez faire vous-même.} other {L’application agit en votre nom (<strong>{email}</strong>) et ne peut rien faire que vous ne pourriez faire vous-même.}}",
       "allow": "Autoriser",
       "allowing": "Connexion…",
@@ -1204,7 +1204,7 @@
           "language": {
             "heading": "Changer la langue de votre liste",
             "lead": "La page de votre liste et les e-mails qu’elle envoie utilisent une seule langue pour les mots qu’écrit {instance} : boutons, messages et dates. Votre titre, vos créneaux et vos champs restent tels que vous les avez saisis, alors écrivez-les dans cette même langue.",
-            "own": "Une nouvelle liste commence dans votre propre langue, celle de vos écrans. Pour la voir ou la changer, choisissez votre adresse e-mail en haut de n’importe quelle page de votre compte, ou <ui>{account}</ui> sur un téléphone. Elle se trouve sous <ui>{language}</ui>.",
+            "own": "Une nouvelle liste commence dans votre propre langue, celle de vos écrans. Pour la voir ou la changer, choisissez votre adresse e-mail en haut de n’importe quelle page de votre compte, ou <ui>{account}</ui> sur un téléphone. La langue se trouve sous <ui>{language}</ui>.",
             "toChange": "Pour changer la langue d’une seule liste :",
             "settingsTab": "Sous le titre de votre liste, choisissez l’onglet <ui>{settings}</ui>.",
             "choose": "Sous <ui>{signupLanguage}</ui>, choisissez une langue.",
@@ -1237,7 +1237,7 @@
           "next": {
             "heading": "Ce qui se passe ensuite",
             "spotOpens": "Sa place se libère. Tant que la liste est ouverte, quelqu’un d’autre peut la prendre. Si la personne avait pris plusieurs places, elles se libèrent toutes.",
-            "staysListed": "La personne reste dans l’onglet <ui>{responses}</ui>, avec le statut <ui>{removed}</ui>. Le nombre affiché sur l’onglet baisse de un.",
+            "staysListed": "La personne reste dans l’onglet <ui>{responses}</ui>, avec le statut <ui>{removed}</ui>. Le nombre affiché sur l’onglet diminue d’une unité.",
             "noEmail": "La personne ne reçoit pas d’e-mail à ce sujet. Elle ne reçoit pas non plus de rappel, sauf s’il est parti avant que vous ne la retiriez.",
             "theirLink": "Si elle ouvre son lien pour modifier son inscription ou se désinscrire, la page affiche <ui>{removedPage}</ui> et nomme le créneau."
           }
@@ -1254,7 +1254,7 @@
             "chooseSignup": "Sur la page <ui>{yourSignups}</ui>, choisissez votre liste.",
             "chooseDots": "En haut de la page, choisissez les trois points à côté de <ui>{share}</ui>. Sur un téléphone, ils sont à côté du titre de votre liste.",
             "chooseClose": "Choisissez <ui>{closeSignup}</ui>.",
-            "confirm": "Vous voyez combien de places sont prises ou encore libres, et que personne ne pourra s’inscrire tant que vous ne la rouvrez pas. Choisissez de nouveau <ui>{closeSignup}</ui> pour la fermer. Pour la laisser ouverte, choisissez plutôt <ui>{notYet}</ui>.",
+            "confirm": "Vous voyez combien de places sont prises ou encore libres, et que personne ne pourra s’inscrire avant que vous ne la rouvriez. Choisissez de nouveau <ui>{closeSignup}</ui> pour la fermer. Pour la laisser ouverte, choisissez plutôt <ui>{notYet}</ui>.",
             "questionAlt": "Le panneau sous les trois points, qui indique que 3 places sur 4 sont encore libres, que personne ne peut s’inscrire avant la réouverture et que les personnes déjà inscrites gardent leur place. Dessous, {notYet} et un bouton rouge {closeSignup}."
           },
           "whileClosed": {
@@ -1288,7 +1288,7 @@
             "chooseSignup": "Sur la page <ui>{yourSignups}</ui>, choisissez la liste à reconduire.",
             "chooseSettings": "Choisissez l’onglet <ui>{settings}</ui>. Vers le bas, au-dessus de <ui>{deleteThisSignup}</ui>, vous voyez <ui>{runItAgain}</ui>.",
             "title": "Dans la case <ui>{title}</ui>, donnez à la copie son propre titre, comme le nom de la saison suivante. Elle contient au départ le titre de votre liste.",
-            "firstDate": "Dans la case <ui>{firstDate}</ui>, choisissez le jour où commence la copie. Ce peut être aujourd’hui ou un jour suivant. Sous la case, vous voyez le jour où vos dates commencent actuellement. Pour garder les dates telles quelles, laissez-la vide.",
+            "firstDate": "Dans la case <ui>{firstDate}</ui>, choisissez le jour où commence la copie. Ce peut être aujourd’hui ou un jour ultérieur. Sous la case, vous voyez le jour où vos dates commencent actuellement. Pour garder les dates telles quelles, laissez-la vide.",
             "formAlt": "La section {runItAgain} de l’onglet {settings}, avec le nouveau titre {newTitle}, la nouvelle date de début {newDate}, la ligne dessous qui donne la date de début actuelle, {oldDate}, et un bouton {makeACopy}.",
             "makeACopy": "Choisissez <ui>{makeACopy}</ui>.",
             "afterwards": "La copie s’ouvre sur son onglet <ui>{build}</ui>, avec le statut <ui>{draft}</ui>. Personne d’autre ne peut encore la voir. Vérifiez ses créneaux, puis publiez-la comme <link>votre première liste</link>. La copie a un nouveau lien : c’est celui-là qu’il faut partager.",
@@ -1304,9 +1304,9 @@
           "dates": {
             "heading": "Comment les dates sont décalées",
             "earliest": "La première date de vos créneaux passe au jour que vous choisissez. Toutes les autres dates sont décalées du même nombre de jours, donc les écarts entre elles restent les mêmes.",
-            "weekday": "Pour garder chaque créneau le même jour de la semaine, choisissez le même jour de la semaine que votre première date actuelle. La ligne sous la case l’indique.",
+            "weekday": "Pour garder chaque créneau le même jour de la semaine, choisissez le même jour de la semaine que votre première date. La ligne sous la case l’indique.",
             "passed": "Si toutes vos dates sont passées, la ligne sous la case le signale. Choisissez une nouvelle date de début, sinon la copie garde les anciennes dates.",
-            "passedRefused": "Si vous choisissez un jour déjà passé, aucune copie n’est faite. Un message sous la case demande aujourd’hui ou un jour suivant. Changez la date et choisissez de nouveau <ui>{makeACopy}</ui>.",
+            "passedRefused": "Si vous choisissez un jour déjà passé, aucune copie n’est faite. Un message sous la case demande aujourd’hui ou un jour ultérieur. Changez la date et choisissez de nouveau <ui>{makeACopy}</ui>.",
             "onlyDateFields": "Seules les dates d’un champ de type Date sont décalées. Les heures ne changent pas, pas plus qu’une date saisie dans un champ de texte, comme « sam. 9 h ».",
             "onlyWithDates": "Vous ne voyez <ui>{firstDate}</ui> que si vos créneaux ont des dates.",
             "reminders": "Si votre liste envoie des e-mails de rappel, ils suivent les nouvelles dates."
@@ -1328,7 +1328,7 @@
           "control": "Vous voyez ce qu’il demande à faire avant de l’autoriser, et vous pouvez le déconnecter à tout moment.",
           "can": {
             "heading": "Ce qu’un assistant peut faire",
-            "lead": "Un créneau est une chose à laquelle on peut s’inscrire. Une place est une inscription possible dans un créneau. Avec les autorisations que vous lui donnez, un assistant peut travailler sur vos listes comme vous le faites :",
+            "lead": "Un créneau est une chose à laquelle on peut s’inscrire. Une place est la place d’une personne dans un créneau. Avec les autorisations que vous lui donnez, un assistant peut travailler sur vos listes comme vous le faites :",
             "see": "Voir vos listes, leurs créneaux et le nombre de places prises dans chaque créneau.",
             "make": "Créer une liste avec tous ses créneaux. Elle commence en brouillon : personne ne peut s’inscrire avant sa publication.",
             "copy": "Faire une copie d’une liste pour la <link>reconduire</link>. Il peut décaler les dates de la copie pour qu’elles commencent le jour de votre choix. La copie est un nouveau brouillon, sans aucune des inscriptions.",
@@ -1375,7 +1375,7 @@
             "callsItAnApp": "La page appelle votre assistant une application. Elle vous demande si vous voulez laisser un site web, comme claude.ai, utiliser votre compte.",
             "website": "{instance} obtient les informations de l’application auprès de ce site web. L’application choisit elle-même son nom : fiez-vous donc au site web. Ne l’autorisez que si vous faites confiance à ce site.",
             "setUpBySite": "Si les personnes qui gèrent votre site ont configuré l’application pour vous, la page l’indique au lieu de nommer un site web.",
-            "permissions": "Sous <ui>{willBeAbleTo}</ui>, lisez ce que votre assistant demande. Il peut demander à :",
+            "permissions": "Sous <ui>{willBeAbleTo}</ui>, lisez ce que votre assistant demande. Il peut demander l’autorisation de :",
             "seeSignups": "<ui>{seeSignups}</ui>, y compris le nombre de places prises.",
             "editSignups": "<ui>{editSignups}</ui>. Cela couvre tout ce qui modifie une liste, y compris sa publication et sa suppression.",
             "seePeople": "<ui>{seePeople}</ui>. Cette autorisation n’est pas proposée aux assistants, donc la plupart ne la demandent pas. Même si vous l’accordez, aucun assistant ne peut lire ces informations. Si un assistant la demande quand même, la page l’affiche en orange, avec un avertissement.",
