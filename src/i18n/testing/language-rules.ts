@@ -117,4 +117,61 @@ export const LANGUAGE_RULES: Readonly<Record<string, LanguageRules>> = {
       },
     ],
   },
+  fr: {
+    sameAsEnglish: {
+      'common.footer.license': 'the site’s name and the licence’s, which stay as they are',
+      'common.footer.cookies': 'French uses the English word',
+      'common.footer.contact': 'French uses the English word',
+      'participant.defaults.date': 'French uses the English word',
+      'participant.defaults.firstChoice': 'French uses the English word, option',
+      'organizer.build.fieldType.date': 'French uses the English word',
+      'organizer.build.fieldForm.type': 'French uses the English word',
+      'organizer.responses.table.actions': 'French uses the English word',
+      'organizer.compose.drafting.description': 'French uses the English word',
+      'organizer.compose.questions.when.date': 'French uses the English word',
+      'organizer.share.qr.show': 'French says QR code too',
+      'site.home.example.date': 'French uses the English word',
+      'site.home.example.teams.lions': 'a team’s name, the same word in French',
+    },
+    banned: [
+      {
+        pattern: /(?<!\p{L})(tu|toi|ton|tes)(?!\p{L})/iu,
+        glossary: 'Style: Tone',
+        reason: 'vous, never tu',
+      },
+      {
+        pattern: /(?<!\p{L})organisat(eur|rice)s?(?!\p{L})/iu,
+        namespaces: ['participant', 'email'],
+        glossary: 'Terms: organizer; Style: People',
+        reason: 'the organizer is l’organisation, which needs no gender',
+      },
+      {
+        pattern: /(?<!\p{L})slots?(?!\p{L})/iu,
+        glossary: 'Settled before translating, 3',
+        reason: 'a slot is a créneau',
+      },
+      {
+        pattern: /'/,
+        glossary: 'Style: Punctuation',
+        reason: 'the apostrophe is typographic, ’',
+      },
+      {
+        pattern: /\.\.\./,
+        glossary: 'Style: Punctuation',
+        reason: 'an ellipsis is one character, …',
+      },
+      {
+        pattern: /[\p{L})»](?:[;!?]|:(?!\/\/))/u,
+        glossary: 'Style: Punctuation',
+        reason: 'a no-break space goes before : ; ! and ?',
+      },
+      {
+        // Help says choose, as the English does, for a mouse and a finger alike.
+        pattern: /(?<!\p{L})(cliqu|appuy)\p{L}*/iu,
+        namespaces: ['site'],
+        glossary: 'Style: Help says choose',
+        reason: 'help says sélectionner or choisir, which works for a mouse and a finger',
+      },
+    ],
+  },
 };

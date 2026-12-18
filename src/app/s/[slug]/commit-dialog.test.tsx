@@ -1655,6 +1655,7 @@ describe('<CommitDialog /> sheet', () => {
       en: 'so keep it private',
       sv: 'så dela inte länken med någon',
       de: 'gib den Link nicht weiter',
+      fr: 'gardez-le pour vous',
     };
 
     afterEach(() => {

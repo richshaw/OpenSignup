@@ -252,12 +252,15 @@ describe('languageNameInSentence', () => {
    */
   const inSentence: Record<CatalogLocale, Record<CatalogLocale, string>> = {
     // English capitalizes a language's name in a sentence, as in a list.
-    en: { en: 'English', sv: 'Svenska', de: 'Deutsch' },
+    en: { en: 'English', sv: 'Svenska', de: 'Deutsch', fr: 'Français' },
     // Swedish writes language names in lower case in a sentence ("byt till
     // svenska"), and keeps English's own capital.
-    sv: { en: 'English', sv: 'svenska', de: 'Deutsch' },
+    sv: { en: 'English', sv: 'svenska', de: 'Deutsch', fr: 'français' },
     // German capitalizes a language's name as a noun ("auf Deutsch").
-    de: { en: 'English', sv: 'Svenska', de: 'Deutsch' },
+    de: { en: 'English', sv: 'Svenska', de: 'Deutsch', fr: 'Français' },
+    // French writes language names in lower case in a sentence ("passer au
+    // français"), as Swedish does.
+    fr: { en: 'English', sv: 'svenska', de: 'Deutsch', fr: 'français' },
   };
 
   it.each(CATALOG_LOCALES.flatMap((sentence) => CATALOG_LOCALES.map((name) => [name, sentence])))(

@@ -59,6 +59,7 @@ const SIZES: Record<CatalogLocale, { approve: { width: number; height: number } 
   en: { approve: { width: 704, height: 277 } },
   sv: { approve: { width: 704, height: 277 } },
   de: { approve: { width: 704, height: 297 } },
+  fr: { approve: { width: 704, height: 297 } },
 };
 
 const quote = 'border-l-4 border-surface-sunk pl-4 italic';

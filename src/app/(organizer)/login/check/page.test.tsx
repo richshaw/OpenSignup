@@ -99,7 +99,9 @@ describe('the check-your-email page', () => {
       await renderPage();
       const lifetime = formatDuration(90, other);
       expect(lifetime).not.toBe(formatDuration(90, 'en'));
-      expect(screen.getByText(new RegExp(lifetime))).toBeInTheDocument();
+      // The page's text is read with its spaces made plain, and French puts a
+      // no-break space between a number and its unit.
+      expect(screen.getByText(new RegExp(lifetime.replace(/\s+/g, '\\s+')))).toBeInTheDocument();
     });
   });
 });

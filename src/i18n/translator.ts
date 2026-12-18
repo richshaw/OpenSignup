@@ -35,7 +35,9 @@ import {
 } from 'use-intl/core';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
+import fr from '@/messages/fr.json';
 import deExtensions from '@/messages/extensions/de.json';
+import frExtensions from '@/messages/extensions/fr.json';
 import enExtensions from '@/messages/extensions/en.json';
 import svExtensions from '@/messages/extensions/sv.json';
 import sv from '@/messages/sv.json';
@@ -74,6 +76,7 @@ const CATALOGS: Record<CatalogLocale, Catalog> = {
   en: withExtensions(en, enExtensions),
   sv: withExtensions(sv, svExtensions),
   de: withExtensions(de, deExtensions),
+  fr: withExtensions(fr, frExtensions),
 };
 
 /** What `messagesFor` has built, by language and namespace. */

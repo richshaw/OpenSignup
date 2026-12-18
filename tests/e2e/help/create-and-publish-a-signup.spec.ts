@@ -38,9 +38,13 @@ import { createPublishedSignup } from '../helpers/signups';
 const SLUG = 'create-and-publish-a-signup';
 const CAPTURE = process.env.HELP_SCREENSHOTS === '1';
 
-/** Escapes `text` for a regular expression. */
+/**
+ * Escapes `text` for a regular expression. Any run of spaces matches any
+ * other, since an accessible name reads a no-break space (French writes one
+ * before « ? » and inside « ») as a plain one.
+ */
 function literal(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+');
 }
 
 /** The article's page in `locale`. */

@@ -184,6 +184,28 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
       groups: ['Öl', 'Zebra', 'Äpfel', 'Affe'],
     },
   },
+  fr: {
+    person: { name: 'Invité', mailbox: 'invite' },
+    open: {
+      title: 'Buffet de la fête d’été',
+      description: 'Apportez quelque chose de bon pour la fête d’été.',
+      slots: {
+        many: 'Clafoutis',
+        one: 'Café',
+        full: 'Crêpes',
+        unlimitedOne: 'Vaisselle',
+        unlimitedTwo: 'Rangement',
+      },
+    },
+    closed: { title: 'Vide-grenier au préau', mailbox: 'videgrenier', slots: ['Café', 'Gâteau'] },
+    archived: { title: 'Concert de printemps', slot: 'Billetterie' },
+    over: { title: 'Marché de Noël', slot: 'Vin chaud' },
+    build: {
+      title: 'Nettoyage du parc',
+      labels: { group: 'Groupe', time: 'Heure' },
+      groups: ['Éclair', 'Zèbre', 'Abricot', 'Œuf'],
+    },
+  },
 };
 
 /**

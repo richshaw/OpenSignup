@@ -33,6 +33,11 @@ const SIZES: Record<
     whatPeopleSee: { width: 390, height: 355 },
     reopenButton: { width: 297, height: 68 },
   },
+  fr: {
+    closeQuestion: { width: 336, height: 216 },
+    whatPeopleSee: { width: 390, height: 371 },
+    reopenButton: { width: 251, height: 68 },
+  },
 };
 
 /** "Close or reopen a signup", in `locale`: its text is `site.help.articles.closeOrReopenASignup`. */

@@ -169,7 +169,8 @@ describe('handleOAuthRequest', () => {
       instance.defaultLocale = other;
       instance.realText = true;
       const wait = waitInMinutes(540, other);
-      expect(wait).not.toBe(waitInMinutes(540, 'en'));
+      // French writes "9 minutes" as English does, so only the page's own text shows it.
+      if (other !== 'fr') expect(wait).not.toBe(waitInMinutes(540, 'en'));
       expect(await (await rateLimitedPage(540)).text()).toContain(wait);
     });
 
