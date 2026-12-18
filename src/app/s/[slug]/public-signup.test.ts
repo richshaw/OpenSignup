@@ -73,7 +73,7 @@ describe('toPublicSignup', () => {
       ].sort(),
     );
     expect(Object.keys(pub.settings).sort()).toEqual(
-      ['groupByFieldRefs', 'locale', 'requireEmail', 'sendReminders'].sort(),
+      ['groupByFieldRefs', 'locale', 'requireEmail', 'sendReminders', 'showNamesAndNotes'].sort(),
     );
   });
 
@@ -110,14 +110,48 @@ describe('toPublicSignup', () => {
     expect(pub.settings).toEqual({
       requireEmail: false,
       sendReminders: true,
+      showNamesAndNotes: false,
       groupByFieldRefs: ['date'],
       locale: 'en',
     });
     expect(toPublicSignup({ ...ROW, settings: {} }, 'en').settings).toEqual({
       requireEmail: true,
       sendReminders: true,
+      showNamesAndNotes: false,
       groupByFieldRefs: [],
       locale: 'en',
+    });
+  });
+
+  describe('who holds each slot', () => {
+    const PEOPLE = { slot_1: [{ name: 'Pat', note: 'Bringing the trifle', quantity: 1 }] };
+
+    it('lists them on each slot when the signup shows names and notes', () => {
+      const shown = toPublicSignup(
+        {
+          ...ROW,
+          settings: { ...ROW.settings, showNamesAndNotes: true },
+          peopleBySlot: PEOPLE,
+        },
+        'en',
+      );
+      expect(shown.settings.showNamesAndNotes).toBe(true);
+      expect(shown.slots[0]?.people).toEqual(PEOPLE.slot_1);
+    });
+
+    it('gives a slot nobody holds an empty list', () => {
+      const shown = toPublicSignup(
+        { ...ROW, settings: { ...ROW.settings, showNamesAndNotes: true }, peopleBySlot: {} },
+        'en',
+      );
+      expect(shown.slots[0]?.people).toEqual([]);
+    });
+
+    // Loaded or not, nobody's name reaches the page or the API while the
+    // setting is off.
+    it('leaves them out when the signup does not show them', () => {
+      const hidden = toPublicSignup({ ...ROW, peopleBySlot: PEOPLE }, 'en');
+      expect(hidden.slots[0]).not.toHaveProperty('people');
     });
   });
 

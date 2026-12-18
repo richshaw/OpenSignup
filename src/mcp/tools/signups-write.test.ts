@@ -653,6 +653,33 @@ describe('update_signup', () => {
     });
   });
 
+  it('passes showNamesAndNotes through and shows it back', async () => {
+    svc.updateSignup.mockResolvedValueOnce(
+      ok({ ...row, settings: { ...row.settings, showNamesAndNotes: true } }),
+    );
+    const client = await connectTestClient(ctx, WRITE_TOOLS);
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'update_signup');
+    const settings = tool?.inputSchema.properties?.settings as
+      | { properties?: Record<string, { type?: unknown }> }
+      | undefined;
+    expect(settings?.properties?.showNamesAndNotes?.type).toBe('boolean');
+    expect(tool?.description).toContain('settings.showNamesAndNotes');
+
+    const r = await client.callTool({
+      name: 'update_signup',
+      arguments: { signupId: 'sig_1', settings: { showNamesAndNotes: true } },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    expect(svc.updateSignup).toHaveBeenCalledWith(ctx.db, ctx.actor, 'sig_1', {
+      settings: { showNamesAndNotes: true },
+    });
+    expect(
+      (r.structuredContent as { signup: { settings: Record<string, unknown> } }).signup.settings
+        .showNamesAndNotes,
+    ).toBe(true);
+  });
+
   // A client that fills in advertised defaults would otherwise send them with
   // every change: requireEmail: true would make the email required again, and
   // description: '' and tags: [] would wipe the organizer's own.

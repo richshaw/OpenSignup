@@ -27,6 +27,21 @@ export interface SignupViewSlot {
   capacity: number | null;
   status: SlotStatus;
   committed: number;
+  /**
+   * Who holds a place on the slot, in the order they signed up: only on a
+   * signup whose page shows names and notes (`showsNamesAndNotes`), and
+   * absent otherwise. Never an email.
+   */
+  people?: SignupViewPerson[];
+}
+
+/** Someone holding a place on a slot, as the page lists them. */
+export interface SignupViewPerson {
+  name: string;
+  /** Their note, trimmed: empty when they left none. */
+  note: string;
+  /** The spots they hold on the slot. */
+  quantity: number;
 }
 
 export interface SignupViewField {
@@ -44,4 +59,7 @@ export interface SignupViewSignup {
    *  reads them. */
   requireEmail: boolean;
   sendReminders: boolean;
+  /** Whether the page lists who holds each slot (`showsNamesAndNotes`), which
+   *  the sign-up form tells people before they sign up. */
+  showNamesAndNotes: boolean;
 }

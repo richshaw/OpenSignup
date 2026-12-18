@@ -84,10 +84,16 @@ function settingsForm(choices: {
   requireEmail: 'required' | 'optional';
   requireEmailShown: 'required' | 'optional';
   language?: { locale: string | null; shown: string };
+  showNamesAndNotes?: 'shown' | 'hidden';
+  showNamesAndNotesShown?: 'shown' | 'hidden';
 }): FormData {
   const form = new FormData();
   form.set('requireEmail', choices.requireEmail);
   form.set('requireEmailShown', choices.requireEmailShown);
+  if (choices.showNamesAndNotes) form.set('showNamesAndNotes', choices.showNamesAndNotes);
+  if (choices.showNamesAndNotesShown) {
+    form.set('showNamesAndNotesShown', choices.showNamesAndNotesShown);
+  }
   if (choices.language) {
     if (choices.language.locale !== null) form.set('locale', choices.language.locale);
     form.set('localeShown', choices.language.shown);
@@ -189,6 +195,48 @@ describe('saveSignupSettingsAction (db)', () => {
       await save(settingsForm({ requireEmail: 'required', requireEmailShown: 'optional' })),
     ).toBe(`${settingsUrl()}?saved=1`);
     expect((await stored()).requireEmail).toBe(true);
+  });
+
+  it('saves whether the page shows names and notes, alongside the email choice', async () => {
+    expect((await stored()).showNamesAndNotes).toBe(false);
+    expect(
+      await save(
+        settingsForm({
+          requireEmail: 'required',
+          requireEmailShown: 'required',
+          showNamesAndNotes: 'shown',
+          showNamesAndNotesShown: 'hidden',
+        }),
+      ),
+    ).toBe(`${settingsUrl()}?saved=1`);
+    expect(await stored()).toMatchObject({ showNamesAndNotes: true, requireEmail: true });
+
+    expect(
+      await save(
+        settingsForm({
+          requireEmail: 'required',
+          requireEmailShown: 'required',
+          showNamesAndNotes: 'hidden',
+          showNamesAndNotesShown: 'shown',
+        }),
+      ),
+    ).toBe(`${settingsUrl()}?saved=1`);
+    expect((await stored()).showNamesAndNotes).toBe(false);
+  });
+
+  // A form loaded before the choice existed sends neither, and must not turn
+  // it off for an organizer who turned it on meanwhile.
+  it('leaves the choice alone when the form sends no shown value', async () => {
+    await save(
+      settingsForm({
+        requireEmail: 'required',
+        requireEmailShown: 'required',
+        showNamesAndNotes: 'shown',
+        showNamesAndNotesShown: 'hidden',
+      }),
+    );
+    await save(settingsForm({ requireEmail: 'optional', requireEmailShown: 'required' }));
+    expect(await stored()).toMatchObject({ showNamesAndNotes: true, requireEmail: false });
   });
 
   // #899's tophat: with a Save on each card, the language's change was lost

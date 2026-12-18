@@ -39,6 +39,7 @@ describe('<CommitDialog /> trigger', () => {
         slug="example"
         requireEmail
         sendsReminder={false}
+        namesShown={false}
         invite
       />,
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
@@ -78,6 +79,7 @@ describe('<CommitDialog /> sheet', () => {
     slotHasTime = false,
     slotEndAt = null,
     sendsReminder = false,
+    namesShown = false,
     invite = true,
     wrapper = englishMessages(COMMIT_DIALOG_NAMESPACES),
     trigger = /^Sign up for /,
@@ -91,6 +93,8 @@ describe('<CommitDialog /> sheet', () => {
     slotHasTime?: boolean;
     slotEndAt?: string | null;
     sendsReminder?: boolean;
+    /** Whether the signup's page lists names and notes, which the form says. */
+    namesShown?: boolean;
     /** Whether "You're in." ends with the line under Done, as the page decides. */
     invite?: boolean;
     /** What gives the sheet its messages: the page's, in English, unless a test says. */
@@ -114,6 +118,7 @@ describe('<CommitDialog /> sheet', () => {
         slug="example"
         requireEmail={requireEmail}
         sendsReminder={sendsReminder}
+        namesShown={namesShown}
         invite={invite}
       />,
       { wrapper },
@@ -1754,6 +1759,7 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
           slug="example"
           requireEmail
           sendsReminder={false}
+          namesShown={false}
           invite
           openOnLoad={openOnLoad}
         />,

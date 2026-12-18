@@ -44,11 +44,18 @@ import {
   SignupCreateInputSchema,
   SignupUpdateInputSchema,
   WORKSPACE_LIST_LIMIT,
+  showsNamesAndNotes,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { shownSignupStatus } from '@/lib/signup-closing';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
+import {
+  committedBySlot,
+  howCommitmentsEnded,
+  listCommitmentsForSignup,
+  placesWithPeopleBySlot,
+  type SlotPerson,
+} from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
@@ -1078,7 +1085,16 @@ export async function getSignupRowBySlug(db: Queryable, slug: string): Promise<S
 export async function getPublicSignup(
   db: Db,
   slugOrRow: string | SignupRow | null,
-): Promise<Result<SignupWithSlots & { committedBySlot: Record<string, number> }, ServiceError>> {
+): Promise<
+  Result<
+    SignupWithSlots & {
+      committedBySlot: Record<string, number>;
+      /** Who holds each slot, only when the page shows them (`showsNamesAndNotes`). */
+      peopleBySlot?: Record<string, SlotPerson[]>;
+    },
+    ServiceError
+  >
+> {
   const row = typeof slugOrRow === 'string' ? await getSignupRowBySlug(db, slugOrRow) : slugOrRow;
   // Checked again for a row read some other way.
   if (!row || row.deletedAt) return err(serviceError('not_found', 'signup not found'));
@@ -1091,12 +1107,16 @@ export async function getPublicSignup(
     );
   }
 
-  const [signupSlots, fields, committedBySlotMap] = await Promise.all([
+  // The places and who holds them come in the one query when the page shows
+  // names, so it costs no statement more than the counts.
+  const [signupSlots, fields, places] = await Promise.all([
     listSlotsForSignup(db, row),
     listFieldsForSignup(db, row),
-    committedBySlot(db, row),
+    showsNamesAndNotes(row.settings)
+      ? placesWithPeopleBySlot(db, row)
+      : committedBySlot(db, row).then((counts) => ({ committedBySlot: counts })),
   ]);
-  return ok({ ...row, slots: signupSlots, fields, committedBySlot: committedBySlotMap });
+  return ok({ ...row, slots: signupSlots, fields, ...places });
 }
 
 /**

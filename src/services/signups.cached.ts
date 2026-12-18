@@ -7,7 +7,10 @@ import {
   committedBySlot,
   howCommitmentsEnded,
   listCommitmentsForSignup,
+  placesWithPeopleBySlot,
+  type SlotPerson,
 } from '@/services/commitments';
+import { showsNamesAndNotes } from '@/schemas/signups';
 import { getPublicSignup, getSignupForOrganizer, getSignupRowBySlug } from '@/services/signups';
 
 /**
@@ -38,6 +41,25 @@ export const loadCommittedBySlotForOrganizer = cache(async (actor: Actor, signup
   const loaded = await loadSignupForOrganizer(actor, signupId);
   if (!loaded.ok) return loaded;
   return ok(await committedBySlot(getDb(), loaded.value));
+});
+
+/**
+ * What the Preview shows of who signed up: the spots taken per slot, and,
+ * when the signup's page lists names (`showsNamesAndNotes`), who holds each
+ * slot, so the Preview shows what participants see. Through the same cached
+ * read as `loadCommittedBySlotForOrganizer`, so the guard runs first.
+ */
+export const loadPlacesForOrganizer = cache(async (actor: Actor, signupId: string) => {
+  const loaded = await loadSignupForOrganizer(actor, signupId);
+  if (!loaded.ok) return loaded;
+  const signup = loaded.value;
+  const places: {
+    committedBySlot: Record<string, number>;
+    peopleBySlot?: Record<string, SlotPerson[]>;
+  } = showsNamesAndNotes(signup.settings)
+    ? await placesWithPeopleBySlot(getDb(), signup)
+    : { committedBySlot: await committedBySlot(getDb(), signup) };
+  return ok(places);
 });
 
 /**

@@ -4,12 +4,18 @@ import { shownSignupStatus, slotInLockout } from '@/lib/signup-closing';
 import {
   requiresEmail,
   sendsReminders,
+  showsNamesAndNotes,
   type SignupStatus,
   type StoredSignupSettings,
 } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SlotStatus } from '@/schemas/slots';
-import type { SignupViewField, SignupViewSignup, SignupViewSlot } from './signup-view-types';
+import type {
+  SignupViewField,
+  SignupViewPerson,
+  SignupViewSignup,
+  SignupViewSlot,
+} from './signup-view-types';
 
 interface SourceSlot {
   id: string;
@@ -24,6 +30,11 @@ interface SourceSignup {
   settings: StoredSignupSettings;
   fields: SlotFieldDefinition[];
   slots: readonly SourceSlot[];
+  /**
+   * Who holds each slot, by slot id, as `getPublicSignup` loads it for a
+   * signup whose page shows names and notes. Absent for one that doesn't.
+   */
+  peopleBySlot?: Record<string, SignupViewPerson[]> | undefined;
 }
 
 /**
@@ -49,6 +60,7 @@ export function toSignupViewSignup(
     status: shownSignupStatus(signup, now),
     requireEmail: requiresEmail(signup.settings),
     sendReminders: sendsReminders(signup.settings),
+    showNamesAndNotes: showsNamesAndNotes(signup.settings),
   };
 }
 
@@ -80,6 +92,11 @@ export function toSignupViewSlots(
         ? 'closed'
         : (slot.status as SlotStatus),
       committed: committedBySlot?.[slot.id] ?? 0,
+      // Only for a signup whose page lists them, and checked again here, so
+      // people loaded for any other reason never reach the page.
+      ...(signup.peopleBySlot && showsNamesAndNotes(signup.settings)
+        ? { people: signup.peopleBySlot[slot.id] ?? [] }
+        : {}),
     };
   });
 }
@@ -115,9 +132,10 @@ export function toSignupViewProps(
  * participant needs, the same things the public page shows. Anything else on
  * the row (workspace and organizer ids, organizer-only settings, timestamps)
  * stays on the server, and so does any column added later until someone puts
- * it here. The signup's own title, description, status and the two settings
- * the form reads come from `toSignupViewSignup`, as the page's do, so past its
- * closing time the API says `closed` too.
+ * it here. The signup's own title, description, status and the settings the
+ * page reads come from `toSignupViewSignup`, as the page's do, so past its
+ * closing time the API says `closed` too. Each slot lists who holds it, by
+ * name and note, only when the page does (`showNamesAndNotes`).
  *
  * Settings are sent as they apply, defaults filled in, so `settings.locale` is
  * `locale`: the language the page is in, which the caller works out with
@@ -137,10 +155,8 @@ export function toPublicSignup(
   locale: CatalogLocale,
   now: number = Date.now(),
 ) {
-  const { title, description, status, requireEmail, sendReminders } = toSignupViewSignup(
-    signup,
-    now,
-  );
+  const { title, description, status, requireEmail, sendReminders, showNamesAndNotes } =
+    toSignupViewSignup(signup, now);
   return {
     slug: signup.slug,
     title,
@@ -151,6 +167,7 @@ export function toPublicSignup(
     settings: {
       requireEmail,
       sendReminders,
+      showNamesAndNotes,
       groupByFieldRefs: signup.settings.groupByFieldRefs ?? [],
       locale,
     },

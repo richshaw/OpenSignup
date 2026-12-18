@@ -5,6 +5,7 @@ import {
   SignupUpdateInputSchema,
   requiresEmail,
   sendsReminders,
+  showsNamesAndNotes,
 } from './signups';
 
 describe('requiresEmail', () => {
@@ -42,6 +43,21 @@ describe('sendsReminders', () => {
     ],
   ])('%s', (_label, settings, expected) => {
     expect(sendsReminders(settings)).toBe(expected);
+  });
+});
+
+describe('showsNamesAndNotes', () => {
+  it.each([
+    ['no settings', null, false],
+    // Every row stored before the setting holds showWhoSignedUp: true, which
+    // must not put names on its page.
+    ['no showNamesAndNotes key', { showWhoSignedUp: true }, false],
+    ['showNamesAndNotes true', { showNamesAndNotes: true }, true],
+    ['showNamesAndNotes false', { showNamesAndNotes: false }, false],
+    ['settings that do not parse', { showNamesAndNotes: 'yes' }, false],
+    ['a language OpenSignup does not offer', { showNamesAndNotes: true, locale: 'xx' }, true],
+  ])('%s', (_label, settings, expected) => {
+    expect(showsNamesAndNotes(settings)).toBe(expected);
   });
 });
 

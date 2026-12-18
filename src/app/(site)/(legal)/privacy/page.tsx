@@ -7,7 +7,7 @@ import { PRIVACY_ADDITIONS } from '@/lib/privacy-additions';
 import { formatDay, LegalHeader } from '../legal-header';
 
 /** When this page's own text last changed, as YYYY-MM-DD. */
-const PAGE_UPDATED = '2026-12-15';
+const PAGE_UPDATED = '2026-12-18';
 
 /** The heading an instance's own sections go under (src/lib/privacy-additions.ts). */
 const ADDED_HEADING = 'Added on this site';
@@ -58,7 +58,9 @@ export default function PrivacyPage() {
           </Link>
           , the organizer is responsible for using them only for what the signup is for, telling you
           about any other use, and looking after them. Other visitors to the signup see how many
-          places are taken.
+          places are taken. If the organizer chooses to show who signed up, they also see your name
+          and note on the slot you took, but not your email address, and the sign-up form tells you
+          so before you sign up.
         </p>
       </section>
 
@@ -105,9 +107,10 @@ export default function PrivacyPage() {
             in your browser instead.
           </li>
           <li>
-            Which slot you took, how many places, and your note. The organizer sees your note, so
-            put in it only what they need to know, and leave out health or other sensitive details
-            unless they need them.
+            Which slot you took, how many places, and your note. The organizer sees your note, and
+            so does anyone who opens the signup if the organizer shows who signed up, so put in it
+            only what they need to know, and leave out health or other sensitive details unless they
+            need them.
           </li>
           <li>
             A record of what happens to your sign-up, such as when it is made, changed or cancelled,

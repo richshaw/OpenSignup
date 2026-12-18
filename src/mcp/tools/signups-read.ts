@@ -66,8 +66,10 @@ export function signupWithLinks(row: SignupRow) {
  * before they meet it, and organizers can't see or set it on the web, so it
  * stays hidden here until both can (#317). The rest are settings nothing
  * reads yet, so changing one changes nothing anyone sees: the notes box shows
- * whatever allowNotes says. The public page shows how full each slot is but never who
- * signed up, whatever showWhoSignedUp says. Nothing prints confirmationMessage.
+ * whatever allowNotes says. The public page lists who signed up only when
+ * showNamesAndNotes says so, whatever showWhoSignedUp says: every stored row
+ * holds showWhoSignedUp as true without anyone choosing it, so it could never
+ * be the switch. Nothing prints confirmationMessage.
  *
  * update_signup refuses them and every tool hides them, so an assistant can
  * neither report a change that never happened nor read back a value that
