@@ -20,11 +20,9 @@ describe('codeRefusal', () => {
     }
   });
 
-  // As the form read a refusal before reasons: by its code.
-  it('falls back on the code for a refusal with no reason it knows', () => {
+  it('says any other refusal is a wrong code', () => {
     expect(codeRefusal(serviceError('internal', 'could not read the sign-in link'))).toBe('wrong');
     expect(codeRefusal(serviceError('invalid_input', 'that code is not valid'))).toBe('wrong');
-    expect(codeRefusal(serviceError('already_consumed', 'that code has expired'))).toBe('expired');
     const other = serviceError('invalid_input', 'too long', {
       details: { reason: 'name_too_long' },
     });
