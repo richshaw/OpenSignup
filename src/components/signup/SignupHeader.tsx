@@ -1,6 +1,5 @@
 import Link from 'next/link';
 import { Eye, Repeat } from 'lucide-react';
-import { PublicLinkChip } from '@/components/PublicLinkChip';
 import { shareText } from '@/components/share/share-text';
 import { StatusPill } from '@/components/status-pill';
 import { langWhereDifferent, type CatalogLocale } from '@/i18n/config';
@@ -9,10 +8,9 @@ import { closeSignupQuestion, type SpotCounts } from '@/lib/spot-counts';
 import type { SignupStatus } from '@/schemas/signups';
 import type { CloseQuestionAction } from './CloseSignupConfirm';
 import {
-  DraftLine,
   PhonePreviewItem,
   PhoneRunAgainItem,
-  PhoneStanding,
+  SignupStanding,
   type DraftLineText,
 } from './HeaderParts';
 import type { SignupHeaderText } from './header-text';
@@ -139,12 +137,13 @@ export function SignupHeader({
           status={status}
           pill={pill}
           standing={
-            <PhoneStanding
+            <SignupStanding
               signupId={signupId}
               status={status}
               publicUrl={publicUrl}
               chip={share.panel.chip}
               draftLine={draftLine}
+              className="flex flex-col"
             />
           }
           linkItems={
@@ -185,20 +184,15 @@ export function SignupHeader({
                 </h1>
                 {pill}
               </div>
-              {status === 'draft' ? (
-                <DraftLine text={draftLine} />
-              ) : (
-                // In a flex box, so the chip takes no line box's extra
-                // height under it, as an inline one would.
-                <div className="flex">
-                  <PublicLinkChip
-                    url={publicUrl}
-                    text={share.panel.chip}
-                    signupId={signupId}
-                    className="inline-flex max-w-md"
-                  />
-                </div>
-              )}
+              <SignupStanding
+                signupId={signupId}
+                status={status}
+                publicUrl={publicUrl}
+                chip={share.panel.chip}
+                draftLine={draftLine}
+                className="flex"
+                chipClassName="inline-flex max-w-md"
+              />
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {runAgain ? (

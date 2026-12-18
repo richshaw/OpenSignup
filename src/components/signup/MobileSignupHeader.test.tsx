@@ -7,7 +7,7 @@ import { getTestTranslator } from '@/i18n/testing/translator';
 import type { SignupStatus } from '@/schemas/signups';
 import { HeaderAnnouncer } from './HeaderAnnouncer';
 import { signupHeaderText } from './header-text';
-import { PhonePreviewItem, PhoneStanding } from './HeaderParts';
+import { PhonePreviewItem, SignupStanding } from './HeaderParts';
 import { MobileSignupHeader } from './MobileSignupHeader';
 import { ShareScope } from './ShareScope';
 import { signupStatusLabel } from './status-label';
@@ -61,7 +61,8 @@ function Phone({
             />
           }
           standing={
-            <PhoneStanding
+            <SignupStanding
+              className="flex flex-col"
               chip={SHARE_TEXT.panel.chip}
               signupId="sig_1"
               status={status}
