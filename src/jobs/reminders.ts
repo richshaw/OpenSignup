@@ -1,9 +1,7 @@
-import { and, sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
-import { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
 import { slots } from '@/db/schema/slots';
-import { alreadyRecorded } from '@/lib/activity';
 import { log } from '@/lib/log';
 import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
@@ -23,32 +21,6 @@ import { loadDueRow, sendWorkerEmail, workerEmailParts } from './worker-email';
 
 /** The reminder lead time as a SQL interval. Fixed for every signup. */
 const leadInterval = sql`make_interval(hours => ${REMINDER_LEAD_HOURS})`;
-
-/**
- * When a commitment's reminder is due: the rules for emailing a participant at
- * all (`notifiableRules`), plus the reminder's own timing. All but the
- * reminder.sent check, which the scan and the send job each make on their own
- * terms.
- *
- * The scan queues jobs with them and the send job re-reads its row through
- * them, because the job runs later: seconds normally, hours when the worker is
- * stopped or backed up. In that gap the organizer can archive the signup, turn
- * reminders off or move the slot, the participant can unsubscribe, and the
- * slot can pass. One set of rules means the two cannot disagree on any of it,
- * and the names let the job log which rule a skipped reminder failed.
- */
-const reminderDueRules = {
-  ...notifiableRules,
-  // Inside the reminder lead time.
-  'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,
-  // Made long enough before the slot that the reminder isn't a repeat of the
-  // confirmation (see REMINDER_CUTOFF_HOURS). Not in notifiableRules: a late
-  // sign-up still hears when the organizer moves their slot.
-  'signed up within a day of the slot': sql`${commitments.createdAt} < ${slots.slotAt} - make_interval(hours => ${REMINDER_CUTOFF_HOURS})`,
-  // Not while the organizer may still be moving the slot, as for slot-change
-  // emails: a reminder between two saves would name a time that never stuck.
-  'slot still moving': slotSettled,
-} satisfies Record<string, SQL>;
 
 /**
  * Whether a reminder.sent row still stands for the slot as it is now, so no
@@ -80,8 +52,9 @@ function reminderStands(
 }
 
 /**
- * No `eventType` row stands for the commitment in the scan's join (see
- * reminderStands). The event type is written into the SQL as a literal, not a
+ * No `eventType` row stands for the commitment in the row's join (see
+ * reminderStands and `joinCommitmentTables`), whether the scan or the send job
+ * asks. The event type is written into the SQL as a literal, not a
  * parameter, so the planner can match `reminder.sent` to the partial index
  * `activity_commitment_lookup`; a refusal is rare, and `activity_by_event`
  * finds it.
@@ -100,6 +73,36 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
       )}
   )`;
 }
+
+/**
+ * When a commitment's reminder is due: the rules for emailing a participant at
+ * all (`notifiableRules`), the reminder's own timing, and no reminder already
+ * sent or refused for the slot as it is now (see `reminderStands`).
+ *
+ * The scan queues jobs with them and the send job re-reads its row through
+ * them, because the job runs later: seconds normally, hours when the worker is
+ * stopped or backed up. In that gap the organizer can archive the signup, turn
+ * reminders off or move the slot, the participant can unsubscribe, and the
+ * slot can pass. One set of rules means the two cannot disagree on any of it,
+ * and the names let the job log which rule a skipped reminder failed.
+ */
+const reminderDueRules = {
+  ...notifiableRules,
+  // Inside the reminder lead time.
+  'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,
+  // Made long enough before the slot that the reminder isn't a repeat of the
+  // confirmation (see REMINDER_CUTOFF_HOURS). Not in notifiableRules: a late
+  // sign-up still hears when the organizer moves their slot.
+  'signed up within a day of the slot': sql`${commitments.createdAt} < ${slots.slotAt} - make_interval(hours => ${REMINDER_CUTOFF_HOURS})`,
+  // Not while the organizer may still be moving the slot, as for slot-change
+  // emails: a reminder between two saves would name a time that never stuck.
+  'slot still moving': slotSettled,
+  // Not reminded already for this slot time: the only thing that stops a
+  // second reminder, since the queue dedupes nothing (see dispatchReminders).
+  'reminder already sent': reminderNotRecorded('reminder.sent'),
+  // Not refused for good at this time: another try would be refused again.
+  'address refused for this time': reminderNotRecorded('reminder.refused'),
+} satisfies Record<string, SQL>;
 
 /** Every rule in `reminderDueRules`: the reminder is due now. */
 const reminderDueCondition = allOf(reminderDueRules);
@@ -129,15 +132,7 @@ const reminderDueCondition = allOf(reminderDueRules);
 export async function selectDueReminders(db: Db): Promise<{ commitmentId: string }[]> {
   return joinCommitmentTables(
     db.select({ commitmentId: commitments.id }).from(commitments).$dynamic(),
-  ).where(
-    and(
-      reminderDueCondition,
-      // skip if a reminder was already sent for this commitment and time,
-      // or the mail server refused it for good
-      reminderNotRecorded('reminder.sent'),
-      reminderNotRecorded('reminder.refused'),
-    ),
-  );
+  ).where(reminderDueCondition);
 }
 
 /** Enqueues one reminders.send job per due commitment. */
@@ -153,8 +148,9 @@ export async function dispatchReminders(): Promise<{ enqueued: number }> {
     // short, singleton and stately queues, or with singletonSeconds, and this
     // queue is standard, so a commitment still due at the next scan gets
     // another job even while one is waiting or retrying. What stops a second
-    // email is the reminder.sent check in sendReminderJob; once a send is
-    // recorded, the NOT EXISTS above drops the commitment from later scans.
+    // email is the 'reminder already sent' rule, which sendReminderJob asks
+    // again of its row; once a send is recorded, the same rule drops the
+    // commitment from later scans.
     const jobId = await boss.send(QUEUES.reminderSend, payload, {
       singletonKey: r.commitmentId,
     });
@@ -170,6 +166,17 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   // reminderDueRules): anything that changed while the job waited, from an
   // archived signup to an unsubscribe to a slot moved later, shows up here as
   // no row, logged with the rules it failed.
+  //
+  // This is also the idempotency guard, and the only one: the queue does not
+  // dedupe (see dispatchReminders), so a commitment can have several jobs, and
+  // the first to send records reminder.sent for the rest to fail 'reminder
+  // already sent' on, standing for the slot as it is now (see reminderStands).
+  // A refusal for this time stops it the same way. A check, not a lock: it
+  // holds only while a single worker process runs send jobs one at a time. Two
+  // worker processes could each take a job for the same commitment, both find
+  // no row, and both send, which is why an instance runs exactly one `pnpm
+  // worker`. It also cannot catch an email that went out when recording it
+  // then failed; that job's retry sends it again.
   const due = await loadDueRow(db, payload.commitmentId, reminderDueRules, {
     notFound: 'commitment not found for reminder',
     notDue: 'reminder no longer due; skipping',
@@ -177,31 +184,6 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   if (!due) return;
   const { row, to, slotAt } = due;
 
-  // Idempotency guard, and the only one: the queue does not dedupe (see
-  // dispatchReminders), so a commitment can have several jobs, and the first
-  // to send records reminder.sent for the rest to find here, standing for the
-  // slot as it is now (see reminderStands). A check, not a lock: it holds only
-  // while a single worker process runs send jobs one at a time. Two worker
-  // processes could each take a job for the same commitment, both find no row
-  // here, and both send, which is why an instance runs exactly one `pnpm
-  // worker`. It also cannot catch an email that went out when recording it
-  // then failed; that job's retry sends it again.
-  const stands = reminderStands(
-    { payload: sql`${activity.payload}`, occurredAt: sql`${activity.occurredAt}` },
-    {
-      slotId: sql`${row.slot.id}`,
-      slotAt: sql`${slotAt.toISOString()}::timestamptz`,
-    },
-  );
-  // A refusal for this time stops it the same way: the address was refused
-  // for good, and another try would be refused again.
-  if (
-    (await alreadyRecorded(db, 'reminder.sent', row.signup.id, payload.commitmentId, stands)) ||
-    (await alreadyRecorded(db, 'reminder.refused', row.signup.id, payload.commitmentId, stands))
-  ) {
-    log.info({ commitmentId: payload.commitmentId }, 'reminder already sent or refused; skipping');
-    return;
-  }
   // The last email the participant got, a reminder, a change email or the
   // confirmation, was for another slot time, and the organizer moved the slot
   // to this one since: this reminder says so. A move they were already told
