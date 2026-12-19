@@ -366,7 +366,9 @@ describe('signup write tools on Postgres', () => {
     });
     const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
     expect(error.code).toBe('invalid_input');
-    expect(error.suggestion).toContain('"date" must be an ISO date');
+    expect(error.suggestion).toContain(
+      '"date" must be a real ISO date like 2026-10-03, in 1900 or later',
+    );
     expect(error.suggestion).not.toContain('no value in any slot');
   });
 
