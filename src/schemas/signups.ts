@@ -25,6 +25,14 @@ export const SignupSettingsSchema = z
     allowNotes: z.boolean().default(true),
     showWhoSignedUp: z.boolean().default(true),
     /**
+     * Whether the signup's page lists, under each slot, the name and note of
+     * everyone holding a place on it (never their email): read it with
+     * `showsNamesAndNotes`. Off unless the organizer turns it on, for a list
+     * where everyone should see what the others bring. Not `showWhoSignedUp`,
+     * which every stored row already holds as true without anyone choosing it.
+     */
+    showNamesAndNotes: z.boolean().default(false),
+    /**
      * The most spots one participant (one email address on this signup) may
      * hold at once, across every slot: read it with
      * `spotsPerParticipantLimit`. Absent means no limit.
@@ -86,6 +94,17 @@ export function requiresEmail(settings: unknown): boolean {
 export function sendsReminders(settings: unknown): boolean {
   const parsed = SignupSettingsSchema.safeParse(settings ?? {});
   return parsed.success ? parsed.data.sendReminders : true;
+}
+
+/**
+ * Whether a signup's page shows who holds each slot, with their note: its
+ * `showNamesAndNotes` setting, false when the key is missing, as the default
+ * says. Settings that fail to parse also mean false, so a bad row never puts
+ * anyone's name on a public page.
+ */
+export function showsNamesAndNotes(settings: unknown): boolean {
+  const parsed = SignupSettingsSchema.safeParse(settings ?? {});
+  return parsed.success ? parsed.data.showNamesAndNotes : false;
 }
 
 /**

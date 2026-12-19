@@ -1314,6 +1314,56 @@ export async function committedBySlot(
   return out;
 }
 
+/** Someone holding a place on a slot, as the signup's page lists them. */
+export interface SlotPerson {
+  name: string;
+  note: string;
+  quantity: number;
+}
+
+/**
+ * What `committedBySlot` counts, with who holds those places: the name each
+ * sign-up was made under and its note, never an email, in the order they
+ * signed up. For a signup whose page shows them (`showsNamesAndNotes`): one
+ * query, so the page sends no more statements than with the counts alone.
+ */
+export async function placesWithPeopleBySlot(
+  db: Queryable,
+  signup: { id: string; workspaceId: string | null },
+): Promise<{
+  committedBySlot: Record<string, number>;
+  peopleBySlot: Record<string, SlotPerson[]>;
+}> {
+  const rows = await db
+    .select({
+      slotId: commitments.slotId,
+      quantity: commitments.quantity,
+      notes: commitments.notes,
+      name: commitmentName,
+    })
+    .from(commitments)
+    .innerJoin(participants, eq(participants.id, commitments.participantId))
+    .where(
+      and(
+        eq(commitments.signupId, signup.id),
+        inWorkspace(commitments.workspaceId, signup.workspaceId),
+        holdsPlace,
+      ),
+    )
+    .orderBy(asc(commitments.slotId), asc(commitments.position));
+  const committed: Record<string, number> = {};
+  const people: Record<string, SlotPerson[]> = {};
+  for (const r of rows) {
+    committed[r.slotId] = (committed[r.slotId] ?? 0) + r.quantity;
+    (people[r.slotId] ??= []).push({
+      name: r.name.trim(),
+      note: r.notes.trim(),
+      quantity: r.quantity,
+    });
+  }
+  return { committedBySlot: committed, peopleBySlot: people };
+}
+
 /**
  * A slot and its signup in one read, with what `whyNotTakingPlaces` asks. A
  * join rather than `readLiveSignup`, so it checks deleted_at itself.

@@ -250,12 +250,15 @@ export function SignupViewBody(props: SignupViewProps) {
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
                 const linksOut = mode === 'embed' && !closed && !isOwn;
+                // On a signup that lists who signed up, a slot nobody has
+                // taken yet is tinted, so the gaps stand out at a glance.
+                const unclaimed = slot.people !== undefined && slot.people.length === 0;
                 return (
                   <li
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''} ${
+                    } ${isOwn ? 'bg-success/5' : unclaimed ? 'bg-warn/10' : ''} ${
                       linksOut ? 'group relative transition hover:bg-surface-raised' : ''
                     }`}
                   >
@@ -282,6 +285,12 @@ export function SignupViewBody(props: SignupViewProps) {
                         <p className="line-clamp-3 text-sm text-ink-muted sm:line-clamp-2">
                           {meta.join(' · ')}
                         </p>
+                      ) : null}
+                      {slot.people?.length ? (
+                        <SlotPeople people={slot.people} t={t} />
+                      ) : unclaimed ? (
+                        // The tint says it to the eye; this, to a screen reader.
+                        <p className="sr-only">{t('people.none')}</p>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
@@ -362,6 +371,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               sendReminders: signup.sendReminders,
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}
+                            namesShown={signup.showNamesAndNotes}
                             invite={invite}
                             openOnLoad={slot.id === openSlotId}
                           />
@@ -398,6 +408,40 @@ export function SignupViewBody(props: SignupViewProps) {
     <ClientMessages locale={locale} messages={messagesFor(locale, COMMIT_DIALOG_NAMESPACES)}>
       {view}
     </ClientMessages>
+  );
+}
+
+/**
+ * Who holds a slot, under its name, on a signup whose page shows them
+ * (`showNamesAndNotes`): one indented line each, "Name: note", with how many
+ * spots when more than one. Labelled for screen readers, since the list follows
+ * the slot's own lines with no heading. Never an email: the page never has one.
+ */
+function SlotPeople({
+  people,
+  t,
+}: {
+  people: NonNullable<SignupViewSlot['people']>;
+  t: Translator<'participant.signupView'>;
+}) {
+  return (
+    <ul
+      aria-label={t('people.label')}
+      className="mt-1.5 space-y-0.5 border-l-2 border-surface-sunk pl-3 text-sm text-ink"
+    >
+      {people.map((person, i) => (
+        <li key={i} className="break-words [overflow-wrap:anywhere]">
+          {t.rich('people.person', {
+            name: person.name,
+            quantity: person.quantity,
+            note: person.note,
+            hasNote: person.note ? 'yes' : 'no',
+            b: (chunks) => <span className="font-medium">{chunks}</span>,
+            muted: (chunks) => <span className="text-ink-muted">{chunks}</span>,
+          })}
+        </li>
+      ))}
+    </ul>
   );
 }
 

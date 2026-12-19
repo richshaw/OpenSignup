@@ -12,7 +12,7 @@ import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { runAgainEntryPoint, type RunAgainEntryPoint } from '@/lib/run-again';
 import { todayUtc } from '@/lib/shift-dates';
 import { TITLE_MAX_LENGTH, TITLE_MIN_LENGTH } from '@/lib/signup-limits';
-import { requiresEmail, sendsReminders } from '@/schemas/signups';
+import { requiresEmail, sendsReminders, showsNamesAndNotes } from '@/schemas/signups';
 import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
@@ -41,6 +41,7 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   if (!result.ok) return null;
   const sig = result.value;
   const requireEmail = requiresEmail(sig.settings);
+  const namesShown = showsNamesAndNotes(sig.settings);
   // The field reminders count from, or null when the slots have no date.
   const { dateField } = findReminderFields(sig.settings, sig.fields);
   const reminders = dateField ? { on: sendsReminders(sig.settings), label: dateField.label } : null;
@@ -71,7 +72,8 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   // they're on and where to change them (#592), since it's where organizers
   // look. Otherwise it keeps what has no better home: whether the sign-up
   // form asks for an email, the signup's language once there's a choice,
-  // making a copy to run it again, and deletion. The first two are one form
+  // whether the signup's page lists who signed up, making a copy to run it
+  // again, and deletion. The first three are one form
   // with one Save (#899's tophat: with a Save on each card, saving one dropped
   // an unsaved change in the other without a word).
   const current = signupLanguage(sig.settings.locale);
@@ -86,7 +88,7 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
           value it was shown with, so Save sends only what changed
           (`saveSignupSettingsAction`). */}
       <form
-        key={`${requireEmail}-${current ?? ''}`}
+        key={`${requireEmail}-${namesShown}-${current ?? ''}`}
         action={saveSignupSettingsAction.bind(null, id)}
         className="flex flex-col gap-4 rounded-xl border border-surface-sunk bg-white p-6"
       >
@@ -145,6 +147,7 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
             </p>
           </fieldset>
         </section>
+        <NamesOnPageSection shown={namesShown} t={t} />
         {current ? <SignupLanguageSection current={current} t={t} /> : null}
         <div className="flex flex-wrap items-center gap-3">
           <AsyncSubmitButton
@@ -217,6 +220,73 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
  */
 function signupLanguage(stored: unknown): CatalogLocale | null {
   return offersLanguageChoice() ? localeOfSignup(stored) : null;
+}
+
+/**
+ * The Settings tab's "Show who signed up for each slot": whether the signup's
+ * page lists, under each slot, the name and note of everyone holding it
+ * (`showNamesAndNotes`), a section of the tab's one form, saved by its Save.
+ * Hidden unless the organizer turns it on. As with "Ask for an email address",
+ * each choice has its own help line, and CSS shows the one picked.
+ */
+function NamesOnPageSection({
+  shown,
+  t,
+}: {
+  shown: boolean;
+  t: Translator<'organizer.signupSettings'>;
+}) {
+  return (
+    <section
+      aria-labelledby="names-on-page-heading"
+      className="space-y-3 border-t border-surface-sunk pt-4"
+    >
+      <h2 id="names-on-page-heading" className="text-sm font-semibold">
+        {t('namesOnPage.title')}
+      </h2>
+      <fieldset className="group">
+        <legend className="text-sm font-medium">{t('namesOnPage.legend')}</legend>
+        <input type="hidden" name="showNamesAndNotesShown" value={shown ? 'shown' : 'hidden'} />
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name="showNamesAndNotes"
+              value="hidden"
+              defaultChecked={!shown}
+              aria-describedby="names-on-page-hidden-help"
+              className="h-4 w-4 accent-brand"
+            />
+            {t('namesOnPage.hidden')}
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <input
+              id="names-on-page-shown"
+              type="radio"
+              name="showNamesAndNotes"
+              value="shown"
+              defaultChecked={shown}
+              aria-describedby="names-on-page-shown-help"
+              className="h-4 w-4 accent-brand"
+            />
+            {t('namesOnPage.shown')}
+          </label>
+        </div>
+        <p
+          id="names-on-page-hidden-help"
+          className="mt-2 text-sm text-ink-muted group-has-[#names-on-page-shown:checked]:hidden"
+        >
+          {t('namesOnPage.hiddenHelp')}
+        </p>
+        <p
+          id="names-on-page-shown-help"
+          className="mt-2 hidden text-sm text-ink-muted group-has-[#names-on-page-shown:checked]:block"
+        >
+          {t('namesOnPage.shownHelp')}
+        </p>
+      </fieldset>
+    </section>
+  );
 }
 
 /**
