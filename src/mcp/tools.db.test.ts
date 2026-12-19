@@ -1347,8 +1347,13 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(empty.isError).toBe(true);
-    expect(empty.structuredContent).toMatchObject({
-      error: { code: 'invalid_input', field: 'slots.1' },
+    expect(empty.structuredContent).toEqual({
+      error: {
+        code: 'invalid_input',
+        message: 'nothing to update',
+        field: 'slots.1',
+        suggestion: 'pass values, capacity or status',
+      },
     });
 
     const tooMany = await client.callTool({
@@ -1396,11 +1401,14 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(r.isError).toBe(true);
-    expect(r.structuredContent).toMatchObject({
+    expect(r.structuredContent).toEqual({
       error: {
         code: 'conflict',
+        message: 'capacity (1) is less than active quantity (2)',
         field: 'slots.1.capacity',
-        details: { reason: 'capacity_below_taken', taken: 2 },
+        received: 1,
+        suggestion: 'cancel some commitments before lowering capacity',
+        details: { reason: 'capacity_below_taken', taken: 2, slotId: c.slots[1]!.id },
       },
     });
     const detail = await client.callTool({
