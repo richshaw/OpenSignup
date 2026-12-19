@@ -145,18 +145,22 @@ describe('MagicLinkEmail', () => {
     const intro = { email: 'pat@example.com', duration: formatDuration(90, locale) };
     const code = { duration: formatDuration(15, locale) };
     expect(html).toMatch(new RegExp(`<html[^>]* lang="${locale}"`));
+    // flat on both sides: French writes a no-break space inside a duration
+    // ("15 minutes"), which flat turns into a plain one.
     expect(flat(text)).toBe(
-      [
-        'OpenSignup',
-        '-'.repeat(80),
-        `auth.email.heading in ${locale}`.toUpperCase(),
-        `auth.email.intro in ${locale} ${JSON.stringify(intro)}`,
-        `auth.email.signIn in ${locale} ${url}`,
-        `auth.email.code in ${locale} ${JSON.stringify(code)}`,
-        '862803',
-        `auth.email.copyUrl in ${locale}`,
-        url,
-      ].join(' '),
+      flat(
+        [
+          'OpenSignup',
+          '-'.repeat(80),
+          `auth.email.heading in ${locale}`.toUpperCase(),
+          `auth.email.intro in ${locale} ${JSON.stringify(intro)}`,
+          `auth.email.signIn in ${locale} ${url}`,
+          `auth.email.code in ${locale} ${JSON.stringify(code)}`,
+          '862803',
+          `auth.email.copyUrl in ${locale}`,
+          url,
+        ].join(' '),
+      ),
     );
     expect(html).toContain(
       `>auth.email.preview in ${locale} {&quot;email&quot;:&quot;pat@example.com&quot;}<`,

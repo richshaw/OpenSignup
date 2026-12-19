@@ -120,6 +120,7 @@ export const PICTURED: Record<CatalogLocale, { title: string; what: string }> = 
   en: { title: 'Snack duty — Spring season', what: 'Fruit and water' },
   sv: { title: 'Fikaansvar – vårsäsongen', what: 'Frukt och vatten' },
   de: { title: 'Snackdienst – Frühjahr', what: 'Obst und Wasser' },
+  fr: { title: 'Goûters des matchs – printemps', what: 'Fruits et eau' },
 };
 
 /**

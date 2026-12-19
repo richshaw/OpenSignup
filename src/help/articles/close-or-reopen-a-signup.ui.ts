@@ -45,6 +45,7 @@ export const PICTURED_SLOTS: Record<CatalogLocale, readonly [string, string]> = 
   en: ['Fruit and water', 'Orange slices'],
   sv: ['Frukt och vatten', 'Apelsinklyftor'],
   de: ['Obst und Wasser', 'Orangenschnitze'],
+  fr: ['Fruits et eau', 'Quartiers d’orange'],
 };
 
 /**

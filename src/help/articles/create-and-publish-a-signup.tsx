@@ -43,6 +43,14 @@ const SIZES: Record<CatalogLocale, Record<Shot, Size>> = {
     emailSetting: { width: 672, height: 431 },
     signupLanguage: { width: 672, height: 411 },
   },
+  fr: {
+    newSignup: { width: 576, height: 356 },
+    slot: { width: 520, height: 180 },
+    sharePanel: { width: 420, height: 755 },
+    published: { width: 480, height: 110 },
+    emailSetting: { width: 672, height: 431 },
+    signupLanguage: { width: 672, height: 411 },
+  },
 };
 
 /**

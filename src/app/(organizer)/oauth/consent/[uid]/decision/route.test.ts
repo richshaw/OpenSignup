@@ -153,7 +153,8 @@ describe('POST /oauth/consent/[uid]/decision', () => {
       const { POST } = await import('./route');
       check.mockResolvedValueOnce(600);
       const wait = waitInMinutes(600, other);
-      expect(wait).not.toBe(waitInMinutes(600, 'en'));
+      // French writes "10 minutes" as English does, so only the page's own text shows it.
+      if (other !== 'fr') expect(wait).not.toBe(waitInMinutes(600, 'en'));
       expect(await (await POST(submit(), params)).text()).toContain(wait);
     });
   });

@@ -10,21 +10,23 @@
   "firstLoadJsKb": {
     "/s/[slug]": 130.7,
     "/s/[slug]/embed": 130.7,
-    "/s/[slug]/c/[id]": 113.7,
-    "/": 131.9,
-    "/sv": 131.9,
-    "/de": 131.9,
-    "/login": 109.1,
+    "/s/[slug]/c/[id]": 113.8,
+    "/": 132,
+    "/sv": 132,
+    "/de": 132,
+    "/fr": 132,
+    "/login": 109.2,
     "/help/[slug]": 113,
     "/sv/help/[slug]": 113,
     "/de/help/[slug]": 113,
+    "/fr/help/[slug]": 113,
     "/app/signups/new": 119.9,
     "/app/signups/[id]": 130,
     "/app/signups/[id]/build": 154.9,
     "/app/signups/[id]/edit": 130,
-    "/app/signups/[id]/preview": 130.7,
+    "/app/signups/[id]/preview": 130.8,
     "/app/signups/[id]/responses": 132,
     "/app/signups/[id]/settings": 131.2,
-    "*": 108
+    "*": 108.1
   }
 }

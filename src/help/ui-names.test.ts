@@ -4,12 +4,13 @@ import { getTestTranslator } from '@/i18n/testing/translator';
 import type { Namespace } from '@/i18n/translator';
 import de from '@/messages/de.json';
 import en from '@/messages/en.json';
+import fr from '@/messages/fr.json';
 import sv from '@/messages/sv.json';
 import { HELP_ARTICLES } from './articles';
 import { HELP_BODIES } from './bodies';
 import { catalogText, type FromCatalog } from './ui-names';
 
-const CATALOGS: Record<CatalogLocale, unknown> = { en, sv, de };
+const CATALOGS: Record<CatalogLocale, unknown> = { en, sv, de, fr };
 
 /** Every source a name lists, one per message. */
 function sourcesOf(sources: FromCatalog | readonly FromCatalog[] | null): readonly FromCatalog[] {

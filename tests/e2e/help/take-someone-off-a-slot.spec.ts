@@ -28,6 +28,7 @@ const SLOT: Record<CatalogLocale, string> = {
   en: 'Fruit and water',
   sv: 'Frukt och vatten',
   de: 'Obst und Wasser',
+  fr: 'Fruits et eau',
 };
 
 for (const locale of CATALOG_LOCALES) {

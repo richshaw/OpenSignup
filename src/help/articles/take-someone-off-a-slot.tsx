@@ -15,6 +15,7 @@ const CONFIRM_SIZE: Record<CatalogLocale, { width: number; height: number }> = {
   en: { width: 416, height: 184 },
   sv: { width: 416, height: 184 },
   de: { width: 416, height: 184 },
+  fr: { width: 416, height: 204 },
 };
 
 /** "Take someone off a slot", in `locale`: its text is `site.help.articles.takeSomeoneOffASlot`. */

@@ -14,8 +14,8 @@ The legal pages are in English only.
 This guide is for anyone who changes English text people read, adds a
 language, or fixes a translation, including an AI assistant doing any of
 those. It says where the words live, how to write a message, what the checks
-catch and what they miss, and when a language can be offered. The Swedish
-and German glossaries are at the end.
+catch and what they miss, and when a language can be offered. The Swedish,
+German and French glossaries are at the end.
 
 Translations are made and checked by machine. Nobody is paid to translate, so
 a Claude session translates with the `translate` skill
@@ -488,9 +488,9 @@ Two lists in `src/i18n/config.ts` decide it:
   can be stored on a new organizer account (below). A site's `DEFAULT_LOCALE`
   counts only for audiences its language has shipped to (`resolveLocale`).
 
-Today `CATALOG_LOCALES` is `en`, `sv` and `de`. `SHIPPED` holds `en` and
-`sv` for participants and organizers (German has a catalog but hasn't
-shipped), and only `en` for `site`, the pages outside the app: so far the
+Today `CATALOG_LOCALES` is `en`, `sv`, `de` and `fr`. `SHIPPED` holds `en`
+and `sv` for participants and organizers (German and French have a catalog
+but haven't shipped), and only `en` for `site`, the pages outside the app: so far the
 home page and help, which show at `/sv` and `/sv/help` once Swedish ships
 to `site`, and are the site's 404 there until then.
 
@@ -526,15 +526,15 @@ other module reads it. The web
 server and the worker log a warning when they start with it set. Never set it
 on a real site.
 
-German has a catalog and hasn't shipped, and Swedish hasn't shipped to
-`site`, so the list is `sv,de`, and CI runs
+German and French have a catalog and haven't shipped, and Swedish hasn't
+shipped to `site`, so the list is `sv,de,fr`, and CI runs
 the e2e specs' path for a language that hasn't: where
 `translated-organizer.spec.ts` and `organizer-language-story.spec.ts` write
 the language into a new signup's row (`storeSignupLanguage` in
 `tests/e2e/helpers/organizer-language.ts`), and the story writes it into the
 account's, because the app won't store one that hasn't shipped. Swedish took
 that path until its launch, and German takes it until its own. A reused
-`pnpm dev` needs the variable too (`E2E_UNSHIPPED_LOCALES=sv,de pnpm dev`): a
+`pnpm dev` needs the variable too (`E2E_UNSHIPPED_LOCALES=sv,de,fr pnpm dev`): a
 spec that finds a seeded signup in English says so.
 
 ### An organizer's language
@@ -1427,3 +1427,156 @@ lines means changing that list, and the other way round.
    every language, not a German one.
 4. **"Per E-Mail schicken"** wraps to two lines in the share panel's
    half-width button on a phone. Nothing is cut off.
+
+## French glossary
+
+These are the words the French catalog uses. As with Swedish and German, a
+change to one of them changes it everywhere it appears, in the same pull
+request.
+
+The first pass chose them before any message was translated, after a look at
+what French sign-up, volunteer-scheduling and bring-list sites write
+(_feuille d'inscription_, _créneau_, _s'inscrire_, _vous_). "Settled before
+translating", at the end, says what was chosen and why, and "Open questions"
+what is still for the owner to confirm.
+
+### Terms
+
+| English                                        | French                                                           | Notes                                                                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| signup (the list people sign up on)            | liste                                                            | "Cette liste n’est pas encore prête". Feminine. _Liste d’inscription_ only where the sentence needs to say what kind of list |
+| sign up (the button)                           | S’inscrire                                                       | "S’inscrire : {slot}" is not used: the slot never ends a sentence (Style)                                                    |
+| signed up (counted)                            | inscription, inscriptions                                        | "2 inscriptions". Counting sign-ups, not people, needs no gender                                                             |
+| You're signed up                               | Inscription enregistrée; C’est noté                              | Never _Vous êtes inscrit_, whose ending would need the participant's gender                                                  |
+| your spot, your sign-up (the one you made)     | votre inscription                                                | "Voir ou modifier votre inscription"                                                                                         |
+| slot                                           | créneau, créneaux                                                | Masculine. Only where the sentence needs the noun. Never _slot_                                                              |
+| spot, spots (a number of them)                 | place, places                                                    | "1 place", "Il reste 19 places sur 20"                                                                                       |
+| the Spots box; Spots, in an email              | Places                                                           | Fits the 80-pixel box                                                                                                        |
+| organizer                                      | l’organisation                                                   | Neutral and short: "Contactez l’organisation". Never _l’organisateur_ (Style)                                                |
+| participant                                    | personne inscrite, personnes inscrites                           | People are _vous_ on their own pages                                                                                         |
+| cancel (your spot)                             | annuler votre inscription; se désinscrire                        | "Se désinscrire", "Oui, me désinscrire", "Votre inscription a été annulée"                                                   |
+| Cancel (close the sheet)                       | Annuler                                                          |                                                                                                                              |
+| Keep                                           | Garder                                                           |                                                                                                                              |
+| Edit                                           | Modifier                                                         | "Modifier ou se désinscrire"                                                                                                 |
+| Full (a slot)                                  | Complet                                                          | Agrees with _créneau_                                                                                                        |
+| Closed (a slot's row)                          | Fermé                                                            | Agrees with _créneau_                                                                                                        |
+| Closed (a signup's banner)                     | Inscriptions closes                                              | Says what is closed without agreeing with anything                                                                           |
+| ask for (a number of spots)                    | demander                                                         | "Demandez-en 5 ou moins."                                                                                                    |
+| up to, at most (a number)                      | au maximum                                                       |                                                                                                                              |
+| limit (spots per person)                       | limite                                                           | "La limite est de 3 places par personne"                                                                                     |
+| free up (a spot)                               | libérer                                                          |                                                                                                                              |
+| email (the address, the box; a message)        | e-mail; adresse e-mail                                           | Masculine: "un e-mail". Not _courriel_ (Quebec) nor _mail_. To email is _envoyer par e-mail_                                 |
+| reminder                                       | rappel                                                           | "Arrêter les rappels"                                                                                                        |
+| a new date or time (the change emails)         | Nouvel horaire; horaire modifié                                  | Subject "Horaire modifié : {title}"                                                                                          |
+| Notes (optional); (optional)                   | Remarques (facultatif); (facultatif)                             |                                                                                                                              |
+| link                                           | lien                                                             | "Copier le lien"                                                                                                             |
+| Add to calendar                                | Ajouter à l’agenda                                               |                                                                                                                              |
+| Save; Saving…; Saved.                          | Enregistrer; Enregistrement…; Enregistré.                        |                                                                                                                              |
+| Done                                           | Terminé                                                          |                                                                                                                              |
+| (no {label})                                   | (sans {label})                                                   | "(sans date)". _Sans_ needs no article to agree with the label                                                               |
+| Untitled slot; Untitled (a field)              | Créneau sans nom; Sans titre                                     |                                                                                                                              |
+| What, Date, Option 1 (a new signup's fields)   | Quoi, Date, Option 1                                             |                                                                                                                              |
+| Sorry                                          | Malheureusement; Désolés                                         | "Malheureusement, ce créneau vient d’être complet." _Désolé_ alone would need a gender                                       |
+| Help, Privacy, Terms, Cookies, Source, Contact | Aide, Confidentialité, Conditions, Cookies, Code source, Contact |                                                                                                                              |
+| keep this email, the link, private             | ne transférez pas…; gardez … pour vous                           | "Gardez ce lien pour vous"                                                                                                   |
+| Too many tries just now                        | Trop de tentatives en peu de temps                               |                                                                                                                              |
+| Hi {name} (the emails' greeting)               | Bonjour {name}                                                   |                                                                                                                              |
+| free (costs nothing)                           | gratuit                                                          | "Créer une liste gratuite"                                                                                                   |
+
+### Organizer terms
+
+| English                                                | French                                                                      | Notes                                                                                         |
+| ------------------------------------------------------ | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Your signups; New signup; Create signup                | Vos listes; Nouvelle liste; Créer la liste                                  |                                                                                               |
+| draft; publish; Published                              | brouillon; publier; Publiée                                                 | _Publiée_ agrees with _liste_                                                                 |
+| draft, open, closed, archived (the status pill)        | brouillon, ouverte, fermée, archivée                                        | Agree with _liste_; lower case, as English                                                    |
+| Close signup; Reopen signup                            | Fermer la liste; Rouvrir la liste                                           |                                                                                               |
+| N spots taken; N of M taken                            | N places prises; N sur M prises                                             |                                                                                               |
+| Preview                                                | Aperçu                                                                      |                                                                                               |
+| Build, Responses, Settings (a signup's tabs)           | Contenu, Inscriptions, Paramètres                                           | Check _Paramètres_ at 320 px                                                                  |
+| a sign-up's status (Responses, CSV)                    | confirmée, provisoire, liste d’attente, annulée, absente, retirée, déplacée | Agree with _inscription_                                                                      |
+| Edit (organizer)                                       | Modifier                                                                    |                                                                                               |
+| Duplicate; Copy link; Copy message; Copied             | Dupliquer; Copier le lien; Copier le message; Copié                         |                                                                                               |
+| Run it again                                           | Reconduire                                                                  | What French associations say of an event held again. Not _Relancer_, which is also a reminder |
+| Make a copy                                            | Faire une copie                                                             |                                                                                               |
+| delete (a signup, a slot, a field); remove (a person)  | supprimer; retirer                                                          | "Retirer {name} de {slot}"                                                                    |
+| field                                                  | champ                                                                       |                                                                                               |
+| Short text, Date, Time, Number, List (the field types) | Texte court, Date, Heure, Nombre, Choix                                     | _Choix_, since _liste_ is the signup                                                          |
+| an item in a List field                                | option                                                                      |                                                                                               |
+| Set {label} (a slot's empty value)                     | Définir : {label}                                                           | No article before the label                                                                   |
+| No limit                                               | Illimité                                                                    |                                                                                               |
+| Group slots by; Don't group                            | Regrouper les créneaux par; Ne pas regrouper                                |                                                                                               |
+| Required, Optional                                     | Obligatoire, Facultatif                                                     |                                                                                               |
+| Share; Public link                                     | Partager; Lien public                                                       |                                                                                               |
+| QR code; Print sheet                                   | QR code; Affiche à imprimer                                                 |                                                                                               |
+| Settings (the account page); Language                  | Paramètres; Langue                                                          |                                                                                               |
+| sign in; sign-in email; sign-in code                   | se connecter; e-mail de connexion; code de connexion                        | Never _s’inscrire_, the participants' word                                                    |
+| AI; AI assistant; Magic Compose                        | IA; assistant IA; Magic Compose                                             | The feature's name stays as it is                                                             |
+| workspace; dashboard (the page Your signups)           | espace de travail; « Vos listes »                                           | The tab title and every link name the page by its title, not _tableau de bord_                |
+| magic link (the sign-in email's link)                  | lien de connexion                                                           |                                                                                               |
+| Breadcrumb (the landmark's name)                       | Fil d’Ariane                                                                |                                                                                               |
+| Organizer (the bar on a signup's own page)             | Organisation                                                                | Who the bar is for, as participants' _l’organisation_                                         |
+| slot at {time} (a slot's name for a screen reader)     | le créneau de {name}                                                        | _De_, not _à_: the time can be a range, "de 9:00 – 12:00"                                     |
+| people (in the organizer app)                          | les personnes                                                               | Not _les gens_, except in help, written plainer on purpose                                    |
+| connected apps; connect                                | applications connectées; connecter                                          |                                                                                               |
+
+### Style
+
+The catalog check enforces the rules a pattern can tell
+(`LANGUAGE_RULES.fr.banned` in `src/i18n/testing/language-rules.ts`): _tu_
+and _toi_, _l’organisateur_ in participant text and emails, _slot_, a
+straight apostrophe, "...", and a missing space before `: ; ! ?`. Changing
+one of those lines means changing that list, and the other way round.
+
+- **Tone.** _Vous_, never _tu_, as French association and volunteer sites
+  write. Plain and friendly. Buttons are infinitives ("Enregistrer",
+  "S’inscrire"); instructions are imperatives ("Réessayez.").
+- **People.** No inclusive point (_inscrit·e_) and no generic masculine. Word
+  a sentence so nothing agrees with the reader's or a person's gender: count
+  _inscriptions_, say _l’organisation_, and use nouns over participles
+  ("Inscription enregistrée", not "Vous êtes inscrit").
+- **Punctuation.** French spacing: a no-break space (U+00A0) before `:`, `;`,
+  `!` and `?`, and inside « … » for a quotation. The apostrophe is always
+  typographic (’), which also keeps ICU from reading it as a quote. An
+  ellipsis is one character (…).
+- **Dates and times.** The app formats them: "sam. 5 sept.", "dim. 3 mai",
+  "18:30". A date can end in its own full stop, so never end a sentence on a
+  slot's name (see "A name at the end of a sentence").
+- **An organizer's words.** `{label}`, `{slot}`, `{title}` hold a noun whose
+  gender nobody knows. Put no article or adjective before it that would have
+  to agree: "pour {slot}", "(sans {label})", never "le {slot}". A label is
+  lower case inside a sentence, as in English (`CAPITALIZES_NOUNS` is false).
+- **Plurals.** French has three categories, `one` (0 and 1), `many` (round
+  millions) and `other`, so every plural has all three. `many` is `other`'s
+  text with _de_ where French needs it ("1 000 000 de places"). `=1` never
+  stands in for `one`, which holds 0 too.
+- **Numbers.** `{n, number}`, so "1 234". The same few as Swedish keep
+  `::group-off`: the share message, a year, an HTTP status.
+- **Short forms stay short.** "max." where English writes "max", "p. ex." for
+  "e.g.", "etc." for "etc.".
+- **Help says choose** (_sélectionner_, _choisir_), never _cliquer_ or
+  _appuyer_, as the English does, for a mouse and a finger alike.
+- **A button in an email** is "le bouton ci-dessus", with _utiliser_.
+
+### Settled before translating
+
+1. **_Vous_.** French association, school and volunteer sites address people
+   as _vous_; _tu_ would read as overly familiar to many organizers.
+2. **_Liste_ for a signup.** Short enough for buttons and crumbs ("Nouvelle
+   liste"), and what people call it; _feuille d’inscription_ is too long for
+   a button. The field type that would have shared the word is _Choix_.
+3. **_Créneau_ for a slot**, the word French sign-up and volunteer tools use.
+   It reads best for shifts and times, less so for things to bring, which is
+   why the sentence leaves it out wherever it can.
+4. **_S’inscrire_ for signing up, _se connecter_ for signing in**, so the two
+   never meet. A participant's own sign-up is _votre inscription_, and
+   Responses counts _inscriptions_.
+5. **Gender-neutral by wording**, not by inclusive points, and
+   **"Bonjour {name}"** for the emails' greeting.
+
+### Open questions
+
+1. **_Créneau_ or another word** for a slot on bring lists ("Apporter un
+   dessert"), where it reads oddly. The catalog keeps _créneau_.
+2. **_E-mail_ or _courriel_.** The catalog uses _e-mail_, as French sites
+   do; a Quebec instance would prefer _courriel_.

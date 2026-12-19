@@ -56,6 +56,11 @@ export const PICTURED: Record<
     nextTitle: 'Snackdienst – Herbst',
     slots: ['Obst und Wasser', 'Orangenschnitze'],
   },
+  fr: {
+    title: 'Goûters des matchs – printemps',
+    nextTitle: 'Goûters des matchs – automne',
+    slots: ['Fruits et eau', 'Quartiers d’orange'],
+  },
 };
 
 /** The first slot's date, and the day the picture moves it to. */

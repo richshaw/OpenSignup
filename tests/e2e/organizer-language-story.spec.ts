@@ -129,8 +129,11 @@ for (const locale of TEST_LOCALES) {
     const subjects = messagesIn(locale, 'email.subject');
     const confirmation = messagesIn(locale, 'email.confirmation');
     expect(email.subject).toContain(subjects('signedUp', { title }));
-    expect(email.text).toContain(
-      confirmation.markup('intro', { name: who, title, b: (chunks) => chunks }),
+    // The text part wraps at 80 columns, and a longer sentence (French) is
+    // cut across lines, so compare with every run of whitespace as one space.
+    const asRead = (text: string) => text.replace(/\s+/g, ' ');
+    expect(asRead(email.text)).toContain(
+      asRead(confirmation.markup('intro', { name: who, title, b: (chunks) => chunks })),
     );
 
     // Responses, with them on it.
