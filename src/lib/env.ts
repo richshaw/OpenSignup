@@ -7,8 +7,9 @@ const transportEnum = z.enum(['console', 'smtp', 'resend']);
 
 /**
  * A request header name (an RFC 9110 token), lowercased, since header names
- * are matched without regard to case. `x-forwarded-for` is refused: it holds a
- * list, which `extractClientIp` already reads by default, never one address.
+ * are matched without regard to case. `x-forwarded-for` and `forwarded` are
+ * refused: neither holds a bare address (one is a list, which `extractClientIp`
+ * already reads by default; the other is `for=…` pairs).
  */
 const clientIpHeaderSetting = z
   .string()
@@ -18,7 +19,7 @@ const clientIpHeaderSetting = z
     /^[!#$%&'*+.^_`|~0-9a-z-]+$/,
     'CLIENT_IP_HEADER must be a header name, such as fly-client-ip',
   )
-  .refine((name) => name !== 'x-forwarded-for', {
+  .refine((name) => name !== 'x-forwarded-for' && name !== 'forwarded', {
     message:
       'CLIENT_IP_HEADER must name a header that holds one address; leave it unset to read X-Forwarded-For',
   })

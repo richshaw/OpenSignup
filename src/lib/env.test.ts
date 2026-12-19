@@ -321,9 +321,14 @@ describe('parseEnv', () => {
       );
     });
 
-    it.each(['fly client ip', 'fly-client-ip:', 'X-Forwarded-For'])('refuses %j', (value) => {
-      expect(() => parseEnv({ ...base, CLIENT_IP_HEADER: value })).toThrow(/- CLIENT_IP_HEADER: /);
-    });
+    it.each(['fly client ip', 'fly-client-ip:', 'X-Forwarded-For', 'Forwarded'])(
+      'refuses %j',
+      (value) => {
+        expect(() => parseEnv({ ...base, CLIENT_IP_HEADER: value })).toThrow(
+          /- CLIENT_IP_HEADER: /,
+        );
+      },
+    );
   });
 
   it('accepts GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET together', () => {
