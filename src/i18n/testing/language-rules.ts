@@ -37,7 +37,6 @@ export const LANGUAGE_RULES: Readonly<Record<string, LanguageRules>> = {
       'common.footer.license': 'the site’s name and the licence’s, which stay as they are',
       'common.footer.cookies': 'Swedish uses the English word',
       'organizer.responses.table.status': 'Swedish uses the English word',
-      'organizer.responses.csv.status': 'Swedish uses the English word',
     },
     banned: [
       {
@@ -73,9 +72,7 @@ export const LANGUAGE_RULES: Readonly<Record<string, LanguageRules>> = {
       'organizer.build.fieldForm.name': 'German uses the English word',
       'organizer.signupSettings.signupForm.optional': 'German uses the English word',
       'organizer.responses.table.name': 'German uses the English word',
-      'organizer.responses.csv.name': 'German uses the English word',
       'organizer.responses.table.status': 'German uses the English word',
-      'organizer.responses.csv.status': 'German uses the English word',
     },
     banned: [
       {

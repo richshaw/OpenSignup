@@ -171,11 +171,11 @@ describe.each(TEST_LOCALES)('responsesCsv for an organizer reading %s', (locale)
         // The organizer's own labels, as written.
         'Date',
         'What',
-        say('csv.name'),
-        say('csv.email'),
-        say('csv.status'),
-        say('csv.spots'),
-        say('csv.notes'),
+        say('table.name'),
+        say('table.email'),
+        say('table.status'),
+        say('table.spots'),
+        say('table.notes'),
         say('csv.signedUp'),
       ].join(','),
       // Values, names, counts and the signed-up time as stored.
@@ -191,7 +191,7 @@ describe.each(TEST_LOCALES)('responsesCsv for an organizer reading %s', (locale)
         {
           ...base,
           fields: [
-            { ref: 'who', label: say('csv.name'), fieldType: 'text' },
+            { ref: 'who', label: say('table.name'), fieldType: 'text' },
             // English's column name is just a label here.
             { ref: 'name', label: 'Name', fieldType: 'text' },
           ],
@@ -200,9 +200,9 @@ describe.each(TEST_LOCALES)('responsesCsv for an organizer reading %s', (locale)
       ),
     );
     expect(header?.split(',').slice(0, 3)).toEqual([
-      `${say('csv.name')} (2)`,
+      `${say('table.name')} (2)`,
       'Name',
-      say('csv.name'),
+      say('table.name'),
     ]);
   });
 });
