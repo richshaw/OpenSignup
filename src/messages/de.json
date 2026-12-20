@@ -587,11 +587,6 @@
         }
       },
       "csv": {
-        "name": "Name",
-        "email": "E-Mail",
-        "status": "Status",
-        "spots": "Plätze",
-        "notes": "Anmerkung",
         "signedUp": "Eingetragen",
         "fileName": "{slug}-einträge.csv"
       }

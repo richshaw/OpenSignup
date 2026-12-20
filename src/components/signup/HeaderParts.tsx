@@ -27,7 +27,7 @@ export interface DraftLineText {
  * together on one line where there's room, so it reads as where the signup
  * stands rather than as its description. Each sentence is its own element.
  */
-export function DraftLine({ text }: { text: DraftLineText }) {
+function DraftLine({ text }: { text: DraftLineText }) {
   return (
     <p className="flex items-start gap-2 text-[13px] leading-5 text-ink-muted">
       <EyeOff size={15} aria-hidden="true" className="mt-[3px] shrink-0" />
@@ -38,13 +38,19 @@ export function DraftLine({ text }: { text: DraftLineText }) {
   );
 }
 
-/** Under the title on a phone: a draft's line, or the public link. */
-export function PhoneStanding({
+/**
+ * Under the title, on a computer and a phone: a draft's line, or the public
+ * link. The one place that picks between them, so the two headers can't
+ * disagree about which a status gets.
+ */
+export function SignupStanding({
   signupId,
   status,
   publicUrl,
   chip,
   draftLine,
+  className,
+  chipClassName,
 }: {
   /** For the chip, which records a copy against the signup. */
   signupId: string;
@@ -54,11 +60,15 @@ export function PhoneStanding({
   chip: PublicLinkChipText;
   /** `DraftLine`'s text. */
   draftLine: DraftLineText;
+  /** The box round the chip, a flex box so it takes no line box's height. */
+  className: string;
+  /** The chip's own classes, on top of its defaults. */
+  chipClassName?: string;
 }) {
   if (status === 'draft') return <DraftLine text={draftLine} />;
   return (
-    <div className="flex flex-col">
-      <PublicLinkChip url={publicUrl} text={chip} signupId={signupId} />
+    <div className={className}>
+      <PublicLinkChip url={publicUrl} text={chip} signupId={signupId} className={chipClassName} />
     </div>
   );
 }

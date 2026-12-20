@@ -17,7 +17,7 @@ interface MobileSignupHeaderProps {
   status: SignupStatus;
   /** The status's `StatusPill`, rendered on the server. */
   pill: ReactNode;
-  /** `PhoneStanding`, rendered on the server: the draft line, or the link. */
+  /** `SignupStanding`, rendered on the server: the draft line, or the link. */
   standing: ReactNode;
   /**
    * The More actions sheet's links, rendered on the server: `PhoneRunAgainItem`

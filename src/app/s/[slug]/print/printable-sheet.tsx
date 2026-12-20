@@ -6,8 +6,8 @@ import { encodeQr, qrSide, qrSvgPath } from '@/lib/qr';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import type { SignupViewField, SignupViewSignup, SignupViewSlot } from '../signup-view-types';
-import { buildMetaSegments, pickPrimaryField } from '../slot-format';
-import { groupSlots, slotTitle } from '../slot-groups';
+import { buildMetaSegments } from '../slot-format';
+import { slotLayout, slotTitle } from '../slot-groups';
 import { urlBreakSegments } from '../url-breaks';
 import { LocalDay } from './local-day';
 import { PrintButton } from './print-button';
@@ -84,11 +84,13 @@ export function PrintableSheet({
   const t = getServerTranslator(locale, 'participant.print');
   const tView = getServerTranslator(locale, 'participant.signupView');
   const tSlot = getServerTranslator(locale, 'participant.slot');
-  const groupField = groupByRef ? (fields.find((f) => f.ref === groupByRef) ?? null) : null;
-  const groupRef = groupField?.ref ?? null;
-  const primary = pickPrimaryField(fields, groupRef);
-  const primaryRef = primary?.ref;
-  const groups = groupSlots(slots, groupField, locale, tSlot);
+  const { groupField, groupRef, primary, primaryRef, groups } = slotLayout(
+    fields,
+    groupByRef,
+    slots,
+    locale,
+    tSlot,
+  );
   const last = groups.at(-1);
   const code = encodeQr(url);
 

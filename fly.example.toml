@@ -50,6 +50,9 @@ primary_region = "iad"
   NODE_ENV = "production"
   PORT = "3000"
   NEXT_TELEMETRY_DISABLED = "1"
+  # Fly's proxy sets this to the visitor's address, which the per-IP rate
+  # limits charge. See CLIENT_IP_HEADER in .env.example.
+  CLIENT_IP_HEADER = "fly-client-ip"
   # Optional: URL of the demo video shown on the landing page.
   # NEXT_PUBLIC_DEMO_VIDEO_URL = "https://cdn.example.com/demo.mp4"
   # Optional: the instance's language. "en" and "sv" are accepted today, and
