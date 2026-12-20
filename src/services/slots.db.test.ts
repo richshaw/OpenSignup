@@ -213,8 +213,14 @@ describe('updateSlot capacity validation (db)', () => {
 
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error.code).toBe('conflict');
-    expect(result.error.message).toContain('active quantity (3)');
+    expect(result.error).toStrictEqual({
+      code: 'conflict',
+      message: 'capacity (2) is less than active quantity (3)',
+      field: 'capacity',
+      received: 2,
+      suggestion: 'cancel some commitments before lowering capacity',
+      details: { reason: 'capacity_below_taken', taken: 3 },
+    });
   });
 
   it('allows lowering capacity to exactly the total committed quantity', async () => {
@@ -315,9 +321,11 @@ describe('updateSlot refuses an update that asks for nothing (db)', () => {
       const r = await updateSlot(fx.db, fx.actor, slotId, input);
       expect(r.ok, JSON.stringify(r)).toBe(false);
       if (r.ok) return;
-      expect(r.error.code).toBe('invalid_input');
-      expect(r.error.message).toBe('nothing to update');
-      expect(r.error.suggestion).toBe('pass values, capacity or status');
+      expect(r.error).toStrictEqual({
+        code: 'invalid_input',
+        message: 'nothing to update',
+        suggestion: 'pass values, capacity or status',
+      });
     }
 
     const [after] = await fx.db.select().from(slots).where(eq(slots.id, slotId));

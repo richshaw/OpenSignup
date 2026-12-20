@@ -366,8 +366,25 @@ describe('signup write tools on Postgres', () => {
     });
     const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
     expect(error.code).toBe('invalid_input');
-    expect(error.suggestion).toContain('"date" must be an ISO date');
+    expect(error.suggestion).toContain(
+      '"date" must be a real ISO date like 2026-10-03, in 1900 or later',
+    );
     expect(error.suggestion).not.toContain('no value in any slot');
+  });
+
+  it('create_signup refuses a text value with a NUL character as a format problem, naming the slot', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Snacks with a stray NUL',
+        fields: [{ ref: 'item', label: 'Item', fieldType: 'text' }],
+        slots: [{ values: { item: 'Cookies\u0000' } }, { values: { item: 'Pie' } }],
+      },
+    });
+    const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
+    expect(error.code).toBe('invalid_input');
+    expect(error.suggestion).toContain('slot 1 "item" must be text with no NUL characters');
   });
 
   it('create_signup takes a time with its end, as its description says, and get_signup shows it', async () => {
@@ -1347,8 +1364,13 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(empty.isError).toBe(true);
-    expect(empty.structuredContent).toMatchObject({
-      error: { code: 'invalid_input', field: 'slots.1' },
+    expect(empty.structuredContent).toEqual({
+      error: {
+        code: 'invalid_input',
+        message: 'nothing to update',
+        field: 'slots.1',
+        suggestion: 'pass values, capacity or status',
+      },
     });
 
     const tooMany = await client.callTool({
@@ -1396,11 +1418,14 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(r.isError).toBe(true);
-    expect(r.structuredContent).toMatchObject({
+    expect(r.structuredContent).toEqual({
       error: {
         code: 'conflict',
+        message: 'capacity (1) is less than active quantity (2)',
         field: 'slots.1.capacity',
-        details: { reason: 'capacity_below_taken', taken: 2 },
+        received: 1,
+        suggestion: 'cancel some commitments before lowering capacity',
+        details: { reason: 'capacity_below_taken', taken: 2, slotId: c.slots[1]!.id },
       },
     });
     const detail = await client.callTool({

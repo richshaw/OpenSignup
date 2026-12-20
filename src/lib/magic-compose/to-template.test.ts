@@ -327,6 +327,37 @@ describe('magicComposeToTemplate', () => {
       ]);
     });
 
+    it('blanks a text value with a NUL character, which createSignup would refuse, keeping the rest', () => {
+      const r = parseFull({
+        title: 'My signup',
+        fields: [{ ref: 'item', label: 'Item', fieldType: 'text' }],
+        slots: [{ values: { item: 'Cookies\u0000' } }, { values: { item: 'Pie' } }],
+      });
+      expect(r.template.slots.map((s) => s.values)).toEqual([{}, { item: 'Pie' }]);
+      expect(r.dropped.coercionFailures).toEqual([{ slot: 0, ref: 'item', reason: 'text' }]);
+      expect(draftWarnings(r.dropped)).toEqual([{ code: 'values_blanked', count: 1 }]);
+    });
+
+    it('still cuts over-long text to the field length rather than blanking it', () => {
+      const r = parseFull({
+        title: 'My signup',
+        fields: [{ ref: 'item', label: 'Item', fieldType: 'text' }],
+        slots: [{ values: { item: 'x'.repeat(250) } }],
+      });
+      expect(r.template.slots[0]!.values.item).toBe('x'.repeat(200));
+      expect(r.dropped.coercionFailures).toEqual([]);
+    });
+
+    it('blanks a number that is not finite, which the services would take', () => {
+      const r = parseFull({
+        title: 'My signup',
+        fields: [{ ref: 'n', label: 'Count', fieldType: 'number' }],
+        slots: [{ values: { n: 'Infinity' } }, { values: { n: '3' } }],
+      });
+      expect(r.template.slots.map((s) => s.values)).toEqual([{}, { n: 3 }]);
+      expect(r.dropped.coercionFailures).toEqual([{ slot: 0, ref: 'n', reason: 'number' }]);
+    });
+
     it('treats an empty or space-only value as blank, not as a value that did not fit', () => {
       const r = parseFull({
         title: 'My signup',

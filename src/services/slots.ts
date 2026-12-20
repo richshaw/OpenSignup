@@ -256,6 +256,45 @@ export async function reorderSlots(
 }
 
 /**
+ * The refusal for an update that asks for nothing, from `updateSlot` and from
+ * each row of `updateSlotsBulk`, which names the row in `field`. With no
+ * `field` the key is left out, not set to undefined.
+ */
+function nothingToUpdate(field?: string): ServiceError {
+  return serviceError('invalid_input', 'nothing to update', {
+    ...(field !== undefined ? { field } : {}),
+    suggestion: 'pass values, capacity or status',
+  });
+}
+
+/**
+ * The refusal for a capacity below the places already taken, from `updateSlot`
+ * and from `updateSlotsBulk`, which adds the row's `details.slotId`. The Build
+ * tab reads `details.taken` from it. Each caller counts the places itself.
+ */
+function capacityBelowTaken(
+  capacity: number,
+  taken: number,
+  field: string,
+  slotId?: string,
+): ServiceError {
+  return serviceError(
+    'conflict',
+    `capacity (${capacity}) is less than active quantity (${taken})`,
+    {
+      field,
+      received: capacity,
+      suggestion: 'cancel some commitments before lowering capacity',
+      details: {
+        reason: 'capacity_below_taken',
+        taken,
+        ...(slotId !== undefined ? { slotId } : {}),
+      },
+    },
+  );
+}
+
+/**
  * Change several slots of one signup in one go, by `updateSlot`'s rules: each
  * row's values are checked against the fields and replace all of that slot's
  * values, a capacity can't go below the places already taken, and slot_at comes
@@ -278,14 +317,7 @@ export async function updateSlotsBulk(
     // A row with only a slot id is refused, as `updateSlot` refuses an
     // update that asks for nothing.
     const { slotId: _slotId, ...change } = row;
-    if (asksForNothing(change)) {
-      return err(
-        serviceError('invalid_input', 'nothing to update', {
-          field: `slots.${i}`,
-          suggestion: 'pass values, capacity or status',
-        }),
-      );
-    }
+    if (asksForNothing(change)) return err(nothingToUpdate(`slots.${i}`));
     if (seen.has(row.slotId)) {
       return err(
         serviceError('invalid_input', 'each slot can be changed only once per call', {
@@ -329,18 +361,7 @@ export async function updateSlotsBulk(
       if (row.capacity !== undefined && row.capacity !== null) {
         const usedQty = taken[row.slotId] ?? 0;
         if (usedQty > row.capacity) {
-          return err(
-            serviceError(
-              'conflict',
-              `capacity (${row.capacity}) is less than active quantity (${usedQty})`,
-              {
-                field: `slots.${i}.capacity`,
-                received: row.capacity,
-                suggestion: 'cancel some commitments before lowering capacity',
-                details: { reason: 'capacity_below_taken', taken: usedQty, slotId: row.slotId },
-              },
-            ),
-          );
+          return err(capacityBelowTaken(row.capacity, usedQty, `slots.${i}.capacity`, row.slotId));
         }
       }
       const after = { ...before };
@@ -437,13 +458,7 @@ export async function updateSlot(
   // reads a body that is not JSON as `{}`, and MCP `update_slot` can send the
   // slot id alone: answering either as saved would bump updatedAt and record
   // a slot.updated with nothing changed.
-  if (asksForNothing(data)) {
-    return err(
-      serviceError('invalid_input', 'nothing to update', {
-        suggestion: 'pass values, capacity or status',
-      }),
-    );
-  }
+  if (asksForNothing(data)) return err(nothingToUpdate());
 
   const existing = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
   const slotRow = existing[0];
@@ -467,18 +482,7 @@ export async function updateSlot(
     if (data.capacity !== undefined && data.capacity !== null) {
       const usedQty = await placesTaken(tx, slotId);
       if (usedQty > data.capacity) {
-        return err(
-          serviceError(
-            'conflict',
-            `capacity (${data.capacity}) is less than active quantity (${usedQty})`,
-            {
-              field: 'capacity',
-              received: data.capacity,
-              suggestion: 'cancel some commitments before lowering capacity',
-              details: { reason: 'capacity_below_taken', taken: usedQty },
-            },
-          ),
-        );
+        return err(capacityBelowTaken(data.capacity, usedQty, 'capacity'));
       }
     }
 
