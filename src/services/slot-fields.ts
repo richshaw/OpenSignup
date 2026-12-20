@@ -791,7 +791,19 @@ export function dateValueRefusal(
   return null;
 }
 
-function validateOneValue(field: SlotFieldDefinition, value: unknown): Result<void, ServiceError> {
+/** What `validateOneValue` reads of a field: a draft's field has no id or place yet. */
+type FieldRule = Pick<SlotFieldDefinition, 'ref' | 'fieldType' | 'config'>;
+
+/**
+ * Whether `value` is one `field` takes, by the same rule `validateSlotValues`
+ * applies when a slot is saved. For values made outside the services (an AI
+ * draft's), so they are checked by this rule rather than a copy of it.
+ */
+export function slotValueFits(field: FieldRule, value: unknown): boolean {
+  return validateOneValue(field, value).ok;
+}
+
+function validateOneValue(field: FieldRule, value: unknown): Result<void, ServiceError> {
   if (isBlankSlotValue(value)) {
     return ok(undefined);
   }
