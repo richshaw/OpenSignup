@@ -3455,3 +3455,84 @@ describe("a signup's read helpers stay in the workspace they're given (db)", () 
     }
   });
 });
+
+describe("a participant's edit stays in their commitment's workspace (db)", () => {
+  let fx: Fixture;
+  let elsewhere: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+    elsewhere = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+    await teardownWorkspace(elsewhere.db, elsewhere.workspaceId, elsewhere.organizerId);
+  });
+
+  it('does not move a sign-up to a slot in another workspace', async () => {
+    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Move scope');
+    const target = await addSlot(fx.db, fx.actor, signupId, { values: {}, capacity: 5 });
+    if (!target.ok) throw new Error(`addSlot failed: ${target.error.message}`);
+    const signed = await commitToSlot(fx.db, slotId, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 1,
+    });
+    if (!signed.ok) throw new Error(`commit failed: ${signed.error.message}`);
+    const { commitment, editToken } = signed.value;
+
+    // Rows of one signup always share its workspace; this one is made not to,
+    // so only the move's own scope can refuse it.
+    await fx.db
+      .update(slots)
+      .set({ workspaceId: elsewhere.workspaceId })
+      .where(eq(slots.id, target.value.id));
+
+    const moved = await updateOwnCommitment(fx.db, commitment.id, editToken, {
+      swapToSlotId: target.value.id,
+    });
+    expect(moved.ok).toBe(false);
+    if (moved.ok) throw new Error('expected not_found');
+    expect(moved.error.code).toBe('not_found');
+
+    const [row] = await fx.db
+      .select({ status: commitments.status })
+      .from(commitments)
+      .where(eq(commitments.id, commitment.id));
+    expect(row?.status).toBe('confirmed');
+  });
+
+  it('renames only a participant in the same workspace', async () => {
+    const { slotId } = await makeOpenSignupWithSlot(fx, 'Rename scope');
+    const signed = await commitToSlot(fx.db, slotId, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 1,
+    });
+    if (!signed.ok) throw new Error(`commit failed: ${signed.error.message}`);
+    const { commitment, editToken } = signed.value;
+    const participantId = commitment.participantId;
+
+    await fx.db
+      .update(participants)
+      .set({ workspaceId: elsewhere.workspaceId })
+      .where(eq(participants.id, participantId));
+
+    const edited = await updateOwnCommitment(fx.db, commitment.id, editToken, {
+      name: 'Sam Example',
+    });
+    if (!edited.ok) throw new Error(`edit failed: ${edited.error.message}`);
+    const [own] = await fx.db
+      .select({ name: commitments.name })
+      .from(commitments)
+      .where(eq(commitments.id, commitment.id));
+    expect(own?.name).toBe('Sam Example');
+
+    const [person] = await fx.db
+      .select({ name: participants.name })
+      .from(participants)
+      .where(eq(participants.id, participantId));
+    expect(person?.name).toBe('Pat Example');
+  });
+});

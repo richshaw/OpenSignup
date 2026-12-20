@@ -81,7 +81,7 @@ The easiest way to run your own OpenSignup is Docker Compose. It runs the web ap
    GIT_COMMIT_SHA=$(git rev-parse HEAD) docker compose -f docker-compose.prod.yml up -d --build
    ```
 
-The site runs on port 3000. To use a different port, set `PORT` in `.env`. If people open the site on that port, put the port in `AUTH_URL` and `NEXT_PUBLIC_APP_URL` too. Compose does not set up HTTPS, so for a public site put a reverse proxy (for example Caddy or nginx) in front of it.
+The site runs on port 3000. To use a different port, set `PORT` in `.env`. If people open the site on that port, put the port in `AUTH_URL` and `NEXT_PUBLIC_APP_URL` too. Compose does not set up HTTPS, so for a public site put a reverse proxy (for example Caddy or nginx) in front of it. The app reads a visitor's address from the last entry of `X-Forwarded-For`, which Caddy, and nginx with `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for`, add for you; behind another kind of proxy, set `CLIENT_IP_HEADER` (see `.env.example`). Without a proxy, a visitor can choose the address the per-IP limits on signing up and signing in see.
 
 When you change `.env`, run the same command again. Values that start with `NEXT_PUBLIC_` are built into the app, and `--build` picks up the new ones.
 

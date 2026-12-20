@@ -64,6 +64,24 @@ export function tidyText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
 }
 
+/**
+ * The key two items are compared by: case aside, so "Drinks" and "drinks" are
+ * one item. The page and the server both use it (to refuse an item already
+ * there, to make the model's options distinct, to refuse a repeat), so an item
+ * one lets through the other never refuses as a duplicate. Takes tidied text.
+ */
+export function itemKey(text: string): string {
+  return text.toLowerCase();
+}
+
+/**
+ * Whether a one-day answer's end time comes after its start. Both are "HH:MM",
+ * so string order is time order. The page and the server both use it.
+ */
+export function timesInOrder(from: string, to: string): boolean {
+  return from < to;
+}
+
 /** The items a follow-up drafts from, in the order `howMany` counts them. */
 export function followUpItems(followUp: FollowUp): string[] {
   return [...followUp.what.picked, ...followUp.what.added];

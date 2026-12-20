@@ -41,6 +41,7 @@ import {
   asksForNothing,
   extractSlotAt,
   listFieldsForSignup,
+  sameInstant,
   validateSlotValues,
 } from './slot-fields';
 import { everyIdOnceError, nextSortOrder, writeOrder } from './reorder-ids';
@@ -729,8 +730,4 @@ function rescheduled(
       },
     },
   ];
-}
-
-function sameInstant(a: Date | null, b: Date | null): boolean {
-  return a === null || b === null ? a === b : a.getTime() === b.getTime();
 }

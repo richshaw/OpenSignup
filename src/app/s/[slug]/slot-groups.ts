@@ -1,7 +1,7 @@
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
-import { formatGroupLabel, renderFieldValue } from './slot-format';
+import { formatGroupLabel, pickPrimaryField, renderFieldValue } from './slot-format';
 import type { SignupViewField, SignupViewSlot } from './signup-view-types';
 
 /**
@@ -11,7 +11,7 @@ import type { SignupViewField, SignupViewSlot } from './signup-view-types';
  * view, which brings the sign-up dialog with it, so the printed sheet sends
  * no dialog to the browser.
  */
-export interface SlotGroup {
+interface SlotGroup {
   key: string;
   label: string;
   slots: SignupViewSlot[];
@@ -22,7 +22,7 @@ export interface SlotGroup {
  * their first slot; one group with no label when the signup isn't grouped.
  * Slots with no value for the group field go under "(no date)".
  */
-export function groupSlots(
+function groupSlots(
   slots: SignupViewSlot[],
   groupField: SignupViewField | null,
   locale: CatalogLocale,
@@ -44,6 +44,40 @@ export function groupSlots(
     }
   }
   return [...map.values()];
+}
+
+/** How a signup's slots are laid out: which field groups them, which titles each, and the groups. */
+export interface SlotLayout {
+  groupField: SignupViewField | null;
+  groupRef: string | null;
+  primary: SignupViewField | null;
+  primaryRef: string | undefined;
+  groups: SlotGroup[];
+}
+
+/**
+ * The group field `groupByRef` names (none when no field has it), the field
+ * that titles each slot (`pickPrimaryField`, skipping the group field), and
+ * the slots in their groups. The page and the printed sheet both start here,
+ * so they pick the same fields.
+ */
+export function slotLayout(
+  fields: SignupViewField[],
+  groupByRef: string | null,
+  slots: SignupViewSlot[],
+  locale: CatalogLocale,
+  tSlot: Translator<'participant.slot'>,
+): SlotLayout {
+  const groupField = groupByRef ? (fields.find((f) => f.ref === groupByRef) ?? null) : null;
+  const groupRef = groupField?.ref ?? null;
+  const primary = pickPrimaryField(fields, groupRef);
+  return {
+    groupField,
+    groupRef,
+    primary,
+    primaryRef: primary?.ref,
+    groups: groupSlots(slots, groupField, locale, tSlot),
+  };
 }
 
 /** A slot's title: its primary field's value, or "Untitled slot" when it has none. */

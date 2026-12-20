@@ -653,18 +653,27 @@ describe('update_signup', () => {
     });
   });
 
-  // A client that fills in advertised defaults would otherwise send
-  // requireEmail: true with any settings change, and make the email required again.
-  it('advertises no default for any setting', async () => {
+  // A client that fills in advertised defaults would otherwise send them with
+  // every change: requireEmail: true would make the email required again, and
+  // description: '' and tags: [] would wipe the organizer's own.
+  it('advertises no default for any input, top-level or setting', async () => {
     const client = await connectTestClient(ctx, WRITE_TOOLS);
     const { tools } = await client.listTools();
     const tool = tools.find((t) => t.name === 'update_signup');
-    const settings = tool?.inputSchema.properties?.settings as
+    const properties = (tool?.inputSchema.properties ?? {}) as Record<
+      string,
+      Record<string, unknown>
+    >;
+    const settings = properties.settings as
       | { properties?: Record<string, Record<string, unknown>> }
       | undefined;
+    expect(Object.keys(properties)).toEqual(expect.arrayContaining(['description', 'tags']));
     expect(Object.keys(settings?.properties ?? {})).toContain('requireEmail');
-    for (const [key, schema] of Object.entries(settings?.properties ?? {})) {
+    for (const [key, schema] of Object.entries(properties)) {
       expect(schema, key).not.toHaveProperty('default');
+    }
+    for (const [key, schema] of Object.entries(settings?.properties ?? {})) {
+      expect(schema, `settings.${key}`).not.toHaveProperty('default');
     }
   });
 

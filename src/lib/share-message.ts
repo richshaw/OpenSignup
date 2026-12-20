@@ -1,6 +1,6 @@
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
-import { pairedTimeField, resolveAnchorRef, type AnchorCandidate } from '@/lib/reminder-fields';
+import { findReminderFields, resolveAnchorRef, type AnchorCandidate } from '@/lib/reminder-fields';
 import { addDays, dateValue } from '@/lib/shift-dates';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import { spotCounts, spotsLeft } from '@/lib/spot-counts';
@@ -98,7 +98,7 @@ function dateSpan(
   const withRoom = open.filter((s) => spotsLeft(s.capacity, committedBySlot[s.id] ?? 0) !== 0);
   const slots = withRoom.length > 0 ? withRoom : open.length > 0 ? open : all;
   const dateRef = resolveAnchorRef(settings, fields);
-  const timeRef = pairedTimeField(fields.find((f) => f.ref === dateRef) ?? null, fields)?.ref;
+  const timeRef = findReminderFields({ reminderFromFieldRef: dateRef }, fields).timeField?.ref;
   const dated = dateRef ? slots.filter((s) => dateValue(s.values[dateRef])) : [];
   // YYYY-MM-DD strings sort as the days they name.
   const days = [...new Set(dated.map((s) => s.values[dateRef ?? ''] as string))].sort();

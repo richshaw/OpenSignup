@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { answeredNothing } from './questions';
+import { answeredNothing, itemKey, timesInOrder } from './questions';
 
 const NONE = { picked: [], added: [] };
 
@@ -18,5 +18,20 @@ describe('answeredNothing', () => {
     expect(answeredNothing({ what: NONE, when: { kind: 'several', text: 'Saturdays' } })).toBe(
       false,
     );
+  });
+});
+
+describe('itemKey', () => {
+  it('gives two items that differ only in case the same key', () => {
+    expect(itemKey('Bring Drinks')).toBe(itemKey('bring drinks'));
+    expect(itemKey('Bring drinks')).not.toBe(itemKey('Bring snacks'));
+  });
+});
+
+describe('timesInOrder', () => {
+  it('is true only when the end comes after the start', () => {
+    expect(timesInOrder('09:00', '17:00')).toBe(true);
+    expect(timesInOrder('09:00', '09:00')).toBe(false);
+    expect(timesInOrder('17:00', '09:00')).toBe(false);
   });
 });

@@ -811,7 +811,9 @@ export async function updateOwnCommitment(
         const target = await tx
           .select({ signupId: slots.signupId })
           .from(slots)
-          .where(eq(slots.id, swapToSlotId))
+          .where(
+            and(eq(slots.id, swapToSlotId), inWorkspace(slots.workspaceId, current.workspaceId)),
+          )
           .limit(1);
         const targetRow = target[0];
         if (!targetRow) return err(serviceError('not_found', 'target slot not found'));
@@ -822,16 +824,7 @@ export async function updateOwnCommitment(
         // The cancel locks the row, and what it returns is the commitment as it
         // stands now: `getOwnCommitment` read before this transaction, and a
         // quantity or notes change in another tab may have landed since.
-        const [cancelled] = await tx
-          .update(commitments)
-          .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
-          .where(and(eq(commitments.id, commitmentId), isActiveCommitment))
-          .returning({
-            id: commitments.id,
-            quantity: commitments.quantity,
-            notes: commitments.notes,
-            name: commitments.name,
-          });
+        const cancelled = await cancelIfActive(tx, commitmentId, current.workspaceId);
         if (!cancelled) {
           // Nothing was mutated (the UPDATE matched no active row), so there is
           // no work to roll back. Return the error like the guards above, matching
@@ -841,7 +834,12 @@ export async function updateOwnCommitment(
           const [row] = await tx
             .select({ status: commitments.status })
             .from(commitments)
-            .where(eq(commitments.id, commitmentId))
+            .where(
+              and(
+                eq(commitments.id, commitmentId),
+                inWorkspace(commitments.workspaceId, current.workspaceId),
+              ),
+            )
             .limit(1);
           if (!row) return err(serviceError('not_found', 'commitment not found'));
           return err(notActive(row.status));
@@ -1015,7 +1013,13 @@ export async function updateOwnCommitment(
         ...(data.name ? { name: data.name } : {}),
         updatedAt: new Date(),
       })
-      .where(and(eq(commitments.id, commitmentId), isActiveCommitment))
+      .where(
+        and(
+          eq(commitments.id, commitmentId),
+          inWorkspace(commitments.workspaceId, current.workspaceId),
+          isActiveCommitment,
+        ),
+      )
       .returning();
     // Unreachable while the lock above is held; kept so the write states the
     // invariant it depends on rather than inheriting it from a distant read.
@@ -1025,7 +1029,12 @@ export async function updateOwnCommitment(
       await tx
         .update(participants)
         .set({ name: data.name })
-        .where(eq(participants.id, current.participantId));
+        .where(
+          and(
+            eq(participants.id, current.participantId),
+            inWorkspace(participants.workspaceId, current.workspaceId),
+          ),
+        );
     }
 
     await recordActivity(tx, {
@@ -1037,6 +1046,34 @@ export async function updateOwnCommitment(
     });
     return ok(toPublicCommitment(updated));
   });
+}
+
+/**
+ * Cancels the commitment if it is still active, and returns it as the cancel
+ * left it, or undefined when no active row matched (already cancelled, or
+ * gone). The update takes the row's lock if the caller doesn't hold it yet.
+ * A participant's move (`updateOwnCommitment`) and every cancel
+ * (`cancelCommitmentLocked`) write through here, and each handles a row that
+ * wasn't active its own way.
+ */
+async function cancelIfActive(tx: Queryable, commitmentId: string, workspaceId: string | null) {
+  const [cancelled] = await tx
+    .update(commitments)
+    .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
+    .where(
+      and(
+        eq(commitments.id, commitmentId),
+        inWorkspace(commitments.workspaceId, workspaceId),
+        isActiveCommitment,
+      ),
+    )
+    .returning({
+      id: commitments.id,
+      quantity: commitments.quantity,
+      notes: commitments.notes,
+      name: commitments.name,
+    });
+  return cancelled;
 }
 
 /**
@@ -1064,10 +1101,6 @@ async function cancelCommitmentLocked(
   ) => Pick<Parameters<typeof recordActivity>[1], 'actor' | 'eventType' | 'payload'>,
 ): Promise<Result<{ cancelled: true }, ServiceError>> {
   const { commitmentId, signupId, workspaceId } = target;
-  const thisCommitment = and(
-    eq(commitments.id, commitmentId),
-    inWorkspace(commitments.workspaceId, workspaceId),
-  );
   return db.transaction(async (tx) => {
     // Undefined when the slot was deleted, taking the commitment with it.
     const locked = await lockCommitment(tx, commitmentId, workspaceId);
@@ -1075,12 +1108,7 @@ async function cancelCommitmentLocked(
     if (!(await readLiveSignup(tx, signupId))) {
       return err(serviceError('not_found', 'commitment not found'));
     }
-    const cancelled = await tx
-      .update(commitments)
-      .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
-      .where(and(thisCommitment, isActiveCommitment))
-      .returning({ id: commitments.id });
-    if (cancelled.length === 0) {
+    if (!(await cancelIfActive(tx, commitmentId, workspaceId))) {
       // The lock holds the row still, so `locked.status` is current, not the
       // caller's read from before it.
       if (locked.status === 'cancelled') return ok({ cancelled: true });

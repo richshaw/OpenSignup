@@ -15,9 +15,9 @@ import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 /** The three things anchor resolution reads; both SlotFieldDefinition and the build page's BuildField have them. */
 export type AnchorCandidate = Pick<SlotFieldDefinition, 'ref' | 'fieldType' | 'sortOrder'>;
 
-export interface ReminderFields {
-  dateField: SlotFieldDefinition | null;
-  timeField: SlotFieldDefinition | null;
+export interface ReminderFields<F extends AnchorCandidate = SlotFieldDefinition> {
+  dateField: F | null;
+  timeField: F | null;
 }
 
 /**
@@ -36,7 +36,7 @@ export function byOrder(a: AnchorCandidate, b: AnchorCandidate): number {
  */
 export function pickAnchorRef(fields: readonly AnchorCandidate[]): string | null {
   const [first] = fields.filter((f) => f.fieldType === 'date').sort(byOrder);
-  return first?.ref ?? null;
+  return first ? first.ref : null;
 }
 
 /**
@@ -54,7 +54,15 @@ export function resolveAnchorRef(
 }
 
 function isDateRef(fields: readonly AnchorCandidate[], ref: unknown): ref is string {
-  return fields.some((f) => f.fieldType === 'date' && f.ref === ref);
+  return dateFieldNamed(fields, ref) !== undefined;
+}
+
+/** The date field whose ref is `ref`: the one place that test is written. */
+function dateFieldNamed<F extends AnchorCandidate>(
+  fields: readonly F[],
+  ref: unknown,
+): F | undefined {
+  return fields.find((f) => f.fieldType === 'date' && f.ref === ref);
 }
 
 /**
@@ -96,14 +104,14 @@ export function chooseAnchorRef(
  * time belonging to a date sits beside it. Falls back to the first time field
  * so a signup that puts its only time column first still resolves.
  */
-export function pairedTimeField<F extends AnchorCandidate>(
+function pairedTimeField<F extends AnchorCandidate>(
   dateField: F | null,
   fields: readonly F[],
 ): F | null {
   const timeFields = fields.filter((f) => f.fieldType === 'time').sort(byOrder);
-  if (timeFields.length === 0) return null;
-  if (!dateField) return timeFields[0] ?? null;
-  return timeFields.find((f) => byOrder(f, dateField) > 0) ?? timeFields[0] ?? null;
+  const first = timeFields[0] || null;
+  if (!dateField || !first) return first;
+  return timeFields.find((f) => byOrder(f, dateField) > 0) || first;
 }
 
 /**
@@ -117,14 +125,11 @@ export function pairedTimeField<F extends AnchorCandidate>(
  * made resolved to nothing, and reminders stopped for the whole signup with
  * nothing said to anyone.
  */
-export function findReminderFields(
-  settings: { reminderFromFieldRef?: string | undefined; [k: string]: unknown },
-  fields: SlotFieldDefinition[],
-): ReminderFields {
-  const ref = settings.reminderFromFieldRef;
-  const dateField = ref
-    ? (fields.find((f) => f.fieldType === 'date' && f.ref === ref) ?? null)
-    : null;
+export function findReminderFields<F extends AnchorCandidate>(
+  settings: { reminderFromFieldRef?: string | null | undefined; [k: string]: unknown },
+  fields: readonly F[],
+): ReminderFields<F> {
+  const dateField = dateFieldNamed(fields, settings.reminderFromFieldRef) || null;
   return { dateField, timeField: pairedTimeField(dateField, fields) };
 }
 
