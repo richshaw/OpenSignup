@@ -27,7 +27,7 @@ import {
   neverInventRule,
 } from '@/lib/signup-rules';
 import { WHAT_OPTION_MAX_LENGTH, WHAT_OPTIONS_MAX, WHAT_OPTIONS_MIN } from './limits';
-import { QUESTION_TOPICS, tidyText, type MagicComposeQuestions } from './questions';
+import { itemKey, QUESTION_TOPICS, tidyText, type MagicComposeQuestions } from './questions';
 
 export type ChatMessage = {
   role: 'system' | 'user' | 'assistant';
@@ -105,7 +105,7 @@ function firstDistinctOptions(options: string[]): string[] {
   const kept: string[] = [];
   for (const option of options) {
     if (kept.length === WHAT_OPTIONS_MAX) break;
-    const key = option.toLowerCase();
+    const key = itemKey(option);
     if (option.length === 0 || option.length > WHAT_OPTION_MAX_LENGTH || seen.has(key)) continue;
     seen.add(key);
     kept.push(option);

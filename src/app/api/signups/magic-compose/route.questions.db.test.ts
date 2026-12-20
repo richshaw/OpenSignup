@@ -12,7 +12,7 @@ import { OTHER_LANGUAGE, OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
 import { getEnv, resetEnvCache } from '@/lib/env';
 import { makeId } from '@/lib/ids';
-import { MAGIC_COMPOSE_BUCKET } from '@/lib/magic-compose/limits';
+import { MAGIC_COMPOSE_BUCKET, PROMPT_MAX_LENGTH } from '@/lib/magic-compose/limits';
 import type { ChatMessage } from '@/lib/magic-compose/prompt';
 import type { FollowUp } from '@/lib/magic-compose/questions';
 import type { Actor } from '@/lib/policy';
@@ -534,21 +534,50 @@ describe('POST /api/signups/magic-compose: questions and follow-ups (db)', () =>
     [
       'a date that is not a real day',
       { when: { kind: 'one_day', date: '2026-02-30' } },
+      'followUp.when.date',
       /real day/,
     ],
     [
       'times out of order',
       { when: { kind: 'one_day', date: '2026-11-14', from: '13:00', to: '09:00' } },
+      'followUp.when.to',
       /end time must be after the start time/,
     ],
-    ['a count that is not a whole number', { howMany: [null, 1.5] }, /whole numbers/],
-  ])('rejects answers with %s before the quota or the model', async (_name, change, message) => {
-    const res = await compose({ prompt: 'Bake sale', followUp: { ...ANSWERS, ...change } });
+    [
+      'a count that is not a whole number',
+      { howMany: [null, 1.5] },
+      'followUp.howMany.1',
+      /whole numbers/,
+    ],
+  ])(
+    'rejects answers with %s before the quota or the model',
+    async (_name, change, field, message) => {
+      const res = await compose({ prompt: 'Bake sale', followUp: { ...ANSWERS, ...change } });
+      expect(res.status).toBe(400);
+      const body = (await res.json()) as {
+        error: { code: string; field: string; message: string; suggestion: string };
+      };
+      expect(body.error.code).toBe('invalid_input');
+      expect(body.error.field).toBe(field);
+      expect(body.error.message).toMatch(message);
+      expect(body.error.suggestion).toBe(`Check the value of "${field}".`);
+      expect(llm.calls).toHaveLength(0);
+      expect(await quotaUsed()).toBe(0);
+    },
+  );
+
+  it('rejects a prompt over the limit with a suggestion, and never echoes it back', async () => {
+    const prompt = 'x'.repeat(PROMPT_MAX_LENGTH + 1);
+    const res = await compose({ prompt });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: { code: string; field: string; message: string } };
-    expect(body.error.code).toBe('invalid_input');
-    expect(body.error.field).toBe('followUp');
-    expect(body.error.message).toMatch(message);
+    const body = (await res.json()) as { error: Record<string, unknown> };
+    expect(body.error).toEqual({
+      code: 'invalid_input',
+      message: `Keep the description to ${PROMPT_MAX_LENGTH.toLocaleString('en-US')} characters or fewer.`,
+      field: 'prompt',
+      suggestion: 'Check the value of "prompt".',
+    });
+    expect(JSON.stringify(body)).not.toContain('x'.repeat(50));
     expect(llm.calls).toHaveLength(0);
     expect(await quotaUsed()).toBe(0);
   });

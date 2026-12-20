@@ -366,8 +366,25 @@ describe('signup write tools on Postgres', () => {
     });
     const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
     expect(error.code).toBe('invalid_input');
-    expect(error.suggestion).toContain('"date" must be an ISO date');
+    expect(error.suggestion).toContain(
+      '"date" must be a real ISO date like 2026-10-03, in 1900 or later',
+    );
     expect(error.suggestion).not.toContain('no value in any slot');
+  });
+
+  it('create_signup refuses a text value with a NUL character as a format problem, naming the slot', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({
+      name: 'create_signup',
+      arguments: {
+        title: 'Snacks with a stray NUL',
+        fields: [{ ref: 'item', label: 'Item', fieldType: 'text' }],
+        slots: [{ values: { item: 'Cookies\u0000' } }, { values: { item: 'Pie' } }],
+      },
+    });
+    const error = (r.structuredContent as { error: { code: string; suggestion: string } }).error;
+    expect(error.code).toBe('invalid_input');
+    expect(error.suggestion).toContain('slot 1 "item" must be text with no NUL characters');
   });
 
   it('create_signup takes a time with its end, as its description says, and get_signup shows it', async () => {

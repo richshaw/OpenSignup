@@ -217,11 +217,11 @@ describe('GET /api/signups/[id]/export.csv (db)', () => {
         [
           'Day',
           'What',
-          say('csv.name'),
-          say('csv.email'),
-          say('csv.status'),
-          say('csv.spots'),
-          say('csv.notes'),
+          say('table.name'),
+          say('table.email'),
+          say('table.status'),
+          say('table.spots'),
+          say('table.notes'),
           say('csv.signedUp'),
         ].join(separator),
       );

@@ -739,11 +739,11 @@ for (const stored of STORED) {
       expect(lines[0]?.split(separator)).toEqual([
         'What',
         'Date',
-        responses('csv.name'),
-        responses('csv.email'),
-        responses('csv.status'),
-        responses('csv.spots'),
-        responses('csv.notes'),
+        responses('table.name'),
+        responses('table.email'),
+        responses('table.status'),
+        responses('table.spots'),
+        responses('table.notes'),
         responses('csv.signedUp'),
       ]);
       const robin = lines.find((line) => line.includes(who));

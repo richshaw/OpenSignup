@@ -43,14 +43,18 @@ export interface ResponsesCsvInput {
   ended: ReadonlyMap<string, CommitmentEnding>;
 }
 
-/** The columns after the fields', named in the translator's language. */
+/**
+ * The columns after the fields', named in the translator's language. The CSV
+ * uses the Responses table's own column names, so one word per column is
+ * translated once.
+ */
 function responseColumns(t: Translator<'organizer.responses'>): string[] {
   return [
-    t('csv.name'),
-    t('csv.email'),
-    t('csv.status'),
-    t('csv.spots'),
-    t('csv.notes'),
+    t('table.name'),
+    t('table.email'),
+    t('table.status'),
+    t('table.spots'),
+    t('table.notes'),
     t('csv.signedUp'),
   ];
 }
