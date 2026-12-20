@@ -1,5 +1,5 @@
 import { errorEnvelope } from '@/lib/api-response';
-import { fromZodError } from '@/lib/errors';
+import { parseInputSafe } from '@/lib/parse';
 import type { Result } from '@/lib/result';
 import { toJsonSchema, type ToolDefinition } from '../registry';
 
@@ -144,12 +144,14 @@ export async function runAssistant(
       let result: unknown;
       if (c.function.name === CREATE) {
         const args = parseArguments(c.function.arguments);
-        const parsed = args.ok ? createDef.inputSchema.safeParse(args.value) : null;
-        if (args.ok && parsed?.success) return { kind: 'created', args: args.value, ...trace };
+        const parsed = args.ok
+          ? parseInputSafe(createDef.inputSchema, args.value, createDef.inputReasons)
+          : null;
+        if (args.ok && parsed?.ok) return { kind: 'created', args: args.value, ...trace };
         trace.rejectedCreates++;
         result =
-          parsed && !parsed.success
-            ? errorEnvelope(fromZodError(parsed.error))
+          parsed && !parsed.ok
+            ? errorEnvelope(parsed.error)
             : { error: { code: 'invalid_input', message: 'arguments were not valid JSON' } };
       } else {
         result = emptyAccountResult(c.function.name);

@@ -9,7 +9,7 @@ import type { SignupViewField, SignupViewSlot } from './signup-view-types';
 import { renderFieldValue } from '@/lib/slot-label';
 import { spotsLeft } from '@/lib/spot-counts';
 
-export { pickPrimaryField, renderFieldValue } from '@/lib/slot-label';
+export { buildMetaSegments, pickPrimaryField, renderFieldValue } from '@/lib/slot-label';
 
 /**
  * A group's heading: the group field's value, or "(no date)" for the slots
@@ -27,30 +27,6 @@ export function formatGroupLabel(
     renderFieldValue(field, raw, locale) ??
     t('noValue', { label: labelInSentence(field.label, locale) })
   );
-}
-
-export function buildMetaSegments({
-  fields,
-  slot,
-  primaryRef,
-  groupRef,
-  locale,
-}: {
-  fields: readonly SignupViewField[];
-  slot: Pick<SignupViewSlot, 'values'>;
-  primaryRef?: string | null;
-  groupRef?: string | null;
-  locale: CatalogLocale;
-}): string[] {
-  const out: string[] = [];
-  for (const f of fields) {
-    if (f.ref === primaryRef) continue;
-    if (f.ref === groupRef) continue;
-    const formatted = renderFieldValue(f, slot.values[f.ref], locale);
-    if (!formatted) continue;
-    out.push(formatted);
-  }
-  return out;
 }
 
 /**

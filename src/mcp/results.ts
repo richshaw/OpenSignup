@@ -1,13 +1,13 @@
 import type { CallToolResult } from '@modelcontextprotocol/server';
 import { errorEnvelope } from '@/lib/api-response';
 import {
-  fromZodError,
   INTERNAL_ERROR,
   serviceError,
   serviceErrorFromThrown,
   type ServiceError,
 } from '@/lib/errors';
 import { log } from '@/lib/log';
+import { parseInputSafe } from '@/lib/parse';
 import type { ToolContext } from './context';
 import { recordFailedCall } from './failed-calls';
 import type { ToolDefinition } from './registry';
@@ -84,12 +84,10 @@ export async function runTool(
       }),
     );
   }
-  const parsed = def.inputSchema.safeParse(args);
-  if (!parsed.success) {
-    return fail(fromZodError(parsed.error, def.inputReasons));
-  }
+  const parsed = parseInputSafe(def.inputSchema, args, def.inputReasons);
+  if (!parsed.ok) return fail(parsed.error);
   try {
-    const result = await def.handler(ctx, parsed.data);
+    const result = await def.handler(ctx, parsed.value);
     return result.ok ? finish('ok', toolSuccess(result.value)) : await fail(result.error);
   } catch (error) {
     const se = serviceErrorFromThrown(error);

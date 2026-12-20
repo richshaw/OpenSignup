@@ -526,11 +526,6 @@
         }
       },
       "csv": {
-        "name": "Namn",
-        "email": "E-post",
-        "status": "Status",
-        "spots": "Antal platser",
-        "notes": "Kommentar",
         "signedUp": "Anmäld",
         "fileName": "{slug}-anmälningar.csv"
       }

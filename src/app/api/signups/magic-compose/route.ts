@@ -10,6 +10,7 @@ import { fail, handle, ok, readJson } from '@/lib/api-response';
 import { serviceError, ServiceException } from '@/lib/errors';
 import { link, newSignupLinks } from '@/lib/links';
 import { log } from '@/lib/log';
+import { parseInputSafe } from '@/lib/parse';
 import { consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import {
   buildFollowUpMessages,
@@ -42,9 +43,8 @@ const PromptBodySchema = z.object({
     .max(PROMPT_MAX_LENGTH, {
       message: `Keep the description to ${PROMPT_MAX_LENGTH.toLocaleString('en-US')} characters or fewer.`,
     }),
-  // The answers to a questions reply. Parsed on its own below, so a bad one
-  // is reported against `followUp` rather than the prompt.
-  followUp: z.unknown().optional(),
+  // The answers to a questions reply.
+  followUp: FollowUpSchema.optional(),
 });
 
 /**
@@ -133,27 +133,9 @@ export async function POST(req: NextRequest) {
     // (or answers) don't burn the organizer's hourly quota — quota only counts
     // requests we would actually forward to the upstream LLM.
     const body = await readJson(req);
-    const parsed = PromptBodySchema.safeParse(body);
-    if (!parsed.success) {
-      return fail(
-        serviceError('invalid_input', parsed.error.issues[0]?.message ?? 'invalid prompt', {
-          field: 'prompt',
-        }),
-      );
-    }
-    const userPrompt = parsed.data.prompt;
-    let followUp: FollowUp | undefined;
-    if (parsed.data.followUp !== undefined) {
-      const answers = FollowUpSchema.safeParse(parsed.data.followUp);
-      if (!answers.success) {
-        return fail(
-          serviceError('invalid_input', answers.error.issues[0]?.message ?? 'invalid answers', {
-            field: 'followUp',
-          }),
-        );
-      }
-      followUp = answers.data;
-    }
+    const parsed = parseInputSafe(PromptBodySchema, body);
+    if (!parsed.ok) return fail(parsed.error);
+    const { prompt: userPrompt, followUp } = parsed.value;
 
     try {
       await consumeRateLimit(db, RateLimits.magicComposePerOrganizer, actor.id);

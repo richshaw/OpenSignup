@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { OTHER_LOCALE, withRegion } from '@/i18n/testing/locales';
-import { embedsEnabled, magicComposeEnabled, parseEnv, resetEnvCache } from './env';
+import { clientIpHeader, embedsEnabled, magicComposeEnabled, parseEnv, resetEnvCache } from './env';
 
 /**
  * Minimal dotenv reader — enough for `.env.example`, which uses only bare
@@ -308,6 +308,29 @@ describe('parseEnv', () => {
     });
   });
 
+  describe('CLIENT_IP_HEADER', () => {
+    it('is unset when absent or blank, so X-Forwarded-For is read', () => {
+      expect(parseEnv(base).CLIENT_IP_HEADER).toBeUndefined();
+      expect(parseEnv({ ...base, CLIENT_IP_HEADER: '' }).CLIENT_IP_HEADER).toBeUndefined();
+      expect(parseEnv({ ...base, CLIENT_IP_HEADER: '  ' }).CLIENT_IP_HEADER).toBeUndefined();
+    });
+
+    it('takes a header name, lowercased', () => {
+      expect(parseEnv({ ...base, CLIENT_IP_HEADER: ' Fly-Client-IP ' }).CLIENT_IP_HEADER).toBe(
+        'fly-client-ip',
+      );
+    });
+
+    it.each(['fly client ip', 'fly-client-ip:', 'X-Forwarded-For', 'Forwarded'])(
+      'refuses %j',
+      (value) => {
+        expect(() => parseEnv({ ...base, CLIENT_IP_HEADER: value })).toThrow(
+          /- CLIENT_IP_HEADER: /,
+        );
+      },
+    );
+  });
+
   it('accepts GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET together', () => {
     const env = parseEnv({ ...base, GOOGLE_CLIENT_ID: 'id', GOOGLE_CLIENT_SECRET: 'secret' });
     expect(env.GOOGLE_CLIENT_ID).toBe('id');
@@ -371,5 +394,34 @@ describe('embedsEnabled', () => {
     else process.env.EMBEDS_ENABLED = value;
     resetEnvCache();
     expect(embedsEnabled()).toBe(expected);
+  });
+});
+
+describe('clientIpHeader', () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  function setHeader(value: string | undefined): void {
+    if (value === undefined) delete process.env.CLIENT_IP_HEADER;
+    else process.env.CLIENT_IP_HEADER = value;
+  }
+
+  it('reads CLIENT_IP_HEADER with no other setting present', () => {
+    delete process.env.DATABASE_URL;
+    setHeader('CF-Connecting-IP');
+    expect(clientIpHeader()).toBe('cf-connecting-ip');
+  });
+
+  it.each([undefined, '', ' '])('is null for %j', (value) => {
+    setHeader(value);
+    expect(clientIpHeader()).toBeNull();
+  });
+
+  it('fails the way getEnv would on a value that is not a header name', () => {
+    setHeader('x-forwarded-for');
+    expect(() => clientIpHeader()).toThrow(/- CLIENT_IP_HEADER: /);
   });
 });

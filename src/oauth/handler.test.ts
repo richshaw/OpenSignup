@@ -19,7 +19,10 @@ vi.mock('./instance', () => ({
   }),
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) as unknown }));
-vi.mock('@/lib/env', () => ({ getEnv: () => ({ AUTH_URL: 'https://signup.example.org' }) }));
+vi.mock('@/lib/env', () => ({
+  getEnv: () => ({ AUTH_URL: 'https://signup.example.org' }),
+  clientIpHeader: () => null,
+}));
 // The instance's DEFAULT_LOCALE. English comes from the catalog; any other
 // language answers with the key it was asked for and the language
 // (`getTestServerTranslator`), or with its real text where a test asks.

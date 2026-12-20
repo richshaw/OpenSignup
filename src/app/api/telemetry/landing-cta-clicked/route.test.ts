@@ -93,7 +93,7 @@ describe('POST /api/telemetry/landing-cta-clicked', () => {
   it('meters per client IP from x-forwarded-for, falling back to a shared bucket', async () => {
     currentHeaders = new Headers({ 'user-agent': browserUa });
 
-    await POST(request('', { 'x-forwarded-for': '203.0.113.9, 10.0.0.1' }));
+    await POST(request('', { 'x-forwarded-for': '198.51.100.1, 203.0.113.9' }));
     expect(consumeRateLimit).toHaveBeenCalledWith(
       expect.anything(),
       RateLimits.telemetryPerIp,

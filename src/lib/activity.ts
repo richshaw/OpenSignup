@@ -1,4 +1,4 @@
-import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { activity, type ActivityEvent } from '@/db/schema/activity';
 import { organizers } from '@/db/schema/organizers';
 import type { Db, Queryable } from '@/db/client';
@@ -124,16 +124,14 @@ export async function listActivityForSignup(db: Db, signupId: string, limit: num
 
 /**
  * Whether an `eventType` row is already recorded for this commitment, such as
- * the `commitment.confirmation_sent` or `reminder.sent` that says its email
- * went out, or the `commitment.removed` that says an organizer took it off its
- * slot. `where`, a condition over `activity`, narrows which rows count.
+ * the `commitment.confirmation_sent` that says its email went out, or the
+ * `commitment.removed` that says an organizer took it off its slot.
  */
 export async function alreadyRecorded(
   db: Db,
   eventType: ActivityEvent,
   signupId: string,
   commitmentId: string,
-  where?: SQL,
 ): Promise<boolean> {
   const [row] = await db
     .select({ id: activity.id })
@@ -146,7 +144,6 @@ export async function alreadyRecorded(
         // event ever recorded even where the expression index is absent.
         eq(activity.signupId, signupId),
         sql`(${activity.payload}->>'commitmentId') = ${commitmentId}`,
-        where,
       ),
     )
     .limit(1);

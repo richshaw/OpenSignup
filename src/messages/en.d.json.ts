@@ -590,11 +590,6 @@ declare const messages: {
         }
       },
       "csv": {
-        "name": "Name",
-        "email": "Email",
-        "status": "Status",
-        "spots": "Spots",
-        "notes": "Notes",
         "signedUp": "Signed up",
         "fileName": "{slug}-responses.csv"
       }
