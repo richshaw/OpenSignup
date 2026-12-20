@@ -34,7 +34,6 @@ import { OAUTH_TTL } from './config';
 import {
   ensureGrant,
   findGrantIdFor,
-  labelGrant,
   listConnectedApps,
   revokeConnectedApp,
   touchGrantUsed,
@@ -42,6 +41,7 @@ import {
 import { allowCimdFetch } from './instance';
 import { loadOrCreateSigningKeys } from './keys';
 import { buildProvider, type ProviderDeps } from './provider';
+import { RESOURCE_SCOPES, isScope } from './scopes';
 import {
   codeFromRedirect,
   createDriver,
@@ -233,14 +233,15 @@ function callMcp(token: string, body: unknown): Promise<Response> {
 async function approve(uid: string, scopes: string[]): Promise<string> {
   const details = await interactionDetails(d, uid);
   const clientId = String(details.params.client_id);
-  const existing = await findGrantIdFor(db, organizerId, clientId);
-  const grant =
-    (existing && (await d.provider.Grant.find(existing))) ||
-    new d.provider.Grant({ accountId: organizerId, clientId });
-  grant.addOIDCScope(scopes.join(' '));
-  grant.addResourceScope(RESOURCE, scopes.filter((s) => s !== 'offline_access').join(' '));
-  const grantId = await grant.save();
-  await labelGrant(db, grantId, 'Example Assistant');
+  // The same split the consent decision makes before it calls ensureGrant.
+  const { grantId } = await ensureGrant(db, d.provider, {
+    accountId: organizerId,
+    clientId,
+    clientName: 'Example Assistant',
+    resource: RESOURCE,
+    oidcScopes: scopes.filter((s) => isScope(s) || s === 'openid'),
+    resourceScopes: scopes.filter((s) => (RESOURCE_SCOPES as readonly string[]).includes(s)),
+  });
   const r = await finishInteraction(d, uid, {
     login: { accountId: organizerId },
     consent: { grantId },
