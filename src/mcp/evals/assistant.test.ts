@@ -126,6 +126,22 @@ describe('runAssistant', () => {
     expect(JSON.parse(result.content)).toMatchObject({ error: { code: 'invalid_input' } });
   });
 
+  it("names the reason create_signup's service would for a refused create", async () => {
+    const { send, sent } = scripted([
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [call('c1', 'create_signup', { ...DRAFT, title: '' })],
+      },
+      { role: 'assistant', content: null, tool_calls: [call('c2', 'create_signup', DRAFT)] },
+    ]);
+    await runAssistant('prompt', { ...base, send });
+    const result = sent[1]!.find((m) => m.role === 'tool')!;
+    expect(JSON.parse(result.content)).toMatchObject({
+      error: { code: 'invalid_input', details: { reason: 'title_too_short' } },
+    });
+  });
+
   it('treats arguments that are not JSON as an invalid create', async () => {
     const { send } = scripted([
       { role: 'assistant', content: null, tool_calls: [call('c1', 'create_signup', '{not json')] },
