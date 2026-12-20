@@ -1,6 +1,6 @@
 import { isBlankSlotValue } from './blank-slot-value';
 import { dateFieldRefs, earliestDate } from './shift-dates';
-import { pickPrimaryField, renderFieldValue } from './slot-label';
+import { buildMetaSegments, pickPrimaryField, renderFieldValue } from './slot-label';
 import { toDraft, type SignupStarter } from './signup-starters';
 
 /** One slot as the example's card previews it. */
@@ -61,9 +61,13 @@ export function starterPreview(
     }
     group.slots.push({
       title: primary ? format(primary.ref, slot.values[primary.ref]) : null,
-      details: fields
-        .filter((f) => f.ref !== primary?.ref && f.ref !== groupField?.ref)
-        .flatMap((f) => format(f.ref, slot.values[f.ref]) ?? []),
+      details: buildMetaSegments({
+        fields,
+        slot,
+        primaryRef: primary?.ref,
+        groupRef: groupField?.ref,
+        locale: starter.locale,
+      }),
       capacity: slot.capacity,
     });
   }
