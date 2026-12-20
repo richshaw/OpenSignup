@@ -8,7 +8,9 @@ import {
 import { isRealDate, rangeMinutes } from '@/lib/reminder-fields';
 import {
   followUpItems,
+  itemKey,
   tidyText,
+  timesInOrder,
   type FollowUp,
   type MagicComposeQuestions,
   type WhenAnswer,
@@ -58,7 +60,7 @@ export function startingAnswers(questions: MagicComposeQuestions): Answers {
     : { ...NO_ANSWERS, picked: [...questions.whatOptions] };
 }
 
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const same = (a: string, b: string) => itemKey(a) === itemKey(b);
 
 export function answeredItems(answers: Answers): string[] {
   return [...answers.picked, ...answers.added];
@@ -186,7 +188,7 @@ export function answersProblem(
     // the server's own rule for a real day, so whatever it would refuse is
     // stopped here first.
     if (!isRealDate(date)) return t('year');
-    if (from && to && from >= to) return t('timeOrder');
+    if (from && to && !timesInOrder(from, to)) return t('timeOrder');
   }
   // A count isn't rounded, so 2.5 is stopped here rather than sent as 3.
   if (
