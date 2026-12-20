@@ -9,7 +9,14 @@ import {
   WHEN_TEXT_MAX_LENGTH,
 } from './limits';
 import { buildMessages, type ChatMessage, type PromptContext } from './prompt';
-import { followUpItems, tidyText, type FollowUp, type WhenAnswer } from './questions';
+import {
+  followUpItems,
+  itemKey,
+  tidyText,
+  timesInOrder,
+  type FollowUp,
+  type WhenAnswer,
+} from './questions';
 
 /** Text through `tidyText`, then checked for length. */
 function tidy(max: number, what: string) {
@@ -78,14 +85,19 @@ export const FollowUpSchema: z.ZodType<FollowUp, z.ZodTypeDef, unknown> = z
         message: `At most ${WHAT_ITEMS_MAX} things people sign up for`,
       });
     }
-    if (new Set(items.map((i) => i.toLowerCase())).size !== items.length) {
+    if (new Set(items.map(itemKey)).size !== items.length) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['what'],
         message: 'Each thing people sign up for can appear once',
       });
     }
-    if (f.when?.kind === 'one_day' && f.when.from && f.when.to && f.when.from >= f.when.to) {
+    if (
+      f.when?.kind === 'one_day' &&
+      f.when.from &&
+      f.when.to &&
+      !timesInOrder(f.when.from, f.when.to)
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['when', 'to'],
