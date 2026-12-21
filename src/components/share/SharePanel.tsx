@@ -172,12 +172,7 @@ export function SharePanel({
 
   const lead = firstTime ? text.lead.firstTime : text.lead[variant];
   const phone = variant === 'phone';
-  // On a computer, as wide as "Copy message" at its widest, so its "Copied"
-  // doesn't move Email it beside it. On a phone, half the row each, lined up
-  // with Copy link and QR code above, which keeps them still too.
-  const messageAction = `${SECONDARY} ${
-    phone ? 'h-11 px-4 text-[15px]' : 'h-[34px] min-w-[124px] px-3 text-[13px]'
-  }`;
+  const messageAction = secondaryAction(phone);
   const copiedNow =
     lastCopied === 'link' && link.copied
       ? text.linkCopied
@@ -408,7 +403,7 @@ function WebsiteCode({
   return (
     <div className="flex flex-col gap-1.5 border-t border-surface-sunk pt-3">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-surface-sunk bg-white text-ink-muted">
+        <span className={ICON_TILE}>
           <Code size={20} aria-hidden="true" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -442,9 +437,7 @@ function WebsiteCode({
         <button
           type="button"
           onClick={onCopy}
-          className={`${SECONDARY} ${
-            phone ? 'h-11 px-4 text-[15px]' : 'h-[34px] min-w-[124px] px-3 text-[13px]'
-          }`}
+          className={secondaryAction(phone)}
         >
           {copied ? (
             <Check size={14} strokeWidth={2.6} aria-hidden="true" />
@@ -480,7 +473,7 @@ function PrintSheetRow({
 }) {
   return (
     <div className="flex items-center gap-3 border-t border-surface-sunk pt-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-surface-sunk bg-white text-ink-muted">
+      <span className={ICON_TILE}>
         <Printer size={20} aria-hidden="true" />
       </span>
       <span
@@ -567,9 +560,21 @@ function fitToMessage(box: HTMLTextAreaElement): string {
 const DESKTOP_PRIMARY =
   'inline-flex h-10 items-center justify-center gap-1.5 rounded-[10px] bg-brand px-4 text-[13.5px] font-semibold text-white transition hover:bg-brand-hover';
 
-// Copy message and Email it.
+// Copy message, Email it, and Copy code.
 const SECONDARY =
   'inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-surface-sunk bg-white font-semibold text-ink transition hover:bg-surface-raised';
+
+// On a computer, as wide as "Copy message" at its widest, so its "Copied"
+// doesn't move Email it beside it. On a phone, half the row each, lined up
+// with Copy link and QR code above, which keeps them still too.
+function secondaryAction(phone: boolean): string {
+  return `${SECONDARY} ${
+    phone ? 'h-11 px-4 text-[15px]' : 'h-[34px] min-w-[124px] px-3 text-[13px]'
+  }`;
+}
+
+const ICON_TILE =
+  'flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border border-surface-sunk bg-white text-ink-muted';
 
 // A refused copy's line, under the row of the button that was refused.
 const REFUSED = 'text-[13px] font-medium leading-snug text-danger';
