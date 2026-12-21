@@ -43,6 +43,10 @@ export interface ParticipantEmailProps {
  * Every email's frame. `locale` is the email's language, which its `<html
  * lang>` declares: a participant email's is its signup's (`localeOfSignup`), and
  * the sign-in email's is the account's at its address (`signInEmailLocale`).
+ *
+ * Text smaller than the body's is sized in px (`text-[12px]`), never in rem
+ * (`text-xs`): SpamAssassin takes any font size under 1rem for invisible text,
+ * which scores 2.5 as FONT_INVIS_MSGID. `emails.test.tsx` checks every email.
  */
 export function EmailLayout({
   locale,
@@ -92,7 +96,7 @@ export function EmailButton({ href, children }: { href: string; children: ReactN
   return (
     <Button
       href={href}
-      className="mt-6 inline-block rounded-lg bg-[#1f6feb] px-5 py-3 text-sm font-medium text-white no-underline"
+      className="mt-6 inline-block rounded-lg bg-[#1f6feb] px-5 py-3 text-[14px] font-medium leading-[20px] text-white no-underline"
     >
       {children}
     </Button>
@@ -152,7 +156,7 @@ export function UnsubscribeFooter({
 }) {
   const t = getServerTranslator(locale, 'email.common');
   return (
-    <Text className="mt-4 text-xs text-[#8a93a4]">
+    <Text className="mt-4 text-[12px] leading-[16px] text-[#8a93a4]">
       {t('stillConfirmed')}{' '}
       <Link href={href} className="text-[#8a93a4] underline">
         {children}

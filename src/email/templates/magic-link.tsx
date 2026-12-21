@@ -48,7 +48,7 @@ export function MagicLinkEmail({
       <Text className="m-0 font-mono text-2xl font-semibold tracking-[0.3em] text-[#0b1220]">
         {code}
       </Text>
-      <Text className="mt-6 break-all text-xs text-[#8a93a4]">
+      <Text className="mt-6 break-all text-[12px] leading-[16px] text-[#8a93a4]">
         {t('copyUrl')} <br />
         {url}
       </Text>
