@@ -2,11 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import type { Translator } from '@/i18n/translator';
 import {
-  buildMetaSegments,
   capacityLabel,
   formatGroupLabel,
-  pickPrimaryField,
-  renderFieldValue,
   slotContext,
   slotDisplayName,
   slotRefusal,
@@ -27,103 +24,6 @@ const t = getTestTranslator('participant.slot');
  */
 const standIn = ((key: string, values?: Record<string, unknown>) =>
   `${key} ${JSON.stringify(values)}`) as unknown as Translator<'participant.slot'>;
-
-const fields: SignupViewField[] = [
-  text('game', 'Game'),
-  text('opponent', 'Opponent'),
-  text('field', 'Field'),
-];
-
-describe('pickPrimaryField', () => {
-  it('returns null when no fields', () => {
-    expect(pickPrimaryField([])).toBeNull();
-  });
-
-  it('returns the first field when no group is set', () => {
-    expect(pickPrimaryField(fields)?.ref).toBe('game');
-  });
-
-  it('skips the group field and returns the next', () => {
-    expect(pickPrimaryField(fields, 'game')?.ref).toBe('opponent');
-  });
-
-  it('returns null when only field is the group field', () => {
-    const single = [text('game', 'Game')];
-    expect(pickPrimaryField(single, 'game')).toBeNull();
-  });
-});
-
-describe('renderFieldValue', () => {
-  it('returns null for empty/null/undefined values', () => {
-    expect(renderFieldValue(text('a', 'A'), undefined, 'en')).toBeNull();
-    expect(renderFieldValue(text('a', 'A'), null, 'en')).toBeNull();
-    expect(renderFieldValue(text('a', 'A'), '', 'en')).toBeNull();
-  });
-
-  it('passes text/number values through as strings', () => {
-    expect(renderFieldValue(text('a', 'A'), 'hello', 'en')).toBe('hello');
-    const num: SignupViewField = { ref: 'n', label: 'N', fieldType: 'number' };
-    expect(renderFieldValue(num, 12, 'en')).toBe('12');
-    expect(renderFieldValue(num, 0, 'en')).toBe('0');
-  });
-
-  it('formats date fields using slot-date format', () => {
-    const date: SignupViewField = { ref: 'd', label: 'D', fieldType: 'date' };
-    const out = renderFieldValue(date, '2026-04-25', 'en');
-    expect(out).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/);
-  });
-
-  it('falls back to raw string when date value is unparseable', () => {
-    const date: SignupViewField = { ref: 'd', label: 'D', fieldType: 'date' };
-    expect(renderFieldValue(date, 'not-a-date', 'en')).toBe('not-a-date');
-  });
-});
-
-describe('buildMetaSegments', () => {
-  const slot = { values: { game: 'Game 1', opponent: 'vs Hawks', field: 'Field B' } };
-
-  it('includes every value with no labels', () => {
-    expect(buildMetaSegments({ fields, slot, locale: 'en' })).toEqual([
-      'Game 1',
-      'vs Hawks',
-      'Field B',
-    ]);
-  });
-
-  it('skips the primary field', () => {
-    expect(buildMetaSegments({ fields, slot, primaryRef: 'game', locale: 'en' })).toEqual([
-      'vs Hawks',
-      'Field B',
-    ]);
-  });
-
-  it('skips the group field', () => {
-    expect(buildMetaSegments({ fields, slot, groupRef: 'field', locale: 'en' })).toEqual([
-      'Game 1',
-      'vs Hawks',
-    ]);
-  });
-
-  it('skips both primary and group', () => {
-    expect(
-      buildMetaSegments({ fields, slot, primaryRef: 'game', groupRef: 'field', locale: 'en' }),
-    ).toEqual(['vs Hawks']);
-  });
-
-  it('omits empty values', () => {
-    const partial = { values: { game: 'Game 1', opponent: '', field: null } };
-    expect(buildMetaSegments({ fields, slot: partial, locale: 'en' })).toEqual(['Game 1']);
-  });
-
-  it('preserves field-definition order regardless of values key order', () => {
-    const reordered = { values: { field: 'Field B', opponent: 'vs Hawks', game: 'Game 1' } };
-    expect(buildMetaSegments({ fields, slot: reordered, locale: 'en' })).toEqual([
-      'Game 1',
-      'vs Hawks',
-      'Field B',
-    ]);
-  });
-});
 
 describe('formatGroupLabel', () => {
   it('formats the value via renderFieldValue (date stays a date)', () => {

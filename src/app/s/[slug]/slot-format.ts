@@ -9,8 +9,6 @@ import type { SignupViewField, SignupViewSlot } from './signup-view-types';
 import { renderFieldValue } from '@/lib/slot-label';
 import { spotsLeft } from '@/lib/spot-counts';
 
-export { buildMetaSegments, pickPrimaryField, renderFieldValue } from '@/lib/slot-label';
-
 /**
  * A group's heading: the group field's value, or "(no date)" for the slots
  * that have none. The field's label goes into that message whole, so a
