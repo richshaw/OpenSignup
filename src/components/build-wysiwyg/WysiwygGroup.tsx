@@ -84,10 +84,6 @@ export function WysiwygGroup({
   reorder,
 }: WysiwygGroupProps) {
   const t = useTranslations('organizer.build');
-  // Non-group fields in organizer order. WysiwygSlot treats index 0 as the
-  // collapsed row's anchor — order matters, no type-based promotion here.
-  const displayFields = fields.filter((f) => f.ref !== groupField?.ref);
-
   return (
     <div>
       {groupField && (
@@ -120,7 +116,7 @@ export function WysiwygGroup({
             moved={slotMoved(row.id)}
             refusedTaken={capacityRefusal(row.id)}
             fields={fields}
-            displayFields={displayFields}
+            groupRef={groupField?.ref ?? null}
             expanded={expandedRowId === row.id}
             focusOnOpen={focusRowId === row.id}
             onFocused={onRowFocused}

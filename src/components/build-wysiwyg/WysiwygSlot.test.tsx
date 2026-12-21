@@ -45,9 +45,10 @@ type RenderProps = {
   expanded?: boolean;
   row?: BuildRow;
   taken?: number;
-  displayFields?: BuildField[];
-  /** Every field, the group's too; the display fields when not given. */
+  /** Every field, the group's too. */
   fields?: BuildField[];
+  /** The field the slots are grouped by, if any. */
+  groupRef?: string | null;
   onExpand?: Mock<(byKeyboard: boolean) => void>;
   onCollapse?: Mock<() => void>;
   onEditCell?: Mock<(fieldRef: string, value: string) => void>;
@@ -66,7 +67,7 @@ function renderSlot(overrides: RenderProps = {}) {
     overrides.onAddEnumOption ?? vi.fn<(fieldId: string, value: string) => void | Promise<void>>();
   const onDuplicate = overrides.onDuplicate ?? vi.fn<() => void>();
   const onDelete = overrides.onDelete ?? vi.fn<() => void>();
-  const defaultDisplayFields: BuildField[] = [
+  const defaultFields: BuildField[] = [
     makeField({ ref: 'shift', name: 'Shift' }),
     makeField({
       id: 'f2',
@@ -75,14 +76,13 @@ function renderSlot(overrides: RenderProps = {}) {
       config: { fieldType: 'text', maxLength: 200 },
     }),
   ];
-  const displayFields = overrides.displayFields ?? defaultDisplayFields;
   const utils = render(
     <WysiwygSlot
       row={overrides.row ?? makeRow()}
       taken={overrides.taken ?? 0}
       remindersOn={false}
-      fields={overrides.fields ?? displayFields}
-      displayFields={displayFields}
+      fields={overrides.fields ?? defaultFields}
+      groupRef={overrides.groupRef ?? null}
       expanded={overrides.expanded ?? false}
       onExpand={onExpand}
       onCollapse={onCollapse}
@@ -230,16 +230,29 @@ describe('WysiwygSlot — collapsed', () => {
       // Regression: Potluck signup (Date, Item Category, Time) used to highlight
       // Time because of the type-based promotion. Now Date — field 0 — wins.
       renderSlot({
-        displayFields: [date, category, time],
+        fields: [date, category, time],
         row: makeRow({ values: { date: '2026-05-29', category: 'Mains', time: '17:00' } }),
       });
       expect(screen.getByText('Fri, May 29')).toBeTruthy();
       expect(screen.getByText('Mains \u00b7 5:00 PM')).toBeTruthy();
     });
 
+    it('leaves the group field out of the title and the summary', () => {
+      // Grouped by Date: the group's header shows it, so the row starts at
+      // Item Category, as the slot's row on the public page does.
+      renderSlot({
+        fields: [date, category, time],
+        groupRef: 'date',
+        row: makeRow({ values: { date: '2026-05-29', category: 'Mains', time: '17:00' } }),
+      });
+      expect(screen.getByText('Mains')).toBeTruthy();
+      expect(screen.getByText('5:00 PM')).toBeTruthy();
+      expect(screen.queryByText(/Fri, May 29/)).toBeNull();
+    });
+
     it('promotes the first field value and drops it from the summary', () => {
       renderSlot({
-        displayFields: [activity, location],
+        fields: [activity, location],
         row: makeRow({ values: { activity: 'Surfing', location: 'Cordoba' } }),
       });
       expect(screen.getByText('Surfing')).toBeTruthy();
@@ -250,7 +263,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('shows "Set <label>" placeholder (lowercased) when the anchor (non-date/time) is empty', () => {
       renderSlot({
-        displayFields: [activity],
+        fields: [activity],
         row: makeRow({ values: { activity: '' } }),
       });
       expect(screen.getByText('Set activity')).toBeTruthy();
@@ -259,7 +272,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('uses "Set a date" placeholder when the anchor is an empty date field', () => {
       renderSlot({
-        displayFields: [date],
+        fields: [date],
         row: makeRow({ values: { date: '' } }),
       });
       expect(screen.getByText('Set a date')).toBeTruthy();
@@ -267,7 +280,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('keeps the index-0 placeholder even when later fields have values (no skip-to-next-non-empty)', () => {
       renderSlot({
-        displayFields: [activity, location],
+        fields: [activity, location],
         row: makeRow({ values: { activity: '', location: 'Cordoba' } }),
       });
       expect(screen.getByText('Set activity')).toBeTruthy();
@@ -276,7 +289,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('falls back to literal "Slot" when there are no fields at all', () => {
       renderSlot({
-        displayFields: [],
+        fields: [],
         row: makeRow({ values: {} }),
       });
       expect(screen.getByText('Slot')).toBeTruthy();
@@ -284,7 +297,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('aria-label reflects the promoted non-time value with em-dash separator', () => {
       renderSlot({
-        displayFields: [activity],
+        fields: [activity],
         row: makeRow({ values: { activity: 'Surfing' } }),
       });
       expect(screen.getByRole('button', { name: 'Edit slot \u2014 Surfing' })).toBeTruthy();
@@ -292,7 +305,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('aria-label includes the placeholder when the anchor is empty (a11y parity with visible label)', () => {
       renderSlot({
-        displayFields: [activity],
+        fields: [activity],
         row: makeRow({ values: { activity: '' } }),
       });
       expect(screen.getByRole('button', { name: 'Edit slot \u2014 Set activity' })).toBeTruthy();
@@ -300,7 +313,7 @@ describe('WysiwygSlot — collapsed', () => {
 
     it('aria-label uses "Set a time" placeholder when the anchor is an empty time field', () => {
       renderSlot({
-        displayFields: [time],
+        fields: [time],
         row: makeRow({ values: { time: '' } }),
       });
       expect(screen.getByRole('button', { name: 'Edit slot \u2014 Set a time' })).toBeTruthy();

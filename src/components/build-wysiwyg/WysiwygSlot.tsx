@@ -7,7 +7,7 @@ import { SlotEditor } from './SlotEditor';
 import { emptyHeaderCopy } from './prettyHeader';
 import { slotActionLabels, slotRowLabel, takenText } from './slotRow';
 import { useSignupLanguage } from './signup-language';
-import { renderFieldValue } from '@/lib/slot-label';
+import { buildMetaSegments, pickPrimaryField, renderFieldValue } from '@/lib/slot-label';
 import type { UseReorderableResult } from '../build-shared/useReorderable';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
@@ -26,11 +26,10 @@ type WysiwygSlotProps = {
   refusedTaken: number | undefined;
   fields: BuildField[];
   /**
-   * All non-group fields in organizer-chosen order. `displayFields[0]` becomes
-   * the collapsed row's primary anchor (large, bold). The rest form the summary
-   * shown next to it.
+   * The field the slots are grouped by, which the group's header shows, so
+   * the collapsed row leaves it out of its title and summary.
    */
-  displayFields: BuildField[];
+  groupRef: string | null;
   expanded: boolean;
   /** Move focus into the editor when it opens. */
   focusOnOpen: boolean;
@@ -70,7 +69,7 @@ export function WysiwygSlot({
   moved,
   refusedTaken,
   fields,
-  displayFields,
+  groupRef,
   expanded,
   focusOnOpen,
   onFocused,
@@ -94,24 +93,23 @@ export function WysiwygSlot({
   // the visual reveal via group-hover / group-focus-within; this state mirrors
   // those triggers for the JS-only attributes that CSS cannot set.
   const [interactive, setInteractive] = useState(false);
-  // Anchor = first field in the organizer's chosen order. No type-based
-  // promotion: a time field later in the list must not win over field 0.
-  // Values render as the public page renders them, in the signup's language,
-  // so the organizer sees "Wed, Sep 30 · 6:30 PM" here too, not the stored
-  // "2026-09-30 · 18:30".
-  const display = (f: BuildField): string =>
-    renderFieldValue(
-      { ref: f.ref, label: f.name, fieldType: f.config.fieldType },
-      row.values[f.ref],
-      locale,
-    ) ?? '';
-  const anchorField = displayFields[0] ?? null;
-  const anchorValue = anchorField ? display(anchorField) : '';
-  const summary = displayFields
-    .slice(1)
-    .map(display)
-    .filter((v) => v.length > 0)
-    .join(' \u00b7 ');
+  // The title and summary come from the same rules the public page uses
+  // (`pickPrimaryField`, `buildMetaSegments`), so the Build tab shows
+  // organizers what participants will see: the first field but the group
+  // field as the title, the rest after it, rendered in the signup's language
+  // ("Wed, Sep 30 · 6:30 PM", not the stored "2026-09-30 · 18:30").
+  const labelled = fields.map((f) => ({ ...f, label: f.name, fieldType: f.config.fieldType }));
+  const anchorField = pickPrimaryField(labelled, groupRef);
+  const anchorValue = anchorField
+    ? (renderFieldValue(anchorField, row.values[anchorField.ref], locale) ?? '')
+    : '';
+  const summary = buildMetaSegments({
+    fields: labelled,
+    slot: row,
+    primaryRef: anchorField?.ref ?? null,
+    groupRef,
+    locale,
+  }).join(' \u00b7 ');
 
   // Anchor placeholder shares one source of truth with the group header
   // (see emptyHeaderCopy) so identical fields read identically in both
