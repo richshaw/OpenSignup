@@ -14,7 +14,6 @@ import CommitDialog from './commit-dialog';
 import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
-  buildMetaSegments,
   capacityLabel,
   slotAccessibleName,
   slotContext,
@@ -22,6 +21,7 @@ import {
   slotRefusal,
   formatGroupLabel,
 } from './slot-format';
+import { buildMetaSegments } from '@/lib/slot-label';
 import { slotLayout, slotTitle } from './slot-groups';
 import type {
   OwnCommitment,
