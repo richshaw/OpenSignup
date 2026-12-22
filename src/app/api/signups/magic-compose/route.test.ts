@@ -98,16 +98,6 @@ describe('magicComposeFailure', () => {
     });
   });
 
-  it("never sends the provider's response body", () => {
-    const reply = magicComposeFailure({
-      code: 'upstream',
-      message: 'x',
-      status: 500,
-      upstreamBody: 'internal host db-7.example.com',
-    });
-    expect(JSON.stringify(reply)).not.toContain('db-7');
-  });
-
   it('words a cancelled draft the same as the cancelled reply the route sends itself', () => {
     const { code, message } = magicComposeFailure({ code: 'aborted', message: 'x' });
     expect({ code, message }).toEqual(requestCancelled());

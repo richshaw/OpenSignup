@@ -82,9 +82,5 @@ export function magicComposeFailure(e: MagicComposeError): ServiceError {
     ...(mapped.details ?? {}),
   };
   if (e.status !== undefined) details.upstreamStatus = e.status;
-  // Intentionally NOT shipping e.upstreamBody to the client — it can contain
-  // provider stack traces, internal hostnames, and account identifiers that
-  // bypass pino's redaction. The route's log.warn keeps the body for
-  // operators.
   return serviceError(mapped.code, mapped.message, { details });
 }
