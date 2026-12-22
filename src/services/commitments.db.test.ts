@@ -3053,6 +3053,69 @@ describe('the capacity_full error (db)', () => {
     ]);
   });
 
+  /** A signup whose slots are all full but `held`, which has `heldCapacity`
+   *  places, and `full`, the slot Pat is refused on. */
+  async function fullButOne(title: string, heldCapacity: number) {
+    const a = await makeOpenSignupWithSlot(fx, title);
+    const full = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 1 });
+    if (!full.ok) throw new Error(`addSlot failed: ${full.error.message}`);
+    await fillEvery(a.signupId);
+    const held = await addSlot(fx.db, fx.actor, a.signupId, {
+      values: {},
+      capacity: heldCapacity,
+    });
+    if (!held.ok) throw new Error(`addSlot failed: ${held.error.message}`);
+    return { fullId: full.value.id, held: held.value };
+  }
+
+  it('leaves out a slot the person already holds when they sign up', async () => {
+    const s = await fullButOne('Capacity error, held slot on sign-up', 5);
+    await take(s.held.id, 'Pat', 1);
+
+    const r = await commitToSlot(fx.db, s.fullId, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 1,
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('capacity_full');
+    expect(r.error.details?.alternatives).toEqual([]);
+
+    // Someone else is still offered it.
+    const sam = await commitToSlot(fx.db, s.fullId, {
+      name: 'Sam Example',
+      email: 'sam@example.com',
+      quantity: 1,
+    });
+    expect(sam.ok).toBe(false);
+    if (sam.ok) return;
+    expect(sam.error.details?.alternatives).toEqual([
+      { id: s.held.id, ref: s.held.ref, slotAt: null },
+    ]);
+  });
+
+  it('leaves out the slot a refused move is leaving', async () => {
+    // One place, held by Pat alone: cancelled for the move, it reads as free.
+    const s = await fullButOne('Capacity error, held slot on move', 1);
+    const mine = await take(s.held.id, 'Pat', 1);
+
+    const moved = updateOwnCommitment(fx.db, mine.commitment.id, mine.editToken, {
+      swapToSlotId: s.fullId,
+    });
+    await expect(moved).rejects.toBeInstanceOf(ServiceException);
+    const error = await moved.catch((e: ServiceException) => e.serviceError);
+    expect(error).toMatchObject({ code: 'capacity_full' });
+    expect((error as { details?: { alternatives?: unknown } }).details?.alternatives).toEqual([]);
+
+    // The move rolled back: Pat still holds their place.
+    const [row] = await fx.db
+      .select({ status: commitments.status })
+      .from(commitments)
+      .where(eq(commitments.id, mine.commitment.id));
+    expect(row?.status).not.toBe('cancelled');
+  });
+
   it('raising a quantity past what is left', async () => {
     const s = await signupWithSmallSlot('Capacity error, edit over');
     await take(s.smallId, 'Filler', 1);
