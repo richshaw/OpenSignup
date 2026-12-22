@@ -11,6 +11,11 @@ export type MagicComposeErrorCode =
   | 'timeout'
   | 'aborted';
 
+/**
+ * Carries none of the provider's response, which can hold internal hostnames
+ * and account details: the client logs it for operators instead, so it can
+ * never reach an organizer's reply.
+ */
 export interface MagicComposeError {
   code: MagicComposeErrorCode;
   message: string;
