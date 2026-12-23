@@ -477,6 +477,24 @@ describe('SlotEditor', () => {
       expect(onCellChange).toHaveBeenLastCalledWith('shift', '23:00-02:00');
     });
 
+    it('drops an end after midnight when the start moves into the day before it', () => {
+      const { onCellChange } = renderEditor({
+        fields,
+        row: makeRow({ values: { shift: '22:00-02:00' } }),
+      });
+      const start = screen.getByLabelText('Shift start');
+      // Keeping 02:00 here would make a 23- or 14-hour shift.
+      fireEvent.change(start, { target: { value: '03:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '03:00');
+      fireEvent.change(start, { target: { value: '12:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '12:00');
+      // Later in the night, the end still comes after the start.
+      fireEvent.change(start, { target: { value: '23:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '23:00-02:00');
+      fireEvent.change(start, { target: { value: '01:00' } });
+      expect(onCellChange).toHaveBeenLastCalledWith('shift', '01:00-02:00');
+    });
+
     it('clears the end with the start, and waits for a start before taking an end', () => {
       const { onCellChange } = renderEditor({
         fields,
