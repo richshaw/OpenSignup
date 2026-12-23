@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { MagicComposeError, MagicComposeErrorCode } from '@/lib/magic-compose/llm-client';
 import type { MagicComposeDraft } from '@/lib/magic-compose/prompt';
 import { magicComposeToTemplate } from '@/lib/magic-compose/to-template';
-import { magicComposeFailure, mapMagicComposeError, requestCancelled } from './errors';
+import { magicComposeFailure, requestCancelled } from './errors';
 import { buildDraftPreview } from './preview';
 
 const CASES: Array<{ code: MagicComposeErrorCode; expectedHttp: number; expectedCode: string }> = [
@@ -14,46 +14,46 @@ const CASES: Array<{ code: MagicComposeErrorCode; expectedHttp: number; expected
   { code: 'schema_mismatch', expectedHttp: 500, expectedCode: 'internal' },
 ];
 
-describe('mapMagicComposeError', () => {
+describe('magicComposeFailure codes and messages', () => {
   it.each(CASES)('maps $code → ServiceError code $expectedCode', ({ code, expectedCode }) => {
     const error: MagicComposeError = { code, message: 'x' };
-    const mapped = mapMagicComposeError(error);
+    const mapped = magicComposeFailure(error);
     expect(mapped.code).toBe(expectedCode);
     expect(mapped.message).toEqual(expect.any(String));
     expect(mapped.message.length).toBeGreaterThan(0);
   });
 
   it('aborted is classified as internal, not invalid_input', () => {
-    const mapped = mapMagicComposeError({ code: 'aborted', message: 'cancelled' });
+    const mapped = magicComposeFailure({ code: 'aborted', message: 'cancelled' });
     expect(mapped.code).not.toBe('invalid_input');
     expect(mapped.code).toBe('internal');
   });
 
   it('timeout tells the organizer what they can do, not how to configure the server', () => {
-    const mapped = mapMagicComposeError({ code: 'timeout', message: 'x' });
+    const mapped = magicComposeFailure({ code: 'timeout', message: 'x' });
     expect(mapped.message).toBe('AI drafting timed out. Try a simpler prompt.');
     expect(mapped.message).not.toMatch(/LLM_TIMEOUT_MS/);
   });
 
   it('distinguishes a 401/403 upstream as an API-key problem', () => {
-    const mapped = mapMagicComposeError({ code: 'upstream', message: 'x', status: 401 });
+    const mapped = magicComposeFailure({ code: 'upstream', message: 'x', status: 401 });
     expect(mapped.message).toMatch(/LLM_API_KEY/);
   });
 
   it('distinguishes a 5xx upstream as provider unavailability', () => {
-    const mapped = mapMagicComposeError({ code: 'upstream', message: 'x', status: 503 });
+    const mapped = magicComposeFailure({ code: 'upstream', message: 'x', status: 503 });
     expect(mapped.message).toMatch(/unavailable/i);
     expect(mapped.message).toMatch(/503/);
   });
 
   it('keeps invalid_json and schema_mismatch messages distinct', () => {
-    const a = mapMagicComposeError({ code: 'invalid_json', message: 'x' });
-    const b = mapMagicComposeError({ code: 'schema_mismatch', message: 'x' });
+    const a = magicComposeFailure({ code: 'invalid_json', message: 'x' });
+    const b = magicComposeFailure({ code: 'schema_mismatch', message: 'x' });
     expect(a.message).not.toBe(b.message);
   });
 
   it('threads retryAfterSeconds into details on rate_limited', () => {
-    const mapped = mapMagicComposeError({
+    const mapped = magicComposeFailure({
       code: 'rate_limited',
       message: 'x',
       retryAfterSeconds: 12,
@@ -62,14 +62,32 @@ describe('mapMagicComposeError', () => {
     expect(mapped.message).toMatch(/12s/);
   });
 
-  it('omits details on rate_limited without retryAfterSeconds', () => {
-    const mapped = mapMagicComposeError({ code: 'rate_limited', message: 'x' });
-    expect(mapped.details).toBeUndefined();
+  it('omits retryAfterSeconds on rate_limited without one', () => {
+    expect(magicComposeFailure({ code: 'rate_limited', message: 'x' }).details).toEqual({
+      llmErrorCode: 'rate_limited',
+    });
+  });
+
+  it('keeps retryAfterSeconds to rate_limited', () => {
+    expect(
+      magicComposeFailure({ code: 'upstream', message: 'x', status: 502, retryAfterSeconds: 30 })
+        .details,
+    ).toEqual({ llmErrorCode: 'upstream', upstreamStatus: 502 });
+  });
+
+  it('adds upstreamStatus to an upstream error only when the provider gave one', () => {
+    expect(magicComposeFailure({ code: 'upstream', message: 'x' }).details).toEqual({
+      llmErrorCode: 'upstream',
+    });
+    expect(magicComposeFailure({ code: 'upstream', message: 'x', status: 400 }).details).toEqual({
+      llmErrorCode: 'upstream',
+      upstreamStatus: 400,
+    });
   });
 });
 
 describe('magicComposeFailure', () => {
-  it('adds the provider error code and HTTP status to the mapped details, in that order', () => {
+  it('puts the provider error code, retry-after and HTTP status in details, in that order', () => {
     const reply = magicComposeFailure({
       code: 'rate_limited',
       message: 'x',
@@ -77,9 +95,7 @@ describe('magicComposeFailure', () => {
       retryAfterSeconds: 30,
     });
     expect(reply.code).toBe('rate_limited');
-    expect(reply.message).toBe(
-      mapMagicComposeError({ code: 'rate_limited', message: 'x', retryAfterSeconds: 30 }).message,
-    );
+    expect(reply.message).toBe('AI provider is rate limiting requests. Try again in 30s.');
     expect(reply.details).toEqual({
       llmErrorCode: 'rate_limited',
       retryAfterSeconds: 30,
