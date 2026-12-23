@@ -241,6 +241,24 @@ describe('responsesCsv with a semicolon separator', () => {
     ]);
   });
 
+  it('writes an amount of money with a decimal comma, so a spreadsheet there reads a number', () => {
+    const out = rows(
+      inSwedish({
+        ...base,
+        fields: [{ ref: 'price', label: 'Pris', fieldType: 'money' }],
+        slots: [
+          { id: 'slot_1', values: { price: 22.5 } },
+          { id: 'slot_2', values: { price: 10 } },
+        ],
+        commitments: [
+          base.commitments[0]!,
+          { ...base.commitments[0]!, id: 'com_2', slotId: 'slot_2' },
+        ],
+      }),
+    );
+    expect(out.slice(1).map((line) => line.split(';')[0])).toEqual(['"22,5"', '10']);
+  });
+
   it('quotes semicolons, commas, quotes and line breaks', () => {
     const commitment = base.commitments[0]!;
     const csv = inSwedish({
@@ -258,6 +276,17 @@ describe('responsesCsv with a semicolon separator', () => {
 });
 
 describe('responsesCsv with the default separator', () => {
+  it('writes an amount of money as stored', () => {
+    const [, row] = rows(
+      inEnglish({
+        ...base,
+        fields: [{ ref: 'price', label: 'Price', fieldType: 'money' }],
+        slots: [{ id: 'slot_1', values: { price: 22.5 } }],
+      }),
+    );
+    expect(row?.startsWith('22.5,Pat,')).toBe(true);
+  });
+
   it('leaves a semicolon in a cell unquoted, as before', () => {
     const commitment = base.commitments[0]!;
     const csv = inEnglish({ ...base, commitments: [{ ...commitment, notes: 'cups; plates' }] });

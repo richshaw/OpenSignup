@@ -3,7 +3,11 @@ import type { CatalogLocale } from '@/i18n/config';
 // Apart from money.ts, which every signup's page loads to show an amount: only
 // the Build tab and the server need the whole list.
 
-/** The currencies a Money field can be in, by ISO 4217 code, in the order they're offered. */
+/**
+ * The currencies a Money field can be in, by ISO 4217 code, in the order
+ * they're offered. One whose prices have no decimals also goes in
+ * `WITHOUT_DECIMALS` in money.ts.
+ */
 export const CURRENCIES = [
   'AED',
   'ARS',

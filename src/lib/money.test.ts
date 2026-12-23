@@ -61,8 +61,15 @@ describe('STARTING_CURRENCY', () => {
 });
 
 describe('currencyDecimals', () => {
-  it('goes by the currency', () => {
-    expect(currencyDecimals('USD')).toBe(2);
-    expect(currencyDecimals('KRW')).toBe(0);
+  // Which these are must not change under amounts already stored: one could
+  // then show as a different amount, and its slot's saves would be refused.
+  const WHOLE = ['CLP', 'COP', 'HUF', 'IDR', 'ISK', 'JPY', 'KRW', 'VND'];
+
+  it.each(CURRENCIES)('gives %s the same decimals on every runtime, shown and accepted', (code) => {
+    const whole = WHOLE.includes(code);
+    expect(currencyDecimals(code)).toBe(whole ? 0 : 2);
+    expect(isAmount(12.5, code)).toBe(!whole);
+    // In the Intl data of some runtimes, forints have cents.
+    expect(formatMoney(12, code, 'en')).toMatch(whole ? /\D12$/ : /\D12\.00$/);
   });
 });
