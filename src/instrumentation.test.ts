@@ -4,11 +4,28 @@ import { OTHER_LOCALE } from '@/i18n/testing/locales';
 
 const warn = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/log', () => ({ log: { warn } }));
+const applySyncFlush = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/response-compression', () => ({
+  applySyncFlushToCompression: applySyncFlush,
+}));
 
 describe('register (server start)', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     warn.mockClear();
+    applySyncFlush.mockClear();
+  });
+
+  it('makes gzip keep its history between streamed chunks on the Node runtime', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'nodejs');
+    await register();
+    expect(applySyncFlush).toHaveBeenCalledOnce();
+  });
+
+  it('leaves compression alone on the edge runtime, which has no node:zlib', async () => {
+    vi.stubEnv('NEXT_RUNTIME', 'edge');
+    await register();
+    expect(applySyncFlush).not.toHaveBeenCalled();
   });
 
   it('warns once when the server starts with E2E_UNSHIPPED_LOCALES set', async () => {

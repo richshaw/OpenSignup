@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/session';
+import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
 import { FormError, SuccessNotice } from '@/components/ui/form-error';
 import { getDb } from '@/db/client';
 import { localeOfOrganizer } from '@/i18n/locale';
@@ -14,7 +15,6 @@ import { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
 import { listConnectedApps, revokeConnectedApp } from '@/oauth/grants';
 import { getProvider } from '@/oauth/instance';
 import { SCOPE_MESSAGES } from '@/oauth/scopes';
-import { DisconnectButton } from './disconnect-button';
 import { formatGrantDate } from './grant-date';
 import { connectedAppsLines } from './refusal-lines';
 
@@ -109,7 +109,12 @@ export default async function ConnectedAppsPage({
               </div>
               <form action={disconnect} className="shrink-0">
                 <input type="hidden" name="grantId" value={app.grantId} />
-                <DisconnectButton label={t('disconnect')} loadingLabel={t('disconnecting')} />
+                <AsyncSubmitButton
+                  loadingLabel={t('disconnecting')}
+                  className="rounded-md border border-danger/40 px-3 py-1.5 text-sm font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-60"
+                >
+                  {t('disconnect')}
+                </AsyncSubmitButton>
               </form>
             </li>
           ))}
