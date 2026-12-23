@@ -31,6 +31,7 @@ import { chooseAnchorRef } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { defaultTemplate, type SignupTemplate } from '@/lib/signup-templates';
 import { storedSignupLocale } from '@/lib/signup-locale-setting';
+import { slugSuffixLength } from '@/lib/env';
 import { slugBase, toSlug } from '@/lib/slug';
 import {
   type SlotFieldDefinition,
@@ -475,7 +476,7 @@ export async function updateSignup(
     const slug =
       data.title !== undefined &&
       row.status === 'draft' &&
-      slugBase(row.slug) !== toSlug(data.title)
+      slugBase(row.slug, slugSuffixLength()) !== toSlug(data.title)
         ? await pickAvailableSlug(tx, data.title)
         : undefined;
 
@@ -1119,7 +1120,7 @@ export async function findDraftForOrganizer(
 
 async function pickAvailableSlug(db: Queryable, title: string): Promise<string> {
   for (let i = 0; i < 6; i++) {
-    const candidate = toSlug(title, { suffix: true });
+    const candidate = toSlug(title, { suffix: true, suffixLength: slugSuffixLength() });
     // Deleted signups included: the unique index on slug covers them, so
     // skipping them here would turn a clash into a failed insert.
     const collision = await db
