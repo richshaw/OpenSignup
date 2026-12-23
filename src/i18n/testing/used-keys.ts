@@ -22,11 +22,16 @@
  * a translator accepts are a section of that English even before the
  * declaration catches up.
  *
+ * A site's words for its own refusals (`SITE_ERRORS`) count as used without a
+ * call that names them: `siteRefusal` looks one up by the name in the refusal's
+ * reason, through a type of its own.
+ *
  * What it can't tell comes back in `unresolved` rather than being guessed: a
  * key typed as a plain `string` and a namespace that is a type parameter.
  */
 import path from 'node:path';
 import ts from 'typescript';
+import { SITE_ERRORS } from '@/lib/site-refusal';
 import type { Catalog } from './catalog-check';
 
 /**
@@ -102,7 +107,7 @@ export function findUsedKeys(
   const program = createAppProgram(rootDir, english, fixtures);
   const checker = program.getTypeChecker();
   const sections = sectionsOf(english);
-  const used = new Set<string>();
+  const used = new Set(siteRefusalKeys(english));
   const unresolved: string[] = [];
 
   for (const file of program.getSourceFiles()) {
@@ -143,6 +148,22 @@ export function findUsedKeys(
       for (const key of keys) used.add(namespace ? `${namespace}.${key}` : key);
     }
   }
+}
+
+/**
+ * The messages that word a site's own refusals: those right under a
+ * `SITE_ERRORS` section, by a name a reason can have (`site.members_only`).
+ */
+function siteRefusalKeys(english: Catalog): string[] {
+  return Object.values(SITE_ERRORS).flatMap((namespace) => {
+    let section: Catalog | string | undefined = english;
+    for (const part of namespace.split('.')) {
+      section = typeof section === 'object' ? section[part] : undefined;
+    }
+    return Object.entries(typeof section === 'object' ? section : {})
+      .filter(([name, message]) => typeof message === 'string' && /^\w+$/.test(name))
+      .map(([name]) => `${namespace}.${name}`);
+  });
 }
 
 /** Whether `signature` is one use-intl declares on its `Translator` type. */

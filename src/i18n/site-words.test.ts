@@ -12,6 +12,9 @@ vi.mock('@/messages/extensions/en.json', () => ({
   },
 }));
 
+// Nothing in the other language, whatever this copy's own file has there.
+vi.doMock(`@/messages/extensions/${OTHER_LOCALE}.json`, () => ({ default: {} }));
+
 const { siteErrorNamespaces, siteWords } = await import('./site-words');
 const { messagesFor } = await import('./translator');
 

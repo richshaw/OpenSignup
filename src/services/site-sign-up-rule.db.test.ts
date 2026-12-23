@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
@@ -14,8 +14,9 @@ import { commitToSlot, updateOwnCommitment } from '@/services/commitments';
 import type { NewSignUp, NewSignUpRule } from '@/services/site-rules';
 import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
+import { settle, untilServiceBlockedOn } from '@/services/testing/locks';
 
-// The site's rule, which each test sets: `src/site/new-sign-up.ts` is null here.
+// The site's rule, which each test sets, in place of vitest.db.setup.ts's null.
 const site = vi.hoisted(() => ({ rule: null as NewSignUpRule | null }));
 vi.mock('@/site/new-sign-up', () => ({
   get newSignUp() {
@@ -224,6 +225,92 @@ describe("a site's rule for new sign-ups (db)", () => {
         actorType: 'participant',
         payload: { slotId: slotB, reason: 'site.members_only', requested: 1, source: 'move' },
       },
+    ]);
+  });
+
+  it('is told the name of someone whose sign-up kept none, when they move', async () => {
+    const { slotA, slotB } = await makeSignup();
+    const first = await commitToSlot(db, slotA, {
+      name: 'Sam Example',
+      email: 'sam@example.com',
+      quantity: 1,
+    });
+    if (!first.ok) throw new Error(first.error.message);
+    const { commitment, editToken } = first.value;
+    // As a sign-up made before commitments had a name of their own.
+    await db.update(commitments).set({ name: null }).where(eq(commitments.id, commitment.id));
+    const rule = vi.fn<NewSignUpRule>(async () => ({ kind: 'confirm' }));
+    site.rule = rule;
+
+    const moved = await updateOwnCommitment(db, commitment.id, editToken, { swapToSlotId: slotB });
+
+    expect(moved.ok, JSON.stringify(moved)).toBe(true);
+    if (!moved.ok) return;
+    expect(rule.mock.calls.map(([, signUp]) => signUp.participant)).toEqual([
+      { id: commitment.participantId, name: 'Sam Example', email: 'sam@example.com' },
+    ]);
+    // What the move writes is as before: still no name of its own.
+    const [row] = await db
+      .select({ name: commitments.name })
+      .from(commitments)
+      .where(eq(commitments.id, moved.value.id));
+    expect(row).toEqual({ name: null });
+  });
+
+  it('is asked again when another sign-up by the same new email got in first', async () => {
+    const { signupId, slotA, slotB } = await makeSignup();
+    // One sign-up per person, over the whole signup.
+    const askedAbout: (string | null)[] = [];
+    site.rule = async (tx, { signup, participant }) => {
+      askedAbout.push(participant.id);
+      if (participant.id === null) return { kind: 'confirm' };
+      const held = await tx
+        .select({ id: commitments.id })
+        .from(commitments)
+        .where(
+          and(
+            eq(commitments.signupId, signup.id),
+            eq(commitments.participantId, participant.id),
+            ne(commitments.status, 'cancelled'),
+          ),
+        );
+      return held.length === 0
+        ? { kind: 'confirm' }
+        : { kind: 'refuse', reason: 'site.one_each', message: 'one sign-up each' };
+    };
+
+    let first: Awaited<ReturnType<typeof commitToSlot>> | undefined;
+    let second: ReturnType<typeof commitToSlot> | undefined;
+    const sam = { name: 'Sam Example', email: 'sam@example.com', quantity: 1 };
+    const held = db.transaction(async (tx) => {
+      first = await commitToSlot(tx, slotA, sam);
+      second = commitToSlot(db, slotB, { ...sam, name: 'Sam Again' });
+      await untilServiceBlockedOn(db, tx, second);
+    });
+    await held.finally(() => settle(second));
+
+    if (!first?.ok) throw new Error(JSON.stringify(first));
+    const { participantId } = first.value.commitment;
+    expect(await second).toMatchObject({
+      ok: false,
+      error: { code: 'conflict', details: { reason: 'site.one_each' } },
+    });
+    expect(askedAbout).toEqual([null, null, participantId]);
+    expect(
+      await db
+        .select({ slotId: commitments.slotId })
+        .from(commitments)
+        .where(eq(commitments.signupId, signupId)),
+    ).toEqual([{ slotId: slotA }]);
+    // The refused one wrote only its attempt: the person keeps their name.
+    expect(
+      await db
+        .select({ id: participants.id, name: participants.name })
+        .from(participants)
+        .where(eq(participants.signupId, signupId)),
+    ).toEqual([{ id: participantId, name: 'Sam Example' }]);
+    expect(await failedAttempts(signupId)).toEqual([
+      { actorType: 'system', payload: { slotId: slotB, reason: 'site.one_each', requested: 1 } },
     ]);
   });
 

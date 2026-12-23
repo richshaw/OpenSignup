@@ -36,9 +36,10 @@ export interface NewSignUp {
   /** The spots asked for. */
   quantity: number;
   /**
-   * Who is signing up. `id` is null for someone new, who has no row yet;
-   * `email` is null when they gave none, or, on a move, when their
-   * participant has none.
+   * Who is signing up. `id` is null for someone new, who has no row yet.
+   * `name` is the one they typed, or on a move that sends none, the one their
+   * sign-up is under. `email` is null when they gave none, or, on a move, when
+   * their participant has none.
    */
   participant: { id: string | null; name: string | null; email: string | null };
   /** The id of the commitment being moved to this slot, or null for a new sign-up. */
@@ -50,6 +51,8 @@ export interface NewSignUp {
  * another slot, after every check of OpenSignup's has passed and before
  * anything is written. `tx` is the sign-up's transaction, which holds the
  * slot's row lock: read what the rule needs through it, and call no service.
+ * Asked a second time, now with an `id`, when someone new turns out to have a
+ * row by the time theirs goes in, made by another sign-up with the same email.
  * An error it throws undoes the sign-up and answers 500.
  */
 export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<SiteAnswer>;

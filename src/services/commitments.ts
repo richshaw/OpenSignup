@@ -395,9 +395,11 @@ export async function commitToSlot(
  *
  * Once every check of ours has passed, the site's own rule is asked
  * (`src/site/new-sign-up.ts`), before anything is written; a move tells it
- * the commitment it moves (`from`). A retry found by its idempotency key isn't
- * asked about, since that sign-up is already made. Its refusal is a
- * `conflict` with the site's `details.reason`, recorded as ours are.
+ * the commitment it moves (`from`). It is asked again, as our own limit is
+ * checked again, when a new participant turns out to have a row by then. A
+ * retry found by its idempotency key isn't asked about, since that sign-up is
+ * already made. Its refusal is a `conflict` with the site's `details.reason`,
+ * recorded as ours are.
  */
 async function commitParticipantToSlot(
   db: Queryable,
@@ -408,8 +410,12 @@ async function commitParticipantToSlot(
     /** The name a move keeps when it sends none: the one its old commitment had. */
     keptName?: string | null;
     idempotencyKeyHash?: string;
-    /** A move: the commitment it moves, and its participant's email, for the site's rule. */
-    from?: { commitmentId: string; email: string | null };
+    /**
+     * A move: the commitment it moves, and the name and email it is under, for
+     * the site's rule. `name` falls back to the participant's (`commitmentName`)
+     * where `keptName` is null.
+     */
+    from?: { commitmentId: string; name: string; email: string | null };
   },
   onRefused?: (payload: Record<string, unknown>) => void,
 ): Promise<Result<CommitResult, ServiceError>> {
@@ -615,21 +621,24 @@ async function commitParticipantToSlot(
     if (refusedForLimit) return refusedForLimit;
 
     // The site's own rule, last, once ours have all passed.
-    const siteRefused = await siteRefusesSignUp(tx, {
-      signup: signupRow,
-      slot,
-      quantity: data.quantity,
-      participant: {
-        id: participantId ?? null,
-        name: data.name ?? data.keptName ?? null,
-        email: who.email ?? data.from?.email ?? null,
-      },
-      from: data.from?.commitmentId ?? null,
-    });
-    if (siteRefused) {
-      await refused({ slotId, reason: siteRefused.details?.reason, requested: data.quantity });
-      return err(siteRefused);
-    }
+    const siteRefuses = async (askedAbout: string | undefined) => {
+      const error = await siteRefusesSignUp(tx, {
+        signup: signupRow,
+        slot,
+        quantity: data.quantity,
+        participant: {
+          id: askedAbout ?? null,
+          name: data.name ?? data.keptName ?? data.from?.name ?? null,
+          email: who.email ?? data.from?.email ?? null,
+        },
+        from: data.from?.commitmentId ?? null,
+      });
+      if (!error) return null;
+      await refused({ slotId, reason: error.details?.reason, requested: data.quantity });
+      return err(error);
+    };
+    const refusedBySite = await siteRefuses(participantId);
+    if (refusedBySite) return refusedBySite;
 
     let participantFound = participantId !== undefined;
     if (!participantFound && who.email !== undefined && data.name !== undefined) {
@@ -663,7 +672,9 @@ async function commitParticipantToSlot(
           return err(serviceError('internal', 'participant insert conflicted but none found'));
         }
         participantFound = true;
-        const refusedNow = await overLimit(participantId);
+        // Both were asked about someone new. Nothing is written yet: the
+        // insert above did nothing.
+        const refusedNow = (await overLimit(participantId)) ?? (await siteRefuses(participantId));
         if (refusedNow) return refusedNow;
       }
     }
@@ -906,7 +917,11 @@ export async function updateOwnCommitment(
             keptName: cancelled.name,
             notes: data.notes ?? cancelled.notes,
             quantity: data.quantity ?? cancelled.quantity,
-            from: { commitmentId, email: current.participantEmail },
+            from: {
+              commitmentId,
+              name: current.participantName,
+              email: current.participantEmail,
+            },
           },
           (payload) => {
             refusal = payload;

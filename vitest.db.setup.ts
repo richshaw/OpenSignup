@@ -1,0 +1,9 @@
+import { vi } from 'vitest';
+
+// The database tests test OpenSignup, so they run with none of a site's own
+// answers (src/site/), whatever the copy they run in has filled in: a rule
+// about who may sign up would turn away most of the people they sign up. A
+// test that wants an answer mocks the file itself, which wins over this, and
+// one that wants the site's real one calls vi.unmock with its path. Give each
+// file added to src/site/ a line here.
+vi.mock('@/site/new-sign-up', () => ({ newSignUp: null }));
