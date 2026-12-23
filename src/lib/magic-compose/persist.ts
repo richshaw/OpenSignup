@@ -4,6 +4,7 @@ import { log } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
 import { err, ok, type Result } from '@/lib/result';
 import type { SignupTemplate } from '@/lib/signup-templates';
+import { DATE_EXAMPLE, DATE_YEAR_RULE, TIME_FORMAT } from '@/lib/value-formats';
 import { createSignup } from '@/services/signups';
 import type { DraftWarning } from './draft-warnings';
 import type { MagicComposeDraft } from './prompt';
@@ -96,11 +97,11 @@ export async function persistDraft(
 }
 
 const EXPECTED: Record<DroppedSummary['coercionFailures'][number]['reason'], string> = {
-  date: 'an ISO date like 2026-10-03',
-  time: 'a 24-hour time like 14:30, or a start and end like 09:00-12:00',
+  date: `a real ISO date like ${DATE_EXAMPLE}, ${DATE_YEAR_RULE}`,
+  time: `a 24-hour time as ${TIME_FORMAT}, like 14:30 or 09:00-12:00`,
   enum: 'one of the field choices',
   number: 'a number, not a string',
-  text: 'text',
+  text: 'text with no NUL characters',
 };
 
 /**

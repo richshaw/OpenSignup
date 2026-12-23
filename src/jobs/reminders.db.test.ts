@@ -453,7 +453,7 @@ describe('selectDueReminders (db)', () => {
   // backed-up queue or a stopped worker can stretch that wait to hours. The
   // job logs the rule the commitment failed, so a missing reminder can be
   // explained from the worker's log.
-  async function expectNoSend(commitmentId: string, reason: string) {
+  async function expectNoSend(commitmentId: string, reason: string, sentRows = 0) {
     const send = vi.spyOn(getEmailTransport(), 'send');
     const info = vi.spyOn(log, 'info');
     try {
@@ -467,7 +467,7 @@ describe('selectDueReminders (db)', () => {
       send.mockRestore();
       info.mockRestore();
     }
-    expect(await reminderSentRows(fx.db, commitmentId)).toBe(0);
+    expect(await reminderSentRows(fx.db, commitmentId)).toBe(sentRows);
   }
 
   it('warns when the commitment does not exist', async () => {
@@ -587,12 +587,11 @@ describe('selectDueReminders (db)', () => {
     const send = vi.spyOn(getEmailTransport(), 'send');
     try {
       await sendReminderJob({ commitmentId });
-      await sendReminderJob({ commitmentId });
       expect(send).toHaveBeenCalledTimes(1);
     } finally {
       send.mockRestore();
     }
-    expect(await reminderSentRows(fx.db, commitmentId)).toBe(1);
+    await expectNoSend(commitmentId, 'reminder already sent', 1);
   });
 
   describe('when the mail server refuses the address', () => {
@@ -612,6 +611,7 @@ describe('selectDueReminders (db)', () => {
       });
       const send = vi.spyOn(getEmailTransport(), 'send').mockRejectedValue(unknownUser);
       const warn = vi.spyOn(log, 'warn');
+      const info = vi.spyOn(log, 'info');
       try {
         await expect(sendReminderJob({ commitmentId })).resolves.toBeUndefined();
         expect(warn).toHaveBeenCalledWith(
@@ -622,9 +622,14 @@ describe('selectDueReminders (db)', () => {
         // A job a scan queued before the refusal finds the row and sends nothing.
         await sendReminderJob({ commitmentId });
         expect(send).toHaveBeenCalledTimes(1);
+        expect(info).toHaveBeenCalledWith(
+          { commitmentId, reasons: ['address refused for this time'] },
+          'reminder no longer due; skipping',
+        );
       } finally {
         send.mockRestore();
         warn.mockRestore();
+        info.mockRestore();
       }
       const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
       expect(await activityPayloads(fx.db, 'reminder.refused', commitmentId)).toEqual([

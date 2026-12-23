@@ -14,16 +14,15 @@ import CommitDialog from './commit-dialog';
 import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
-  buildMetaSegments,
   capacityLabel,
   slotAccessibleName,
   slotContext,
   slotDisplayName,
   slotRefusal,
   formatGroupLabel,
-  pickPrimaryField,
 } from './slot-format';
-import { groupSlots, slotTitle } from './slot-groups';
+import { buildMetaSegments } from '@/lib/slot-label';
+import { slotLayout, slotTitle } from './slot-groups';
 import type {
   OwnCommitment,
   SignupViewField,
@@ -122,11 +121,13 @@ export function SignupViewBody(props: SignupViewProps) {
         }
       : null;
   const effectiveStatus = isPreview && signup.status === 'draft' ? 'open' : signup.status;
-  const groupField = groupByRef ? (fields.find((f) => f.ref === groupByRef) ?? null) : null;
-  const groupRef = groupField?.ref ?? null;
-  const primary = pickPrimaryField(fields, groupRef);
-  const primaryRef = primary?.ref;
-  const groups = groupSlots(slots, groupField, locale, tSlot);
+  const { groupField, groupRef, primary, primaryRef, groups } = slotLayout(
+    fields,
+    groupByRef,
+    slots,
+    locale,
+    tSlot,
+  );
   const ownBySlot = new Map((ownCommitments ?? []).map((c) => [c.slotId, c]));
   const firstOwn = ownCommitments?.[0] ?? null;
   const ownCount = ownCommitments?.length ?? 0;

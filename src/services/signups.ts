@@ -19,6 +19,7 @@ import { log } from '@/lib/log';
 import { parseInputSafe } from '@/lib/parse';
 import type { PublishCheck } from '@/lib/publish-check';
 import {
+  canWriteWorkspace,
   requireOrganizer,
   requireOrganizerId,
   requireWorkspaceAccess,
@@ -513,19 +514,11 @@ export async function updateSignup(
 
 /**
  * The workspaces `actor` may change signups in: each one they belong to that
- * `requireWorkspaceWrite` clears them for, so not one where they only view.
+ * `canWriteWorkspace` clears them for, so not one where they only view.
  */
 function writableWorkspaceIds(actor: Actor): string[] {
   requireOrganizer(actor);
-  return actor.workspaceIds.filter((workspaceId) => {
-    try {
-      requireWorkspaceWrite(actor, workspaceId);
-      return true;
-    } catch (e) {
-      if (e instanceof ServiceException) return false;
-      throw e;
-    }
-  });
+  return actor.workspaceIds.filter((workspaceId) => canWriteWorkspace(actor, workspaceId));
 }
 
 /**

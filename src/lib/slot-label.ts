@@ -144,6 +144,30 @@ export function renderFieldValue(
   return String(raw);
 }
 
+/**
+ * A slot's values as its row on the signup's page shows them under its title:
+ * every field but the title field (`primaryRef`) and the group field
+ * (`groupRef`), in definition order, rendered by `renderFieldValue`, blanks
+ * left out. The page, its printed sheet and the example signups' previews all
+ * read a slot's other values from here, so they agree.
+ */
+export function buildMetaSegments({
+  fields,
+  slot,
+  primaryRef,
+  groupRef,
+  locale,
+}: {
+  fields: readonly LabelledField[];
+  slot: { values: Record<string, unknown> };
+  primaryRef?: string | null;
+  groupRef?: string | null;
+  locale: CatalogLocale;
+}): string[] {
+  const others = fields.filter((f) => f.ref !== primaryRef && f.ref !== groupRef);
+  return slotDetails(others, slot.values, locale).map((detail) => detail.value);
+}
+
 /** One printable `Label: value` line from a slot's field values. */
 export interface SlotDetail {
   label: string;
@@ -172,7 +196,7 @@ export function slotDetails(
   const out: SlotDetail[] = [];
   for (const field of fields) {
     const value = renderFieldValue(field, values[field.ref], locale);
-    if (value === null) continue;
+    if (!value) continue;
     out.push({ label: field.label, value });
   }
   return out;

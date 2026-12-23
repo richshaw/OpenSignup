@@ -112,7 +112,7 @@ export async function ensureGrant(
 }
 
 /** Remember how the client introduced itself, for the connected-apps page. */
-export async function labelGrant(
+async function labelGrant(
   db: Queryable,
   grantId: string,
   clientName: string | null,

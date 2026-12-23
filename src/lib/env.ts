@@ -6,6 +6,26 @@ import { DEFAULT_SLUG_SUFFIX_LENGTH } from './slug';
 
 const transportEnum = z.enum(['console', 'smtp', 'resend']);
 
+/**
+ * A request header name (an RFC 9110 token), lowercased, since header names
+ * are matched without regard to case. `x-forwarded-for` and `forwarded` are
+ * refused: neither holds a bare address (one is a list, which `extractClientIp`
+ * already reads by default; the other is `for=…` pairs).
+ */
+const clientIpHeaderSetting = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(
+    /^[!#$%&'*+.^_`|~0-9a-z-]+$/,
+    'CLIENT_IP_HEADER must be a header name, such as fly-client-ip',
+  )
+  .refine((name) => name !== 'x-forwarded-for' && name !== 'forwarded', {
+    message:
+      'CLIENT_IP_HEADER must name a header that holds one address; leave it unset to read X-Forwarded-For',
+  })
+  .optional();
+
 // Required vars use `requiredString` so they report the same tailored message
 // whether the var was never provided or explicitly emptied — the latter reaches
 // the schema as absent, because `withoutBlankValues` strips it.
@@ -63,6 +83,12 @@ const baseSchema = z.object({
     .min(5, 'SLUG_SUFFIX_LENGTH must be at least 5')
     .max(32, 'SLUG_SUFFIX_LENGTH must be at most 32')
     .optional(),
+  // The header the proxy in front of the app sets to the address it accepted
+  // the connection from, replacing any the client sent: `fly-client-ip` on
+  // Fly.io, `cf-connecting-ip` behind Cloudflare. Unset reads the last entry
+  // of X-Forwarded-For. Read per request by `extractClientIp`, through
+  // `clientIpHeader` below.
+  CLIENT_IP_HEADER: clientIpHeaderSetting,
 });
 
 const conditional = baseSchema.superRefine((env, ctx) => {
@@ -213,6 +239,24 @@ export function magicComposeEnabled(): boolean {
 /** The length of a new signup link's random suffix: `SLUG_SUFFIX_LENGTH`, else 5. */
 export function slugSuffixLength(): number {
   return getEnv().SLUG_SUFFIX_LENGTH ?? DEFAULT_SLUG_SUFFIX_LENGTH;
+}
+
+/**
+ * `CLIENT_IP_HEADER`, lowercased, or null when unset or blank.
+ *
+ * Parsed on its own rather than through `getEnv()`, so reading a request's IP
+ * needs none of the database, auth or email settings (the route handlers'
+ * unit tests set none). A value `getEnv()` would refuse fails here the same
+ * way.
+ */
+export function clientIpHeader(): string | null {
+  const result = z
+    .object({ CLIENT_IP_HEADER: clientIpHeaderSetting })
+    .safeParse(withoutBlankValues({ CLIENT_IP_HEADER: process.env.CLIENT_IP_HEADER }));
+  if (!result.success) {
+    throw new Error(`Invalid environment:\n${formatIssues(result.error)}`);
+  }
+  return result.data.CLIENT_IP_HEADER ?? null;
 }
 
 /** Whether `/s/[slug]/embed` serves signups: on unless `EMBEDS_ENABLED=false`. */

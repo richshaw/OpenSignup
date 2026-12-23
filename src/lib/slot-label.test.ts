@@ -1,6 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
-import { formatSlotDate, formatSlotTime, renderFieldValue, slotDetails } from './slot-label';
+import {
+  buildMetaSegments,
+  formatSlotDate,
+  formatSlotTime,
+  pickPrimaryField,
+  renderFieldValue,
+  slotDetails,
+  type LabelledField,
+} from './slot-label';
 
 const fields = [
   { ref: 'date', label: 'Date', fieldType: 'date' },
@@ -145,6 +153,111 @@ describe('formatSlotTime', () => {
   });
 });
 
+const text = (ref: string, label: string): LabelledField => ({ ref, label, fieldType: 'text' });
+
+const gameFields: LabelledField[] = [
+  text('game', 'Game'),
+  text('opponent', 'Opponent'),
+  text('field', 'Field'),
+];
+
+describe('pickPrimaryField', () => {
+  it('returns null when no fields', () => {
+    expect(pickPrimaryField([])).toBeNull();
+  });
+
+  it('returns the first field when no group is set', () => {
+    expect(pickPrimaryField(gameFields)?.ref).toBe('game');
+  });
+
+  it('skips the group field and returns the next', () => {
+    expect(pickPrimaryField(gameFields, 'game')?.ref).toBe('opponent');
+  });
+
+  it('returns null when only field is the group field', () => {
+    const single = [text('game', 'Game')];
+    expect(pickPrimaryField(single, 'game')).toBeNull();
+  });
+});
+
+describe('buildMetaSegments', () => {
+  const fields = gameFields;
+  const slot = { values: { game: 'Game 1', opponent: 'vs Hawks', field: 'Field B' } };
+
+  it('includes every value with no labels', () => {
+    expect(buildMetaSegments({ fields, slot, locale: 'en' })).toEqual([
+      'Game 1',
+      'vs Hawks',
+      'Field B',
+    ]);
+  });
+
+  it('skips the primary field', () => {
+    expect(buildMetaSegments({ fields, slot, primaryRef: 'game', locale: 'en' })).toEqual([
+      'vs Hawks',
+      'Field B',
+    ]);
+  });
+
+  it('skips the group field', () => {
+    expect(buildMetaSegments({ fields, slot, groupRef: 'field', locale: 'en' })).toEqual([
+      'Game 1',
+      'vs Hawks',
+    ]);
+  });
+
+  it('skips both primary and group', () => {
+    expect(
+      buildMetaSegments({ fields, slot, primaryRef: 'game', groupRef: 'field', locale: 'en' }),
+    ).toEqual(['vs Hawks']);
+  });
+
+  it('omits empty values', () => {
+    const partial = { values: { game: 'Game 1', opponent: '', field: null } };
+    expect(buildMetaSegments({ fields, slot: partial, locale: 'en' })).toEqual(['Game 1']);
+  });
+
+  it('preserves field-definition order regardless of values key order', () => {
+    const reordered = { values: { field: 'Field B', opponent: 'vs Hawks', game: 'Game 1' } };
+    expect(buildMetaSegments({ fields, slot: reordered, locale: 'en' })).toEqual([
+      'Game 1',
+      'vs Hawks',
+      'Field B',
+    ]);
+  });
+
+  it('reads the same values as slotDetails, without the title and group fields', () => {
+    const fields = [...gameFields, text('notes', 'Notes'), text('blank', 'Blank')];
+    const slots = [
+      { values: { game: 'Game 1', opponent: 'vs Hawks', field: 'Field B', notes: 'Bring water' } },
+      { values: { game: 'Game 2', opponent: '   ', field: null, notes: '', blank: undefined } },
+      { values: { game: '', opponent: [''], field: 'Field A', notes: [] } },
+      { values: {} },
+    ];
+    for (const slot of slots) {
+      const others = fields.filter((f) => f.ref !== 'game' && f.ref !== 'field');
+      expect(
+        buildMetaSegments({ fields, slot, primaryRef: 'game', groupRef: 'field', locale: 'en' }),
+      ).toEqual(slotDetails(others, slot.values, 'en').map((d) => d.value));
+    }
+  });
+});
+
+describe('renderFieldValue', () => {
+  it('returns null for empty/null/undefined values', () => {
+    expect(renderFieldValue(text('a', 'A'), undefined, 'en')).toBeNull();
+    expect(renderFieldValue(text('a', 'A'), null, 'en')).toBeNull();
+    expect(renderFieldValue(text('a', 'A'), '', 'en')).toBeNull();
+  });
+
+  it('passes text/number values through as strings', () => {
+    expect(renderFieldValue(text('a', 'A'), 'hello', 'en')).toBe('hello');
+    const num: LabelledField = { ref: 'n', label: 'N', fieldType: 'number' };
+    expect(renderFieldValue(num, 12, 'en')).toBe('12');
+    expect(renderFieldValue(num, 0, 'en')).toBe('0');
+  });
+});
+
 describe('renderFieldValue for time fields', () => {
   const time = { ref: 't', label: 'Time', fieldType: 'time' };
 
@@ -183,12 +296,14 @@ describe('renderFieldValue for date fields', () => {
 
   it('formats a stored-shape date', () => {
     expect(renderFieldValue(date, '2026-05-21', 'en')).toBe('Thu, May 21');
+    expect(renderFieldValue(date, '2026-04-25', 'en')).toBe('Sat, Apr 25');
     expect(renderFieldValue(date, '2025-05-03', 'sv')).toBe('lör 3 maj');
   });
 
   it('leaves a date string that is not in the stored shape as it is', () => {
     // `new Date()` would read "Sat, Nov 14" as Nov 14, 2001, a Wednesday.
     expect(renderFieldValue(date, 'Sat, Nov 14', 'en')).toBe('Sat, Nov 14');
+    expect(renderFieldValue(date, 'not-a-date', 'en')).toBe('not-a-date');
     expect(renderFieldValue(date, '05/21/2026', 'en')).toBe('05/21/2026');
     expect(renderFieldValue(date, '2026-05-21T10:00:00Z', 'en')).toBe('2026-05-21T10:00:00Z');
   });
@@ -209,6 +324,12 @@ describe('renderFieldValue with only spaces', () => {
 
   it('leaves the line out of slotDetails', () => {
     expect(slotDetails(fields, { role: '   ', date: '2026-08-30' }, 'en')).toEqual([
+      { label: 'Date', value: 'Sun, Aug 30' },
+    ]);
+  });
+
+  it('leaves out of slotDetails a value that prints as nothing', () => {
+    expect(slotDetails(fields, { role: [''], time: [], date: '2026-08-30' }, 'en')).toEqual([
       { label: 'Date', value: 'Sun, Aug 30' },
     ]);
   });

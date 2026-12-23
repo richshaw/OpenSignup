@@ -1070,6 +1070,91 @@ describe('updateOwnCommitment on a slot that takes no more places (db)', () => {
   });
 });
 
+describe('an edit that changes nothing (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  /** Pat's sign-up on an open signup, and how to read back what an edit left. */
+  async function patsSignUp(title: string) {
+    const a = await makeOpenSignupWithSlot(fx, title);
+    const mine = await commitToSlot(fx.db, a.slotId, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      notes: 'bringing chairs',
+      quantity: 2,
+    });
+    if (!mine.ok) throw new Error(`commitToSlot failed: ${mine.error.message}`);
+    const { commitment, editToken } = mine.value;
+    const updatedAt = async () => {
+      const [row] = await fx.db
+        .select({ updatedAt: commitments.updatedAt })
+        .from(commitments)
+        .where(eq(commitments.id, commitment.id));
+      return row?.updatedAt;
+    };
+    const logged = () =>
+      fx.db
+        .select({ payload: activity.payload })
+        .from(activity)
+        .where(
+          and(eq(activity.signupId, a.signupId), eq(activity.eventType, 'commitment.updated')),
+        );
+    return { ...a, commitment, editToken, updatedAt, logged };
+  }
+
+  it.each([
+    ['an empty edit', {}],
+    ['a move to the slot already held', 'same-slot'],
+    [
+      'the name, notes and quantity as they are',
+      { name: 'Pat Example', notes: 'bringing chairs', quantity: 2 },
+    ],
+  ] as const)('saves and logs nothing for %s', async (name, edit) => {
+    const s = await patsSignUp(`No-op edit, ${name}`);
+    const before = await s.updatedAt();
+
+    const r = await updateOwnCommitment(
+      fx.db,
+      s.commitment.id,
+      s.editToken,
+      edit === 'same-slot' ? { swapToSlotId: s.slotId } : edit,
+    );
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (!r.ok) return;
+    expect(r.value.id).toBe(s.commitment.id);
+    expect(r.value.notes).toBe('bringing chairs');
+    expect(r.value.quantity).toBe(2);
+
+    expect(await s.updatedAt()).toEqual(before);
+    expect(await s.logged()).toHaveLength(0);
+  });
+
+  it('logs only the fields that changed', async () => {
+    const s = await patsSignUp('Notes-only edit');
+
+    // The edit form sends the name every time, unchanged here.
+    const r = await updateOwnCommitment(fx.db, s.commitment.id, s.editToken, {
+      name: 'Pat Example',
+      notes: 'bringing a table',
+      quantity: 2,
+    });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    if (r.ok) expect(r.value.notes).toBe('bringing a table');
+
+    const rows = await s.logged();
+    expect(rows.map((row) => row.payload)).toEqual([
+      { commitmentId: s.commitment.id, changed: ['notes'] },
+    ]);
+  });
+});
+
 describe('cancelOwnCommitment (db)', () => {
   let fx: Fixture;
 
