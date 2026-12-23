@@ -13,6 +13,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSiteWords } from '@/lib/use-site-words';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
 import { buildIcs, calendarFileName } from '@/lib/ics';
@@ -168,6 +169,7 @@ export default function CommitDialog({
   const tFields = useTranslations('participant.fields');
   const tSlot = useTranslations('participant.slot');
   const tErrors = useTranslations('participant.errors');
+  const tSite = useSiteWords('participant');
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<DialogError | null>(null);
@@ -334,7 +336,7 @@ export default function CommitDialog({
           // connection.
           failure?.code
             ? {
-                ...participantErrorCopy(failure, 'join', tErrors),
+                ...participantErrorCopy(failure, 'join', tErrors, tSite),
                 seeAlternatives: offersAlternatives(failure),
               }
             : { message: t('unreadable.message'), suggestion: t('unreadable.suggestion') },

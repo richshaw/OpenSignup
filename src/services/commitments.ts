@@ -36,7 +36,9 @@ import {
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
 import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
+import { newSignUp } from '@/site/new-sign-up';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
+import type { NewSignUp, SiteAnswer } from './site-rules';
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
@@ -293,6 +295,31 @@ function whyNotTakingPlaces(
   return null;
 }
 
+/**
+ * The `conflict` a site's refusal becomes, or the error it throws when its
+ * reason isn't `site.` and a name: a site's mistake, which undoes the sign-up
+ * as any thrown error does.
+ */
+function siteRefusalError(answer: Extract<SiteAnswer, { kind: 'refuse' }>): ServiceError {
+  if (!/^site\.[A-Za-z0-9_]+$/.test(answer.reason)) {
+    throw new Error(`a site's refusal needs a reason like site.members_only, not ${answer.reason}`);
+  }
+  return serviceError('conflict', answer.message, {
+    details: { reason: answer.reason, values: { ...answer.values } },
+  });
+}
+
+/**
+ * The site's rule for new sign-ups (`src/site/new-sign-up.ts`), when it has
+ * one, or null for a sign-up it lets through or a site with none. A site with
+ * none sends no statement here.
+ */
+async function siteRefusesSignUp(tx: Queryable, signUp: NewSignUp): Promise<ServiceError | null> {
+  if (newSignUp === null) return null;
+  const answer = await newSignUp(tx, signUp);
+  return answer.kind === 'refuse' ? siteRefusalError(answer) : null;
+}
+
 export interface CommitResult {
   commitment: PublicCommitment;
   editToken: string;
@@ -365,6 +392,12 @@ export async function commitToSlot(
  * row, by no one in particular, in a savepoint. A move passes
  * `onRefused` instead, and gets the row's payload to write itself, because a
  * refused move throws and rolls back the savepoint with everything else.
+ *
+ * Once every check of ours has passed, the site's own rule is asked
+ * (`src/site/new-sign-up.ts`), before anything is written; a move tells it
+ * the commitment it moves (`from`). A retry found by its idempotency key isn't
+ * asked about, since that sign-up is already made. Its refusal is a
+ * `conflict` with the site's `details.reason`, recorded as ours are.
  */
 async function commitParticipantToSlot(
   db: Queryable,
@@ -375,6 +408,8 @@ async function commitParticipantToSlot(
     /** The name a move keeps when it sends none: the one its old commitment had. */
     keptName?: string | null;
     idempotencyKeyHash?: string;
+    /** A move: the commitment it moves, and its participant's email, for the site's rule. */
+    from?: { commitmentId: string; email: string | null };
   },
   onRefused?: (payload: Record<string, unknown>) => void,
 ): Promise<Result<CommitResult, ServiceError>> {
@@ -578,6 +613,23 @@ async function commitParticipantToSlot(
     };
     const refusedForLimit = await overLimit(participantId);
     if (refusedForLimit) return refusedForLimit;
+
+    // The site's own rule, last, once ours have all passed.
+    const siteRefused = await siteRefusesSignUp(tx, {
+      signup: signupRow,
+      slot,
+      quantity: data.quantity,
+      participant: {
+        id: participantId ?? null,
+        name: data.name ?? data.keptName ?? null,
+        email: who.email ?? data.from?.email ?? null,
+      },
+      from: data.from?.commitmentId ?? null,
+    });
+    if (siteRefused) {
+      await refused({ slotId, reason: siteRefused.details?.reason, requested: data.quantity });
+      return err(siteRefused);
+    }
 
     let participantFound = participantId !== undefined;
     if (!participantFound && who.email !== undefined && data.name !== undefined) {
@@ -854,6 +906,7 @@ export async function updateOwnCommitment(
             keptName: cancelled.name,
             notes: data.notes ?? cancelled.notes,
             quantity: data.quantity ?? cancelled.quantity,
+            from: { commitmentId, email: current.participantEmail },
           },
           (payload) => {
             refusal = payload;

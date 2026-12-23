@@ -1,0 +1,41 @@
+import { describe, expect, it, vi } from 'vitest';
+import { siteRefusal } from '@/lib/site-refusal';
+import { SITE_REFUSAL } from '@/lib/testing/site-words';
+import { OTHER_LOCALE } from './testing/locales';
+
+// A site whose catalog words one refusal for participants, in English only.
+vi.mock('@/messages/extensions/en.json', () => ({
+  default: {
+    participant: {
+      extensions: { errors: { members_only: 'Only {club} members can sign up here.' } },
+    },
+  },
+}));
+
+const { siteErrorNamespaces, siteWords } = await import('./site-words');
+const { messagesFor } = await import('./translator');
+
+describe('a site with words for its refusals', () => {
+  it('gives its pages the words, in English where a language has none', () => {
+    for (const locale of ['en', OTHER_LOCALE] as const) {
+      expect(siteRefusal(siteWords(locale, 'participant'), SITE_REFUSAL.details)).toEqual({
+        line: 'Only Chess club members can sign up here.',
+      });
+    }
+  });
+
+  it('adds them to what a page gives its client forms', () => {
+    const namespaces = siteErrorNamespaces('participant');
+    expect(namespaces).toEqual(['participant.extensions.errors']);
+    expect(messagesFor('en', namespaces)).toEqual({
+      participant: {
+        extensions: { errors: { members_only: 'Only {club} members can sign up here.' } },
+      },
+    });
+  });
+
+  it('gives an audience it has no words for none, so its pages carry nothing more', () => {
+    expect(siteWords('en', 'organizer')).toBeUndefined();
+    expect(siteErrorNamespaces('organizer')).toEqual([]);
+  });
+});

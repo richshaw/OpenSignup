@@ -17,6 +17,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Say what your additions do with people's data       | `src/lib/privacy-additions.ts`                                                             |
 | Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
 | Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
+| Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 
 There is no place for database tables or columns of your own. Migrations are one numbered list, so a migration of yours would collide with OpenSignup's next one. Keep what a job needs to remember in activity rows (see below), or propose the column here.
 
@@ -492,6 +493,21 @@ sql`EXISTS (SELECT 1 FROM activity a WHERE a.signup_id = signups.id)`;
 `@/lib/links` builds absolute links to OpenSignup's own pages: `publicSignupUrl(slug)`, `buildPageUrl(signupId)`, `signupPrintUrl(slug)` and more. For a page of your own, join `NEXT_PUBLIC_APP_URL` from `getEnv()` (`@/lib/env`) and your path.
 
 ## Other things a site can add
+
+### A rule for who may sign up
+
+`src/site/new-sign-up.ts` exports `null`. Replace it with a function, and OpenSignup asks it before each new sign-up and each move to another slot, once its own checks (closed, full, the per-person limit) have passed and before anything is written:
+
+```ts
+import type { NewSignUpRule } from '@/services/site-rules';
+
+export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
+  participant.email?.toLowerCase().endsWith('@chess.example.org')
+    ? { kind: 'confirm' }
+    : { kind: 'refuse', reason: 'site.members_only', message: 'only club members can sign up' };
+```
+
+A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. It runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
 
 ### A way into Run it again
 

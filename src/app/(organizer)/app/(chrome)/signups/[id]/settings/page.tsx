@@ -4,6 +4,7 @@ import { SavedNotice } from '@/components/ui/save-notice';
 import { LanguageRadios } from '@/components/ui/language-radios';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
+import { siteWords } from '@/i18n/site-words';
 import type { Translator } from '@/i18n/translator';
 import { localeOfOrganizer, localeOfSignup, offersLanguageChoice } from '@/i18n/locale';
 import { refusalFromQuery } from '@/lib/organizer-errors';
@@ -30,12 +31,14 @@ import { DeleteSignupForm } from './delete-signup-form';
 
 type PageParams = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; via?: string } & CopyRefusalQuery>;
+  searchParams: Promise<
+    { error?: string; reason?: string; saved?: string; via?: string } & CopyRefusalQuery
+  >;
 };
 
 export default async function SettingsTab({ params, searchParams }: PageParams) {
   const { id } = await params;
-  const { error, saved, via: viaQuery, ...copyQuery } = await searchParams;
+  const { error, reason, saved, via: viaQuery, ...copyQuery } = await searchParams;
   const session = await requireOrganizerSession();
   const result = await loadSignupForOrganizer(toActor(session), id);
   if (!result.ok) return null;
@@ -51,7 +54,15 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
   const t = getServerTranslator(locale, 'organizer.signupSettings');
   const savedText = getServerTranslator(locale, 'organizer.saveNotice')('saved');
   const errors = getServerTranslator(locale, 'organizer.errors');
-  const refusal = refusalFromQuery(errors, error);
+  const refusal = refusalFromQuery(
+    errors,
+    error,
+    {},
+    {
+      reason,
+      words: siteWords(locale, 'organizer'),
+    },
+  );
   const copyRefused = copyRefusal(errors, copyQuery);
   // Where Run it again was chosen, on a finished signup (`runAgainPath`), if
   // the organizer came that way: the card sends it with the copy. The view

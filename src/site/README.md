@@ -1,0 +1,83 @@
+# A site's own answers
+
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say. This folder is where it gives one, without editing OpenSignup's services.
+
+Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
+
+| File             | Asked                                                                                              |
+| ---------------- | -------------------------------------------------------------------------------------------------- |
+| `new-sign-up.ts` | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed. |
+
+## The rules
+
+1. `null` means exactly today's behaviour, with no extra statement sent to the database.
+2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
+3. While it holds OpenSignup's transaction, it may read what it needs through it. It never calls another service there, because a slot's row is locked.
+4. An error it throws undoes the change and is a 500, like any other.
+5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
+
+## `new-sign-up.ts`
+
+The rule is given the transaction and the sign-up about to be made (`NewSignUp`): the signup and slot rows, the spots asked for, the person (`id` is null for someone new, who has no row yet), and `from`, the commitment being moved here, or null for a new sign-up. It answers `{ kind: 'confirm' }` to let it through, or refuses:
+
+```ts
+import type { NewSignUpRule } from '@/services/site-rules';
+
+/** Only addresses at the club's own domain may sign up. */
+export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
+  participant.email?.toLowerCase().endsWith('@chess.example.org')
+    ? { kind: 'confirm' }
+    : {
+        kind: 'refuse',
+        reason: 'site.members_only',
+        message: 'only members of the chess club can sign up',
+        values: { club: 'the chess club' },
+      };
+```
+
+A rule that needs to look something up reads it through `tx`.
+
+A refusal reaches the person as a `409` `conflict` whose `details.reason` is the `reason` and whose `details.values` are the `values`, and is recorded as a `commitment.attempt_failed` row with that reason, as OpenSignup's own refusals are. A retry of a sign-up already made, found by its idempotency key, isn't asked about.
+
+- **`reason`** is `site.` and a name of letters, digits and underscores. Anything else is a mistake, and throws.
+- **`message`** is English, for API callers. No screen shows it.
+- **`values`** are strings or numbers the words can print.
+
+## Words for a refusal
+
+Screens word a refusal from the site's catalog, `src/messages/extensions/<language>.json` (see [its README](../messages/extensions/README.md)), by the name after `site.`:
+
+```json
+{
+  "participant": {
+    "extensions": {
+      "errors": {
+        "members_only": "Only members of {club} can sign up here."
+      }
+    }
+  }
+}
+```
+
+The sign-up sheet and the page where people change their sign-up read `participant.extensions.errors.<name>`; organizer screens read `organizer.extensions.errors.<name>`. With no message for a reason, a screen shows its general line ("Something went wrong, so you're not signed up yet."). A page gives its forms these messages only when the site has some.
+
+Some organizer actions come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
+
+## Budgets
+
+`budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
+
+## Tests
+
+Tests fill a file in with `vi.mock`, so they pass in a copy whose file is filled in too:
+
+```ts
+const site = vi.hoisted(() => ({ rule: null as NewSignUpRule | null }));
+vi.mock('@/site/new-sign-up', () => ({
+  get newSignUp() {
+    return site.rule;
+  },
+}));
+```
+
+`src/services/site-sign-up-rule.db.test.ts` tests OpenSignup's side this way.

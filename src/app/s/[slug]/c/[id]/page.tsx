@@ -5,6 +5,7 @@ import { getDb } from '@/db/client';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
+import { siteErrorNamespaces } from '@/i18n/site-words';
 import { localeOfSignup } from '@/i18n/locale';
 import {
   ACTIVE_COMMITMENT_STATUSES,
@@ -127,7 +128,13 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
         <Banner kind="closed" title={t('closedBanner.title')} body={t('closedBanner.body')} />
       ) : null}
       {/* The form's text, which it reads in the browser, in the page's language. */}
-      <ClientMessages locale={locale} messages={messagesFor(locale, EDIT_FORM_NAMESPACES)}>
+      <ClientMessages
+        locale={locale}
+        messages={messagesFor(locale, [
+          ...EDIT_FORM_NAMESPACES,
+          ...siteErrorNamespaces('participant'),
+        ])}
+      >
         <EditForm
           commitmentId={c.id}
           token={token}
