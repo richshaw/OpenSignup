@@ -42,7 +42,12 @@ declare const messages: {
       "full": "Full",
       "closed": "Closed",
       "opensInNewTab": "Opens in a new tab",
-      "embedHint": "Pick a slot to sign up for it in a new tab."
+      "embedHint": "Pick a slot to sign up for it in a new tab.",
+      "people": {
+        "label": "Signed up",
+        "person": "<b>{name}</b>{quantity, plural, =1 {} other { ({quantity, number, ::group-off} spots)}}{hasNote, select, yes {: <muted>{note}</muted>} other {}}",
+        "none": "Nobody yet"
+      }
     },
     "slot": {
       "noValue": "(no {label})",
@@ -73,6 +78,7 @@ declare const messages: {
       "didYouMean": "Did you mean <suggestion>{email}</suggestion>?",
       "emailHelp": "We'll email you your link to change or cancel{reminder, select, yes {, and a reminder before your slot} other {}}. Without an email, save the link we show you after you sign up.",
       "notesPlaceholder": "Allergies, preferences, etc.",
+      "namesShown": "This page shows your name and note to everyone with the link. Not your email.",
       "seeAlternatives": "See alternatives",
       "unreachable": {
         "message": "Couldn't reach the server.",
@@ -387,6 +393,14 @@ declare const messages: {
         "title": "Language",
         "legend": "Signup language",
         "help": "This signup's page and emails use it for buttons, messages and dates. Write your title and slots in the same language. People who already signed up see it in the new language too."
+      },
+      "namesOnPage": {
+        "title": "Signup page",
+        "legend": "Show who signed up for each slot",
+        "hidden": "Hidden",
+        "shown": "Shown",
+        "hiddenHelp": "The page shows how many spots are taken, not who took them.",
+        "shownHelp": "Under each slot, the page lists the name and note of everyone signed up for it, for anyone with the link to see, but never their email. The sign-up form says so before people sign up."
       },
       "reminders": {
         "title": "Reminders",

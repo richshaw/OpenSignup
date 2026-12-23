@@ -39,7 +39,12 @@
       "full": "Voll",
       "closed": "Gesperrt",
       "opensInNewTab": "Öffnet sich in einem neuen Tab",
-      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
+      "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen.",
+      "people": {
+        "label": "Eingetragen",
+        "person": "<b>{name}</b>{quantity, plural, =1 {} other { ({quantity, number} Plätze)}}{hasNote, select, yes {: <muted>{note}</muted>} other {}}",
+        "none": "Noch niemand eingetragen"
+      }
     },
     "slot": {
       "noValue": "(ohne {label})",
@@ -70,6 +75,7 @@
       "didYouMean": "Meintest du <suggestion>{email}</suggestion>?",
       "emailHelp": "Wir schicken dir per E-Mail einen Link zum Ändern oder Austragen{reminder, select, yes { und eine Erinnerung, bevor es so weit ist} other {}}. Gibst du keine E-Mail an, speichere dir den Link, den wir dir nach dem Eintragen zeigen.",
       "notesPlaceholder": "Allergien, Wünsche usw.",
+      "namesShown": "Dein Name und deine Anmerkung sind auf dieser Seite für alle mit dem Link sichtbar. Deine E-Mail-Adresse nicht.",
       "seeAlternatives": "Alternativen ansehen",
       "unreachable": {
         "message": "Der Server ist nicht erreichbar.",
@@ -384,6 +390,14 @@
         "title": "Sprache",
         "legend": "Sprache der Liste",
         "help": "Die Seite und die E-Mails dieser Liste zeigen Schaltflächen, Meldungen und Datumsangaben in dieser Sprache. Schreib Titel und Aufgaben in derselben Sprache. Wer schon eingetragen ist, sieht die Liste ebenfalls in der neuen Sprache."
+      },
+      "namesOnPage": {
+        "title": "Listenseite",
+        "legend": "Anzeigen, wer sich für jede Aufgabe eingetragen hat",
+        "hidden": "Ausgeblendet",
+        "shown": "Sichtbar",
+        "hiddenHelp": "Die Seite zeigt, wie viele Plätze belegt sind, aber nicht, wer sie belegt hat.",
+        "shownHelp": "Unter jeder Aufgabe zeigt die Seite Name und Anmerkung aller, die sich dafür eingetragen haben, für alle mit dem Link sichtbar, aber nie ihre E-Mail-Adresse. Das Formular weist darauf hin, bevor sich jemand einträgt."
       },
       "reminders": {
         "title": "Erinnerungen",

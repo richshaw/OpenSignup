@@ -148,10 +148,11 @@ export async function closeQuestionAction(
 }
 
 /**
- * The Settings tab's Save. One form holds "Ask for an email address" and,
- * once a second language has shipped to participants, "Signup language", so
- * one Save keeps both (#899's tophat: with a Save on each card, saving one
- * dropped an unsaved change in the other without a word).
+ * The Settings tab's Save. One form holds "Ask for an email address", "Show
+ * who signed up for each slot" and, once a second language has shipped to
+ * participants, "Signup language", so one Save keeps them all (#899's tophat:
+ * with a Save on each card, saving one dropped an unsaved change in the other
+ * without a word).
  *
  * Each choice comes with the value the tab showed it with (`…Shown`), and only
  * a choice the organizer changed is sent, as the Build tab sends only the
@@ -174,6 +175,14 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
   const requireEmail = formData.get('requireEmail') === 'optional' ? 'optional' : 'required';
   if (requireEmail !== formData.get('requireEmailShown')) {
     settings.requireEmail = requireEmail === 'required';
+  }
+  // Anything but Shown is Hidden, the default. A form from before the choice
+  // existed sends neither, and changes nothing.
+  if (formData.has('showNamesAndNotesShown')) {
+    const shown = formData.get('showNamesAndNotes') === 'shown' ? 'shown' : 'hidden';
+    if (shown !== formData.get('showNamesAndNotesShown')) {
+      settings.showNamesAndNotes = shown === 'shown';
+    }
   }
   if (formData.has('localeShown')) {
     const locale = formData.get('locale');

@@ -82,6 +82,12 @@ interface CommitDialogProps {
    */
   sendsReminder: boolean;
   /**
+   * Whether the signup's page lists who holds each slot, with their note
+   * (`showNamesAndNotes`). The form then says so under the notes box, before
+   * anyone signs up.
+   */
+  namesShown: boolean;
+  /**
    * Whether "You're in." ends with a line saying they could make a signup of
    * their own, decided when the page rendered. The line leads to the home
    * page, which is in the site's languages only (`SHIPPED.site`), so the page
@@ -158,6 +164,7 @@ export default function CommitDialog({
   slug,
   requireEmail,
   sendsReminder,
+  namesShown,
   invite,
   openOnLoad = false,
 }: CommitDialogProps) {
@@ -668,6 +675,7 @@ export default function CommitDialog({
                   : undefined
               }
             />
+            {namesShown ? <p className="-mt-2 text-xs text-ink-muted">{t('namesShown')}</p> : null}
             {error ? (
               <FormError ref={errorRef}>
                 <p className="font-medium">{error.message}</p>

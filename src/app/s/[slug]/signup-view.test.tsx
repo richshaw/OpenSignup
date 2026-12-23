@@ -74,6 +74,7 @@ const SIGNUP = {
   status: 'open' as const,
   requireEmail: true,
   sendReminders: true,
+  showNamesAndNotes: false,
 };
 
 describe('<SignupViewBody mode="showcase" />', () => {
@@ -1550,5 +1551,71 @@ describe('<SignupViewBody mode="live" /> opening a slot’s form from the addres
     renderLive('slot_owls', [{ slotId: 'slot_owls', editUrl: '/s/snack-duty/c/com_1?token=t' }]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('who signed up, on a signup that shows names and notes', () => {
+  const PEOPLE: SignupViewSlot['people'] = [
+    { name: 'Pat', note: 'Bringing the trifle', quantity: 1 },
+    { name: 'Sam', note: '', quantity: 3 },
+  ];
+
+  function renderPeople(people: SignupViewSlot['people'], showNamesAndNotes = true) {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={{ ...SIGNUP, showNamesAndNotes }}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={[{ ...SLOTS[0]!, capacity: null, committed: 4, people }]}
+        slug="example"
+        mode="live"
+      />,
+    );
+  }
+
+  it('lists each name, its spots past one and its note under the slot', () => {
+    renderPeople(PEOPLE);
+    const list = screen.getByRole('list', { name: 'Signed up' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Pat: Bringing the trifle',
+      'Sam (3 spots)',
+    ]);
+    // Under its own slot: the row holding the list is the first slot's.
+    expect(list.closest('li')).toHaveTextContent('Hawks');
+  });
+
+  it('tints a slot nobody holds, and says so to screen readers', () => {
+    renderPeople([]);
+    expect(screen.queryByRole('list', { name: 'Signed up' })).toBeNull();
+    const nobody = screen.getByText('Nobody yet');
+    expect(nobody).toHaveClass('sr-only');
+    expect(nobody.closest('li')).toHaveClass('bg-warn/10');
+  });
+
+  it('leaves a slot untinted on a signup that keeps names to the organizer', () => {
+    renderPeople(undefined, false);
+    expect(screen.queryByText('Nobody yet')).toBeNull();
+    expect(screen.getByRole('listitem')).not.toHaveClass('bg-warn/10');
+  });
+
+  it('tells people on the sign-up form that their name and note will show', async () => {
+    renderPeople(PEOPLE);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Sign up for / })[0]!);
+    expect(
+      await screen.findByText(
+        'This page shows your name and note to everyone with the link. Not your email.',
+        {},
+        { timeout: 5000 },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing about it on a signup that keeps names to the organizer', async () => {
+    renderPeople(undefined, false);
+    fireEvent.click(screen.getAllByRole('button', { name: /^Sign up for / })[0]!);
+    await screen.findByLabelText('Your name', {}, { timeout: 5000 });
+    expect(screen.queryByText(/shows your name and note/)).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { and, eq, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
+import { commitments } from '@/db/schema/commitments';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
@@ -2471,6 +2472,65 @@ describe('signups service (db)', () => {
       if (!r.ok) return;
       expect(r.value.id).toBe(created.value.id);
       expect(r.value.committedBySlot).toEqual({});
+    });
+
+    describe('who holds each slot', () => {
+      async function signedUpTo(settings: Record<string, unknown>) {
+        const created = await createSignup(fx.db, fx.actor, fx.workspaceId, {
+          ...validCreateInput('Who brings what'),
+          settings,
+        });
+        if (!created.ok) throw new Error('setup failed');
+        const first = await addSlot(fx.db, fx.actor, created.value.id, {
+          values: {},
+          capacity: 10,
+        });
+        const second = await addSlot(fx.db, fx.actor, created.value.id, {
+          values: {},
+          capacity: 10,
+        });
+        if (!first.ok || !second.ok) throw new Error('slot setup failed');
+        const pub = await publishSignup(fx.db, fx.actor, created.value.id);
+        if (!pub.ok) throw new Error('setup failed');
+        for (const input of [
+          { name: 'Pat', email: 'pat@example.com', notes: ' Trifle ', quantity: 1 },
+          { name: 'Sam', email: 'sam@example.com', quantity: 2 },
+          { name: 'Lee', email: 'lee@example.com', notes: 'Gone', quantity: 1 },
+        ]) {
+          const r = await commitToSlot(fx.db, first.value.id, input);
+          if (!r.ok) throw new Error(r.error.message);
+          if (input.name === 'Lee') {
+            await fx.db
+              .update(commitments)
+              .set({ status: 'cancelled', cancelledAt: new Date() })
+              .where(eq(commitments.id, r.value.commitment.id));
+          }
+        }
+        return { slug: pub.value.slug, first: first.value.id, second: second.value.id };
+      }
+
+      it('lists the names and notes of those holding a place, never an email', async () => {
+        const { slug, first, second } = await signedUpTo({ showNamesAndNotes: true });
+        const r = await getPublicSignup(fx.db, slug);
+        if (!r.ok) throw new Error('public read failed');
+        expect(r.value.committedBySlot).toEqual({ [first]: 3 });
+        expect(r.value.peopleBySlot).toEqual({
+          [first]: [
+            { name: 'Pat', note: 'Trifle', quantity: 1 },
+            { name: 'Sam', note: '', quantity: 2 },
+          ],
+        });
+        expect(r.value.peopleBySlot?.[second]).toBeUndefined();
+        expect(JSON.stringify(r.value.peopleBySlot)).not.toContain('@example.com');
+      });
+
+      it('loads nobody for a signup that keeps names to the organizer', async () => {
+        const { slug, first } = await signedUpTo({});
+        const r = await getPublicSignup(fx.db, slug);
+        if (!r.ok) throw new Error('public read failed');
+        expect(r.value.committedBySlot).toEqual({ [first]: 3 });
+        expect(r.value).not.toHaveProperty('peopleBySlot');
+      });
     });
 
     it('returns ok for a closed signup', async () => {

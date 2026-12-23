@@ -86,6 +86,7 @@ describe('query budgets for the participant hot path (db)', () => {
   let signupId: string;
   let slotId: string;
   let optionalEmailSlotId: string;
+  let namesShown: { slug: string; slotId: string };
   // The sign-up request charges both commit limits. A fresh documentation
   // address each run keeps reruns clear of the per-IP limit, and afterAll
   // deletes both rows, since rate_limits has no tie to the workspace.
@@ -120,7 +121,10 @@ describe('query budgets for the participant hot path (db)', () => {
       workspaceIds: [workspaceId],
       workspaceRoles: { [workspaceId]: 'owner' },
     };
-    async function publishedWithSlot(settings: { requireEmail?: boolean }) {
+    async function publishedWithSlot(settings: {
+      requireEmail?: boolean;
+      showNamesAndNotes?: boolean;
+    }) {
       const signup = await createSignup(db, actor, workspaceId, {
         title: 'Query budget test',
         description: '',
@@ -137,6 +141,7 @@ describe('query budgets for the participant hot path (db)', () => {
     }
     ({ id: signupId, slug, slotId } = await publishedWithSlot({}));
     optionalEmailSlotId = (await publishedWithSlot({ requireEmail: false })).slotId;
+    namesShown = await publishedWithSlot({ showNamesAndNotes: true });
   });
 
   afterAll(async () => {
@@ -189,6 +194,33 @@ describe('query budgets for the participant hot path (db)', () => {
     });
     // A participant gets no organizer strip.
     expect((page as { props: { children: unknown[] } }).props.children[0]).toBeNull();
+    expectWithinBudget('GET /s/[slug]', count);
+  });
+
+  // Names and notes come in the query that counts the places, so a page that
+  // lists them costs what one that doesn't does.
+  it('GET /s/[slug], on a signup that shows names and notes', async () => {
+    const committed = await commitToSlot(getDb(), namesShown.slotId, {
+      name: 'Pat Example',
+      email: `pat-${makeId('par').slice(-8).toLowerCase()}@example.test`,
+      notes: 'Bringing the trifle',
+      quantity: 1,
+    });
+    if (!committed.ok) throw new Error(committed.error.message);
+    // A returning participant, as in the first case, so the counts compare.
+    cookieHeader = `${COMMIT_COOKIE_NAME}=${serializeReturningCommits([
+      {
+        commitmentId: committed.value.commitment.id,
+        token: committed.value.editToken,
+        signupId: committed.value.commitment.signupId,
+      },
+    ])}`;
+    const count = await countStatements(async () => {
+      await PublicSignupPage({
+        params: Promise.resolve({ slug: namesShown.slug }),
+        searchParams: Promise.resolve({}),
+      });
+    });
     expectWithinBudget('GET /s/[slug]', count);
   });
 

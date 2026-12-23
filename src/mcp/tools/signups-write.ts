@@ -147,7 +147,8 @@ export const copySignupTool = defineTool({
  * Every setting in UNREAD_SETTINGS is left out. maxSpotsPerParticipant is
  * enforced now, but stays out until organizers and participants can see the
  * limit too (#317). The others would tell the organizer about a hidden notes
- * box, names on the public page or a confirmation message that never appear.
+ * box, names on the public page or a confirmation message that never appear:
+ * names on the public page are `showNamesAndNotes`, not `showWhoSignedUp`.
  * Strict, so a client that sends one anyway is refused rather than told the
  * change went through.
  *
@@ -192,7 +193,7 @@ export const updateSignupTool = defineTool({
   scope: 'signups:write',
   title: 'Update signup',
   description:
-    'Change a signup title, description, tags, closing time (ISO datetime, or null to remove it) or settings. Only the settings you pass change. The slug and public link of a draft follow its title, so the result carries the new links.public; once published, a signup keeps its link whatever its title. settings.requireEmail is true by default, and every participant must give an email address. Set to false, the email is optional: someone who leaves it blank gets no confirmation or reminder emails. Their link to change or cancel their spot is shown on screen, and only the browser they signed up in remembers it. Setting it back to true applies only to people who sign up after that; anyone who already signed up without an email keeps their spot. There is no setting to limit how many spots one person can take, turn off notes, list who signed up on the public page (it shows only how full each slot is) or add a confirmation message. Use the field and slot tools to change what participants sign up for.',
+    'Change a signup title, description, tags, closing time (ISO datetime, or null to remove it) or settings. Only the settings you pass change. The slug and public link of a draft follow its title, so the result carries the new links.public; once published, a signup keeps its link whatever its title. settings.requireEmail is true by default, and every participant must give an email address. Set to false, the email is optional: someone who leaves it blank gets no confirmation or reminder emails. Their link to change or cancel their spot is shown on screen, and only the browser they signed up in remembers it. Setting it back to true applies only to people who sign up after that; anyone who already signed up without an email keeps their spot. settings.showNamesAndNotes is false by default, and the public page shows only how full each slot is. Set to true, the public page lists under each slot the name and note of everyone signed up for it, for anyone with the link to see (never their email), and the sign-up form tells people so before they sign up. There is no setting to limit how many spots one person can take, turn off notes or add a confirmation message. Use the field and slot tools to change what participants sign up for.',
   annotations: { readOnlyHint: false, destructiveHint: true },
   // organizerDisplayName and visibility are omitted on purpose: no column
   // stores the one and nothing reads the other, so accepting either would

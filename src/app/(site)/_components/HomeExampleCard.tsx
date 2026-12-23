@@ -46,9 +46,10 @@ export function HomeExampleCard({ locale }: { locale: CatalogLocale }) {
     title: t('title'),
     description: t('description'),
     status: 'open' as const,
-    // Showcase mode renders no sign-up form, so these two are never read.
+    // Showcase mode renders no sign-up form, so these three are never read.
     requireEmail: true,
     sendReminders: true,
+    showNamesAndNotes: false,
   };
 
   return (

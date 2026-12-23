@@ -39,7 +39,12 @@
       "full": "Fullt",
       "closed": "Stängt",
       "opensInNewTab": "Öppnas i en ny flik",
-      "embedHint": "Välj ett pass så öppnas anmälan i en ny flik."
+      "embedHint": "Välj ett pass så öppnas anmälan i en ny flik.",
+      "people": {
+        "label": "Anmälda",
+        "person": "<b>{name}</b>{quantity, plural, =1 {} other { ({quantity, number} platser)}}{hasNote, select, yes {: <muted>{note}</muted>} other {}}",
+        "none": "Ingen anmäld än"
+      }
     },
     "slot": {
       "noValue": "(utan {label})",
@@ -70,6 +75,7 @@
       "didYouMean": "Menade du <suggestion>{email}</suggestion>?",
       "emailHelp": "Vi mejlar dig en länk för att ändra eller avboka{reminder, select, yes {, och en påminnelse innan det är dags} other {}}. Utan e-post behöver du spara länken som visas när du har anmält dig.",
       "notesPlaceholder": "Allergier, önskemål m.m.",
+      "namesShown": "Ditt namn och din kommentar visas på den här sidan för alla som har länken. Din e-postadress visas inte.",
       "seeAlternatives": "Visa alternativ",
       "unreachable": {
         "message": "Det gick inte att nå servern.",
@@ -323,6 +329,14 @@
         "title": "Språk",
         "legend": "Anmälningslistans språk",
         "help": "Det här språket används för knappar, meddelanden och datum på anmälningslistans sida och i mejlen till deltagarna. Skriv titeln och passen på samma språk. De som redan är anmälda ser också anmälningslistan på det nya språket."
+      },
+      "namesOnPage": {
+        "title": "Anmälningslistans sida",
+        "legend": "Visa vem som anmält sig till varje pass",
+        "hidden": "Dolt",
+        "shown": "Synligt",
+        "hiddenHelp": "Sidan visar hur många platser som är tagna, men inte vem som har tagit dem.",
+        "shownHelp": "Under varje pass visar sidan namn och kommentar för alla som anmält sig. Det syns för alla som har länken, men aldrig e-postadressen. Anmälningsformuläret säger det innan någon anmäler sig."
       },
       "reminders": {
         "title": "Påminnelser",
