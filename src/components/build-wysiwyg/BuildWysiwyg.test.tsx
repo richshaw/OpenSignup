@@ -46,7 +46,7 @@ const baseProps = {
   initialSettings: settings,
   committedBySlot: {},
   locale: 'en' as const,
-  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
+  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' as const },
 };
 
 function findSheet(container: HTMLElement): HTMLElement | null {
@@ -370,7 +370,7 @@ describe('BuildWysiwyg — the signup’s language', () => {
       <BuildWysiwyg
         {...baseProps}
         locale="sv"
-        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1' }}
+        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1', currency: 'SEK' }}
       />,
     );
 

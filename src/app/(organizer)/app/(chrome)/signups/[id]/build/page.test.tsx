@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { messagesFor } from '@/i18n/translator';
@@ -103,7 +104,7 @@ describe('Build tab: the signup’s language', () => {
   it('hands down English, and English defaults, for an English signup', async () => {
     expect(await handedDown()).toEqual({
       locale: 'en',
-      fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
+      fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' },
     });
   });
 
@@ -115,6 +116,7 @@ describe('Build tab: the signup’s language', () => {
       fieldDefaults: {
         name: `participant.defaults.untitledField in ${OTHER_LOCALE}`,
         firstChoice: `participant.defaults.firstChoice in ${OTHER_LOCALE}`,
+        currency: STARTING_CURRENCY[OTHER_LOCALE],
       },
     });
   });

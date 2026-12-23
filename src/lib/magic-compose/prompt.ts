@@ -9,6 +9,7 @@ import {
 } from '@/schemas/signups';
 import { CHOICE_MAX_LENGTH } from '@/schemas/slot-field-basics';
 import {
+  CurrencySchema,
   FIELD_TYPES,
   LabelSchema,
   MAX_CHOICES,
@@ -52,6 +53,10 @@ export const DraftFieldSchema = z.object({
     .nullable()
     .optional()
     .transform((v) => v ?? undefined),
+  currency: CurrencySchema.nullable()
+    .optional()
+    .transform((v) => v ?? undefined)
+    .describe('For a money field: its ISO 4217 code. USD when left out.'),
 });
 
 const DraftSlotSchema = z.object({

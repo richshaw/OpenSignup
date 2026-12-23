@@ -1,4 +1,5 @@
 import { toKebab } from '@/lib/kebab';
+import { STARTING_CURRENCY, type Currency } from '@/lib/currencies';
 import type { SlotFieldConfig } from './slot-fields';
 
 // The slot-field constants and helpers the Build tab runs in the browser.
@@ -6,7 +7,7 @@ import type { SlotFieldConfig } from './slot-fields';
 // schemas at the top level, so a client value import from there ships all of
 // zod to the browser. `slot-fields.ts` re-exports these for server code.
 
-export const FIELD_TYPES = ['text', 'date', 'time', 'number', 'enum'] as const;
+export const FIELD_TYPES = ['text', 'date', 'time', 'number', 'money', 'enum'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /** The longest a field's name may be. */
@@ -55,9 +56,14 @@ export function sanitizeEnumChoices(choices: string[] | undefined): string[] {
 
 /**
  * A new field's starting config for its type. The Build tab, Magic Compose and
- * the MCP `add_field` tool all create fields through this, so they agree.
+ * the MCP `add_field` tool all create fields through this, so they agree. A
+ * Money field with no currency given is in US dollars.
  */
-export function configFor(fieldType: FieldType, choices: string[] | undefined): SlotFieldConfig {
+export function configFor(
+  fieldType: FieldType,
+  choices?: string[],
+  currency: Currency = STARTING_CURRENCY.en,
+): SlotFieldConfig {
   switch (fieldType) {
     case 'text':
       return { fieldType: 'text', maxLength: TEXT_DEFAULT_MAX_LENGTH };
@@ -67,6 +73,8 @@ export function configFor(fieldType: FieldType, choices: string[] | undefined): 
       return { fieldType: 'time' };
     case 'number':
       return { fieldType: 'number' };
+    case 'money':
+      return { fieldType: 'money', currency };
     case 'enum':
       return { fieldType: 'enum', choices: sanitizeEnumChoices(choices) };
   }

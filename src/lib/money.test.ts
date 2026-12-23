@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { CATALOG_LOCALES } from '@/i18n/config';
+import { CURRENCIES, STARTING_CURRENCY } from './currencies';
+import { MAX_AMOUNT, currencyDecimals, formatMoney, isAmount } from './money';
+
+describe('CURRENCIES', () => {
+  it('holds real currency codes, in order and each once', () => {
+    const known = new Set(Intl.supportedValuesOf('currency'));
+    expect(CURRENCIES.filter((code) => !known.has(code))).toEqual([]);
+    expect([...CURRENCIES]).toEqual([...new Set(CURRENCIES)].sort());
+  });
+});
+
+describe('formatMoney', () => {
+  it('always shows the cents, so a column of amounts reads alike', () => {
+    expect(formatMoney(22, 'USD', 'en')).toBe('$22.00');
+    expect(formatMoney(22.5, 'USD', 'en')).toBe('$22.50');
+    expect(formatMoney(0, 'USD', 'en')).toBe('$0.00');
+    expect(formatMoney(1234.5, 'USD', 'en')).toBe('$1,234.50');
+  });
+
+  it("writes an amount the reader's language's way", () => {
+    expect(formatMoney(22.5, 'SEK', 'sv')).toBe('22,50\u00a0kr');
+    expect(formatMoney(1234.5, 'EUR', 'de')).toBe('1.234,50\u00a0€');
+  });
+
+  it('says which dollar it is when it is not the one the language takes for granted', () => {
+    expect(formatMoney(22, 'CAD', 'en')).toBe('CA$22.00');
+  });
+
+  it('shows no decimals for a currency that has none', () => {
+    expect(formatMoney(1500, 'JPY', 'en')).toBe('¥1,500');
+  });
+});
+
+describe('isAmount', () => {
+  it('takes an amount the currency can be written with', () => {
+    for (const amount of [0, 2, 22.5, 0.07, 19.99, 1.1, MAX_AMOUNT]) {
+      expect(isAmount(amount, 'USD'), String(amount)).toBe(true);
+    }
+    expect(isAmount(1500, 'JPY')).toBe(true);
+  });
+
+  it('refuses one with more decimals than the currency has', () => {
+    expect(isAmount(22.505, 'USD')).toBe(false);
+    expect(isAmount(1500.5, 'JPY')).toBe(false);
+  });
+
+  it('refuses less than nothing, too much, and what is not a number', () => {
+    for (const value of [-1, MAX_AMOUNT + 1, Infinity, NaN, '22', '$22', null, undefined]) {
+      expect(isAmount(value, 'USD'), String(value)).toBe(false);
+    }
+  });
+});
+
+describe('STARTING_CURRENCY', () => {
+  it.each(CATALOG_LOCALES)('writes the currency it starts %s in without a country', (locale) => {
+    // "US$" or "SEK" would mean the language thinks of it as someone else's.
+    expect(formatMoney(1, STARTING_CURRENCY[locale], locale)).not.toMatch(/[A-Z]/);
+  });
+});
+
+describe('currencyDecimals', () => {
+  it('goes by the currency', () => {
+    expect(currencyDecimals('USD')).toBe(2);
+    expect(currencyDecimals('KRW')).toBe(0);
+  });
+});

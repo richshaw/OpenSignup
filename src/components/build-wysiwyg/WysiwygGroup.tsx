@@ -176,7 +176,7 @@ function GroupHeader({ group, groupField, onRenameGroup, onAddEnumOption }: Grou
   const t = useTranslations('organizer.build');
   const { lang, locale } = useSignupLanguage();
   const { fieldType } = groupField.config;
-  const display = prettyHeader(t, group.rawValue, fieldType, locale, groupField.name);
+  const display = prettyHeader(t, group.rawValue, groupField.config, locale, groupField.name);
   const placeholder = emptyHeaderCopy(t, fieldType, locale, groupField.name);
   const ariaLabel = t('group.header', { heading: display });
   const rename = (next: string) => onRenameGroup(group.key, next);

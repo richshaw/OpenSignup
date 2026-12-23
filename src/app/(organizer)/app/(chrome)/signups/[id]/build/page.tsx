@@ -8,6 +8,7 @@ import { trackOrganizerView } from '@/lib/view-tracker';
 import { Banner } from '@/components/banner';
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { signupTabPath } from '@/lib/organizer-paths';
 import { SignupSettingsSchema } from '@/schemas/signups';
 
@@ -83,7 +84,11 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
           initialSettings={SignupSettingsSchema.parse(sig.settings)}
           committedBySlot={filled.value}
           locale={locale}
-          fieldDefaults={{ name: t('untitledField'), firstChoice: t('firstChoice') }}
+          fieldDefaults={{
+            name: t('untitledField'),
+            firstChoice: t('firstChoice'),
+            currency: STARTING_CURRENCY[locale],
+          }}
         />
       </ClientMessages>
     </>

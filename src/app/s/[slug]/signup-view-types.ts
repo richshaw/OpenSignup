@@ -33,6 +33,8 @@ export interface SignupViewField {
   ref: string;
   label: string;
   fieldType: SlotFieldDefinition['fieldType'];
+  /** Read for a Money field's currency. */
+  config?: SlotFieldDefinition['config'];
 }
 
 export interface SignupViewSignup {

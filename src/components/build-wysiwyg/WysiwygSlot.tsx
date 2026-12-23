@@ -101,7 +101,7 @@ export function WysiwygSlot({
   // "2026-09-30 · 18:30".
   const display = (f: BuildField): string =>
     renderFieldValue(
-      { ref: f.ref, label: f.name, fieldType: f.config.fieldType },
+      { ref: f.ref, label: f.name, fieldType: f.config.fieldType, config: f.config },
       row.values[f.ref],
       locale,
     ) ?? '';
