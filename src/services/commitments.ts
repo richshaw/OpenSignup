@@ -917,6 +917,18 @@ export async function updateOwnCommitment(
       return err(notActive(locked.status));
     }
 
+    // The fields whose value differs from what's stored. The edit form sends
+    // the name and notes every time, so a Save that changes nothing, an empty
+    // body, or a move to the slot already held writes nothing and logs
+    // nothing; it still answers with the commitment, since pressing Save twice
+    // isn't a mistake.
+    const changed = (['name', 'notes', 'quantity'] as const).filter((key) => {
+      if (data[key] === undefined) return false;
+      if (key === 'name') return data.name !== (locked.name ?? current.participantName);
+      return data[key] !== locked[key];
+    });
+    if (changed.length === 0) return ok(toPublicCommitment(locked));
+
     // Guards that only fire when quantity *increases* on the same slot. The
     // swap path (slotId change) returns earlier and re-runs both through
     // commitParticipantToSlot, so a slot move never reaches here.
@@ -1042,7 +1054,7 @@ export async function updateOwnCommitment(
       workspaceId: current.workspaceId,
       actor: { actorId: current.participantId, actorType: 'participant' },
       eventType: 'commitment.updated',
-      payload: { commitmentId, changed: Object.keys(data) },
+      payload: { commitmentId, changed },
     });
     return ok(toPublicCommitment(updated));
   });

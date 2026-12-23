@@ -225,6 +225,22 @@ describe('buildMetaSegments', () => {
       'Field B',
     ]);
   });
+
+  it('reads the same values as slotDetails, without the title and group fields', () => {
+    const fields = [...gameFields, text('notes', 'Notes'), text('blank', 'Blank')];
+    const slots = [
+      { values: { game: 'Game 1', opponent: 'vs Hawks', field: 'Field B', notes: 'Bring water' } },
+      { values: { game: 'Game 2', opponent: '   ', field: null, notes: '', blank: undefined } },
+      { values: { game: '', opponent: [''], field: 'Field A', notes: [] } },
+      { values: {} },
+    ];
+    for (const slot of slots) {
+      const others = fields.filter((f) => f.ref !== 'game' && f.ref !== 'field');
+      expect(
+        buildMetaSegments({ fields, slot, primaryRef: 'game', groupRef: 'field', locale: 'en' }),
+      ).toEqual(slotDetails(others, slot.values, 'en').map((d) => d.value));
+    }
+  });
 });
 
 describe('renderFieldValue', () => {
@@ -308,6 +324,12 @@ describe('renderFieldValue with only spaces', () => {
 
   it('leaves the line out of slotDetails', () => {
     expect(slotDetails(fields, { role: '   ', date: '2026-08-30' }, 'en')).toEqual([
+      { label: 'Date', value: 'Sun, Aug 30' },
+    ]);
+  });
+
+  it('leaves out of slotDetails a value that prints as nothing', () => {
+    expect(slotDetails(fields, { role: [''], time: [], date: '2026-08-30' }, 'en')).toEqual([
       { label: 'Date', value: 'Sun, Aug 30' },
     ]);
   });
