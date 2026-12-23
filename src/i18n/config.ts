@@ -11,7 +11,7 @@
  * the translator fills its gaps with English. Having a catalog doesn't make a
  * language one anybody gets or can choose: that's `SHIPPED`.
  */
-export const CATALOG_LOCALES = ['en', 'sv', 'de'] as const;
+export const CATALOG_LOCALES = ['en', 'sv', 'de', 'fr'] as const;
 
 export type CatalogLocale = (typeof CATALOG_LOCALES)[number];
 
@@ -144,7 +144,12 @@ export function languageName(locale: CatalogLocale, inLocale: CatalogLocale = lo
  * sentence. Each language with a catalog decides, so a new one can't be
  * forgotten.
  */
-const CAPITALIZES_NOUNS: Record<CatalogLocale, boolean> = { en: false, sv: false, de: true };
+const CAPITALIZES_NOUNS: Record<CatalogLocale, boolean> = {
+  en: false,
+  sv: false,
+  de: true,
+  fr: false,
+};
 
 /**
  * An organizer's field label as it reads inside a sentence, "(no date)" or

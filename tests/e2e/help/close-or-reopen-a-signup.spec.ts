@@ -33,6 +33,7 @@ const TITLE: Record<CatalogLocale, string> = {
   en: 'Snack duty — Spring season',
   sv: 'Fikaansvar – vårsäsongen',
   de: 'Snackdienst – Frühjahr',
+  fr: 'Goûters des matchs – printemps',
 };
 
 /** Escapes `text` for a regular expression. */

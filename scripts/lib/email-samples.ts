@@ -129,6 +129,13 @@ const SAMPLE_TEXT: { [L in TestLocale]?: SampleText } = {
     labels: { time: 'Uhrzeit', item: 'Essen' },
     item: 'Obst',
   },
+  fr: {
+    signupTitle: 'Goûter du samedi',
+    slug: 'gouter',
+    notes: 'J’apporte du raisin',
+    labels: { time: 'Heure', item: 'Goûter' },
+    item: 'Fruits',
+  },
 };
 
 /** For a language with none of its own: names that read as names in most languages. */

@@ -20,6 +20,7 @@ const SIZES: Record<CatalogLocale, Record<'useItAgain', Size>> = {
   en: { useItAgain: { width: 358, height: 456 } },
   sv: { useItAgain: { width: 358, height: 476 } },
   de: { useItAgain: { width: 358, height: 516 } },
+  fr: { useItAgain: { width: 358, height: 496 } },
 };
 
 /** A YYYY-MM-DD day in `locale`, in words, with its weekday when `weekday` is set. */

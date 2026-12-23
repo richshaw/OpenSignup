@@ -157,6 +157,7 @@ const CLIENT_IP: Record<CatalogLocale, string> = {
   en: '203.0.113.90',
   sv: '203.0.113.91',
   de: '203.0.113.92',
+  fr: '203.0.113.93',
 };
 
 for (const locale of CATALOG_LOCALES) {
