@@ -5,6 +5,7 @@ coverage
 playwright-report
 test-results
 src/db/migrations
+src/db/site-migrations
 pnpm-lock.yaml
 # Design mocks copied in from the design tool, not maintained here (knip ignores
 # design-system/** for the same reason).

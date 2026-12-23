@@ -11,6 +11,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Run code on a schedule, or when something queues it | A `*.jobs.ts` file in `src/jobs/extensions/` ([README](../src/jobs/extensions/README.md))  |
 | Show people words, in every language                | `src/messages/extensions/<language>.json` ([README](../src/messages/extensions/README.md)) |
 | Remember what a job did                             | Activity rows under event names starting `site.`                                           |
+| Keep data that changes, or that must be unique      | A table in `src/db/site-schema.ts` ([below](#a-table-of-your-own))                         |
 | Send an email                                       | A template in a folder of your own, such as `src/email/templates/site/`                    |
 | Link to a signup's Run it again card from an email  | A `via` of your own in `src/lib/site-run-again.ts`                                         |
 | Let people stop an email                            | A page and a route of your own, with `UnsubscribeCard`                                     |
@@ -18,7 +19,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
 | Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
 
-There is no place for database tables or columns of your own. Migrations are one numbered list, so a migration of yours would collide with OpenSignup's next one. Keep what a job needs to remember in activity rows (see below), or propose the column here.
+There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
 ## A worked example: tell an organizer their signup is full
 
@@ -493,6 +494,103 @@ sql`EXISTS (SELECT 1 FROM activity a WHERE a.signup_id = signups.id)`;
 
 ## Other things a site can add
 
+### A table of your own
+
+Activity rows suit a job that has to remember it did something. For data that changes, or that must be unique, add a table. Its migrations go in a list of their own, which `pnpm db:migrate` runs after OpenSignup's, so the two never collide.
+
+This example records who turned up, once for each sign-up. Like the email above, it was built and run in a copy of this repository first.
+
+1. **Write the table** in `src/db/site-schema.ts`, in place of its empty `export {}`. The name starts with `site_`, and column names are written in snake_case in the database, as OpenSignup's are:
+
+   ```ts
+   import { pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+   import { commitments } from '@/db/schema/commitments';
+   import { workspaces } from '@/db/schema/workspaces';
+
+   /** Who turned up: a row for each sign-up an organizer has checked in. */
+   export const siteCheckIns = pgTable('site_check_ins', {
+     commitmentId: text()
+       .primaryKey()
+       .references(() => commitments.id, { onDelete: 'cascade' }),
+     workspaceId: text()
+       .notNull()
+       .references(() => workspaces.id, { onDelete: 'cascade' }),
+     checkedInAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+   });
+   ```
+
+2. **Write its migration**, read it, and commit it with the `meta` folder beside it:
+
+   ```bash
+   pnpm db:generate:site --name check_ins
+   ```
+
+   It writes `src/db/site-migrations/0000_check_ins.sql`. Never edit a migration that has already run anywhere: change the table and run the command again, which writes the next one.
+
+3. **Run it.** `pnpm db:migrate` runs OpenSignup's migrations and then yours, each once. A deploy that already runs that command needs no change.
+
+4. **Use it** from a service of your own, by the rules OpenSignup's services follow: call the policy guard before touching the workspace's data, skip deleted signups, and record the change in the same transaction. `src/services/site/check-ins.ts`:
+
+   ```ts
+   import { and, eq, isNull } from 'drizzle-orm';
+   import type { Db } from '@/db/client';
+   import { commitments } from '@/db/schema/commitments';
+   import { signups } from '@/db/schema/signups';
+   import { siteCheckIns } from '@/db/site-schema';
+   import { activityActor, recordActivity } from '@/lib/activity';
+   import { serviceError, type ServiceError } from '@/lib/errors';
+   import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
+   import { err, ok, type Result } from '@/lib/result';
+   import { isActiveCommitment } from '@/services/commitments';
+
+   /** Checks in one sign-up. Doing it again changes nothing. */
+   export async function checkIn(
+     db: Db,
+     actor: Actor,
+     commitmentId: string,
+   ): Promise<Result<{ commitmentId: string }, ServiceError>> {
+     const [found] = await db
+       .select({ signupId: signups.id, workspaceId: signups.workspaceId })
+       .from(commitments)
+       .innerJoin(signups, eq(signups.id, commitments.signupId))
+       .where(and(eq(commitments.id, commitmentId), isActiveCommitment, isNull(signups.deletedAt)))
+       .limit(1);
+     if (!found?.workspaceId) return err(serviceError('not_found', 'sign-up not found'));
+     const { signupId, workspaceId } = found;
+     requireWorkspaceWrite(actor, workspaceId);
+
+     await db.transaction(async (tx) => {
+       const added = await tx
+         .insert(siteCheckIns)
+         .values({ commitmentId, workspaceId })
+         .onConflictDoNothing()
+         .returning();
+       if (added.length === 0) return;
+       await recordActivity(tx, {
+         signupId,
+         workspaceId,
+         actor: activityActor(actor),
+         eventType: 'site.check_in.added',
+         payload: { commitmentId },
+       });
+     });
+     return ok({ commitmentId });
+   }
+   ```
+
+   Its test goes beside it, as `check-ins.db.test.ts`, made as the email's is.
+
+The rules:
+
+- **Start every table's name with `site_`.** OpenSignup never does, so a table of its own never takes your name, and `pnpm db:push` leaves yours alone. `pnpm test src/db` fails if one of yours doesn't.
+- **Never change one of OpenSignup's tables from there,** by hand in a migration or by exporting it from `site-schema.ts`. Its next migration expects them as it left them.
+- **Use a `text` column with a `$type`, not a `pgEnum`.** `pnpm db:push` would offer to drop the enum, since it only knows to leave tables alone.
+- **Say what deleting does on every foreign key to one of OpenSignup's tables.** With `cascade`, your row goes with the row it refers to. With `restrict`, or with no `onDelete` at all, your row makes OpenSignup's delete fail, and the organizer gets a 500: one check-in would stop them deleting that slot. Use it only behind a rule of yours that refuses first.
+- **Not every delete removes a row.** A deleted signup is only marked (`signups.deletedAt`), and so is a cancelled sign-up (`commitments.status`), so your row stays and your queries have to check.
+- **Look before you upgrade.** OpenSignup's migrations run before yours. If a new version drops or changes a column one of your foreign keys refers to, its migration can fail on that key. Deploy a migration of yours that lets go of the column first, then the new version.
+
+If the table keeps anything about people, say so on your privacy page (see below).
+
 ### A way into Run it again
 
 A link from your email to a signup's Run it again card, on its Settings tab, can say where the organizer came from: `runAgainPath(signupId, via)` from `@/lib/run-again`. A copy made from the card records that `via` on its `signup.created` row. Name each of yours, starting `site.`, in `src/lib/site-run-again.ts`. A `via` that isn't listed there is dropped:
@@ -550,7 +648,7 @@ Each is a file that holds one value or list:
 
 Files only you have never conflict. The short files above that hold a single value or list can, if OpenSignup changes the same lines, so keep your edits to the value itself. After each merge:
 
-1. Run the checks and `pnpm test:db`.
+1. Run `pnpm db:migrate`, then the checks and `pnpm test:db`.
 2. Then run the worker once. A job file that no longer loads is skipped rather than stopping the worker, so look for `worker extension loaded` in its log, not `worker extension skipped`.
 
 Anything of OpenSignup's that your code imports can change in a new version. The checks are what tell you.
