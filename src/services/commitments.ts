@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
 import type { Db, Queryable } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import {
@@ -404,7 +404,14 @@ export async function commitToSlot(
 async function commitParticipantToSlot(
   db: Queryable,
   slotId: string,
-  who: { email: string | null; participantId?: never } | { participantId: string; email?: never },
+  who:
+    | { email: string | null; participantId?: never; leavingSlotId?: never }
+    | {
+        participantId: string;
+        /** The slot the move leaves, whose commitment is already cancelled. */
+        leavingSlotId: string;
+        email?: never;
+      },
   data: Pick<CommitmentCreateInput, 'notes' | 'quantity'> & {
     name?: string;
     /** The name a move keeps when it sends none: the one its old commitment had. */
@@ -564,8 +571,30 @@ async function commitParticipantToSlot(
       const remaining = spotsLeft(slot.capacity, usedQty);
       // Only slots that could take this sign-up, by the rules
       // `whyNotTakingPlaces` refuses one by: open, outside the lockout, and
-      // with a place left. The signup is open, or we would not be here.
+      // with a place left. The signup is open, or we would not be here. Nor
+      // a slot this person already holds, which would be refused as a
+      // conflict, or the one a move is leaving: its commitment is cancelled
+      // in this transaction, so its place reads as free. Conditions in the
+      // one query, so the sign-up request sends no more statements.
       const cutoff = lockoutCutoff(signupRow.settings);
+      const heldBy = participantId;
+      const notHeld =
+        heldBy === undefined
+          ? []
+          : [
+              notExists(
+                tx
+                  .select({ one: sql`1` })
+                  .from(commitments)
+                  .where(
+                    and(
+                      eq(commitments.slotId, slots.id),
+                      eq(commitments.participantId, heldBy),
+                      isActiveCommitment,
+                    ),
+                  ),
+              ),
+            ];
       const othersTaken = tx
         .select({ sum: sql`coalesce(sum(${commitments.quantity}), 0)` })
         .from(commitments)
@@ -579,6 +608,8 @@ async function commitParticipantToSlot(
             inWorkspace(slots.workspaceId, slot.workspaceId),
             eq(slots.status, 'open'),
             ne(slots.id, slotId),
+            ...(who.leavingSlotId === undefined ? [] : [ne(slots.id, who.leavingSlotId)]),
+            ...notHeld,
             ...(cutoff ? [or(isNull(slots.slotAt), gte(slots.slotAt, cutoff))] : []),
             // Has room: `spotsLeft` is not 0, written in SQL.
             or(isNull(slots.capacity), sql`${slots.capacity} > (${othersTaken})`),
@@ -911,7 +942,7 @@ export async function updateOwnCommitment(
         const newCommit = await commitParticipantToSlot(
           tx,
           swapToSlotId,
-          { participantId: current.participantId },
+          { participantId: current.participantId, leavingSlotId: current.slotId },
           {
             name: data.name,
             keptName: cancelled.name,

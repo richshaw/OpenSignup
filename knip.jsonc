@@ -11,6 +11,9 @@
     "{scripts/**/*.{ts,mjs},src/jobs/extensions/*.jobs.ts}",
     ".claude/skills/**/*.{js,mjs,ts}",
   ],
+  // The second config is for a site's own tables (src/db/site-schema.ts, which
+  // it names). Only `pnpm db:generate:site` reads it.
+  "drizzle": ["drizzle.config.ts", "drizzle.site.config.ts"],
   "ignore": [
     // A design reference kit, not part of the app.
     "design-system/**",

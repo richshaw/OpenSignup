@@ -39,6 +39,7 @@ pnpm help:screenshots   # re-take help-page screenshots via their walkthroughs
 pnpm translation:screenshots # screenshots and email HTML for a translation's review (after pnpm build)
 pnpm format / pnpm format:check
 pnpm db:generate        # drizzle-kit: generate SQL migrations from schema/*.ts
+pnpm db:generate:site   # the same for a site's own tables (src/db/site-schema.ts, empty here)
 pnpm db:migrate         # apply migrations via tsx src/db/migrate.ts
 pnpm db:push            # drizzle-kit push (dev-only; bypass migrations)
 pnpm db:studio
@@ -69,6 +70,8 @@ Every mutation must go through this chain — route handlers stay thin:
 3. `src/lib/policy.ts` — `Actor` (organizer | participant | anonymous), `requireWorkspaceAccess`, `requireWorkspaceWrite`. **No service queries the DB without first calling a policy guard.** Every tenant-table query includes `workspace_id = ?`. Workspace roles are `owner | admin | editor | viewer`; only `viewer` is read-only — use `requireWorkspaceWrite` for any mutation.
 4. `src/db/client.ts` — `getDb()` returns a Drizzle handle backed by a singleton `postgres` client (cached on `globalThis.__signup_pg__`). `Db | Tx` are interchangeable via `Queryable`.
 5. `src/db/schema/*.ts` — one file per entity, re-exported from `schema/index.ts`. `casing: 'snake_case'` is set in both Drizzle config and client, so TS uses camelCase, SQL uses snake_case.
+
+A site that runs its own copy puts its own tables in `src/db/site-schema.ts` (empty here), each with a name starting `site_`, which no table of ours may have (`src/db/site-schema.test.ts` checks both). `applySiteMigrations` (`src/db/site-migrate.ts`) runs their migrations from `src/db/site-migrations/`, a list of their own, after ours. "A table of your own" in `docs/extending.md` has the rules.
 
 Helpers used by every service:
 

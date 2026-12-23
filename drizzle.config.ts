@@ -8,6 +8,9 @@ export default defineConfig({
   out: './src/db/migrations',
   dialect: 'postgresql',
   dbCredentials: { url },
+  // A site's own tables (src/db/site-schema.ts) are in drizzle.site.config.ts.
+  // Without this, `pnpm db:push` would offer to drop them.
+  tablesFilter: ['!site_*'],
   casing: 'snake_case',
   strict: true,
   verbose: true,
