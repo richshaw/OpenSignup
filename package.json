@@ -30,6 +30,7 @@
     "translation:screenshots": "rm -rf translation-review && TRANSLATION_SCREENSHOTS=1 vitest run src/email/templates/emails.test.tsx && TRANSLATION_SCREENSHOTS=1 playwright test tests/e2e/translated-signup.spec.ts tests/e2e/translated-organizer.spec.ts tests/e2e/organizer-language.spec.ts tests/e2e/translated-home.spec.ts tests/e2e/translated-help.spec.ts --project=chromium --project=chromium-phone",
     "test:db": "vitest run --config vitest.db.config.ts",
     "db:generate": "drizzle-kit generate",
+    "db:generate:site": "drizzle-kit generate --config drizzle.site.config.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
