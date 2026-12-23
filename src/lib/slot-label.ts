@@ -164,15 +164,8 @@ export function buildMetaSegments({
   groupRef?: string | null;
   locale: CatalogLocale;
 }): string[] {
-  const out: string[] = [];
-  for (const f of fields) {
-    if (f.ref === primaryRef) continue;
-    if (f.ref === groupRef) continue;
-    const formatted = renderFieldValue(f, slot.values[f.ref], locale);
-    if (!formatted) continue;
-    out.push(formatted);
-  }
-  return out;
+  const others = fields.filter((f) => f.ref !== primaryRef && f.ref !== groupRef);
+  return slotDetails(others, slot.values, locale).map((detail) => detail.value);
 }
 
 /** One printable `Label: value` line from a slot's field values. */
@@ -203,7 +196,7 @@ export function slotDetails(
   const out: SlotDetail[] = [];
   for (const field of fields) {
     const value = renderFieldValue(field, values[field.ref], locale);
-    if (value === null) continue;
+    if (!value) continue;
     out.push({ label: field.label, value });
   }
   return out;
