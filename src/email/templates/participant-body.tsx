@@ -48,7 +48,7 @@ export function ParticipantEmailBody({
       <SlotDetailsText locale={locale} details={slotDetails} spots={quantity} />
       <NotesText locale={locale} notes={notes} />
       <ManageButton locale={locale} href={manageUrl} />
-      <Text className="mt-6 text-xs text-[#8a93a4]">{keep}</Text>
+      <Text className="mt-6 text-[12px] leading-[16px] text-[#8a93a4]">{keep}</Text>
       {unsubscribe && (
         <UnsubscribeFooter locale={locale} href={unsubscribe.href}>
           {unsubscribe.label}

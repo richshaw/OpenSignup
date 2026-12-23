@@ -158,6 +158,26 @@ describe('each participant email', () => {
   });
 });
 
+/**
+ * SpamAssassin's `__FONT_INVIS` (rulesrc/sandbox/jhardin/20_misc_testing.cf),
+ * as it reads the decoded HTML: a tag whose style sets a font size it takes
+ * for invisible, followed by text. It counts any size under 1 in rem, so
+ * Tailwind's `text-xs` (0.75rem) and `text-sm` (0.875rem) set it off. With an
+ * ordinary Message-ID it scores 2.5 as FONT_INVIS_MSGID.
+ */
+const SPAMASSASSIN_FONT_INVIS =
+  /<(?!style)[a-z]+\s[^>]{1,80}(?:font(?:-size)?\s*:\s*(?:0*[01](?:\.\d+)?(?:px|pt|Q|vw|vh|vmin)|0+(?:\.\d+)?(?:cm|mm|pc|ch|rem|lh|vmax|%)|0+(?:\.0\d*)(?:em|ex|in))(?:\s[a-z]|\s*[;'])|['"\s;]color\s*:\s*transparent\s*[;'])[^>]{0,80}>[a-z0-9]/i;
+
+describe('every email', () => {
+  it.each(emailSamples.map((sample) => [sample.name, sample] as const))(
+    'has no text SpamAssassin reads as invisible in %s',
+    async (_name, { element }) => {
+      const { html } = await render(element, { web: false });
+      expect(html).not.toMatch(SPAMASSASSIN_FONT_INVIS);
+    },
+  );
+});
+
 describe('the confirmation', () => {
   // The catalog words a 24-hour lead as "the day before".
   it('promises the reminder the day before', async () => {
