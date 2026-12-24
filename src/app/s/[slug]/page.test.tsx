@@ -52,7 +52,7 @@ vi.mock('@/services/signups.cached', () => ({
     if (row.status === 'draft' || row.status === 'archived') {
       return err(serviceError('not_found', 'not shown', { received: row.status }));
     }
-    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: {} });
+    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: {}, heldBySlot: {} });
   },
 }));
 
@@ -473,6 +473,20 @@ describe('a signup link asking for another sign-up on a slot', () => {
     await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(screen.getByLabelText('Your name')).toHaveValue('');
     expect(screen.getByLabelText('Email')).toHaveValue('');
+  });
+
+  it('keeps Edit, and says so, while their newest there is only held', async () => {
+    rememberTwo();
+    remembered.signUps[1]!.status = 'tentative';
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText("We're holding your spot")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=tok2',
+    );
   });
 
   it.each<Record<string, string>>([

@@ -614,7 +614,7 @@ A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up 
 
 ### Holding a sign-up
 
-The same rule can answer `{ kind: 'hold' }`, for a sign-up that isn't final until something else has happened: an organizer approves it, say, or another service answers. The person's spot is taken, but no email goes out. Then code of yours, a job or a route, ends the hold with one of two functions from `@/services/held-commitments`:
+The same rule can answer `{ kind: 'hold' }`, for a sign-up that isn't final until something else has happened: an organizer approves it, say, or another service answers. The person's spot is taken and their screens say you're holding it, but no email goes out. Then code of yours, a job or a route, ends the hold with one of two functions from `@/services/held-commitments`:
 
 ```ts
 const confirmed = await confirmHeldCommitment(db, commitmentId); // final: reminders go out as usual

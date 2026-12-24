@@ -31,12 +31,15 @@
         "keepsYours": "No one new can sign up, but your {count, plural, one {spot is} other {spots are}} still yours."
       },
       "signedUp": "<b>You're signed up</b> for <slot>{count, plural, =1 {{name}} other {{count, number, ::group-off} slots}}</slot>.",
+      "holding": "<b>We're holding your spot</b> for <slot>{name}</slot>. It isn't final yet.",
       "editOrCancel": "Edit or cancel",
       "manage": "Manage",
       "untitledSlot": "Untitled slot",
       "edit": "Edit",
       "editFor": "Edit your spot for {slot}",
       "full": "Full",
+      "held": "Held",
+      "mayOpen": "It may open again.",
       "closed": "Closed",
       "opensInNewTab": "Opens in a new tab",
       "embedHint": "Pick a slot to sign up for it in a new tab."
@@ -80,6 +83,10 @@
         "suggestion": "Press Confirm again."
       },
       "youreIn": "You're in.",
+      "holding": {
+        "title": "We're holding your spot",
+        "body": "It isn't final yet. Keep your link to check on it or cancel."
+      },
       "savedEmailed": "We've saved your spot for <b>{slot}</b> and emailed this link to <email>{address}</email>. Bookmark it to edit or cancel later:",
       "savedNotEmailed": "We've saved your spot for <b>{slot}</b>. <b>Save this link now: we won't email it, and only this browser remembers it.</b>{calendar, select, yes { Add to calendar saves the link too.} other {}}",
       "addToCalendar": "Add to calendar",
@@ -115,6 +122,15 @@
         "message": "You're already signed up for this slot.",
         "suggestion": "Use the link in your confirmation email to change or cancel.",
         "change": "This spot can't be changed any more."
+      },
+      "held": {
+        "message": "A spot is already held for this email.",
+        "suggestion": "Go back to the browser you signed up in, or try again later.",
+        "change": "You can change this once your spot is final."
+      },
+      "wouldBeHeld": {
+        "message": "You can't move to this slot.",
+        "suggestion": "Sign up for it on its own, then cancel this spot."
       },
       "limit": {
         "reached": "You've reached the limit of {limit, plural, one {{limit, number, ::group-off} spot} other {{limit, number, ::group-off} spots}} per person.",
@@ -170,6 +186,10 @@
       "closedBanner": {
         "title": "Closed",
         "body": "You can't add more spots now, but you can still change your details, give spots back, or cancel."
+      },
+      "heldBanner": {
+        "title": "This spot is held for you",
+        "body": "It isn't final yet."
       }
     },
     "editForm": {
@@ -190,6 +210,7 @@
     },
     "cancelledPage": {
       "title": "Your spot was cancelled",
+      "released": "We're no longer holding this spot",
       "open": "There's still room if you want to sign up again.",
       "full": "The slot has filled up since.",
       "slotClosed": "The slot has closed.",
@@ -469,7 +490,9 @@
         "delete": "Delete",
         "done": "Done",
         "signedUp": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {reminders, select, on {If you change the date or time, we'll email them. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.} other {Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}.}}",
+        "signedUpHeld": "{taken, plural, one {{taken, number, ::group-off} person is} other {{taken, number, ::group-off} people are}} signed up. {emailed, plural, =0 {{taken, plural, one {Their spot is} other {Their spots are}} only held, so we won't email them about changes.} one {If you change the date or time, we'll email the {emailed, number, ::group-off} person whose spot is final.} other {If you change the date or time, we'll email the {emailed, number, ::group-off} people whose spots are final.}} Deleting the slot permanently deletes every sign-up on it, held or not, and we won't tell anyone.",
         "moved": "You moved this slot. We'll email {taken, plural, one {the person} other {the {taken, number, ::group-off} people}} signed up in about {minutes, plural, one {# minute} other {# minutes}}, with the new details. Deleting it instead permanently deletes {taken, plural, one {their sign-up} other {their sign-ups}}, and we won't tell them.",
+        "movedHeld": "You moved this slot. In about {minutes, plural, one {# minute} other {# minutes}}, we'll email the {emailed, plural, one {{emailed, number, ::group-off} person whose spot is} other {{emailed, number, ::group-off} people whose spots are}} final, with the new details. Deleting it instead permanently deletes every sign-up on it, held or not, and we won't tell anyone.",
         "needsSpots": "{taken, plural, one {{taken, number, ::group-off} person is signed up, so this slot needs at least {taken, number, ::group-off} spot.} other {{taken, number, ::group-off} people are signed up, so this slot needs at least {taken, number, ::group-off} spots.}}",
         "value": "{field} value",
         "startTime": "{field} start",
@@ -549,8 +572,10 @@
     "responses": {
       "summary": {
         "signUps": "{count, plural, one {{count, number, ::group-off} sign-up} other {{count, number, ::group-off} sign-ups}}",
+        "held": "{count, number, ::group-off} held",
         "cancelled": "{count, number, ::group-off} cancelled",
-        "removed": "{count, number, ::group-off} removed"
+        "removed": "{count, number, ::group-off} removed",
+        "released": "{count, number, ::group-off} released"
       },
       "downloadCsv": "Download CSV",
       "empty": {
@@ -572,12 +597,13 @@
       },
       "status": {
         "confirmed": "confirmed",
-        "tentative": "tentative",
+        "tentative": "held",
         "waitlist": "waitlist",
         "cancelled": "cancelled",
         "noShow": "no_show",
         "removed": "removed",
-        "moved": "moved"
+        "moved": "moved",
+        "released": "released"
       },
       "remove": {
         "button": "Remove",

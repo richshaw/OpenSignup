@@ -77,6 +77,7 @@ type SignupViewProps = SignupViewCommonProps &
          * (`ANOTHER_SIGN_UP_PARAM`): its row then has the form even when it is
          * already this browser's, in place of Edit, and the form asks the
          * server for another. The server decides whether there can be one.
+         * Ignored while this browser's newest there is only held.
          */
         another?: boolean;
         /** Who this browser's sign-up on that slot is under, with `another`. */
@@ -96,6 +97,17 @@ type SignupViewProps = SignupViewCommonProps &
 
 /** The Preview's tip, which describes each disabled Sign up button. One per page. */
 const PREVIEW_TIP_ID = 'preview-sign-up-tip';
+
+/**
+ * The bars above the slots for the browser's own sign-ups: the text, which
+ * names a slot, then a link. The link goes beside the text, or under it when
+ * the longest word leaves no room for both, as one long word in a slot's name
+ * ("Gemeindezentrum") does on a 320px phone. `break-words` breaks a word only
+ * when it's wider than the whole bar.
+ */
+const OWN_BAR =
+  'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-surface-sunk px-4 py-3 text-sm';
+const OWN_BAR_TEXT = 'max-w-full flex-1 break-words';
 
 /**
  * The group a slot's name starts with, or null when the signup isn't grouped
@@ -145,16 +157,24 @@ export function SignupViewBody(props: SignupViewProps) {
   // The newest on each slot, since they come oldest first and the last one
   // stays: what a row's Edit opens. Its page links any others there.
   const ownBySlot = new Map((ownCommitments ?? []).map((c) => [c.slotId, c]));
-  const firstOwn = [...ownBySlot.values()][0] ?? null;
-  const ownSlotCount = ownBySlot.size;
-  const firstOwnSlot = firstOwn ? (slots.find((s) => s.id === firstOwn.slotId) ?? null) : null;
-  const firstOwnName = firstOwnSlot
-    ? slotDisplayName(
-        nameGroupFor(firstOwnSlot, groupField, locale, tSlot),
-        slotTitle(firstOwnSlot, primary, locale, t),
-        buildMetaSegments({ fields, slot: firstOwnSlot, primaryRef, groupRef, locale }),
-      )
-    : '';
+  // The sign-ups that are final, which share one bar, and those only held,
+  // which get one each: each may still go either way. The shared bar counts
+  // slots, and opens the newest final one on the first.
+  const finalOwn = (ownCommitments ?? []).filter((c) => !c.held);
+  const heldOwn = (ownCommitments ?? []).filter((c) => c.held);
+  const finalBySlot = new Map(finalOwn.map((c) => [c.slotId, c]));
+  const firstOwn = [...finalBySlot.values()][0] ?? null;
+  const ownSlotCount = finalBySlot.size;
+  const ownName = (own: OwnCommitment) => {
+    const slot = slots.find((s) => s.id === own.slotId);
+    return slot
+      ? slotDisplayName(
+          nameGroupFor(slot, groupField, locale, tSlot),
+          slotTitle(slot, primary, locale, t),
+          buildMetaSegments({ fields, slot, primaryRef, groupRef, locale }),
+        )
+      : '';
+  };
   const Title = mode === 'showcase' ? 'h2' : 'h1';
   // The sign-up sheet's line under Done leads to the home page, which is in
   // the site's languages only, so only a signup in one of them shows it: a
@@ -170,14 +190,35 @@ export function SignupViewBody(props: SignupViewProps) {
     slots.some((s) => slotRefusal(s, true) === null);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
-  // change or cancel it, so a returning participant sees this bar under the
-  // Closed banner too.
+  // change or cancel it, so a returning participant sees these bars under the
+  // Closed banner too. It doesn't end a hold either.
+  const heldBars = heldOwn.map((own, i) => (
+    <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
+      <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
+        {t.rich('holding', {
+          name: ownName(own),
+          b: (chunks) => <span className="font-medium">{chunks}</span>,
+          slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+        })}
+      </span>
+      {/* One link per bar, all reading the same, so each is described by its
+          bar's text, which names the slot. In the darker blue: the usual one
+          is 4.3:1 on this tint, under the 4.5:1 small text needs. */}
+      <Link
+        href={own.editUrl}
+        aria-describedby={`held-spot-${i}`}
+        className="shrink-0 font-medium text-brand-hover hover:underline"
+      >
+        {t('editOrCancel')}
+      </Link>
+    </div>
+  ));
   const signedUpBar = firstOwn ? (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-success/5 px-4 py-3 text-sm">
-      <span>
+    <div className={`${OWN_BAR} bg-success/5`}>
+      <span className={OWN_BAR_TEXT}>
         {t.rich('signedUp', {
           count: ownSlotCount,
-          name: firstOwnName,
+          name: ownName(firstOwn),
           b: (chunks) => <span className="font-medium">{chunks}</span>,
           slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
         })}
@@ -208,14 +249,18 @@ export function SignupViewBody(props: SignupViewProps) {
             title={t('closedBanner.title')}
             body={
               firstOwn
-                ? t('closedBanner.keepsYours', { count: ownCommitments?.length ?? 0 })
+                ? t('closedBanner.keepsYours', { count: finalOwn.length })
                 : t('closedBanner.body')
             }
           />
+          {heldBars}
           {signedUpBar}
         </>
       ) : (
-        signedUpBar
+        <>
+          {heldBars}
+          {signedUpBar}
+        </>
       )}
 
       <header className="space-y-2">
@@ -261,8 +306,10 @@ export function SignupViewBody(props: SignupViewProps) {
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
                 const isOwn = own !== null;
-                const another = slot.id === anotherSlotId && !closed;
-                // A closed row says "Closed" (or "Full"), and "2 left" beside it
+                // Not while their newest there is only held: the server refuses
+                // another until that one is settled, so the row stays on Edit.
+                const another = slot.id === anotherSlotId && !closed && !own?.held;
+                // A closed row says "Closed", "Full" or "Held", and "2 left" beside it
                 // would offer spots nobody can take.
                 const count = closed
                   ? { text: '', sr: null }
@@ -275,7 +322,7 @@ export function SignupViewBody(props: SignupViewProps) {
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''} ${
+                    } ${own ? (own.held ? 'bg-warn/5' : 'bg-success/5') : ''} ${
                       linksOut ? 'group relative transition hover:bg-surface-raised' : ''
                     }`}
                   >
@@ -303,6 +350,9 @@ export function SignupViewBody(props: SignupViewProps) {
                           {meta.join(' · ')}
                         </p>
                       ) : null}
+                      {refusal === 'held' && !isOwn ? (
+                        <p className="text-sm text-ink-muted">{t('mayOpen')}</p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       {count.text ? (
@@ -323,7 +373,7 @@ export function SignupViewBody(props: SignupViewProps) {
                           </Link>
                         ) : closed ? (
                           <span className={`${ACTION_SIZING} font-medium text-ink-soft`}>
-                            {refusal === 'full' ? t('full') : t('closed')}
+                            {t(refusal)}
                           </span>
                         ) : preview ? (
                           // The button's name and text are the participants',

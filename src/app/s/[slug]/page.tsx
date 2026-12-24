@@ -123,7 +123,11 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   // and they come from the sign-up itself, never from the address.
   const another = query[ANOTHER_SIGN_UP_PARAM] === '1';
   const again = another ? remembered.filter((c) => c.slotId === openSlotId).at(-1) : undefined;
-  const ownCommitments = remembered.map(({ slotId, editUrl }) => ({ slotId, editUrl }));
+  const ownCommitments = remembered.map(({ slotId, editUrl, status }) => ({
+    slotId,
+    editUrl,
+    held: status === 'tentative',
+  }));
 
   await trackAfterResponse(recordPublicView, {
     signupId: sig.id,
@@ -168,7 +172,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           </a>
         </div>
         <SignupView
-          {...toSignupViewProps(sig, sig.committedBySlot)}
+          {...toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot)}
           locale={locale}
           mode="live"
           ownCommitments={ownCommitments}

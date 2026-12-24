@@ -4,7 +4,7 @@ import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
 import { siteErrorNamespaces } from '@/i18n/site-words';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
+import { loadSpotsBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { Banner } from '@/components/banner';
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
@@ -25,7 +25,7 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
   const actor = toActor(session);
   const result = await loadSignupForOrganizer(actor, id);
   if (!result.ok) return null;
-  const filled = await loadCommittedBySlotForOrganizer(actor, id);
+  const filled = await loadSpotsBySlotForOrganizer(actor, id);
   if (!filled.ok) return null;
   const sig = result.value;
   // The Build tab's own words are the organizer's, in their language, and
@@ -86,7 +86,8 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
             values: s.values,
           }))}
           initialSettings={SignupSettingsSchema.parse(sig.settings)}
-          committedBySlot={filled.value}
+          committedBySlot={filled.value.taken}
+          heldBySlot={filled.value.held}
           locale={locale}
           fieldDefaults={{
             name: t('untitledField'),
