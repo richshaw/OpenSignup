@@ -7,6 +7,7 @@ import type { CatalogLocale } from '@/i18n/config';
 import type { Namespace } from '@/i18n/translator';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
+import type { ListedCommitment } from './commitments';
 import type { SignupWithSlots } from './signups';
 
 /**
@@ -158,6 +159,64 @@ export interface SettingsCardsProps {
  * `requireWorkspaceWrite`).
  */
 export type SettingsCards = (props: SettingsCardsProps) => ReactNode | Promise<ReactNode>;
+
+/** What a site's `load` for the Responses tab and its CSV is told. */
+export interface ResponsesOpening {
+  /** The signup, with its fields and slots. */
+  signup: SignupWithSlots;
+  /** Its sign-ups, cancelled ones too, oldest first. Empty while nobody has signed up. */
+  commitments: readonly ListedCommitment[];
+  /** Whether the organizer may change the signup: false for a viewer. */
+  canWrite: boolean;
+}
+
+/** A column of a site's own in the Responses table. */
+interface ResponsesColumn {
+  /** Its heading, which a phone shows over each cell. */
+  header: string;
+  /** What a sign-up's row shows in it. Null leaves the cell empty. */
+  cell: (commitment: ListedCommitment) => ReactNode;
+}
+
+/** A column of a site's own in the responses CSV. */
+interface ResponsesCsvColumn {
+  header: string;
+  /** A sign-up's plain value. Null leaves the cell empty. */
+  value: (commitment: ListedCommitment) => string | number | null;
+}
+
+/**
+ * What a site adds to a signup's Responses tab and to the CSV it downloads.
+ * All of it is server code. Only `load` has to be there, and it alone reads:
+ * it runs once each time the tab or the file is made, after the check that the
+ * organizer may see the signup, and what it returns (`Data`) is handed to the
+ * rest. `locale` is the language the organizer's screens are in. An error any
+ * of it throws fails the tab or the download, as any other does.
+ */
+export interface SiteResponses<Data = unknown> {
+  /** Null when the site has nothing to add for this signup: then none of the rest is asked. */
+  load: (db: Db, opening: ResponsesOpening) => Promise<Data | null>;
+  /**
+   * Shown above the table, under the line that counts the sign-ups. Asked while
+   * nobody has signed up too, and then shown above the line that says so.
+   */
+  above?: (data: Data, locale: CatalogLocale) => ReactNode;
+  /** More columns, between Notes and Status. */
+  columns?: (data: Data, locale: CatalogLocale) => readonly ResponsesColumn[];
+  /**
+   * What a sign-up's Status shows, or null for OpenSignup's own. Asked for every
+   * row. The CSV keeps OpenSignup's word.
+   */
+  status?: (data: Data, commitment: ListedCommitment, locale: CatalogLocale) => ReactNode;
+  /**
+   * What a sign-up's Actions cell shows, or null for what OpenSignup shows:
+   * Remove, or nothing on a cancelled one. Asked for every row, cancelled ones
+   * too. What it links or posts to makes its own checks.
+   */
+  action?: (data: Data, commitment: ListedCommitment, locale: CatalogLocale) => ReactNode;
+  /** More columns at the end of the CSV. */
+  csvColumns?: (data: Data, locale: CatalogLocale) => readonly ResponsesCsvColumn[];
+}
 
 /** What a site's `load` for the Build tab is told. */
 export interface BuildTabOpening {
