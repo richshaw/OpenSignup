@@ -129,7 +129,8 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
 
   return (
     <main lang={locale} className="container-tight flex min-h-[100svh] flex-col gap-6 py-8">
-      {next ? <ReloadWhenRestored /> : null}
+      {/* Either can link to a page of the site's own. */}
+      {next || extras ? <ReloadWhenRestored /> : null}
       <header className="space-y-1">
         <a href={publicSignupPath(slug)} className="text-sm text-ink-muted hover:underline">
           {t('back')}

@@ -139,6 +139,14 @@ async function renderPage() {
   );
 }
 
+/** Whether the page loads again when the browser's Back button restores it. */
+function reloadsWhenRestored() {
+  const reload = vi.fn();
+  vi.stubGlobal('location', { reload });
+  window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  return reload.mock.calls.length > 0;
+}
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
@@ -268,10 +276,7 @@ describe('the edit page’s words', () => {
     expect(screen.getByRole('button', { name: 'Cancel signup' })).toBeInTheDocument();
 
     // Back from there, the notice may be out of date.
-    const reload = vi.fn();
-    vi.stubGlobal('location', { reload });
-    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
-    expect(reload).toHaveBeenCalledOnce();
+    expect(reloadsWhenRestored()).toBe(true);
   });
 
   it('has no such link for a sign-up that is final, and the site isn’t asked for one', async () => {
@@ -501,6 +506,7 @@ describe('what a site adds to the page', () => {
   it('reads nothing for it on a site that adds nothing', async () => {
     await renderPage();
     expect(services.getSlotAndSignupRows).not.toHaveBeenCalled();
+    expect(reloadsWhenRestored()).toBe(false);
   });
 
   it('is asked with the sign-up, its token, its slot and signup, and the language', async () => {
@@ -557,6 +563,19 @@ describe('what a site adds to the page', () => {
     expect(screen.getByRole('button', { name: 'Give up my place' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See your waiver' })).toBeInTheDocument();
   });
+
+  // Its words can link to a page of the site's, where a held sign-up may be
+  // confirmed or its line come to say something else.
+  it.each(['tentative', 'confirmed'])(
+    'loads again when Back restores it, for a %s sign-up',
+    async (status) => {
+      request.status = status;
+      site.editPage = async () => ({ above: <a href="/waiver/com_1">Sign your waiver</a> });
+      await renderPage();
+      expect(screen.getByRole('link', { name: 'Sign your waiver' })).toBeInTheDocument();
+      expect(reloadsWhenRestored()).toBe(true);
+    },
+  );
 
   it('keeps the held notice when it has nothing to show above the form', async () => {
     request.status = 'tentative';
