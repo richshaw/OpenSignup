@@ -1,6 +1,25 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+import { BaseSequencer, type TestSpecification } from 'vitest/node';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
+
+/**
+ * Files with a page (`@vitest-environment jsdom`) first, then the rest, each
+ * in Vitest's own order. A shared worker is stopped as soon as the next file
+ * needs the other environment, so mixed together few of them live long.
+ */
+class PagesFirst extends BaseSequencer {
+  override async sort(files: TestSpecification[]): Promise<TestSpecification[]> {
+    const sorted = await super.sort(files);
+    const pages = new Set(
+      sorted.filter((file) =>
+        readFileSync(file.moduleId, 'utf8').includes('@vitest-environment jsdom'),
+      ),
+    );
+    return [...pages, ...sorted.filter((file) => !pages.has(file))];
+  }
+}
 
 export default defineConfig({
   plugins: [react()],
@@ -8,6 +27,11 @@ export default defineConfig({
     environment: 'node',
     // TZ changes in the time-zone tests take effect only in a child process.
     pool: 'forks',
+    // Files share workers, so React, jsdom and the like load once a worker
+    // rather than once a file, which took a third of the run. What one file
+    // changes is put back before the next (src/lib/testing/fresh-worker.ts).
+    isolate: false,
+    sequence: { sequencer: PagesFirst },
     // Vitest leaves a core free for whoever is at the keyboard, which on a
     // two-core CI machine means running one file at a time.
     ...(process.env.CI ? { maxWorkers: '100%' } : {}),

@@ -103,6 +103,15 @@ jobs:
     # Chromium ("does not support chromium on ubuntu26.04-x64"). Move back to
     # ubuntu-latest with a Playwright release that supports it.
     runs-on: ubuntu-24.04
+    # Two halves, each on a machine of its own: the browsers and the server use
+    # all of one, so more workers there don't help. A public repo's machines
+    # are free. A private copy pays for each, and both would install and build,
+    # so there one machine runs all the tests.
+    strategy:
+      # One half failing shouldn't hide what fails in the other.
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(github.event.repository.private && '["1/1"]' || '["1/2", "2/2"]') }}
     services:
       postgres:
         image: postgres:16-alpine
@@ -174,10 +183,11 @@ jobs:
         env:
           # lint-type-test type-checks this same code.
           SKIP_BUILD_TYPECHECK: '1'
-      - run: pnpm test:e2e --project=chromium
+      - run: pnpm test:e2e --project=chromium --shard=${{ matrix.shard }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: playwright-report
+          # A name each: two uploads in a run can't share one.
+          name: playwright-report-${{ strategy.job-index }}
           path: playwright-report/
           retention-days: 7

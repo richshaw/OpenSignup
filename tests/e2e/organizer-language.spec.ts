@@ -34,9 +34,6 @@ import { unshippedHint as howToShow } from './helpers/unshipped-locales';
  * the check expects, and the `lang` marks still say whose language it is.
  */
 
-/** Each organizer's own data, so this file's tests run one after another. */
-test.describe.configure({ mode: 'default' });
-
 /** Nothing stored, then each language with a catalog besides English. */
 const STORED: readonly (CatalogLocale | null)[] = [null, ...TEST_LOCALES];
 
@@ -127,11 +124,11 @@ for (const stored of STORED) {
       if (stored) await translationShot(page, stored, `organizer-${name}`, options);
     };
 
-    test.beforeAll(async () => {
-      organizer = await createOrganizerIn(stored, test.info().project.name);
-    });
-
+    // A new one for each test, under its worker's number: making one replaces
+    // the last with the same name, which a test beside this one would be using.
     test.beforeEach(async ({ context }) => {
+      const { project, parallelIndex } = test.info();
+      organizer = await createOrganizerIn(stored, `${project.name}-${parallelIndex}`);
       await loginAsSeededOrganizer(context, { sessionToken: organizer.sessionToken });
     });
 
