@@ -413,3 +413,99 @@ export interface HeldSignUp {
  * is rendered, so it reads nothing: a plain function of what it is given.
  */
 export type HeldNext = (held: HeldSignUp) => string;
+
+/** What a site's `load` for a signup's page is told. */
+export interface SignupPageOpening {
+  /** The signup, as it is stored. */
+  signup: Signup;
+  /** Its fields, in the order they show. */
+  fields: readonly SlotFieldDefinition[];
+  /** Its slots, in the order they show. */
+  slots: readonly Slot[];
+  /**
+   * The visitor's own sign-ups here, oldest first, held ones included: the
+   * ones this browser remembers. Empty for anyone else, and always on the
+   * organizer's preview and the embed.
+   */
+  own: readonly (PublicCommitment & { participantName: string; participantEmail: string | null })[];
+  /** When the page is being made. */
+  now: Date;
+}
+
+/** What a site puts on a held sign-up's bar, in place of OpenSignup's words and of "Finish". */
+export interface SignupPageBar {
+  /** The bar's words, which name the slot or not, as the site likes. */
+  text: ReactNode;
+  /** A link after them, or null for none. "Edit or cancel" stays beside it. */
+  link: { href: string; label: ReactNode } | null;
+}
+
+/**
+ * A site's own lines on a signup's page: on the page itself, the organizer's
+ * preview and the embed. All of it is server code; the sign-up sheet's lines
+ * are `SheetExtras`. Only `load` has to be there. `locale` is the signup's
+ * language, which the page is in. `embed` is true on the embed, inside another
+ * website's frame, where a link has to open a new tab: spread `NEW_TAB`
+ * (`@/app/s/[slug]/new-tab`) on it there.
+ */
+export interface SignupPage<Data = unknown> {
+  /**
+   * Reads what the rest needs, once each time the page is made, for anyone
+   * who opens it, signed in or not. What it returns goes to the sign-up sheet
+   * in the visitor's browser too, so it must be plain data, and nothing a
+   * stranger shouldn't see. If it throws, the error is logged and the page
+   * shows without the site's lines.
+   */
+  load: (db: Db, opening: SignupPageOpening) => Promise<Data>;
+  /** A line under the signup's title, or null for none. */
+  underTitle?: (data: Data, locale: CatalogLocale, embed: boolean) => ReactNode;
+  /**
+   * What a held sign-up's bar says, or null for OpenSignup's own. Asked for
+   * each of the visitor's held sign-ups, by its commitment id.
+   */
+  bar?: (data: Data, commitmentId: string, locale: CatalogLocale) => SignupPageBar | null;
+  /**
+   * A line under a slot's details, or null for none. On a slot shown as
+   * "Held", it takes the place of "It may open again."
+   */
+  onSlot?: (data: Data, slotId: string, locale: CatalogLocale, embed: boolean) => ReactNode;
+  /**
+   * The sections of the site's catalog read in the browser with
+   * `useTranslations`, such as `participant.extensions.members`: by the
+   * sheet's lines, and by a client component in a line on the page. No other
+   * section of it reaches the browser.
+   */
+  messages?: readonly Namespace[];
+}
+
+/** What the sheet's lines are given. */
+export interface SheetLinesProps<Data = unknown> {
+  /** What `SignupPage.load` returned. */
+  data: Data;
+  /** The slot the sheet is for. */
+  slotId: string;
+  /** The spots asked for, as typed so far: 1 until it's changed, or where the sheet doesn't ask. */
+  quantity: number;
+}
+
+/** What the sheet's button words are given. */
+export interface SheetButtonLabelProps<Data = unknown> {
+  /** What `SignupPage.load` returned. */
+  data: Data;
+  /** The slot the sheet is for. */
+  slotId: string;
+  /** OpenSignup's own words, to return for a slot the site has nothing to say about. */
+  children: ReactNode;
+}
+
+/**
+ * The browser's half of a site's own lines on a signup's page: client
+ * components in the sign-up sheet. Either can be left out. They show only
+ * while `SignupPage` is filled in too, and its `load` worked.
+ */
+export interface SheetExtras<Data = unknown> {
+  /** Shown above the sheet's buttons, as the quantity is typed. */
+  Lines?: (props: SheetLinesProps<Data>) => ReactNode;
+  /** The words of the sheet's sign-up button. */
+  ButtonLabel?: (props: SheetButtonLabelProps<Data>) => ReactNode;
+}

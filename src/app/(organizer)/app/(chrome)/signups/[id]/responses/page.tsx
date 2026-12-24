@@ -12,10 +12,11 @@ import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { commitmentStatusLabel } from '@/lib/commitment-status-label';
+import { orNull } from '@/lib/or-null';
 import { canWriteWorkspace } from '@/lib/policy';
 import { summarizeSlotValues } from '@/lib/slot-summary';
 import { shownSignupStatus } from '@/lib/signup-closing';
-import { orNull, siteResponsesFor } from '@/lib/site-responses';
+import { siteResponsesFor } from '@/lib/site-responses';
 import { RemoveCommitmentForm, type RemoveText } from './remove-commitment-form';
 import { noResponsesLine, summarizeResponses } from './responses-summary';
 

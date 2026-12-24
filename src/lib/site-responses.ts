@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
 import { getDb } from '@/db/client';
 import type { CatalogLocale } from '@/i18n/config';
+import { orNull } from '@/lib/or-null';
 import type { ListedCommitment } from '@/services/commitments';
 import type { ResponsesOpening, SiteResponses } from '@/services/site-rules';
 import { responses } from '@/site/responses';
@@ -33,12 +33,4 @@ async function withData<Data>(
     action: (commitment: ListedCommitment) => orNull(site.action?.(data, commitment, locale)),
     csvColumns: () => site.csvColumns?.(data, locale) ?? [],
   };
-}
-
-/**
- * Null for every answer React shows nothing for, so `wanted && <Thing />` is a
- * way to say null.
- */
-export function orNull(answer: ReactNode): ReactNode {
-  return answer === undefined || answer === '' || typeof answer === 'boolean' ? null : answer;
 }
