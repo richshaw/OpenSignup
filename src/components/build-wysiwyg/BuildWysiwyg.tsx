@@ -525,7 +525,9 @@ function BuildSheet({
         onAddField={(name, config) => {
           void addField(name, config);
         }}
-        onUpdateField={(fieldId, patch) => updateField(fieldId, patch)}
+        onUpdateField={(fieldId, patch) => {
+          void updateField(fieldId, patch);
+        }}
         onDeleteField={(fieldId) => {
           void deleteField(fieldId);
         }}
