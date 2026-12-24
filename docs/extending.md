@@ -6,23 +6,24 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 
 ## Where things go
 
-| You want to                                         | Add it here                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Run code on a schedule, or when something queues it | A `*.jobs.ts` file in `src/jobs/extensions/` ([README](../src/jobs/extensions/README.md))  |
-| Show people words, in every language                | `src/messages/extensions/<language>.json` ([README](../src/messages/extensions/README.md)) |
-| Remember what a job did                             | Activity rows under event names starting `site.`                                           |
-| Keep data that changes, or that must be unique      | A table in `src/db/site-schema.ts` ([below](#a-table-of-your-own))                         |
-| Send an email                                       | A template in a folder of your own, such as `src/email/templates/site/`                    |
-| Link to a signup's Run it again card from an email  | A `via` of your own in `src/lib/site-run-again.ts`                                         |
-| Let people stop an email                            | A page and a route of your own, with `UnsubscribeCard`                                     |
-| Say what your additions do with people's data       | `src/lib/privacy-additions.ts`                                                             |
-| Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
-| Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
-| Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
-| Hold a sign-up until something else is checked      | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
-| Act on, or refuse, a sign-up being cancelled        | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
-| Let organizers choose something for each signup     | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
-| Keep that choice when a signup is copied            | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
+| You want to                                          | Add it here                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Run code on a schedule, or when something queues it  | A `*.jobs.ts` file in `src/jobs/extensions/` ([README](../src/jobs/extensions/README.md))  |
+| Show people words, in every language                 | `src/messages/extensions/<language>.json` ([README](../src/messages/extensions/README.md)) |
+| Remember what a job did                              | Activity rows under event names starting `site.`                                           |
+| Keep data that changes, or that must be unique       | A table in `src/db/site-schema.ts` ([below](#a-table-of-your-own))                         |
+| Send an email                                        | A template in a folder of your own, such as `src/email/templates/site/`                    |
+| Link to a signup's Run it again card from an email   | A `via` of your own in `src/lib/site-run-again.ts`                                         |
+| Let people stop an email                             | A page and a route of your own, with `UnsubscribeCard`                                     |
+| Say what your additions do with people's data        | `src/lib/privacy-additions.ts`                                                             |
+| Link your own pages from the footer                  | `src/lib/footer-links.ts`                                                                  |
+| Offer example signups to start from                  | `src/lib/site-starters.ts`                                                                 |
+| Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
+| Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
+| Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
+| Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
+| Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
+| Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -868,6 +869,25 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    It now sends one more statement for each sign-up, so give your number in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)).
 
 [The folder's README](../src/site/README.md) says what each file is given and the rules for both.
+
+### A rule for what may be published
+
+`src/site/publish-rule.ts` exports `null` too. Replace it with a function, and OpenSignup asks it before a signup is published or reopened, from the web app, the REST API and the AI connector alike, once the service's own checks have passed. It's asked as well when a change to a closing time that has passed would open the signup again:
+
+```ts
+import type { PublishRule } from '@/services/site-rules';
+
+export const publishRule: PublishRule | null = async (_tx, { signup }) =>
+  signup.description
+    ? null
+    : {
+        kind: 'refuse',
+        reason: 'site.no_description',
+        message: 'Add a description that says who to contact, then publish again.',
+      };
+```
+
+Null lets it go ahead. A refusal is a `409` with `details.reason` `site.no_description`, and an AI assistant reads its `message`, so say there what to do. In the web app it opens the panel by Publish and share, in the words of `organizer.extensions.publish.no_description` in your catalog: `title`, `body`, and, when the refusal has an `href` to a page of yours that puts it right, `action` for the link. The rule runs with the signup and its slots locked, so it reads through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) has the rest.
 
 ### A way into Run it again
 

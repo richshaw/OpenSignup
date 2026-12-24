@@ -15,8 +15,19 @@ export const SITE_ERRORS = {
 export type SiteAudience = keyof typeof SITE_ERRORS;
 
 /**
- * A translator for one audience's `SITE_ERRORS` section, as `siteWords`
- * (src/i18n/site-words.ts) gives a server component and `useTranslations`
+ * Where a site keeps the words for its own refusals of a publish or a reopen
+ * (`src/site/publish-rule.ts`): a section `<name>` with `title`, `body`,
+ * `action` and `dismiss` (`sitePublishRefusal`). OpenSignup ships none.
+ */
+export const SITE_PUBLISH = 'organizer.extensions.publish';
+
+/** The messages of a `SITE_PUBLISH` section. */
+export const SITE_PUBLISH_WORDS = ['title', 'body', 'action', 'dismiss'] as const;
+
+/**
+ * A translator for one audience's `SITE_ERRORS` section, or for
+ * `SITE_PUBLISH`, as `siteWords` and `sitePublishWords`
+ * (src/i18n/site-words.ts) give a server component and `useTranslations`
  * a client one. Untyped, because OpenSignup's own catalog has no such
  * section for the types to know.
  */

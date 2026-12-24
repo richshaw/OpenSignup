@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL, loadSeed } from './helpers/fixtures';
+import { expectInside, expectOneLine } from './helpers/label-fit';
 import { signInAsOwnOrganizer } from './helpers/own-organizer';
 import { createClosedSignup, createDraft, createPublishedSignup } from './helpers/signups';
 
@@ -595,6 +596,52 @@ for (const [device, viewport] of [
       await expect(editor.getByRole('textbox', { name: 'What value' })).toBeFocused();
       expect(await storedStatus(page, draft.id)).toBe('draft');
     });
+
+    // A site's own rule can refuse a publish too, with labels of its own of
+    // any length and a link in place of the fix. The app under test has no
+    // rule, so the server's answer is reworded on its way to the page.
+    for (const [labels, action, dismiss] of [
+      ['short labels', 'Add a venue', 'Later'],
+      ['labels too long to sit side by side', 'Go to your venue list to finish this', 'Not now'],
+      [
+        'labels longer than a line',
+        'Choose a venue for every slot, then come back here to publish and share',
+        'Leave this signup as a draft until every slot has a venue',
+      ],
+      ['labels with a word longer than a line', 'Veranstaltungsort'.repeat(4), 'Nicht jetzt'],
+    ] as const) {
+      test(`a site’s own ${labels} stay inside their buttons`, async ({ page }) => {
+        const draft = await createDraft(page.request, { title: `Site labels ${Date.now()}` });
+        await page.goto(`/app/signups/${draft.id}/build`);
+        await page.route(`**/app/signups/${draft.id}/build`, async (route) => {
+          const response = await route.fetch();
+          const body = (await response.text())
+            .replace('"copy":{', '"href":"/app/venues","copy":{')
+            .replace(/"fix":"[^"]*"/, `"fix":${JSON.stringify(action)}`)
+            .replace(/"secondary":"[^"]*"/, `"secondary":${JSON.stringify(dismiss)}`);
+          await route.fulfill({ response, body });
+        });
+        await publishButton(page).click();
+
+        const check = page.getByRole('dialog', { name: 'Nothing to sign up for yet' });
+        const link = check.getByRole('link', { name: action, exact: true });
+        const other = check.getByRole('button', { name: dismiss, exact: true });
+        await expect(link).toBeFocused();
+        for (const button of [link, other]) await expectInside(button, `on ${device}`);
+
+        // Each on a line of its own, neither has to break.
+        if (labels === 'labels too long to sit side by side') {
+          for (const button of [link, other]) await expectOneLine(button, `on ${device}`);
+        }
+
+        // Short ones look as OpenSignup's own do: side by side on a computer.
+        if (labels === 'short labels') {
+          const [a, b] = [(await link.boundingBox())!, (await other.boundingBox())!];
+          expect([a.height, b.height]).toEqual(viewport.width < 768 ? [48, 48] : [34, 34]);
+          if (viewport.width >= 768) expect(a.y).toBe(b.y);
+        }
+      });
+    }
 
     test('a slot that says TBD is not marked, and publishes without a stop', async ({ page }) => {
       const draft = await createDraft(page.request, {

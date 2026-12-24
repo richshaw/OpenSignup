@@ -1,4 +1,4 @@
-import { SITE_ERRORS, type SiteAudience, type SiteWords } from '@/lib/site-refusal';
+import { SITE_ERRORS, SITE_PUBLISH, type SiteAudience, type SiteWords } from '@/lib/site-refusal';
 import type { CatalogLocale } from './config';
 import { getServerTranslator } from './server';
 import { hasMessagesUnder, type Namespace } from './translator';
@@ -9,7 +9,19 @@ import { hasMessagesUnder, type Namespace } from './translator';
  * none (OpenSignup has none).
  */
 export function siteWords(locale: CatalogLocale, audience: SiteAudience): SiteWords | undefined {
-  const namespace = SITE_ERRORS[audience];
+  return wordsUnder(locale, SITE_ERRORS[audience]);
+}
+
+/**
+ * The site's words for its own refusals of a publish or a reopen, in the
+ * organizer's language, to pass to `sitePublishRefusal`, or undefined when the
+ * site has none.
+ */
+export function sitePublishWords(locale: CatalogLocale): SiteWords | undefined {
+  return wordsUnder(locale, SITE_PUBLISH);
+}
+
+function wordsUnder(locale: CatalogLocale, namespace: string): SiteWords | undefined {
   if (!hasMessagesUnder(namespace)) return undefined;
   // The types know only OpenSignup's catalog, which has no such section.
   return getServerTranslator(locale, namespace as Namespace) as unknown as SiteWords;

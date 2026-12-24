@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { Db, Queryable } from '@/db/client';
+import type { Db, Queryable, Tx } from '@/db/client';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import type { Slot as SlotRow } from '@/db/schema/slots';
@@ -47,7 +47,8 @@ import {
   WORKSPACE_LIST_LIMIT,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
-import { shownSignupStatus } from '@/lib/signup-closing';
+import { shownSignupStatus, signupShutReason } from '@/lib/signup-closing';
+import { publishRule } from '@/site/publish-rule';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
 import { withChangeRule } from './change-rule';
 import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
@@ -60,6 +61,7 @@ import {
   readOrganizersSignups,
   withSignupWriteLock,
 } from './locks';
+import { siteRefusalError } from './site-rules';
 import { insertSlots, listSlotsForSignup } from './slots';
 import { copiedSignup } from '@/site/copied-signup';
 
@@ -487,6 +489,19 @@ export async function updateSignup(
       slugBase(row.slug) !== toSlug(data.title)
         ? await pickAvailableSlug(tx, data.title)
         : undefined;
+    // Only a closing time that has passed keeps an open signup shut, so
+    // removing it or moving it later opens the signup again: a reopen by
+    // another name, which the site's own rule is asked about as one.
+    const closesAt = data.closesAt ? new Date(data.closesAt) : null;
+    const now = Date.now();
+    if (
+      data.closesAt !== undefined &&
+      signupShutReason(row, now) === 'closes_at' &&
+      signupShutReason({ ...row, closesAt }, now) === null
+    ) {
+      const refused = await refusedBySite(tx, row);
+      if (refused) return err(refused);
+    }
 
     const [updated] = await tx
       .update(signups)
@@ -495,9 +510,7 @@ export async function updateSignup(
         ...(slug !== undefined ? { slug } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.tags !== undefined ? { tags: data.tags } : {}),
-        ...(data.closesAt !== undefined
-          ? { closesAt: data.closesAt ? new Date(data.closesAt) : null }
-          : {}),
+        ...(data.closesAt !== undefined ? { closesAt } : {}),
         ...(data.settings !== undefined ? { settings: mergedSettings } : {}),
         updatedAt: new Date(),
       })
@@ -634,7 +647,8 @@ export async function publishSignup(
 /**
  * What a refused publish records, by the field its conflict names: no slots
  * yet, or a signup that stopped being a draft since the page loaded (closed
- * or archived in another tab). Null for anything else, including a signup
+ * or archived in another tab), or by its reason when the site's own rule
+ * refused (`site.…`). Null for anything else, including a signup
  * that is already open: a second click, or a retry after a publish that
  * worked, is not a publish anyone was refused.
  */
@@ -644,6 +658,8 @@ function publishRefusal(error: ServiceError): Record<string, unknown> | null {
   if (error.field === 'status' && error.received !== 'open') {
     return { code: error.code, reason: 'not_draft', status: error.received };
   }
+  const reason = error.details?.reason;
+  if (reason?.startsWith('site.')) return { code: error.code, reason };
   return null;
 }
 
@@ -787,6 +803,26 @@ export async function deleteSignup(
   });
 }
 
+/**
+ * The site's own rule (`src/site/publish-rule.ts`) on opening `row`, which the
+ * caller has locked: its refusal, or null to go ahead. `slots` are the
+ * signup's, when the caller has locked them already; otherwise they're locked
+ * here. A site with no rule sends no statement.
+ */
+async function refusedBySite(
+  tx: Tx,
+  row: SignupRow,
+  slots?: SlotRow[],
+): Promise<ServiceError | null> {
+  if (publishRule === null) return null;
+  const refusal = await publishRule(tx, {
+    signup: row,
+    fields: await listFieldsForSignup(tx, row),
+    slots: slots ?? (await lockSlotsForSignup(tx, row.id, row.workspaceId)),
+  });
+  return refusal && siteRefusalError(refusal);
+}
+
 async function transitionStatus(
   db: Db,
   actor: Actor,
@@ -841,6 +877,9 @@ async function transitionStatus(
           }),
         );
       }
+      // Last, once our own checks have all passed.
+      const refused = await refusedBySite(tx, row, slotRows);
+      if (refused) return err(refused);
     }
 
     // A publish or a reopen takes sign-ups straight away, so a closing time
