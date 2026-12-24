@@ -3773,3 +3773,85 @@ describe("useBuildState a slot's saves, one at a time", () => {
     await expect(renamed).resolves.toBe(true);
   });
 });
+
+describe("useBuildState slot writes behind a field's type change", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  // Answers each request only when told to, oldest first.
+  function stubSlowServer() {
+    const waiting: ((res: Response) => void)[] = [];
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          waiting.push(resolve);
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return { fetchMock, answer: (res: Response) => waiting.shift()?.(res) };
+  }
+
+  async function settle() {
+    await act(async () => {
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+  }
+
+  const textField = makeApiField({
+    id: 'f-qty',
+    ref: 'qty',
+    label: 'Qty',
+    fieldType: 'text',
+    config: { fieldType: 'text', maxLength: 200 },
+  });
+  const numberField = {
+    ...textField,
+    fieldType: 'number' as const,
+    config: { fieldType: 'number' as const },
+  };
+
+  async function sentAfterTypeChange(from: SlotFieldDefinition, to: SlotFieldDefinition) {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        [from],
+        [{ id: 'r1', capacity: 2, sortOrder: 0, values: {} }],
+        defaultSettings,
+      ),
+    );
+
+    act(() => {
+      void result.current.updateField('f-qty', { config: to.config });
+    });
+    act(() => {
+      result.current.editCell('r1', 'qty', '12');
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    await settle();
+    // The cell's save is due, but waits for the field's.
+    expect(server.fetchMock).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      server.answer(jsonResponse({ data: to }));
+      for (let i = 0; i < 20; i++) await Promise.resolve();
+    });
+    expect(server.fetchMock).toHaveBeenCalledTimes(2);
+    const [url, init] = server.fetchMock.mock.calls[1]!;
+    expect(url).toBe('/api/slots/r1');
+    return JSON.parse(String(init?.body)) as unknown;
+  }
+
+  it('sends a number for a field just changed from Text to Number', async () => {
+    expect(await sentAfterTypeChange(textField, numberField)).toEqual({ values: { qty: 12 } });
+  });
+
+  it('sends text for a field just changed from Number to Text', async () => {
+    expect(await sentAfterTypeChange(numberField, textField)).toEqual({ values: { qty: '12' } });
+  });
+});
