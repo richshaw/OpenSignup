@@ -6,6 +6,7 @@ import { getDb } from '@/db/client';
 import { openGraphLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
+import { heldNextPath } from '@/lib/held-next';
 import { homePath } from '@/lib/landing-cta';
 import { commitmentEditUrl } from '@/lib/links';
 import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
@@ -17,11 +18,13 @@ import { trimSlugTail } from '@/lib/slug';
 import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
 import { getOwnCommitmentsForSignup } from '@/services/commitments';
 import { loadPublicSignup } from '@/services/signups.cached';
+import { heldNext } from '@/site/held-next';
 import { signupNotShownPage } from './not-shown';
 import { organizerBarSignupId } from './organizer-bar';
 import { OrganizerStrip } from './organizer-strip';
 import { signupLocaleForSlug } from './signup-locale';
 import { toSignupViewProps } from './public-signup';
+import { ReloadWhenRestored } from './reload-when-restored';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -125,11 +128,16 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   const opening = (await searchParams)[SIGN_UP_SLOT_PARAM];
   const openSlotId = typeof opening === 'string' ? opening : null;
   const tokenById = new Map(candidates.map((c) => [c.commitmentId, c.token]));
-  const ownCommitments = found.map((c) => ({
-    slotId: c.slotId,
-    editUrl: commitmentEditUrl(slug, c.id, tokenById.get(c.id) ?? ''),
-    held: c.status === 'tentative',
-  }));
+  const ownCommitments = found.map((c) => {
+    const editToken = tokenById.get(c.id) ?? '';
+    const held = c.status === 'tentative';
+    return {
+      slotId: c.slotId,
+      editUrl: commitmentEditUrl(slug, c.id, editToken),
+      held,
+      next: held ? heldNextPath({ slug, commitmentId: c.id, editToken }) : null,
+    };
+  });
 
   await trackAfterResponse(recordPublicView, {
     signupId: sig.id,
@@ -146,6 +154,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   return (
     <>
       {strip}
+      {heldNext ? <ReloadWhenRestored /> : null}
       <main lang={locale} className="flex min-h-[100svh] flex-col pb-24 pt-10 sm:pt-14">
         {/* Brand mark only. The old "· Public signup" segment told participants
           nothing actionable — they arrive from a shared link, and the title and

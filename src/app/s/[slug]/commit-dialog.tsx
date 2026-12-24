@@ -11,13 +11,12 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import { useLocale, useTranslations } from 'next-intl';
 import { useSiteWords } from '@/lib/use-site-words';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
-import { buildIcs, calendarFileName } from '@/lib/ics';
 import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
+import { SaveSpot } from '@/components/save-spot';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -48,12 +47,7 @@ interface CommitDialogProps {
    */
   slotContext: string;
   slotAt: string | null;
-  /**
-   * Whether the slot carries a time of its own: the row's `hasTime`, which the
-   * server decides. A date-only slot's `slotAt` is a noon-UTC anchor (see
-   * `extractSlotAt`), not a time anyone typed, so its calendar export is an
-   * all-day event.
-   */
+  /** Whether the slot carries a time of its own: the row's `hasTime`, which the server decides. */
   slotHasTime: boolean;
   /** When the slot ends, the row's `endAt`, so its calendar event does too. */
   slotEndAt: string | null;
@@ -192,12 +186,6 @@ export default function CommitDialog({
   // The server then refuses a blank one, and the box says so from then on.
   const [emailNowRequired, setEmailNowRequired] = useState(false);
   const emailRequired = requireEmail || emailNowRequired;
-  // Both buttons copy the same link and only one is on screen at a time, so one
-  // hook covers them. It owns the "Link copied" window, and clears the previous
-  // timer on a second copy — the hand-written versions here did not.
-  const linkCopy = useClipboardCopy();
-  // What happened to the last Copy link, said in a live region.
-  const [copyFailed, setCopyFailed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -320,6 +308,7 @@ export default function CommitDialog({
       lastAttempt.current = { body: sent, key: newIdempotencyKey() };
     }
     const idempotencyKey = lastAttempt.current.key;
+    let leaving = false;
     try {
       const res = await fetch(`/api/slots/${slotId}/commitments`, {
         method: 'POST',
@@ -360,6 +349,17 @@ export default function CommitDialog({
       }
       // A blank email keeps the one remembered from an earlier sign-up.
       writePrefill({ name, email: email || (readPrefill()?.email ?? '') });
+      // Held, on a site with a page of its own where it goes on
+      // (src/site/held-next.ts). A full page load, not router.push: that page
+      // may be under another root layout, where a client navigation can record
+      // its view twice. Confirm stays busy until this page is gone, and
+      // ReloadWhenRestored sees to it if the browser brings the page back.
+      const next = payload._links?.next?.href;
+      if (next) {
+        leaving = true;
+        window.location.assign(next);
+        return;
+      }
       setSuccess({
         commitmentId: payload.data.commitment.id,
         editUrl: payload.data.editUrl,
@@ -377,7 +377,7 @@ export default function CommitDialog({
       // that sign-up back rather than making a second.
       setError({ message: t('unreachable.message'), suggestion: t('unreachable.suggestion') });
     } finally {
-      setSubmitting(false);
+      if (!leaving) setSubmitting(false);
     }
   }
 
@@ -388,70 +388,9 @@ export default function CommitDialog({
     setError(null);
     setReported(null);
     if (wasSuccess) lastAttempt.current = null;
-    // The sheet stays mounted, so a copy just before Done would otherwise
-    // still say Link copied on the next sign-up's panel.
-    linkCopy.reset();
-    setCopyFailed(false);
     if (wasSuccess) router.refresh();
   }
 
-  function handleDownloadIcs() {
-    if (!slotAt || !success) return;
-    const start = new Date(slotAt);
-    const ics = buildIcs({
-      uid: `${success.commitmentId}@opensignup.org`,
-      title: t('calendarTitle', { title: signupTitle, slot: slotTitle }),
-      description: t('calendarDescription', { url: success.editUrl }),
-      url: success.editUrl,
-      start,
-      end: slotEndAt ? new Date(slotEndAt) : null,
-      allDay: !slotHasTime,
-    });
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = calendarFileName(slug, slotTitle);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
-  // The link changes or cancels this person's spot, so the share sheet is for
-  // keeping it (Notes, a message to yourself or a partner), not for telling
-  // the group: the button and the text it fills in both say so, and the text
-  // says to keep the link private in every language (tested for each).
-  async function handleShare() {
-    if (!success) return;
-    const shareData = {
-      title: signupTitle,
-      text: t('shareText', { slot: slotName }),
-      url: success.editUrl,
-    };
-    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
-    if (typeof nav.share === 'function') {
-      try {
-        await nav.share(shareData);
-        return;
-      } catch {
-        // user cancelled or share failed; fall through to copy
-      }
-    }
-    // last resort: if the clipboard refuses, do nothing — the link is on screen
-    await linkCopy.copy(success.editUrl);
-  }
-
-  // Someone without an email gets Copy link, not Save your link: the link is how
-  // they change or cancel, and a share sheet invites them to post it.
-  async function handleCopy() {
-    if (!success) return;
-    // No clipboard over plain HTTP, or the browser refused: say so in the region.
-    setCopyFailed(!(await linkCopy.copy(success.editUrl)));
-  }
-
-  // Save your link and Copy link each say "Link copied" on themselves after a copy.
-  const linkCopied = linkCopy.copied && !copyFailed;
   // The trigger's name and the sheet's: every row's button reads "Sign up".
   const signUpFor = t('signUpFor', { slot: actionName });
 
@@ -525,7 +464,7 @@ export default function CommitDialog({
                     })
                   : t.rich('savedNotEmailed', {
                       slot: slotName,
-                      // The calendar event carries the link: see handleDownloadIcs.
+                      // The calendar event carries the link: see SaveSpot.
                       calendar: slotAt ? 'yes' : 'no',
                       b: strong,
                     })}
@@ -543,39 +482,18 @@ export default function CommitDialog({
                 </Fragment>
               ))}
             </a>
-            <div>
-              <div className="flex flex-wrap gap-2">
-                {slotAt ? (
-                  <button
-                    type="button"
-                    onClick={handleDownloadIcs}
-                    className="flex-1 rounded-lg border border-surface-sunk px-3 py-2 text-sm font-medium transition hover:bg-surface-raised"
-                  >
-                    {t('addToCalendar')}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={success.emailed ? handleShare : handleCopy}
-                  className="flex-1 rounded-lg border border-surface-sunk px-3 py-2 text-sm font-medium transition hover:bg-surface-raised"
-                >
-                  {linkCopied
-                    ? t('linkCopied')
-                    : success.emailed
-                      ? t('saveYourLink')
-                      : t('copyLink')}
-                </button>
-              </div>
-              {success.emailed ? null : (
-                // In the page from the start, so a screen reader hears it
-                // change. Not display:none while empty, which would stop that.
-                // A copy shows on the button itself, so only the failure, which
-                // says what to do next, shows here on screen.
-                <p role="status" className={copyFailed ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}>
-                  {copyFailed ? t('copyFailed') : linkCopied ? t('copied') : null}
-                </p>
-              )}
-            </div>
+            <SaveSpot
+              slug={slug}
+              signupTitle={signupTitle}
+              slotTitle={slotTitle}
+              slotName={slotName}
+              slotAt={slotAt}
+              slotHasTime={slotHasTime}
+              slotEndAt={slotEndAt}
+              commitmentId={success.commitmentId}
+              editUrl={success.editUrl}
+              emailed={success.emailed}
+            />
             <button
               type="button"
               onClick={handleClose}

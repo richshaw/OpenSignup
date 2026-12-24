@@ -35,6 +35,7 @@ declare const messages: {
       },
       "signedUp": "<b>You're signed up</b> for <slot>{count, plural, =1 {{name}} other {{count, number, ::group-off} slots}}</slot>.",
       "holding": "<b>We're holding your spot</b> for <slot>{name}</slot>. It isn't final yet.",
+      "finish": "Finish",
       "editOrCancel": "Edit or cancel",
       "manage": "Manage",
       "untitledSlot": "Untitled slot",
@@ -92,6 +93,10 @@ declare const messages: {
       },
       "savedEmailed": "We've saved your spot for <b>{slot}</b> and emailed this link to <email>{address}</email>. Bookmark it to edit or cancel later:",
       "savedNotEmailed": "We've saved your spot for <b>{slot}</b>. <b>Save this link now: we won't email it, and only this browser remembers it.</b>{calendar, select, yes { Add to calendar saves the link too.} other {}}",
+      "done": "Done",
+      "invite": "Organizing something yourself? <link>Make a free signup</link>"
+    },
+    "saveSpot": {
       "addToCalendar": "Add to calendar",
       "calendarTitle": "{title} — {slot}",
       "calendarDescription": "Edit or cancel: {url}",
@@ -100,9 +105,7 @@ declare const messages: {
       "copyLink": "Copy link",
       "linkCopied": "Link copied",
       "copied": "Link copied.",
-      "copyFailed": "Couldn't copy it. Select the link above and copy it yourself.",
-      "done": "Done",
-      "invite": "Organizing something yourself? <link>Make a free signup</link>"
+      "copyFailed": "Couldn't copy it. Select the link above and copy it yourself."
     },
     "errors": {
       "capacity": {
@@ -188,7 +191,8 @@ declare const messages: {
       },
       "heldBanner": {
         "title": "This spot is held for you",
-        "body": "It isn't final yet."
+        "body": "It isn't final yet.",
+        "finish": "Finish"
       }
     },
     "editForm": {

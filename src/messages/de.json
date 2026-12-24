@@ -32,6 +32,7 @@
       },
       "signedUp": "{count, plural, =1 {<b>Du bist eingetragen:</b> <slot>{name}</slot>} other {<b>Du bist eingetragen</b> für <slot>{count, number} Aufgaben</slot>.}}",
       "holding": "<b>Wir halten dir den Platz frei:</b> <slot>{name}</slot> – er ist noch nicht bestätigt.",
+      "finish": "Abschließen",
       "editOrCancel": "Ändern oder austragen",
       "manage": "Verwalten",
       "untitledSlot": "Aufgabe ohne Namen",
@@ -89,6 +90,10 @@
       },
       "savedEmailed": "Dein Eintrag für <b>{slot}</b> ist gespeichert, und wir haben dir diesen Link an <email>{address}</email> geschickt. Speichere ihn als Lesezeichen, um später etwas zu ändern oder dich auszutragen:",
       "savedNotEmailed": "Dein Eintrag für <b>{slot}</b> ist gespeichert. <b>Speichere diesen Link jetzt: Wir schicken ihn nicht per E-Mail, und nur dieser Browser merkt ihn sich.</b>{calendar, select, yes { Wenn du den Eintrag zum Kalender hinzufügst, wird der Link dort auch gespeichert.} other {}}",
+      "done": "Fertig",
+      "invite": "Organisierst du selbst etwas? <link>Kostenlose Liste erstellen</link>"
+    },
+    "saveSpot": {
       "addToCalendar": "Zum Kalender hinzufügen",
       "calendarTitle": "{title} – {slot}",
       "calendarDescription": "Ändern oder austragen: {url}",
@@ -97,9 +102,7 @@
       "copyLink": "Link kopieren",
       "linkCopied": "Link kopiert",
       "copied": "Link kopiert.",
-      "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link oben und kopiere ihn selbst.",
-      "done": "Fertig",
-      "invite": "Organisierst du selbst etwas? <link>Kostenlose Liste erstellen</link>"
+      "copyFailed": "Kopieren hat nicht geklappt. Markiere den Link oben und kopiere ihn selbst."
     },
     "errors": {
       "capacity": {
@@ -185,7 +188,8 @@
       },
       "heldBanner": {
         "title": "Dieser Platz ist für dich reserviert",
-        "body": "Er ist noch nicht bestätigt."
+        "body": "Er ist noch nicht bestätigt.",
+        "finish": "Abschließen"
       }
     },
     "editForm": {

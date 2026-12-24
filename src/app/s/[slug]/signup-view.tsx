@@ -174,27 +174,44 @@ export function SignupViewBody(props: SignupViewProps) {
   // Closing only stops new sign-ups: everyone keeps their place and can still
   // change or cancel it, so a returning participant sees these bars under the
   // Closed banner too. It doesn't end a hold either.
-  const heldBars = heldOwn.map((own, i) => (
-    <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
-      <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
-        {t.rich('holding', {
-          name: ownName(own),
-          b: (chunks) => <span className="font-medium">{chunks}</span>,
-          slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
-        })}
-      </span>
-      {/* One link per bar, all reading the same, so each is described by its
-          bar's text, which names the slot. In the darker blue: the usual one
-          is 4.3:1 on this tint, under the 4.5:1 small text needs. */}
-      <Link
-        href={own.editUrl}
-        aria-describedby={`held-spot-${i}`}
-        className="shrink-0 font-medium text-brand-hover hover:underline"
-      >
+  const heldBars = heldOwn.map((own, i) => {
+    // The same links on every bar, so each is described by its bar's text,
+    // which names the slot. In the darker blue: the usual one is 4.3:1 on
+    // this tint, under the 4.5:1 small text needs.
+    const link = {
+      'aria-describedby': `held-spot-${i}`,
+      className: 'shrink-0 font-medium text-brand-hover hover:underline',
+    };
+    const edit = (
+      <Link href={own.editUrl} {...link}>
         {t('editOrCancel')}
       </Link>
-    </div>
-  ));
+    );
+    return (
+      <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
+        <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
+          {t.rich('holding', {
+            name: ownName(own),
+            b: (chunks) => <span className="font-medium">{chunks}</span>,
+            slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+          })}
+        </span>
+        {own.next ? (
+          // Two links leave the text no room beside them on a phone, so there
+          // they go under it together.
+          <span className="flex w-full flex-wrap gap-x-3 gap-y-1 sm:w-auto">
+            {/* A plain <a>: the site's page may be under another root layout. */}
+            <a href={own.next} {...link}>
+              {t('finish')}
+            </a>
+            {edit}
+          </span>
+        ) : (
+          edit
+        )}
+      </div>
+    );
+  });
   const signedUpBar = firstOwn ? (
     <div className={`${OWN_BAR} bg-success/5`}>
       <span className={OWN_BAR_TEXT}>

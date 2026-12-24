@@ -9,9 +9,13 @@ import type { Namespace } from '@/i18n/translator';
  * client reference, not as the value.
  */
 
-/** The sign-up dialog (`./commit-dialog.tsx`, with `./participant-fields.tsx`). */
+/**
+ * The sign-up dialog (`./commit-dialog.tsx`, with `./participant-fields.tsx`
+ * and `SaveSpot`).
+ */
 export const COMMIT_DIALOG_NAMESPACES = [
   'participant.dialog',
+  'participant.saveSpot',
   'participant.fields',
   'participant.slot',
   'participant.errors',

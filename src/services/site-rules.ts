@@ -36,6 +36,15 @@ export interface SiteRefusal {
 type SiteAnswer = { kind: 'confirm' } | SiteRefusal;
 
 /**
+ * Whether `path`, from a site's own answer, is a path on this site: it starts
+ * with a single `/`. A browser takes `//` and `/\` as the start of another
+ * site's address, and drops tabs and line breaks before it looks.
+ */
+export function isSitePath(path: string): boolean {
+  return /^\/(?![\t\n\r]*[/\\])/.test(path);
+}
+
+/**
  * The `conflict` a site's refusal becomes, or the error it throws when its
  * `reason` isn't `site.` and a name, or its `href` isn't a path on this site:
  * a site's mistake, which undoes the change as any thrown error does.
@@ -47,7 +56,7 @@ export function siteRefusalError(refusal: SiteRefusal | PublishRefusal): Service
     );
   }
   const href = 'href' in refusal ? refusal.href : undefined;
-  if (href !== undefined && !/^\/(?![/\\])/.test(href)) {
+  if (href !== undefined && !isSitePath(href)) {
     throw new Error(`a site's refusal needs an href on this site, like /app/venues, not ${href}`);
   }
   return serviceError('conflict', refusal.message, {
@@ -176,3 +185,23 @@ export interface CopiedSignup {
  * no service. An error it throws undoes the copy and answers 500.
  */
 export type CopiedSignupWriter = (tx: Tx, copied: CopiedSignup) => Promise<void>;
+
+/** What a site is told about a held sign-up, to make the path to its own page for it. */
+export interface HeldSignUp {
+  /** The signup's slug. */
+  slug: string;
+  /** The held commitment's id. */
+  commitmentId: string;
+  /** Its edit token. Whoever has it can change or cancel the sign-up. */
+  editToken: string;
+}
+
+/**
+ * The path of the site's own page where a held sign-up goes on, starting with
+ * one `/`, such as `/s/<slug>/waiver/<id>?token=<token>`. The sign-up sheet
+ * goes there once the sign-up is made, and the signup's page and the edit page
+ * link to it while it is held. Asked through `heldNextPath`
+ * (src/lib/held-next.ts), outside any transaction and each time one of those
+ * is rendered, so it reads nothing: a plain function of what it is given.
+ */
+export type HeldNext = (held: HeldSignUp) => string;

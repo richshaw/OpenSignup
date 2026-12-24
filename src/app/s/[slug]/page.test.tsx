@@ -9,7 +9,9 @@ import { serviceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { openGraphLocale } from '@/i18n/config';
+import { serializeReturningCommits } from '@/lib/returning-participant';
 import { formatSlotDate } from '@/lib/slot-label';
+import type { HeldNext } from '@/services/site-rules';
 import { findDraftForOrganizer } from '@/services/signups';
 
 // The signup at the slug as stored, or null for none, the instance's
@@ -21,6 +23,16 @@ const request = vi.hoisted(() => ({
   actor: { kind: 'anonymous' } as Record<string, unknown>,
   /** The language stored on the signed-in organizer's account. */
   organizerLocale: null as string | null,
+  /** The visitor's sign-ups here, and the cookie that names them with their edit tokens. */
+  own: [] as { id: string; slotId: string; status: string }[],
+  cookie: undefined as string | undefined,
+}));
+// The site's own page for a held sign-up, null but where a test sets one.
+const site = vi.hoisted(() => ({ next: null as HeldNext | null }));
+vi.mock('@/site/held-next', () => ({
+  get heldNext() {
+    return site.next;
+  },
 }));
 // English from the catalog; any other language answers each key with where
 // it was asked for ("participant.signupPage.title in sv"), so a test sees which
@@ -56,8 +68,20 @@ vi.mock('@/services/signups.cached', () => ({
   },
 }));
 
-// No returning-participant cookie, no sign-ups.
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+// The site's address, for an edit link, without the environment.
+vi.mock('@/lib/links', async (importOriginal) => {
+  const links = await importOriginal<typeof import('@/lib/links')>();
+  return {
+    ...links,
+    commitmentEditUrl: (...held: [string, string, string]) =>
+      `https://signup.example${links.commitmentEditPath(...held)}`,
+  };
+});
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => (request.cookie === undefined ? undefined : { value: request.cookie }),
+  }),
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -74,7 +98,7 @@ vi.mock('@/auth/session', () => ({
   toActor: () => request.actor,
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
-vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => [] }));
+vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => request.own }));
 vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
 // What the page asked to record of the visit.
 const tracked = vi.hoisted(() => vi.fn());
@@ -132,6 +156,10 @@ afterEach(() => {
   request.instanceDefault = undefined;
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
+  request.own = [];
+  request.cookie = undefined;
+  site.next = null;
+  vi.unstubAllGlobals();
   vi.mocked(findDraftForOrganizer).mockReset();
   tracked.mockReset();
 });
@@ -416,5 +444,79 @@ describe('a signup link naming a slot, as an embedded signup’s Sign up sends',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a held sign-up on a site with a page of its own for it (src/site/held-next.ts)', () => {
+  const waiver: HeldNext = ({ slug, commitmentId, editToken }) =>
+    `/s/${slug}/waiver/${commitmentId}?token=${editToken}`;
+
+  /** The visitor holds one sign-up here, with this status. */
+  function signedUp(status: string) {
+    storeSignup({});
+    request.own = [{ id: 'com_1', slotId: 'slot_1', status }];
+    request.cookie = serializeReturningCommits([
+      { commitmentId: 'com_1', token: 'tok-1', signupId: 'sig_1' },
+    ]);
+  }
+
+  /** Whether the page loads again when the browser restores it. */
+  function reloadsWhenRestored(persisted = true) {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+    return reload.mock.calls.length > 0;
+  }
+
+  it('is linked to that page from its bar', async () => {
+    site.next = waiver;
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Finish' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/waiver/com_1?token=tok-1',
+    );
+  });
+
+  it('has no link when the site answers with an address elsewhere', async () => {
+    site.next = () => '//example.com/waiver';
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('is only held, with no link, on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('has no link once it is final, and the site isn’t asked for one', async () => {
+    const asked = vi.fn(waiver);
+    site.next = asked;
+    signedUp('confirmed');
+    await renderPage();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  // Back from the site's page: the sheet left from is still busy, and the bar
+  // knows nothing of what happened there. Someone just signed up had no bar.
+  it('loads the page again when the browser restores it, and only then', async () => {
+    site.next = waiver;
+    storeSignup({});
+    await renderPage();
+    expect(reloadsWhenRestored(false)).toBe(false);
+    expect(reloadsWhenRestored()).toBe(true);
+    cleanup();
+    expect(reloadsWhenRestored()).toBe(false);
+  });
+
+  it('leaves a restored page alone on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(reloadsWhenRestored()).toBe(false);
   });
 });
