@@ -96,7 +96,7 @@ OpenSignup's screens have no words of their own for a held sign-up yet (#1454). 
 
 ## `publish-rule.ts`
 
-The rule is given the transaction and the signup about to open (`OpeningSignup`): its row, its fields and its slots. It is asked about a publish and about a reopen, wherever they come from: the web app, the REST API and the AI connector's `publish_signup` and `reopen_signup` all get the same answer. The signup's `status` is `draft` for a publish. Anything else is a reopen. The rule answers null to let it go ahead, or refuses:
+The rule is given the transaction and the signup about to open (`OpeningSignup`): its row, its fields and its slots. It is asked about a publish and about a reopen, wherever they come from: the web app, the REST API and the AI connector's `publish_signup` and `reopen_signup` all get the same answer. It is asked too when the REST API or `update_signup` removes a closing time that has passed, or moves it later, since that opens the signup again; it's then given the signup as it was before the change, and that signup may have no slots. The signup's `status` is `draft` for a publish. Anything else is a reopen. The rule answers null to let it go ahead, or refuses:
 
 ```ts
 import type { PublishRule } from '@/services/site-rules';

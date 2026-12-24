@@ -105,12 +105,16 @@ export interface OpeningSignup {
   /**
    * The signup as it stands, locked for the rest of the transaction. Its
    * `status` is `draft` for a publish. Anything else is a reopen: `closed`, or
-   * `open` with a closing time that has passed.
+   * `open` with a closing time that has passed, which a change to that time
+   * reopens too. Such a change isn't in the row yet.
    */
   signup: Signup;
   /** Its fields, in the order they show. */
   fields: readonly SlotFieldDefinition[];
-  /** Its slots, at least one, in the order they show, locked as the signup is. */
+  /**
+   * Its slots, in the order they show, locked as the signup is. At least one,
+   * unless it's a new closing time that opens the signup: that needs no slots.
+   */
   slots: readonly Slot[];
 }
 
@@ -125,12 +129,13 @@ export interface PublishRefusal extends SiteRefusal {
 }
 
 /**
- * Asked by `transitionStatus` before a signup is published or reopened, from
- * the web app, the REST API and the MCP tools alike, after every check of
- * OpenSignup's in there has passed and before anything is written. Null lets
- * it go ahead. `tx` is the change's transaction, which holds the signup's row
- * lock and its slots': read what the rule needs through it, and call no
- * service. An error it throws undoes the change and answers 500.
+ * Asked before a signup is published or reopened (`transitionStatus`), or
+ * opened again by removing a closing time that has passed or moving it later
+ * (`updateSignup`), from the web app, the REST API and the MCP tools alike,
+ * after every check of OpenSignup's in there has passed and before anything is
+ * written. Null lets it go ahead. `tx` is the change's transaction, which holds
+ * the signup's row lock and its slots': read what the rule needs through it,
+ * and call no service. An error it throws undoes the change and answers 500.
  */
 export type PublishRule = (tx: Queryable, opening: OpeningSignup) => Promise<PublishRefusal | null>;
 

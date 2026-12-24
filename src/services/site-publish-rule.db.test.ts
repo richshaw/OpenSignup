@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { publishAction, reopenAction } from '@/app/(organizer)/app/(chrome)/signups/[id]/actions';
 import { POST as postPublish } from '@/app/api/signups/[id]/publish/route';
 import { POST as postReopen } from '@/app/api/signups/[id]/reopen/route';
+import { PATCH as patchSignup } from '@/app/api/signups/[id]/route';
 import { getDb, type Db } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
@@ -23,6 +24,7 @@ import {
   createSignup,
   publishSignup,
   reopenSignup,
+  updateSignup,
 } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 
@@ -146,6 +148,18 @@ async function closed(): Promise<string> {
   return id;
 }
 
+const HOUR_MS = 3_600_000;
+const hoursFromNow = (hours: number) => new Date(Date.now() + hours * HOUR_MS);
+
+/** A signup published while the site has no rule, whose closing time is `closesAt`: an hour ago, unless given. */
+async function published(closesAt: Date | null = hoursFromNow(-1)): Promise<string> {
+  const id = await draft();
+  const done = await publishSignup(db, actor, id);
+  if (!done.ok) throw new Error(done.error.message);
+  await db.update(signups).set({ closesAt }).where(eq(signups.id, id));
+  return id;
+}
+
 const REFUSAL: PublishRefusal = {
   kind: 'refuse',
   reason: 'site.no_venue',
@@ -172,6 +186,8 @@ function refusing(refusal: PublishRefusal = REFUSAL) {
 
 const statusOf = async (id: string) =>
   (await db.select({ status: signups.status }).from(signups).where(eq(signups.id, id)))[0]?.status;
+
+const rowOf = async (id: string) => (await db.select().from(signups).where(eq(signups.id, id)))[0];
 
 /** What was recorded about opening the signup, or being refused. */
 const recorded = (id: string) =>
@@ -289,6 +305,91 @@ describe("a site's rule for publishing (db)", () => {
       await expect(publishSignup(db, actor, id)).rejects.toThrow('href');
     }
     expect(await statusOf(id)).toBe('draft');
+  });
+});
+
+// A signup past its closing time shows as closed while its status stays open,
+// so a change to that time can open it again without a reopen.
+describe("a site's rule for publishing, when a closing time changes (db)", () => {
+  it.each([
+    ['cleared', () => null],
+    ['moved later', () => hoursFromNow(24).toISOString()],
+  ])('refuses one that has passed being %s, and changes nothing', async (_how, closesAt) => {
+    const id = await published();
+    const before = await rowOf(id);
+    const seen = refusing();
+
+    expect(
+      await updateSignup(db, actor, id, { title: 'Fruit duty', closesAt: closesAt() }),
+    ).toEqual({ ok: false, error: CONFLICT });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.signup).toEqual(before);
+    expect(seen[0]!.fields.map((f) => f.ref)).toEqual(['what', 'date']);
+    expect(seen[0]!.slots.map((s) => s.values)).toEqual([{}, { what: 'Fruit' }]);
+    expect(await rowOf(id)).toEqual(before);
+  });
+
+  it('opens the signup again when the rule has nothing against it', async () => {
+    const id = await published();
+    const rule = vi.fn<PublishRule>(async () => null);
+    site.rule = rule;
+    const updated = await updateSignup(db, actor, id, { closesAt: null });
+    expect(updated.ok && updated.value.closesAt).toBeNull();
+    expect(rule).toHaveBeenCalledTimes(1);
+  });
+
+  it("isn't asked about a change that doesn't open the signup", async () => {
+    const later = hoursFromNow(24).toISOString();
+    const [expired, open, shut, unpublished] = [
+      await published(),
+      await published(hoursFromNow(1)),
+      await published(),
+      await draft(),
+    ];
+    await db.update(signups).set({ status: 'closed' }).where(eq(signups.id, shut));
+    const seen = refusing();
+    for (const [id, change] of [
+      [expired, { title: 'Fruit duty', settings: { sendReminders: false } }],
+      // Still in the past.
+      [expired, { closesAt: hoursFromNow(-2).toISOString() }],
+      [open, { closesAt: later }],
+      [open, { closesAt: null }],
+      [shut, { closesAt: later }],
+      [unpublished, { closesAt: later }],
+    ] as const) {
+      expect((await updateSignup(db, actor, id, change)).ok).toBe(true);
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it('reads nothing more for a site with no rule', async () => {
+    const id = await published();
+    fieldReads.count = 0;
+    expect((await updateSignup(db, actor, id, { closesAt: null })).ok).toBe(true);
+    expect(fieldReads.count).toBe(0);
+  });
+
+  it('answers the REST API and an AI assistant as a reopen does', async () => {
+    const id = await published();
+    refusing();
+    const patched = await patchSignup(
+      new NextRequest(`http://localhost/api/signups/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ closesAt: null }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    expect(patched.status).toBe(409);
+    expect(await patched.json()).toEqual({ error: CONFLICT });
+
+    const client = await connectTestClient(await contextForOrganizer(db, organizerId), TOOLS);
+    const result = await client.callTool({
+      name: 'update_signup',
+      arguments: { signupId: id, closesAt: null },
+    });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent).toEqual({ error: CONFLICT });
   });
 });
 

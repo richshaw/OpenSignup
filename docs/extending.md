@@ -843,7 +843,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
 
 ### A rule for what may be published
 
-`src/site/publish-rule.ts` exports `null` too. Replace it with a function, and OpenSignup asks it before a signup is published or reopened, from the web app, the REST API and the AI connector alike, once the service's own checks have passed:
+`src/site/publish-rule.ts` exports `null` too. Replace it with a function, and OpenSignup asks it before a signup is published or reopened, from the web app, the REST API and the AI connector alike, once the service's own checks have passed. It's asked as well when a change to a closing time that has passed would open the signup again:
 
 ```ts
 import type { PublishRule } from '@/services/site-rules';
