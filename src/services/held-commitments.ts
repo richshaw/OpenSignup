@@ -42,7 +42,9 @@ export interface HoldEnded {
  * Sends no email. When it answers `ok`, and once its transaction is over, call
  * `notifyCommitmentCreated` (src/email/notify.ts) with the commitment's id and
  * `editTokenFor(commitmentId)` for OpenSignup's own confirmation, or send one
- * of the site's own. Reminders and time-changed emails follow by themselves.
+ * of the site's own. Reminders and time-changed emails follow by themselves,
+ * but one confirmed less than `REMINDER_CUTOFF_HOURS` before its slot gets no
+ * reminder (src/lib/reminder-eligibility.ts).
  */
 export async function confirmHeldCommitment(
   db: Queryable,

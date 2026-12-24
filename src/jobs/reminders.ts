@@ -8,6 +8,7 @@ import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { sendReminder } from '@/email/send';
 import {
   allOf,
+  commitmentFinalAt,
   joinCommitmentTables,
   moveOfSlot,
   notifiableRules,
@@ -90,10 +91,10 @@ const reminderDueRules = {
   ...notifiableRules,
   // Inside the reminder lead time.
   'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,
-  // Made long enough before the slot that the reminder isn't a repeat of the
+  // Final long enough before the slot that the reminder isn't a repeat of the
   // confirmation (see REMINDER_CUTOFF_HOURS). Not in notifiableRules: a late
   // sign-up still hears when the organizer moves their slot.
-  'signed up within a day of the slot': sql`${commitments.createdAt} < ${slots.slotAt} - make_interval(hours => ${REMINDER_CUTOFF_HOURS})`,
+  'confirmed within a day of the slot': sql`${commitmentFinalAt} < ${slots.slotAt} - make_interval(hours => ${REMINDER_CUTOFF_HOURS})`,
   // Not while the organizer may still be moving the slot, as for slot-change
   // emails: a reminder between two saves would name a time that never stuck.
   'slot still moving': slotSettled,
@@ -118,10 +119,10 @@ const reminderDueCondition = allOf(reminderDueRules);
  * a due test re-selects those commitments on the next healthy tick, so an
  * outage delays reminders instead of losing them.
  *
- * The created_at guard skips anyone who signed up less than
- * `REMINDER_CUTOFF_HOURS` before the slot's current time: their confirmation
- * already has everything a reminder would say, and a second email an hour
- * later reads like another sign-up or a change. It is relative to the slot,
+ * The `commitmentFinalAt` guard skips anyone who signed up, or whose held
+ * sign-up was confirmed, less than `REMINDER_CUTOFF_HOURS` before the slot's
+ * current time: their confirmation already has everything a reminder would
+ * say, and a second email an hour later reads like another sign-up or a change. It is relative to the slot,
  * not to now, on purpose. A guard relative to now (`created_at < now() - 1h`)
  * was the rule while the lead could be 72 hours, when cutting off at the
  * reminder point would have left everyone who signed up two days ahead with
