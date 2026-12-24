@@ -258,6 +258,38 @@ describe('renderFieldValue', () => {
   });
 });
 
+describe('renderFieldValue for money fields', () => {
+  const price: LabelledField = {
+    ref: 'price',
+    label: 'Price',
+    fieldType: 'money',
+    config: { fieldType: 'money', currency: 'USD' },
+  };
+
+  it("shows an amount in the field's currency", () => {
+    expect(renderFieldValue(price, 22, 'en')).toBe('$22.00');
+    expect(renderFieldValue(price, 0, 'en')).toBe('$0.00');
+    expect(
+      renderFieldValue({ ...price, config: { fieldType: 'money', currency: 'SEK' } }, 22.5, 'sv'),
+    ).toBe('22,50\u00a0kr');
+  });
+
+  it('reads an amount the Build tab holds as text the same way', () => {
+    expect(renderFieldValue(price, '22.5', 'en')).toBe('$22.50');
+  });
+
+  it('shows a value that is not an amount as it was typed, and nothing for a blank', () => {
+    expect(renderFieldValue(price, 'free', 'en')).toBe('free');
+    expect(renderFieldValue(price, '', 'en')).toBeNull();
+  });
+
+  it('reads the same in an email line', () => {
+    expect(slotDetails([price], { price: 22.5 }, 'en')).toEqual([
+      { label: 'Price', value: '$22.50' },
+    ]);
+  });
+});
+
 describe('renderFieldValue for time fields', () => {
   const time = { ref: 't', label: 'Time', fieldType: 'time' };
 

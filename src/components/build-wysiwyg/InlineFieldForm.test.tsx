@@ -26,7 +26,7 @@ function makeField(overrides: Partial<BuildField> = {}): BuildField {
 }
 
 /** A new field's defaults, as the Build tab page gives them for an English signup. */
-const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1' };
+const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' } as const;
 
 describe('InlineFieldForm — create mode', () => {
   it('focuses the name input on mount', () => {
@@ -130,7 +130,7 @@ describe('InlineFieldForm — create mode', () => {
     const onSave = vi.fn();
     render(
       <InlineFieldForm
-        defaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1' }}
+        defaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1', currency: 'SEK' }}
         formMode={{ mode: 'create' }}
         reminderFieldRef={null}
         reminderFieldLabel={null}
@@ -145,6 +145,57 @@ describe('InlineFieldForm — create mode', () => {
       name: 'Namnlös',
       config: { fieldType: 'enum', choices: ['Alternativ 1'] },
     });
+  });
+
+  it('asks a money field for its currency, starting from the signup’s', () => {
+    const onSave = vi.fn();
+    render(
+      <InlineFieldForm
+        defaults={{ ...DEFAULTS, currency: 'SEK' }}
+        formMode={{ mode: 'create' }}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Currency')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Price' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Money' }));
+
+    const currency = screen.getByLabelText<HTMLSelectElement>('Currency');
+    expect(currency.value).toBe('SEK');
+    expect(screen.getByRole('option', { name: 'EUR · Euro' })).toBeTruthy();
+    fireEvent.change(currency, { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Price',
+      config: { fieldType: 'money', currency: 'EUR' },
+    });
+  });
+
+  it('keeps a money field’s own currency when it is renamed, and saves a new one', () => {
+    const onSave = vi.fn();
+    render(
+      <InlineFieldForm
+        defaults={DEFAULTS}
+        formMode={{
+          mode: 'edit',
+          field: makeField({ name: 'Price', config: { fieldType: 'money', currency: 'GBP' } }),
+        }}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'CAD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls.map(([saved]) => saved.config)).toEqual([
+      { fieldType: 'money', currency: 'GBP' },
+      { fieldType: 'money', currency: 'CAD' },
+    ]);
   });
 
   it('Enter commits the form', () => {

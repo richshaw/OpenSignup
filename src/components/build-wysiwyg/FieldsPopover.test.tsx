@@ -24,7 +24,7 @@ function makeField(overrides: Partial<BuildField> = {}): BuildField {
 }
 
 /** A new field's defaults, as the Build tab page gives them for an English signup. */
-const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1' };
+const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' } as const;
 
 type UpdateFieldFn = (
   fieldId: string,

@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { InlineNote } from '@/components/ui/inline-note';
 import { FIELD_TYPE_META } from '../build-shared/fieldTypes';
 import {
@@ -11,6 +11,7 @@ import {
   configFor,
   type FieldType,
 } from '@/schemas/slot-field-basics';
+import { CURRENCIES, type Currency } from '@/lib/currencies';
 import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import type { BuildField } from '../build-shared/useBuildState';
@@ -23,9 +24,9 @@ export type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 
  * What a saved field gets for what the organizer left unset: the name of a
  * field saved without one, and the option a list field starts with (the
  * server needs at least one). Participants read both, so the page passes them
- * in the signup's language.
+ * in the signup's language, with the currency a money field starts in there.
  */
-export type FieldDefaults = { name: string; firstChoice: string };
+export type FieldDefaults = { name: string; firstChoice: string; currency: Currency };
 
 type InlineFieldFormProps = {
   formMode: InlineFieldFormMode;
@@ -54,6 +55,12 @@ export function InlineFieldForm({
 }: InlineFieldFormProps) {
   const t = useTranslations('organizer.build');
   const { lang } = useSignupLanguage();
+  // In the organizer's language, as the form around them is.
+  const organizerLocale = useLocale();
+  const currencies = useMemo(() => {
+    const names = new Intl.DisplayNames(organizerLocale, { type: 'currency' });
+    return CURRENCIES.map((code) => ({ code, label: `${code} · ${names.of(code) ?? code}` }));
+  }, [organizerLocale]);
   const isEdit = formMode.mode === 'edit';
   const initialName = isEdit ? formMode.field.name : '';
   const initialType: FieldType = isEdit ? formMode.field.config.fieldType : 'text';
@@ -61,6 +68,11 @@ export function InlineFieldForm({
 
   const [name, setName] = useState(initialName);
   const [type, setType] = useState<FieldType>(initialType);
+  const [currency, setCurrency] = useState<Currency>(
+    isEdit && formMode.field.config.fieldType === 'money'
+      ? formMode.field.config.currency
+      : defaults.currency,
+  );
   const [reminder, setReminder] = useState(isEdit && reminderFieldRef === editingRef);
   const nameRef = useRef<HTMLInputElement>(null);
   const reminderTitleId = useId();
@@ -86,9 +98,9 @@ export function InlineFieldForm({
     // the server schema requires choices.min(1), so an enum field starts with
     // a placeholder option that the organizer renames (or replaces).
     const config: SlotFieldConfig =
-      isEdit && formMode.field.config.fieldType === type
+      isEdit && type !== 'money' && formMode.field.config.fieldType === type
         ? formMode.field.config
-        : configFor(type, [defaults.firstChoice]);
+        : configFor(type, [defaults.firstChoice], currency);
     onSave(showReminder ? { name: trimmed, config, reminder } : { name: trimmed, config });
   };
 
@@ -162,6 +174,23 @@ export function InlineFieldForm({
           })}
         </div>
       </div>
+
+      {type === 'money' && (
+        <label className="mb-2.5 block">
+          <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.currency')}</span>
+          <select
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as Currency)}
+            className="mt-0.5 w-full rounded-md border border-surface-sunk bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
+          >
+            {currencies.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       {showReminder && (
         <div className="mb-2.5 border-t border-surface-sunk pt-2.5">

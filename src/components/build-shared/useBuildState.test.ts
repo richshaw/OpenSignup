@@ -983,13 +983,13 @@ describe('useBuildState duplicateRow', () => {
       { status: 201 },
     );
 
-  const duplicateBody = async (values: Record<string, unknown>) => {
+  const duplicateBody = async (values: Record<string, unknown>, fields = duplicateFields) => {
     const fetchMock = vi.fn().mockResolvedValue(copyResponse());
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() =>
       useBuildState(
         'sig_test',
-        duplicateFields,
+        fields,
         [{ id: 'src', capacity: 3, sortOrder: 0, values }],
         defaultSettings,
       ),
@@ -1013,6 +1013,22 @@ describe('useBuildState duplicateRow', () => {
     const body = await duplicateBody({ name: 'Jane', qty: 12 });
     expect(body.values).toEqual({ name: 'Jane', qty: 12 });
     expect(body.capacity).toBe(3);
+  });
+
+  it('sends an amount as a number, and leaves an empty one out', async () => {
+    const price = makeApiField({
+      id: 'f3',
+      ref: 'price',
+      label: 'Price',
+      fieldType: 'money',
+      sortOrder: 2,
+      config: { fieldType: 'money', currency: 'USD' },
+    });
+    const fields = [...duplicateFields, price];
+    expect((await duplicateBody({ price: 12.5 }, fields)).values).toEqual({ price: 12.5 });
+    expect((await duplicateBody({ name: 'Jane', price: null }, fields)).values).toEqual({
+      name: 'Jane',
+    });
   });
 
   it('leaves an empty Number cell out of the body', async () => {

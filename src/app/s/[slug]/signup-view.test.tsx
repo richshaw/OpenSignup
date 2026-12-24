@@ -80,6 +80,29 @@ const SIGNUP = {
 };
 
 describe('<SignupViewBody mode="showcase" />', () => {
+  it("shows an amount in its field's currency", () => {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={SIGNUP}
+        fields={[
+          ...FIELDS,
+          {
+            ref: 'price',
+            label: 'Price',
+            fieldType: 'money',
+            config: { fieldType: 'money', currency: 'USD' },
+          },
+        ]}
+        groupByRef={null}
+        slots={SLOTS.map((slot) => ({ ...slot, values: { ...slot.values, price: 22.5 } }))}
+        slug="example"
+        mode="showcase"
+      />,
+    );
+    expect(screen.getByText(/\$22\.50/)).toBeTruthy();
+  });
+
   it('renders the row action as an inert span styled like the active button', () => {
     render(
       <SignupViewBody
