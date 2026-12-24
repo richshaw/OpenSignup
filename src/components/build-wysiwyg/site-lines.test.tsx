@@ -68,6 +68,7 @@ function tab(siteLines?: SiteLinesData) {
         groupByFieldRefs: [],
       }}
       committedBySlot={{}}
+      heldBySlot={{}}
       locale="en"
       fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' }}
       {...(siteLines ? { siteLines } : {})}

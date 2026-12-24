@@ -74,7 +74,6 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   if (c.status === 'cancelled') {
     const state = await cancelledCommitmentState(getDb(), c, locale);
     const t = getServerTranslator(locale, 'participant.cancelledPage');
-    const copy = cancelledPage(t);
     if (state.movedTo !== null) {
       // Its token is derived from its id, as the reminder email's is. Only
       // the holder of this link could have made the move, so linking them to
@@ -82,7 +81,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
       return (
         <SignupStateMessage
           locale={locale}
-          {...copy.moved}
+          {...cancelledPage(t).moved}
           action={{
             label: t('moved.link'),
             href: commitmentEditUrl(slug, state.movedTo, editTokenFor(state.movedTo)),
@@ -93,7 +92,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
     return (
       <SignupStateMessage
         locale={locale}
-        {...(state.removed ? copy.removed : copy[state.slot])}
+        {...(state.removed ? cancelledPage(t).removed : cancelledPage(t, state)[state.slot])}
         detail={state.slotName}
         action={{ label: t('back'), href: publicSignupPath(slug) }}
       />
@@ -103,6 +102,9 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   // message here fits, so it gets the not-found page.
   if (!ACTIVE_COMMITMENT_STATUSES.includes(c.status)) notFound();
 
+  // Held until the site confirms it, or lets it go: the person can change
+  // their name and notes, and cancel, but not how many spots they asked for.
+  const held = c.status === 'tentative';
   const { maxQuantity, closed, slotName } = await editLimitsForCommitment(getDb(), c, locale);
   const t = getServerTranslator(locale, 'participant.editPage');
 
@@ -123,8 +125,11 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
         </p>
       </header>
       {/* The organizer closed the signup or the slot, or its time has come.
-          The form still works for everything but taking more spots. */}
-      {closed ? (
+          The form still works for everything but taking more spots. A held
+          sign-up can't give spots back either, so its notice stands alone. */}
+      {held ? (
+        <Banner kind="held" title={t('heldBanner.title')} body={t('heldBanner.body')} />
+      ) : closed ? (
         <Banner kind="closed" title={t('closedBanner.title')} body={t('closedBanner.body')} />
       ) : null}
       {/* The form's text, which it reads in the browser, in the page's language. */}
@@ -142,6 +147,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
           initialNotes={c.notes}
           initialQuantity={c.quantity}
           maxQuantity={maxQuantity}
+          held={held}
         />
       </ClientMessages>
     </main>

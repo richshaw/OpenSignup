@@ -5,7 +5,8 @@ import type { CommitmentEnding } from '@/services/commitments';
 /**
  * Each status an organizer can read for a sign-up (`shownCommitmentStatus`),
  * by a literal key, so the catalog check sees every one of them in use.
- * Today's English is the stored word itself ("confirmed", "no_show").
+ * English is the stored word itself ("confirmed", "no_show"), but for
+ * `tentative`, which reads "held", the word every screen uses for it.
  */
 const STATUS_KEY = {
   confirmed: 'status.confirmed',
@@ -15,6 +16,7 @@ const STATUS_KEY = {
   no_show: 'status.noShow',
   removed: 'status.removed',
   moved: 'status.moved',
+  released: 'status.released',
 } as const satisfies Record<CommitmentStatus | CommitmentEnding, string>;
 
 /**

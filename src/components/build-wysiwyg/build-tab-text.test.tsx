@@ -83,6 +83,7 @@ function BuildTab() {
       ]}
       initialSettings={SETTINGS}
       committedBySlot={{ slot_full: 2 }}
+      heldBySlot={{}}
       locale="en"
       fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' }}
     />

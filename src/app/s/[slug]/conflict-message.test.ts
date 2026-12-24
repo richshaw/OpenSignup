@@ -22,6 +22,16 @@ const notActive = {
 };
 const badToken = { code: 'forbidden', message: 'invalid edit token' };
 
+// What a site that holds sign-ups makes the server say: a second sign-up by
+// an email that already holds a place there, or a change to a held place, and
+// a move to a slot where the place would start held.
+const held = { code: 'conflict', message: 'Server words', details: { reason: 'held' } };
+const wouldBeHeld = {
+  code: 'conflict',
+  message: 'Server words',
+  details: { reason: 'would_be_held' },
+};
+
 describe('conflictMessage', () => {
   it('says they are already signed up, and points to the confirmation email', () => {
     expect(conflictMessage(alreadyCommitted, 'join', t)).toStrictEqual({
@@ -47,6 +57,29 @@ describe('conflictMessage', () => {
     expect(conflictMessage(badToken, 'change', t)).toStrictEqual(cantChange);
   });
 
+  // No email has gone out for a held place, so the lines can't point to one.
+  it('says a place is already held for the email, and where to find it', () => {
+    expect(conflictMessage(held, 'join', t)).toStrictEqual({
+      message: 'A spot is already held for this email.',
+      suggestion: 'Go back to the browser you signed up in, or try again later.',
+    });
+  });
+
+  it('says on the edit page that a held place can change once it is final', () => {
+    expect(conflictMessage(held, 'change', t)).toStrictEqual({
+      message: 'You can change this once your spot is final.',
+    });
+  });
+
+  it('says how to get a slot nobody can move to, whichever page asked', () => {
+    for (const context of ['join', 'change'] as const) {
+      expect(conflictMessage(wouldBeHeld, context, t)).toStrictEqual({
+        message: "You can't move to this slot.",
+        suggestion: 'Sign up for it on its own, then cancel this spot.',
+      });
+    }
+  });
+
   it('takes its lines from the translator it is given', () => {
     expect(conflictMessage(alreadyCommitted, 'join', other)).toStrictEqual({
       message: `participant.errors.conflict.message in ${OTHER_LOCALE}`,
@@ -55,6 +88,17 @@ describe('conflictMessage', () => {
     expect(conflictMessage(badToken, 'change', other)).toStrictEqual({
       message: `participant.errors.conflict.change in ${OTHER_LOCALE}`,
       suggestion: `participant.errors.gone.suggestion in ${OTHER_LOCALE}`,
+    });
+    expect(conflictMessage(held, 'join', other)).toStrictEqual({
+      message: `participant.errors.held.message in ${OTHER_LOCALE}`,
+      suggestion: `participant.errors.held.suggestion in ${OTHER_LOCALE}`,
+    });
+    expect(conflictMessage(held, 'change', other)).toStrictEqual({
+      message: `participant.errors.held.change in ${OTHER_LOCALE}`,
+    });
+    expect(conflictMessage(wouldBeHeld, 'change', other)).toStrictEqual({
+      message: `participant.errors.wouldBeHeld.message in ${OTHER_LOCALE}`,
+      suggestion: `participant.errors.wouldBeHeld.suggestion in ${OTHER_LOCALE}`,
     });
   });
 

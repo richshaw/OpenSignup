@@ -219,6 +219,43 @@ for (const locale of TEST_LOCALES) {
       await shot(page, 'account-settings');
     });
 
+    // One sign-up is final, two are held by the signup's site, and one it held
+    // was let go: Responses says which, and the Build tab who gets an email.
+    test(`tells held sign-ups from final ones in ${language}`, async ({ page }) => {
+      const { id, slots } = organizer.held;
+      const responses = say('organizer.responses');
+      await page.goto(`/app/signups/${id}/responses`);
+      const summary = [
+        responses('summary.signUps', { count: 1 }),
+        responses('summary.held', { count: 2 }),
+        responses('summary.released', { count: 1 }),
+      ].join(' · ');
+      await expect(onScreen(page.getByText(summary))).toBeVisible();
+      for (const status of ['confirmed', 'tentative', 'released'] as const) {
+        await expect(
+          onScreen(page.getByText(responses(`status.${status}`), { exact: true })).first(),
+        ).toBeVisible();
+      }
+      await expectPageIn(page);
+      await shot(page, 'responses-held');
+
+      await page.goto(`/app/signups/${id}/build`);
+      for (const [slot, taken, emailed] of [
+        [slots.full, 1, 0],
+        [slots.some, 2, 1],
+      ] as const) {
+        await page.locator('[data-slot-row]').filter({ hasText: slot }).click();
+        const editor = page.locator('[data-slot-editor]');
+        await expect(
+          editor.getByText(say('organizer.build')('editor.signedUpHeld', { taken, emailed })),
+        ).toBeVisible();
+        await expectPageIn(page);
+        await shot(page, `build-slot-held-${emailed}`);
+        await editor.getByRole('button', { name: say('organizer.build')('editor.done') }).click();
+        await expect(editor).toHaveCount(0);
+      }
+    });
+
     // Longer words go in the same boxes: a tab's name or a button's label
     // that wraps or is cut off, or a page that scrolls sideways, fails. Each
     // of the organizer's signups is in a different state, so each of the

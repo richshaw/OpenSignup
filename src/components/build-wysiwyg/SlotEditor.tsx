@@ -32,6 +32,12 @@ type SlotEditorProps = {
   /** Spots taken on this slot when the page loaded (`committedBySlot`). */
   taken: number;
   /**
+   * How many of `taken` were only held: nobody emails the people holding those
+   * about a new date or time until their site confirms them (`notifiableRules`
+   * in src/jobs/notify-rules.ts). Deleting the slot takes them all the same.
+   */
+  held?: number;
+  /**
    * Whether the people holding this slot are emailed when its date or time
    * changes: the signup sends reminders. The change email follows the same
    * switch (src/jobs/slot-changes.ts).
@@ -108,6 +114,7 @@ export function SlotEditor({
   focusOnOpen = false,
   onFocused,
   taken,
+  held = 0,
   remindersOn,
   moved = false,
   refusedTaken,
@@ -163,7 +170,17 @@ export function SlotEditor({
 
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
-  const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  const emailed = taken - held;
+  // Nobody is emailed about a move when every spot is only held.
+  const willEmailMove = remindersOn && moved && emailed > 0;
+  const movedNote =
+    held > 0
+      ? t('editor.movedHeld', { emailed, minutes: SLOT_CHANGE_SETTLE_MINUTES })
+      : t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  const signedUpNote =
+    held > 0 && remindersOn
+      ? t('editor.signedUpHeld', { taken, emailed })
+      : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' });
   // Spots below the spots taken: the server's count once it has refused the
   // number, else, while one is typed, the count the page loaded. The save is
   // still sent, since people may have signed up or cancelled since.
@@ -258,11 +275,7 @@ export function SlotEditor({
         </InlineNote>
       ) : (
         taken > 0 && (
-          <InlineNote className="mb-2.5">
-            {remindersOn && moved
-              ? movedNote
-              : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
-          </InlineNote>
+          <InlineNote className="mb-2.5">{willEmailMove ? movedNote : signedUpNote}</InlineNote>
         )
       )}
       {/* A note's new text isn't announced, so the Spots warning and the
@@ -270,7 +283,7 @@ export function SlotEditor({
           itself stays a note rather than a live region read out whole on
           every change. */}
       <span role="status" className="sr-only">
-        {needsNote ?? (taken > 0 && remindersOn && moved ? movedNote : '')}
+        {needsNote ?? (willEmailMove ? movedNote : '')}
       </span>
       <div ref={gridRef} className={FIELD_GRID}>
         {fields.map((f) => {
