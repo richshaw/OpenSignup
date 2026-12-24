@@ -31,7 +31,7 @@
         "keepsYours": "Inga fler kan anmäla sig, men {count, plural, one {din anmälan finns kvar} other {dina anmälningar finns kvar}}."
       },
       "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du har</b> <slot>{count, number} anmälningar</slot>}}",
-      "holding": "<b>Vi håller en plats åt dig:</b> <slot>{name}</slot> – den är inte bekräftad än.",
+      "holding": "<b>Vi håller plats åt dig:</b> <slot>{name}</slot> – anmälan är inte bekräftad än.",
       "editOrCancel": "Ändra eller avboka",
       "manage": "Hantera",
       "untitledSlot": "Pass utan namn",
@@ -84,8 +84,8 @@
       },
       "youreIn": "Du är anmäld.",
       "holding": {
-        "title": "Vi håller en plats åt dig",
-        "body": "Den är inte bekräftad än. Spara länken, så kan du se hur det går eller avboka."
+        "title": "Vi håller plats åt dig",
+        "body": "Din anmälan är inte bekräftad än. Spara länken, så kan du se hur det går eller avboka."
       },
       "savedEmailed": "Din anmälan till <b>{slot}</b> är sparad, och vi har mejlat länken till <email>{address}</email>. Spara den som bokmärke, så kan du ändra eller avboka senare:",
       "savedNotEmailed": "Din anmälan till <b>{slot}</b> är sparad. <b>Spara länken nu: vi mejlar den inte, och bara den här webbläsaren kommer ihåg den.</b>{calendar, select, yes { Lägger du till anmälan i kalendern, sparas länken där också.} other {}}",
@@ -130,7 +130,7 @@
       },
       "wouldBeHeld": {
         "message": "Du kan inte flytta din anmälan till det här passet.",
-        "suggestion": "Anmäl dig till det för sig och avboka sedan den här anmälan."
+        "suggestion": "Anmäl dig till det separat och avboka sedan den här anmälan."
       },
       "limit": {
         "reached": "Du har nått gränsen på {limit, plural, one {{limit, number} plats} other {{limit, number} platser}} per person.",
@@ -425,9 +425,9 @@
         "delete": "Radera",
         "done": "Klart",
         "signedUp": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {reminders, select, on {Om du ändrar datum eller tid får {taken, plural, one {personen} other {de}} ett mejl. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.} other {Påminnelserna är avstängda, så {taken, plural, one {personen} other {de}} får inget mejl om ändringar. Om du raderar passet raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent.}}",
-        "signedUpHeld": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {emailed, plural, =0 {{taken, plural, one {Platsen är bara reserverad, så personen} other {Platserna är bara reserverade, så de}} får inget mejl om ändringar.} one {Om du ändrar datum eller tid får den {emailed, number} person vars plats är bekräftad ett mejl.} other {Om du ändrar datum eller tid får de {emailed, number} personer vars platser är bekräftade ett mejl.}} Om du raderar passet raderas alla anmälningar permanent, även de som bara är reserverade, och ingen får något mejl om det.",
+        "signedUpHeld": "{taken, plural, one {{taken, number} person är anmäld.} other {{taken, number} personer är anmälda.}} {emailed, plural, =0 {{taken, plural, one {Platsen är bara reserverad, så personen} other {Platserna är bara reserverade, så de}} får inget mejl om ändringar.} one {Om du ändrar datum eller tid får den person vars plats är bekräftad ett mejl.} other {Om du ändrar datum eller tid får de {emailed, number} personer vars platser är bekräftade ett mejl.}} Om du raderar passet raderas alla anmälningar permanent, även de som bara är reserverade, och ingen får något mejl om det.",
         "moved": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {taken, plural, one {personen som är anmäld} other {de {taken, number} som är anmälda}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas {taken, plural, one {anmälan} other {anmälningarna}} permanent och {taken, plural, one {personen} other {de}} får inget mejl om det.",
-        "movedHeld": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {emailed, plural, one {den {emailed, number} person vars plats är bekräftad} other {de {emailed, number} personer vars platser är bekräftade}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas alla anmälningar permanent, även de som bara är reserverade, och ingen får något mejl om det.",
+        "movedHeld": "Du har flyttat passet. Om ungefär {minutes, plural, one {# minut} other {# minuter}} får {emailed, plural, one {den person vars plats är bekräftad} other {de {emailed, number} personer vars platser är bekräftade}} ett mejl med de nya uppgifterna. Om du raderar det i stället raderas alla anmälningar permanent, även de som bara är reserverade, och ingen får något mejl om det.",
         "needsSpots": "{taken, plural, one {{taken, number} person är anmäld, så passet behöver minst {taken, number} plats.} other {{taken, number} personer är anmälda, så passet behöver minst {taken, number} platser.}}",
         "value": "Värde för {field}",
         "startTime": "Start för {field}",
