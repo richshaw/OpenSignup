@@ -128,6 +128,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   const ownCommitments = found.map((c) => ({
     slotId: c.slotId,
     editUrl: commitmentEditUrl(slug, c.id, tokenById.get(c.id) ?? ''),
+    held: c.status === 'tentative',
   }));
 
   await trackAfterResponse(recordPublicView, {
@@ -173,7 +174,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           </a>
         </div>
         <SignupView
-          {...toSignupViewProps(sig, sig.committedBySlot)}
+          {...toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot)}
           locale={locale}
           mode="live"
           ownCommitments={ownCommitments}

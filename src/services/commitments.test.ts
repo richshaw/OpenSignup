@@ -5,23 +5,28 @@ import { shownCommitmentStatus, type CommitmentEnding } from './commitments';
 type Ending = CommitmentEnding | undefined;
 
 // Every status crossed with every way `howCommitmentsEnded` can describe it.
-// Only a cancelled one takes the organizer's word for how it ended.
+// Only a cancelled one takes the activity log's word for how it ended.
 const CASES: [status: CommitmentStatus, how: Ending, shown: string][] = [
   ['confirmed', undefined, 'confirmed'],
   ['confirmed', 'removed', 'confirmed'],
   ['confirmed', 'moved', 'confirmed'],
+  ['confirmed', 'released', 'confirmed'],
   ['tentative', undefined, 'tentative'],
   ['tentative', 'removed', 'tentative'],
   ['tentative', 'moved', 'tentative'],
+  ['tentative', 'released', 'tentative'],
   ['waitlist', undefined, 'waitlist'],
   ['waitlist', 'removed', 'waitlist'],
   ['waitlist', 'moved', 'waitlist'],
+  ['waitlist', 'released', 'waitlist'],
   ['cancelled', undefined, 'cancelled'],
   ['cancelled', 'removed', 'removed'],
   ['cancelled', 'moved', 'moved'],
+  ['cancelled', 'released', 'released'],
   ['no_show', undefined, 'no_show'],
   ['no_show', 'removed', 'no_show'],
   ['no_show', 'moved', 'no_show'],
+  ['no_show', 'released', 'no_show'],
 ];
 
 describe('shownCommitmentStatus', () => {

@@ -44,7 +44,7 @@ vi.mock('@/services/signups.cached', () => ({
       slots: [],
     },
   }),
-  loadCommittedBySlotForOrganizer: async () => ({ ok: true, value: {} }),
+  loadSpotsBySlotForOrganizer: async () => ({ ok: true, value: { taken: {}, held: {} } }),
 }));
 // A site with words for its own refusals gives its pages those too
 // (src/i18n/site-words.test.ts). These tests are of a site with none.

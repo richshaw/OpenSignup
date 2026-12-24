@@ -590,6 +590,58 @@ describe('<SignupViewBody /> slot row', () => {
     expect(screen.queryByText(/^0 left$|of 4 spots left/)).toBeNull();
   });
 
+  it('says "Held", and that it may open again, on a full slot where a spot is only held', () => {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={SIGNUP}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={[{ ...MULTI[3]!, held: 1 }]}
+        slug="example"
+        mode="live"
+      />,
+    );
+    const held = screen.getByText('Held');
+    for (const cls of ACTION_SIZING.split(' ')) expect(held).toHaveClass(cls);
+    expect(screen.getByText('It may open again.')).toBeInTheDocument();
+    expect(screen.queryByText('Full')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Sign up for / })).toBeNull();
+  });
+
+  it('says only "Full" on a closed signup, where a held spot can’t open again', () => {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={{ ...SIGNUP, status: 'closed' }}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={[{ ...MULTI[3]!, held: 1 }]}
+        slug="example"
+        mode="live"
+      />,
+    );
+    expect(screen.getByText('Full')).toBeInTheDocument();
+    expect(screen.queryByText('It may open again.')).toBeNull();
+  });
+
+  it('counts a held spot as taken on a slot with room, and says nothing more', () => {
+    render(
+      <SignupViewBody
+        locale="en"
+        signup={SIGNUP}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={[{ ...MULTI[1]!, held: 3 }]}
+        slug="example"
+        mode="live"
+      />,
+    );
+    expect(screen.getByText('2 left', { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Sign up for / })).toBeInTheDocument();
+    expect(screen.queryByText('It may open again.')).toBeNull();
+  });
+
   it('says "Closed", not "Full", on a slot that is closed and has no spots left', () => {
     // Closed wins, as the printed sheet and the server have it: a closed slot
     // won't take a sign-up when someone cancels, which "Full" suggests.
@@ -1147,6 +1199,108 @@ describe('<SignupViewBody /> for a returning participant', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('2 slots', { selector: 'span.text-ink' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Manage' })).toBeInTheDocument();
+  });
+
+  describe('with a spot that is only held', () => {
+    const [s1] = SLOTS as [SignupViewSlot];
+    const ROWS = [
+      { ...s1, values: { date: '2026-05-17', team: 'Hawks' } },
+      { ...s1, id: 's2', ref: 's2', values: { date: '2026-05-24', team: 'Owls' } },
+      {
+        ...s1,
+        id: 's3',
+        ref: 's3',
+        values: { date: '2026-05-31', team: 'Wrens' },
+        capacity: 1,
+        committed: 1,
+        held: 1,
+      },
+    ];
+    const own = (slotId: string, held: boolean) => ({
+      slotId,
+      editUrl: `/s/example/c/${slotId}?t=tok`,
+      held,
+    });
+
+    function renderHeld(
+      ownCommitments: ReturnType<typeof own>[],
+      status: 'open' | 'closed' = 'open',
+      locale: CatalogLocale = 'en',
+    ) {
+      render(
+        <SignupViewBody
+          locale={locale}
+          signup={{ ...SIGNUP, status }}
+          fields={FIELDS}
+          groupByRef={null}
+          slots={ROWS}
+          slug="example"
+          mode="live"
+          ownCommitments={ownCommitments}
+        />,
+      );
+    }
+
+    it('gives each held one a bar of its own above the bar for the final ones', () => {
+      renderHeld([own('s1', false), own('s2', true), own('s3', true)]);
+      const holding = (slot: string) =>
+        screen.getByText(
+          (_, el) =>
+            el?.textContent === `We're holding your spot for ${slot}. It isn't final yet.` &&
+            el.id !== '',
+        );
+      const first = holding('Sun, May 24 · Owls');
+      const second = holding('Sun, May 31 · Wrens');
+      const final = screen.getByText("You're signed up").closest('div')!;
+      // The final bar names the one final slot, not all three.
+      expect(final).toHaveTextContent("You're signed up for Sun, May 17 · Hawks.");
+      expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(second.compareDocumentPosition(final) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      // Each bar's link goes to its own edit page, and says which slot it is.
+      const links = screen.getAllByRole('link', { name: 'Edit or cancel' });
+      expect(links.map((a) => a.getAttribute('href'))).toEqual([
+        own('s2', true).editUrl,
+        own('s3', true).editUrl,
+        own('s1', false).editUrl,
+      ]);
+      expect(links[0]).toHaveAccessibleDescription(/Owls/);
+      expect(links[1]).toHaveAccessibleDescription(/Wrens/);
+    });
+
+    it('never says they are signed up when all they have is held', () => {
+      renderHeld([own('s2', true)]);
+      expect(screen.getByText("We're holding your spot")).toBeInTheDocument();
+      expect(screen.queryByText("You're signed up")).toBeNull();
+    });
+
+    it('does not promise a held spot is theirs once the signup has closed', () => {
+      renderHeld([own('s2', true)], 'closed');
+      expect(
+        screen.getByText('This signup is no longer collecting responses.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText("We're holding your spot")).toBeInTheDocument();
+      cleanup();
+      // Only the final one is still theirs.
+      renderHeld([own('s1', false), own('s2', true)], 'closed');
+      expect(
+        screen.getByText('No one new can sign up, but your spot is still yours.'),
+      ).toBeInTheDocument();
+    });
+
+    it('offers Edit on their own held slot, not "Held"', () => {
+      renderHeld([own('s3', true)]);
+      expect(screen.getByRole('link', { name: /^Edit your spot for .*Wrens/ })).toBeInTheDocument();
+      expect(screen.queryByText('Held')).toBeNull();
+      expect(screen.queryByText('It may open again.')).toBeNull();
+    });
+
+    it('asks for its words in the signup’s language', () => {
+      renderHeld([own('s2', true)], 'open', OTHER_LOCALE);
+      const view = (key: string) => `participant.signupView.${key} in ${OTHER_LOCALE}`;
+      expect(screen.getByText(view('holding'))).toBeInTheDocument();
+      expect(screen.getByText(view('held'))).toBeInTheDocument();
+      expect(screen.getByText(view('mayOpen'))).toBeInTheDocument();
+    });
   });
 
   it('shows only the Preview banner in the organizer preview of a closed signup', () => {

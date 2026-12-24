@@ -3,11 +3,7 @@ import { getDb } from '@/db/client';
 import { ServiceException, serviceError } from '@/lib/errors';
 import type { Actor } from '@/lib/policy';
 import { err, ok } from '@/lib/result';
-import {
-  committedBySlot,
-  howCommitmentsEnded,
-  listCommitmentsForSignup,
-} from '@/services/commitments';
+import { howCommitmentsEnded, listCommitmentsForSignup, spotsBySlot } from '@/services/commitments';
 import { getPublicSignup, getSignupForOrganizer, getSignupRowBySlug } from '@/services/signups';
 
 /**
@@ -29,21 +25,21 @@ export const loadSignupForOrganizer = cache(async (actor: Actor, signupId: strin
 });
 
 /**
- * Spots taken per slot, for a page that already loads the signup through
+ * Spots taken per slot, and how many of them are only held, for a page that already loads the signup through
  * `loadSignupForOrganizer`. It goes through that same cached read, so the
  * policy guard runs and the signup isn't read twice, and counts only once
  * the read has succeeded.
  */
-export const loadCommittedBySlotForOrganizer = cache(async (actor: Actor, signupId: string) => {
+export const loadSpotsBySlotForOrganizer = cache(async (actor: Actor, signupId: string) => {
   const loaded = await loadSignupForOrganizer(actor, signupId);
   if (!loaded.ok) return loaded;
-  return ok(await committedBySlot(getDb(), loaded.value));
+  return ok(await spotsBySlot(getDb(), loaded.value));
 });
 
 /**
  * The Responses tab's sign-ups, and how each cancelled one ended, for a page
  * that already loads the signup through `loadSignupForOrganizer`. Like
- * `loadCommittedBySlotForOrganizer`, it goes through that cached read, so the
+ * `loadSpotsBySlotForOrganizer`, it goes through that cached read, so the
  * guard runs and the signup isn't read twice, and reads only once it has
  * succeeded.
  */

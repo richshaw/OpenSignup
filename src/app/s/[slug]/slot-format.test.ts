@@ -156,6 +156,23 @@ describe('slotRefusal', () => {
     expect(slotRefusal(slot('open', 2, 2), false)).toBe('full');
   });
 
+  it('says held for a slot with no spots left while any of them is only held', () => {
+    expect(slotRefusal({ ...slot('open', 2, 2), held: 1 }, true)).toBe('held');
+    expect(slotRefusal({ ...slot('open', 2, 2), held: 2 }, true)).toBe('held');
+    expect(slotRefusal({ ...slot('open', 2, 2), held: 0 }, true)).toBe('full');
+  });
+
+  it('takes sign-ups on a slot with room, whatever is held on it', () => {
+    expect(slotRefusal({ ...slot('open', 3, 2), held: 2 }, true)).toBeNull();
+    expect(slotRefusal({ ...slot('open', null, 2), held: 2 }, true)).toBeNull();
+  });
+
+  // It can't open again there: nobody new can sign up, even if the hold ends.
+  it('never says held where nobody new can sign up', () => {
+    expect(slotRefusal({ ...slot('closed', 2, 2), held: 1 }, true)).toBe('closed');
+    expect(slotRefusal({ ...slot('open', 2, 2), held: 1 }, false)).toBe('full');
+  });
+
   it('says closed for an open slot with room in a signup that is not open', () => {
     expect(slotRefusal(slot('open', 3, 1), false)).toBe('closed');
     expect(slotRefusal(slot('open', null, 0), false)).toBe('closed');

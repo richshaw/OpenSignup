@@ -52,7 +52,7 @@ vi.mock('@/services/signups.cached', () => ({
     if (row.status === 'draft' || row.status === 'archived') {
       return err(serviceError('not_found', 'not shown', { received: row.status }));
     }
-    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: {} });
+    return ok({ ...row, fields: FIELDS, slots: SLOTS, committedBySlot: {}, heldBySlot: {} });
   },
 }));
 

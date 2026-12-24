@@ -11,11 +11,22 @@ const STATUSES = [
   'no_show',
   'removed',
   'moved',
+  'released',
 ] as const;
 
 describe('commitmentStatusLabel', () => {
-  it.each(STATUSES)('says %s as it is stored, in English', (status) => {
-    expect(commitmentStatusLabel(status, getTestTranslator('organizer.responses'))).toBe(status);
+  it.each(STATUSES.filter((status) => status !== 'tentative'))(
+    'says %s as it is stored, in English',
+    (status) => {
+      expect(commitmentStatusLabel(status, getTestTranslator('organizer.responses'))).toBe(status);
+    },
+  );
+
+  // The word every other screen uses for a sign-up that isn't final yet.
+  it('says held for a tentative one', () => {
+    expect(commitmentStatusLabel('tentative', getTestTranslator('organizer.responses'))).toBe(
+      'held',
+    );
   });
 
   it.each(TEST_LOCALES)('takes each status from the catalog in %s', (locale) => {
@@ -28,6 +39,7 @@ describe('commitmentStatusLabel', () => {
       `organizer.responses.status.noShow in ${locale}`,
       `organizer.responses.status.removed in ${locale}`,
       `organizer.responses.status.moved in ${locale}`,
+      `organizer.responses.status.released in ${locale}`,
     ]);
   });
 });
