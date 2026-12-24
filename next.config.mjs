@@ -62,8 +62,8 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    // A type error fails the build. Only CI's e2e job sets this, because the
-    // job beside it type-checks the same code, twice (.github/workflows/ci.yml).
+    // A type error fails the build. Only CI sets this, because it runs
+    // `pnpm typecheck` on the same code (.github/workflows/ci.yml).
     ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === '1',
   },
   experimental: {

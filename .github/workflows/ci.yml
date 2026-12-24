@@ -72,6 +72,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Before the type check below, which then reads the types the build writes
+      # (next-env.d.ts). It covers all that the build's own check would, from
+      # the same tsconfig.json, and the tests besides, so the build skips its.
+      - run: pnpm build
+        env:
+          SKIP_BUILD_TYPECHECK: '1'
+      - run: pnpm budgets
       # Four checks that each keep about one core busy. All four run to the end
       # even when one fails, so a red run lists everything there is to fix.
       - name: Lint, format, types and unused code
@@ -90,8 +97,6 @@ jobs:
             'DATABASE_URL=postgres://signup:signup@localhost:5433/signup_2 test:db --shard=2/2'
         env:
           POSTGRES: ${{ job.services.postgres.id }}
-      - run: pnpm build
-      - run: pnpm budgets
 
   e2e:
     # Pinned: ubuntu-latest moved to 26.04, where Playwright 1.59 can't install
@@ -167,7 +172,7 @@ jobs:
           [ "$installed" -eq 0 ] || echo "::error::Playwright install failed three times"
           [ "$built" -eq 0 ] && [ "$installed" -eq 0 ]
         env:
-          # lint-type-test type-checks this same code, and its build does too.
+          # lint-type-test type-checks this same code.
           SKIP_BUILD_TYPECHECK: '1'
       - run: pnpm test:e2e --project=chromium
       - uses: actions/upload-artifact@v7
