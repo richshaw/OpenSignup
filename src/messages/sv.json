@@ -32,6 +32,7 @@
       },
       "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du är anmäld</b> till <slot>{count, number} pass</slot>.}}",
       "holding": "<b>Vi håller plats åt dig:</b> <slot>{name}</slot> – anmälan är inte bekräftad än.",
+      "finish": "Slutför",
       "editOrCancel": "Ändra eller avboka",
       "manage": "Hantera",
       "untitledSlot": "Pass utan namn",
@@ -89,6 +90,10 @@
       },
       "savedEmailed": "Din anmälan till <b>{slot}</b> är sparad, och vi har mejlat länken till <email>{address}</email>. Spara den som bokmärke, så kan du ändra eller avboka senare:",
       "savedNotEmailed": "Din anmälan till <b>{slot}</b> är sparad. <b>Spara länken nu: vi mejlar den inte, och bara den här webbläsaren kommer ihåg den.</b>{calendar, select, yes { Lägger du till anmälan i kalendern, sparas länken där också.} other {}}",
+      "done": "Klart",
+      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
+    },
+    "saveSpot": {
       "addToCalendar": "Lägg till i kalendern",
       "calendarTitle": "{title} – {slot}",
       "calendarDescription": "Ändra eller avboka: {url}",
@@ -97,9 +102,7 @@
       "copyLink": "Kopiera länk",
       "linkCopied": "Länk kopierad",
       "copied": "Länken är kopierad.",
-      "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv.",
-      "done": "Klart",
-      "invite": "Ordnar du något själv? <link>Skapa en gratis anmälningslista</link>"
+      "copyFailed": "Det gick inte att kopiera länken. Markera den ovan och kopiera den själv."
     },
     "errors": {
       "capacity": {
@@ -189,7 +192,8 @@
       },
       "heldBanner": {
         "title": "Den här platsen är reserverad åt dig",
-        "body": "Den är inte bekräftad än."
+        "body": "Den är inte bekräftad än.",
+        "finish": "Slutför"
       }
     },
     "editForm": {

@@ -2,14 +2,14 @@
 
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { CatalogLocale } from '@/i18n/config';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { getTranslator } from '@/i18n/translator';
 import { ok } from '@/lib/result';
 import { formatSlotDate } from '@/lib/slot-label';
-import type { EditPage } from '@/services/site-rules';
+import type { EditPage, HeldNext } from '@/services/site-rules';
 
 // The sign-up the edit link's token opens, as `getOwnCommitment` gives it,
 // the instance's DEFAULT_LOCALE (none unless a test sets one), and the
@@ -29,9 +29,17 @@ vi.mock('../../remembered-sign-ups', () => ({
   rememberedSignUps: async () => request.remembered,
 }));
 
-// What the site adds to the page, null but where a test sets some, and what is
-// logged when that fails.
-const site = vi.hoisted(() => ({ editPage: null as EditPage | null }));
+// The site's own page for a held sign-up, and what the site adds to this page,
+// null but where a test sets them, and what is logged when either fails.
+const site = vi.hoisted(() => ({
+  next: null as HeldNext | null,
+  editPage: null as EditPage | null,
+}));
+vi.mock('@/site/held-next', () => ({
+  get heldNext() {
+    return site.next;
+  },
+}));
 vi.mock('@/site/edit-page', () => ({
   get editPage() {
     return site.editPage;
@@ -142,6 +150,7 @@ afterEach(() => {
   request.closed = false;
   request.state = { movedTo: null, removed: false, released: false, slot: 'open' };
   request.remembered = [];
+  site.next = null;
   site.editPage = null;
   vi.unstubAllGlobals();
 });
@@ -245,6 +254,34 @@ describe('the edit page’s words', () => {
     expect(screen.getByRole('button', { name: 'Cancel signup' })).toBeInTheDocument();
   });
 
+  it('links a held spot to the site’s own page for it, where there is one', async () => {
+    site.next = ({ slug, commitmentId, editToken }) =>
+      `/s/${slug}/waiver/${commitmentId}?token=${editToken}`;
+    request.status = 'tentative';
+    await renderPage();
+    const notice = screen.getByRole('status');
+    expect(within(notice).getByRole('link', { name: 'Finish' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/waiver/com_1?token=tok',
+    );
+    // The form under it still works.
+    expect(screen.getByRole('button', { name: 'Cancel signup' })).toBeInTheDocument();
+
+    // Back from there, the notice may be out of date.
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('has no such link for a sign-up that is final, and the site isn’t asked for one', async () => {
+    const asked = vi.fn(() => '/waiver');
+    site.next = asked;
+    await renderPage();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   // The Closed banner says spots can be given back, which a held one can't.
   it('says only that it’s held once sign-ups have closed', async () => {
     request.status = 'tentative';
@@ -258,10 +295,16 @@ describe('the edit page’s words', () => {
     ship('participant', ['en', OTHER_LOCALE]);
     request.signupLocale = OTHER_LOCALE;
     request.status = 'tentative';
+    site.next = () => '/waiver';
     await renderPage();
     expect(screen.getByRole('status')).toHaveTextContent(
       `participant.editPage.heldBanner.title in ${OTHER_LOCALE}participant.editPage.heldBanner.body in ${OTHER_LOCALE}`,
     );
+    expect(
+      screen.getByRole('link', {
+        name: `participant.editPage.heldBanner.finish in ${OTHER_LOCALE}`,
+      }),
+    ).toBeInTheDocument();
   });
 
   it('takes every line from the catalog in the signup’s language', async () => {
@@ -505,10 +548,12 @@ describe('what a site adds to the page', () => {
 
   it('shows its words above the form in place of the held notice', async () => {
     request.status = 'tentative';
+    site.next = () => '/waiver';
     site.editPage = everyPart;
     await renderPage();
     expect(screen.getByText('Bring your signed waiver.')).toBeInTheDocument();
     expect(screen.queryByText('This spot is held for you')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Give up my place' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'See your waiver' })).toBeInTheDocument();
   });
