@@ -19,6 +19,7 @@ import { editTokenFor } from '@/lib/token';
 import { recordEditLinkFollowed, trackAfterResponse } from '@/lib/view-tracker';
 import { cancelledPage } from '../../cancelled-message';
 import { EDIT_FORM_NAMESPACES } from '../../client-namespaces';
+import { rememberedSignUps } from '../../remembered-sign-ups';
 import { requestedSignupLocale } from '../../signup-locale';
 import { SignupStateMessage } from '../../state-message';
 import EditForm from './edit-form';
@@ -103,7 +104,15 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   // message here fits, so it gets the not-found page.
   if (!ACTIVE_COMMITMENT_STATUSES.includes(c.status)) notFound();
 
-  const { maxQuantity, closed, slotName } = await editLimitsForCommitment(getDb(), c, locale);
+  const [{ maxQuantity, closed, slotName }, remembered] = await Promise.all([
+    editLimitsForCommitment(getDb(), c, locale),
+    rememberedSignUps({ id: c.signupId, slug }),
+  ]);
+  // Every sign-up this browser has on the slot, this one included, numbered
+  // in the order they were made: the signup's page opens only the newest.
+  const others = remembered.filter((o) => o.slotId === c.slotId && o.id !== c.id);
+  const onSlot = [...others.map((o) => o.position), c.position].sort((a, b) => a - b);
+  const numberOf = (position: number) => onSlot.indexOf(position) + 1;
   const t = getServerTranslator(locale, 'participant.editPage');
 
   return (
@@ -122,6 +131,31 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
             : t('editingAs', { name: c.participantName })}
         </p>
       </header>
+      {others.length > 0 ? (
+        <section className="space-y-1 text-sm">
+          <p className="text-ink-muted">
+            {t('others.intro', { total: onSlot.length, number: numberOf(c.position) })}
+          </p>
+          <ul>
+            {others.map((o) => (
+              <li key={o.id}>
+                {/* A plain <a>, as the way back is: a full load, so the form
+                    starts again from the sign-up it opens. */}
+                <a
+                  href={o.editUrl}
+                  className="block w-fit max-w-full break-words py-3 font-medium text-brand hover:underline sm:py-0"
+                >
+                  {t('others.link', {
+                    number: numberOf(o.position),
+                    name: o.participantName,
+                    spots: o.quantity,
+                  })}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       {/* The organizer closed the signup or the slot, or its time has come.
           The form still works for everything but taking more spots. */}
       {closed ? (

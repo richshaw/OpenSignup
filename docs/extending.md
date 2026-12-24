@@ -20,6 +20,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
 | Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 | Hold a sign-up until something else is checked      | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
+| Let one person sign up twice for the same slot      | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
 | Let organizers choose something for each signup     | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
 | Keep that choice when a signup is copied            | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 

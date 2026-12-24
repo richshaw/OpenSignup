@@ -163,6 +163,10 @@
       "back": "← Tillbaka till anmälningslistan",
       "editingAs": "Du är anmäld som {name}.",
       "editingAsWithEmail": "Du är anmäld som {name} ({email}).",
+      "others": {
+        "intro": "Du har {total, number} anmälningar till det här, och den här är nummer {number, number}. Öppna en annan om du vill ändra eller avboka den:",
+        "link": "Nummer {number, number}: {name}, {spots, plural, one {{spots, number} plats} other {{spots, number} platser}}"
+      },
       "closedBanner": {
         "title": "Stängt för nya anmälningar",
         "body": "Du kan inte lägga till fler platser nu, men du kan fortfarande ändra dina uppgifter, minska antalet platser eller avboka."

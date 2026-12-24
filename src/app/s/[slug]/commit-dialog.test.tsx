@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -1736,7 +1736,11 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
+  function renderOpening(
+    openOnLoad: boolean,
+    around: (dialog: ReactNode) => ReactNode = (d) => d,
+    again: Partial<ComponentProps<typeof CommitDialog>> = {},
+  ) {
     render(
       around(
         <CommitDialog
@@ -1756,6 +1760,7 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
           sendsReminder={false}
           invite
           openOnLoad={openOnLoad}
+          {...again}
         />,
       ),
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
@@ -1808,6 +1813,60 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
       'Sam Example',
     );
+  });
+
+  describe('for another sign-up on a slot they have one on', () => {
+    const pat = { name: 'Pat Example', email: 'pat@example.com' };
+
+    beforeEach(() => {
+      // jsdom leaves scrollIntoView out, and the dialog calls it on the alert.
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it('starts as the person that sign-up is under, not whoever this browser remembers', async () => {
+      window.localStorage.setItem(
+        PREFILL_KEY,
+        JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+      );
+      // The email shows where it's optional too: without it they'd be someone new.
+      renderOpening(true, undefined, { another: true, knownAs: pat, requireEmail: false });
+      expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+        pat.name,
+      );
+      expect(screen.getByLabelText('Email (optional)')).toHaveValue(pat.email);
+    });
+
+    it('takes both parameters out of the address', async () => {
+      window.history.replaceState(null, '', '/s/example?slot=slot_1&another=1&utm_source=school');
+      renderOpening(true, undefined, { another: true, knownAs: pat });
+      await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
+    });
+
+    it.each([
+      ['asks the server for another', true],
+      ['asks for none when the address did not', false],
+    ])('%s', async (_, another) => {
+      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: { code: 'conflict', details: { commitmentId: 'com_1' } } }),
+      }));
+      vi.stubGlobal('fetch', fetchMock);
+      renderOpening(true, undefined, { another: another || undefined, knownAs: pat });
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }, { timeout: 5000 }));
+      // Refused where the site has no rule, in the words any second sign-up gets.
+      expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(
+        "You're already signed up for this slot.",
+      );
+      const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
+      expect(body).toMatchObject(pat);
+      if (another) expect(body.another).toBe(true);
+      else expect(body).not.toHaveProperty('another');
+    });
   });
 
   it('stays shut otherwise, leaving the address alone', async () => {

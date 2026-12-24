@@ -7,6 +7,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | File                 | Asked                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
+| `another-sign-up.ts` | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 
@@ -88,10 +89,40 @@ While a sign-up is held:
 
 - Its spot counts as taken, and `POST /api/slots/[id]/commitments` answers with `held: true`. The rule isn't told the new commitment's id, so find held ones by their status, `tentative`, or by the `commitment.created` rows with `held: true`.
 - No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email.
-- The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too.
+- The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too, even where [`another-sign-up.ts`](#another-sign-upts) would allow it.
 - A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
 
 OpenSignup's screens have no words of their own for a held sign-up yet (#1454). The sign-up sheet still says "You're in." and, to someone who gave an email, that their link was emailed, though no email went out. Responses shows the status "tentative". So don't hold real people's sign-ups until #1454 is in.
+
+## `another-sign-up.ts`
+
+One person (one email) has one sign-up on a slot. A second is refused, and someone who wants more spots raises the quantity on the first. Where that can't work, because each sign-up is approved on its own, say, this rule lets them sign up again. It is given the transaction and what it needs to decide (`AnotherSignUp`): the signup and slot rows, and `existing`, the person's sign-ups on that slot, oldest first. It answers true or false:
+
+```ts
+import type { AnotherSignUpRule } from '@/services/site-rules';
+
+/** One more, never a third. */
+export const anotherSignUp: AnotherSignUpRule | null = async (_tx, { existing }) =>
+  existing.length < 2;
+```
+
+- **The request has to ask too.** `POST /api/slots/[id]/commitments` takes an optional `another: true`. Without it a second sign-up is refused as ever and the rule isn't asked, so sending the form twice by accident never makes two.
+- **False reads as no rule at all:** the same `409` `conflict` as any second sign-up, with no reason of its own.
+- **While one of theirs on the slot is held** ([above](#holding-a-sign-up)), another is refused with `details.reason` `held`, and the rule isn't asked.
+- **Yes isn't the last word.** The slot's capacity and the per-person limit count every sign-up they have, and `new-sign-up.ts` is asked after them, as for a first one.
+- **It isn't asked** about someone with no sign-up on the slot, about a move (moving onto a slot they already have is still refused), or about someone who gives no email, who is always someone new.
+
+No screen here offers another sign-up, so link to it yourself, from a page or an email of yours. A signup's page opens the form for one at `?slot=<slot id>&another=1`:
+
+```ts
+import { ANOTHER_SIGN_UP_PARAM, signUpForSlotPath } from '@/lib/participant-paths';
+
+const path = `${signUpForSlotPath(slug, slotId)}&${ANOTHER_SIGN_UP_PARAM}=1`;
+```
+
+In the browser they signed up in, that slot's row then has the form in place of **Edit**, with the name and email of their newest sign-up there, as long as the slot still takes sign-ups. In any other browser it opens as it would for anyone, and they type the same email. Anyone can write that address by hand, so the rule is what decides.
+
+Each sign-up has its own link to change or cancel it, and its own emails. In the browser that made them, the row's **Edit** opens the newest, and that page links the others.
 
 ## Words for a refusal
 
@@ -150,7 +181,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
 
 Two things do meet your real rule:
 

@@ -25,6 +25,7 @@ import {
 import { buildMetaSegments } from '@/lib/slot-label';
 import { slotLayout, slotTitle } from './slot-groups';
 import type {
+  KnownAs,
   OwnCommitment,
   SignupViewField,
   SignupViewSignup,
@@ -44,6 +45,7 @@ interface SignupViewCommonProps {
    * (`localeOfSignup`), worked out by each page that shows it.
    */
   locale: CatalogLocale;
+  /** This browser's sign-ups here, oldest first. One slot can have several. */
   ownCommitments?: OwnCommitment[];
 }
 
@@ -67,9 +69,18 @@ type SignupViewProps = SignupViewCommonProps &
          * The slot whose sign-up form opens as the page loads, from the
          * page's address (`SIGN_UP_SLOT_PARAM`). Ignored unless that slot
          * can be signed up for: open, with a place left, and not already
-         * this browser's.
+         * this browser's (unless `another`).
          */
         openSlotId?: string | null;
+        /**
+         * The address also asks for another sign-up on that slot
+         * (`ANOTHER_SIGN_UP_PARAM`): its row then has the form even when it is
+         * already this browser's, in place of Edit, and the form asks the
+         * server for another. The server decides whether there can be one.
+         */
+        another?: boolean;
+        /** Who this browser's sign-up on that slot is under, with `another`. */
+        knownAs?: KnownAs | null;
       }
     | { mode: 'showcase' | 'embed' }
     | {
@@ -111,6 +122,8 @@ export function SignupViewBody(props: SignupViewProps) {
   const tDialog = getServerTranslator(locale, 'participant.dialog');
   const isPreview = mode === 'preview';
   const openSlotId = props.mode === 'live' ? (props.openSlotId ?? null) : null;
+  const anotherSlotId = props.mode === 'live' && props.another ? openSlotId : null;
+  const knownAs = props.mode === 'live' ? (props.knownAs ?? null) : null;
   // The Preview banner and the disabled button's tip are the organizer's, not
   // the participants': in the organizer app's language, and marked so where
   // the element allows, since a preview is otherwise in the signup's.
@@ -129,9 +142,11 @@ export function SignupViewBody(props: SignupViewProps) {
     locale,
     tSlot,
   );
+  // The newest on each slot, since they come oldest first and the last one
+  // stays: what a row's Edit opens. Its page links any others there.
   const ownBySlot = new Map((ownCommitments ?? []).map((c) => [c.slotId, c]));
-  const firstOwn = ownCommitments?.[0] ?? null;
-  const ownCount = ownCommitments?.length ?? 0;
+  const firstOwn = [...ownBySlot.values()][0] ?? null;
+  const ownSlotCount = ownBySlot.size;
   const firstOwnSlot = firstOwn ? (slots.find((s) => s.id === firstOwn.slotId) ?? null) : null;
   const firstOwnName = firstOwnSlot
     ? slotDisplayName(
@@ -161,14 +176,14 @@ export function SignupViewBody(props: SignupViewProps) {
     <div className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-success/5 px-4 py-3 text-sm">
       <span>
         {t.rich('signedUp', {
-          count: ownCount,
+          count: ownSlotCount,
           name: firstOwnName,
           b: (chunks) => <span className="font-medium">{chunks}</span>,
           slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
         })}
       </span>
       <Link href={firstOwn.editUrl} className="shrink-0 font-medium text-brand hover:underline">
-        {ownCount === 1 ? t('editOrCancel') : t('manage')}
+        {ownSlotCount === 1 ? t('editOrCancel') : t('manage')}
       </Link>
     </div>
   ) : null;
@@ -192,7 +207,9 @@ export function SignupViewBody(props: SignupViewProps) {
             kind="closed"
             title={t('closedBanner.title')}
             body={
-              firstOwn ? t('closedBanner.keepsYours', { count: ownCount }) : t('closedBanner.body')
+              firstOwn
+                ? t('closedBanner.keepsYours', { count: ownCommitments?.length ?? 0 })
+                : t('closedBanner.body')
             }
           />
           {signedUpBar}
@@ -244,6 +261,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
                 const isOwn = own !== null;
+                const another = slot.id === anotherSlotId && !closed;
                 // A closed row says "Closed" (or "Full"), and "2 left" beside it
                 // would offer spots nobody can take.
                 const count = closed
@@ -295,7 +313,7 @@ export function SignupViewBody(props: SignupViewProps) {
                         </span>
                       ) : null}
                       <div className="flex">
-                        {own ? (
+                        {own && !another ? (
                           <Link
                             href={own.editUrl}
                             aria-label={t('editFor', { slot: actionName })}
@@ -366,6 +384,8 @@ export function SignupViewBody(props: SignupViewProps) {
                             })}
                             invite={invite}
                             openOnLoad={slot.id === openSlotId}
+                            another={another || undefined}
+                            knownAs={another ? knownAs : null}
                           />
                         )}
                       </div>

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { OrganizerSession } from '@/auth/organizer-session';
 import type { Queryable, Tx } from '@/db/client';
+import type { Commitment } from '@/db/schema/commitments';
 import type { Signup } from '@/db/schema/signups';
 import type { Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
@@ -71,6 +72,30 @@ export interface NewSignUp {
  * An error it throws undoes the sign-up and answers 500.
  */
 export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<NewSignUpAnswer>;
+
+/** What a site's rule is told when someone asks for another sign-up on a slot. */
+export interface AnotherSignUp {
+  /** The signup, as read in the sign-up's transaction. */
+  signup: Signup;
+  /** The slot, locked for the rest of the transaction. */
+  slot: Slot;
+  /**
+   * The sign-ups the person has on the slot now, oldest first: at least one,
+   * and none of them held or cancelled.
+   */
+  existing: readonly Commitment[];
+}
+
+/**
+ * Asked by `commitParticipantToSlot` when a new sign-up says `another: true`
+ * and its person already has one on the slot, none of them held. True lets it
+ * go on to every other check (capacity, the per-person limit, then
+ * `NewSignUpRule`), as a first sign-up does; false refuses it as if the site
+ * had no rule. `tx` is the sign-up's transaction, which holds the slot's row
+ * lock: read what the rule needs through it, and call no service. An error it
+ * throws undoes the sign-up and answers 500.
+ */
+export type AnotherSignUpRule = (tx: Queryable, about: AnotherSignUp) => Promise<boolean>;
 
 /** What a site's cards on a signup's Settings tab are given. */
 export interface SettingsCardsProps {

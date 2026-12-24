@@ -1105,6 +1105,35 @@ describe('<SignupViewBody /> for a returning participant', () => {
     );
   }
 
+  it('opens the newest of several on one slot, which it counts as one slot', () => {
+    const newest = '/s/example/c/com_2?t=tok';
+    const twice = [...OWN, { slotId: 's1', editUrl: newest }];
+    const view = (status: 'open' | 'closed') => (
+      <SignupViewBody
+        locale="en"
+        signup={{ ...SIGNUP, status }}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={SLOTS}
+        slug="example"
+        mode="live"
+        ownCommitments={twice}
+      />
+    );
+    const { rerender } = render(view('open'));
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      newest,
+    );
+    expect(screen.getByRole('link', { name: 'Edit or cancel' })).toHaveAttribute('href', newest);
+    expect(screen.getByText("You're signed up").parentElement).toHaveTextContent(/Hawks/);
+    // Closing keeps every one of them.
+    rerender(view('closed'));
+    expect(
+      screen.getByText('No one new can sign up, but your spots are still yours.'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the signed-up bar and its edit link on an open signup', () => {
     renderOwn('open');
     expect(screen.getByText("You're signed up")).toBeInTheDocument();
@@ -1543,17 +1572,25 @@ describe('<SignupViewBody mode="live" /> opening a slot’s form from the addres
   function renderLive(
     openSlotId: string | null,
     ownCommitments?: { slotId: string; editUrl: string }[],
+    live: {
+      another?: boolean;
+      knownAs?: { name: string; email: string };
+      slots?: SignupViewSlot[];
+      status?: 'open' | 'closed';
+    } = {},
   ) {
+    const { slots = ROWS, status = 'open', ...again } = live;
     render(
       <SignupViewBody
         locale="en"
-        signup={SIGNUP}
+        signup={{ ...SIGNUP, status }}
         fields={FIELDS}
         groupByRef={null}
-        slots={ROWS}
+        slots={slots}
         slug="snack-duty"
         mode="live"
         openSlotId={openSlotId}
+        {...again}
         {...(ownCommitments ? { ownCommitments } : {})}
       />,
     );
@@ -1576,5 +1613,46 @@ describe('<SignupViewBody mode="live" /> opening a slot’s form from the addres
     renderLive('slot_owls', [{ slotId: 'slot_owls', editUrl: '/s/snack-duty/c/com_1?token=t' }]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  describe('for another sign-up', () => {
+    const own = ROWS.map((row) => ({
+      slotId: row.id,
+      editUrl: `/s/snack-duty/c/com_${row.id}?token=t`,
+    }));
+    const pat = { name: 'Pat Example', email: 'pat@example.com' };
+
+    it('opens the form for a slot this browser already holds, as that person', async () => {
+      renderLive('slot_owls', own, { another: true, knownAs: pat });
+      const sheet = await screen.findByRole('dialog', {}, { timeout: 5000 });
+      expect(sheet).toHaveAccessibleName(/^Sign up for .*Owls/);
+      expect(within(sheet).getByLabelText('Your name')).toHaveValue(pat.name);
+      expect(within(sheet).getByLabelText('Email')).toHaveValue(pat.email);
+      // Only that row: the other one still shows Edit.
+      expect(
+        screen.getAllByRole('link', { name: /^Edit your spot for/, hidden: true }),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole('link', { name: /^Edit your spot for .*Hawks/, hidden: true }),
+      ).toBeInTheDocument();
+    });
+
+    it.each([
+      ['a full slot', { slots: ROWS.map((r) => ({ ...r, committed: 2 })) }],
+      ['a closed slot', { slots: ROWS.map((r) => ({ ...r, status: 'closed' as const })) }],
+      ['a closed signup', { status: 'closed' as const }],
+    ])('leaves the row on Edit for %s', async (_, live) => {
+      renderLive('slot_owls', own, { another: true, knownAs: pat, ...live });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getAllByRole('link', { name: /^Edit your spot for/ })).toHaveLength(2);
+    });
+
+    it('changes nothing when the address names no slot', async () => {
+      renderLive(null, own, { another: true });
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getAllByRole('link', { name: /^Edit your spot for/ })).toHaveLength(2);
+    });
   });
 });

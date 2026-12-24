@@ -33,6 +33,14 @@ export function commitmentApiPath(commitmentId: string, token: string): string {
 export const SIGN_UP_SLOT_PARAM = 'slot';
 
 /**
+ * Beside `SIGN_UP_SLOT_PARAM`, `another=1` has that form ask for another
+ * sign-up on a slot the visitor already has one on. No screen here links to
+ * it: a site whose own rule allows one (`src/site/another-sign-up.ts`) adds
+ * its own link, and anywhere else the sign-up is refused as usual.
+ */
+export const ANOTHER_SIGN_UP_PARAM = 'another';
+
+/**
  * A signup's page, opening the sign-up form for one of its slots: where an
  * embedded signup's Sign up buttons go, so someone who chose a slot on
  * another website doesn't have to find it again here.

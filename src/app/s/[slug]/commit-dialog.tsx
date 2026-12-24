@@ -17,7 +17,11 @@ import { useSiteWords } from '@/lib/use-site-words';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
 import { buildIcs, calendarFileName } from '@/lib/ics';
-import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
+import {
+  ANOTHER_SIGN_UP_PARAM,
+  publicSignupPath,
+  SIGN_UP_SLOT_PARAM,
+} from '@/lib/participant-paths';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -28,6 +32,7 @@ import {
 } from './participant-error';
 import { PREFILL_KEY } from './prefill-key';
 import { Field, NotesAndSpots } from './participant-fields';
+import type { KnownAs } from './signup-view-types';
 import { ACTION_SIZING } from './slot-format';
 import { urlBreakSegments } from './url-breaks';
 
@@ -96,16 +101,23 @@ interface CommitDialogProps {
    * parameter, so a reload, or Done's refresh, doesn't open it again.
    */
   openOnLoad?: boolean;
+  /**
+   * Ask for another sign-up on a slot the person already has one on, because
+   * the address said so too (`ANOTHER_SIGN_UP_PARAM`). Refused as a second
+   * sign-up always is unless the site allows it.
+   */
+  another?: true | undefined;
+  /**
+   * Who to start the form as, in place of what this browser remembers: the
+   * person whose sign-up on the slot the page found. The email shows even
+   * where it's optional, since another sign-up has to be under the same one.
+   */
+  knownAs?: KnownAs | null;
 }
 
 /** What the sheet says went wrong, and whether to offer other slots. */
 interface DialogError extends ParticipantErrorCopy {
   seeAlternatives?: boolean;
-}
-
-interface PrefillState {
-  name: string;
-  email: string;
 }
 
 /**
@@ -117,12 +129,12 @@ function newIdempotencyKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function readPrefill(): PrefillState | null {
+function readPrefill(): KnownAs | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(PREFILL_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PrefillState>;
+    const parsed = JSON.parse(raw) as Partial<KnownAs>;
     if (typeof parsed.name !== 'string' || typeof parsed.email !== 'string') return null;
     return { name: parsed.name, email: parsed.email };
   } catch {
@@ -135,7 +147,7 @@ function strong(chunks: ReactNode) {
   return <strong className="text-ink">{chunks}</strong>;
 }
 
-function writePrefill(value: PrefillState): void {
+function writePrefill(value: KnownAs): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(PREFILL_KEY, JSON.stringify(value));
@@ -161,6 +173,8 @@ export default function CommitDialog({
   sendsReminder,
   invite,
   openOnLoad = false,
+  another,
+  knownAs,
 }: CommitDialogProps) {
   const router = useRouter();
   // Its text, from the messages the page gives ClientMessages in the signup's
@@ -181,7 +195,7 @@ export default function CommitDialog({
     /** The address the link went to, as they typed it, or '' when blank. */
     email: string;
   } | null>(null);
-  const [prefill, setPrefill] = useState<PrefillState | null>(null);
+  const [prefill, setPrefill] = useState<KnownAs | null>(null);
   const [emailValue, setEmailValue] = useState('');
   // The organizer can make the email required again after this page rendered.
   // The server then refuses a blank one, and the box says so from then on.
@@ -209,13 +223,13 @@ export default function CommitDialog({
   // Read before the sheet opens, so the form's first render already has the
   // remembered name and the autofocus below can go by it.
   const handleOpen = useCallback(() => {
-    const stored = readPrefill();
+    const stored = knownAs ?? readPrefill();
     setPrefill(stored);
     // Where the email is optional the box starts blank, so someone who chose
     // to leave it out does not send a remembered one by accident.
-    setEmailValue(requireEmail ? (stored?.email ?? '') : '');
+    setEmailValue(requireEmail || knownAs ? (stored?.email ?? '') : '');
     setOpen(true);
-  }, [requireEmail]);
+  }, [requireEmail, knownAs]);
 
   // After hydration, since the remembered name and email are only in the
   // browser. The ref keeps it to once: React runs effects twice in
@@ -231,6 +245,7 @@ export default function CommitDialog({
     window.setTimeout(() => {
       const url = new URL(window.location.href);
       url.searchParams.delete(SIGN_UP_SLOT_PARAM);
+      url.searchParams.delete(ANOTHER_SIGN_UP_PARAM);
       window.history.replaceState(null, '', url);
     }, 0);
   }, [openOnLoad, handleOpen]);
@@ -309,6 +324,8 @@ export default function CommitDialog({
       notes: String(data.get('notes') ?? '') || undefined,
       // No Spots field when only one place is open (see `spotsLeft`), so 1.
       quantity: Number(data.get('quantity') ?? 1),
+      // Left out of what is sent unless the address asked for it.
+      another,
     };
     const sent = JSON.stringify(body);
     if (lastAttempt.current?.body !== sent) {

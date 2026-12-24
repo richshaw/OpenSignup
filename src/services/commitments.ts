@@ -36,6 +36,7 @@ import {
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
 import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
+import { anotherSignUp } from '@/site/another-sign-up';
 import { newSignUp } from '@/site/new-sign-up';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
 import type { NewSignUp, SiteAnswer } from './site-rules';
@@ -429,6 +430,11 @@ export async function commitToSlot(
  * `onRefused` instead, and gets the row's payload to write itself, because a
  * refused move throws and rolls back the savepoint with everything else.
  *
+ * Someone who already has a sign-up on the slot is refused, unless they ask
+ * for `another` and the site's rule for that (`src/site/another-sign-up.ts`)
+ * says yes. Then every check below still applies, counting both. A move never
+ * asks for another.
+ *
  * Once every check of ours has passed, the site's own rule is asked
  * (`src/site/new-sign-up.ts`), before anything is written; a move tells it
  * the commitment it moves (`from`). It is asked again, as our own limit is
@@ -450,7 +456,7 @@ async function commitParticipantToSlot(
         leavingSlotId: string;
         email?: never;
       },
-  data: Pick<CommitmentCreateInput, 'notes' | 'quantity'> & {
+  data: Pick<CommitmentCreateInput, 'notes' | 'quantity' | 'another'> & {
     name?: string;
     /** The name a move keeps when it sends none: the one its old commitment had. */
     keptName?: string | null;
@@ -579,9 +585,11 @@ async function commitParticipantToSlot(
     }
 
     // Conflict: same participant already holds an active commitment on this
-    // slot. A participant not found yet holds none.
+    // slot, and another isn't both asked for and allowed by the site's rule. A
+    // participant not found yet holds none. While one is held, no other is
+    // allowed, whatever the rule would say: the site is still deciding.
     if (participantId !== undefined) {
-      const own = await tx
+      const existing = await tx
         .select()
         .from(commitments)
         .where(
@@ -591,14 +599,22 @@ async function commitParticipantToSlot(
             isActiveCommitment,
           ),
         )
-        .limit(1);
-      if (own[0]) {
+        .orderBy(asc(commitments.position));
+      const held = existing.find((c) => c.status === 'tentative');
+      const newest = existing.at(-1);
+      const allowed =
+        data.another === true &&
+        anotherSignUp !== null &&
+        held === undefined &&
+        newest !== undefined &&
+        (await anotherSignUp(tx, { signup: signupRow, slot, existing }));
+      if (newest && !allowed) {
         return err(
           serviceError('conflict', 'you already committed to this slot', {
             // `held` when that one isn't final yet, so a page can say why.
             details: {
-              commitmentId: own[0].id,
-              ...(own[0].status === 'tentative' ? { reason: 'held' } : {}),
+              commitmentId: (held ?? newest).id,
+              ...(held ? { reason: 'held' } : {}),
             },
             suggestion: 'edit or cancel your existing commitment',
           }),
@@ -883,30 +899,34 @@ export async function getOwnCommitment(
  * Batch lookup for the returning-participant cookie. Resolves a list of
  * (commitmentId, token) pairs against a single signup in one DB query, dropping
  * any rows that don't belong to the signup, are inactive, or fail token verify.
+ * Oldest first, so the last of those on one slot is the newest there. Each
+ * comes with the name and email it is under, as `getOwnCommitment` gives them.
  */
 export async function getOwnCommitmentsForSignup(
   db: Db,
   signupId: string,
   items: { commitmentId: string; token: string }[],
-): Promise<PublicCommitment[]> {
+): Promise<OwnCommitment[]> {
   if (items.length === 0) return [];
   const tokenById = new Map(items.map((i) => [i.commitmentId, i.token]));
   const rows = await db
-    .select()
+    .select({ c: commitments, pname: commitmentName, pemail: participants.email })
     .from(commitments)
+    .innerJoin(participants, eq(participants.id, commitments.participantId))
     .where(
       and(
         eq(commitments.signupId, signupId),
         inArray(commitments.id, [...tokenById.keys()]),
         isActiveCommitment,
       ),
-    );
-  const out: PublicCommitment[] = [];
-  for (const row of rows) {
-    const token = tokenById.get(row.id);
+    )
+    .orderBy(asc(commitments.createdAt), asc(commitments.position));
+  const out: OwnCommitment[] = [];
+  for (const { c, pname, pemail } of rows) {
+    const token = tokenById.get(c.id);
     if (!token) continue;
-    if (!verifyHash(token, row.editTokenHash)) continue;
-    out.push(toPublicCommitment(row));
+    if (!verifyHash(token, c.editTokenHash)) continue;
+    out.push({ ...toPublicCommitment(c), participantName: pname, participantEmail: pemail });
   }
   return out;
 }
