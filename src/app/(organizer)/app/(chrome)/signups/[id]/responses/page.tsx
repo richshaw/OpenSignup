@@ -12,8 +12,10 @@ import { langWhereDifferent } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { commitmentStatusLabel } from '@/lib/commitment-status-label';
+import { canWriteWorkspace } from '@/lib/policy';
 import { summarizeSlotValues } from '@/lib/slot-summary';
 import { shownSignupStatus } from '@/lib/signup-closing';
+import { orNull, siteResponsesFor } from '@/lib/site-responses';
 import { RemoveCommitmentForm, type RemoveText } from './remove-commitment-form';
 import { noResponsesLine, summarizeResponses } from './responses-summary';
 
@@ -22,11 +24,12 @@ type PageParams = { params: Promise<{ id: string }> };
 export default async function ResponsesTab({ params }: PageParams) {
   const { id } = await params;
   const session = await requireOrganizerSession();
-  const result = await loadResponsesForOrganizer(toActor(session), id);
+  const actor = toActor(session);
+  const result = await loadResponsesForOrganizer(actor, id);
   if (!result.ok) return null;
   const { signup: sig, commitments, ended } = result.value;
   await trackOrganizerView({
-    actor: toActor(session),
+    actor,
     signupId: sig.id,
     workspaceId: sig.workspaceId,
     eventType: 'signup.editor_opened',
@@ -63,6 +66,12 @@ export default async function ResponsesTab({ params }: PageParams) {
     confirm: t('remove.confirm'),
     removing: t('remove.removing'),
   };
+  // What a site adds, or null: OpenSignup has nothing, and reads nothing more.
+  const site = await siteResponsesFor(
+    { signup: sig, commitments, canWrite: canWriteWorkspace(actor, sig.workspaceId) },
+    organizerLocale,
+  );
+  const siteColumns = site?.columns() ?? [];
 
   return (
     <section className="space-y-4">
@@ -85,6 +94,7 @@ export default async function ResponsesTab({ params }: PageParams) {
           </a>
         </div>
       ) : null}
+      {site?.above()}
       {commitments.length === 0 ? (
         <p className="rounded-lg border border-dashed border-surface-sunk p-6 text-center text-sm text-ink-muted">
           {noResponsesLine(shownSignupStatus(sig), t)}
@@ -93,12 +103,12 @@ export default async function ResponsesTab({ params }: PageParams) {
         // A table from md up. Narrower, it would be wider than the screen (an
         // email address can't wrap), so each row is laid out as a card: name
         // and status, then the slot, then the email and Remove, then any
-        // spots and note. The headings stay for screen readers. The roles are
-        // the elements' own, written out because VoiceOver on Safari drops a
-        // row's cells once the row is a grid. `relative` keeps the hidden
-        // headings inside this box; without it they sat past its right edge
-        // and made the whole page pan sideways. It still scrolls sideways if a
-        // long email needs it.
+        // spots, note and columns of a site's own. The headings stay for
+        // screen readers. The roles are the elements' own, written out because
+        // VoiceOver on Safari drops a row's cells once the row is a grid.
+        // `relative` keeps the hidden headings inside this box; without it
+        // they sat past its right edge and made the whole page pan sideways.
+        // It still scrolls sideways if a long email needs it.
         <div className="relative overflow-x-auto rounded-xl border border-surface-sunk bg-white">
           <table role="table" className="w-full text-sm max-md:block">
             <thead role="rowgroup" className="bg-surface-raised text-ink-muted max-md:sr-only">
@@ -122,6 +132,11 @@ export default async function ResponsesTab({ params }: PageParams) {
                     {t('table.notes')}
                   </th>
                 ) : null}
+                {siteColumns.map(({ header }, i) => (
+                  <th key={i} role="columnheader" className="px-4 py-3 text-left">
+                    {header}
+                  </th>
+                ))}
                 <th role="columnheader" className="px-4 py-3 text-left">
                   {t('table.status')}
                 </th>
@@ -142,6 +157,7 @@ export default async function ResponsesTab({ params }: PageParams) {
                 // it outlasts that re-render.
                 const statusId = `status-${c.id}`;
                 const status = shownCommitmentStatus(c, ended);
+                const siteAction = site?.action(c) ?? null;
                 // Remove's name, and the start of its question.
                 const slotName = summary || slot?.ref;
                 const removeLabel = slotName
@@ -214,19 +230,46 @@ export default async function ResponsesTab({ params }: PageParams) {
                         ) : null}
                       </td>
                     ) : null}
+                    {siteColumns.map(({ header, cell }, i) => {
+                      const shown = orNull(cell(c));
+                      return (
+                        // Laid out as a note is, on a phone and when empty.
+                        <td
+                          key={i}
+                          role="cell"
+                          className="max-md:col-span-2 max-md:mt-1 max-md:[overflow-wrap:anywhere] max-md:empty:hidden md:px-4 md:py-3"
+                        >
+                          {shown === null ? null : (
+                            <>
+                              <span
+                                aria-hidden="true"
+                                className="block text-xs font-medium text-ink-muted md:hidden"
+                              >
+                                {header}
+                              </span>
+                              {shown}
+                            </>
+                          )}
+                        </td>
+                      );
+                    })}
                     <td
                       id={statusId}
                       role="cell"
                       tabIndex={-1}
                       className="max-md:col-start-2 max-md:row-start-1 max-md:text-right md:px-4 md:py-3"
                     >
-                      <StatusPill status={status} label={commitmentStatusLabel(status, t)} />
+                      {site?.status(c) ?? (
+                        <StatusPill status={status} label={commitmentStatusLabel(status, t)} />
+                      )}
                     </td>
                     <td
                       role="cell"
                       className="text-right max-md:col-start-2 max-md:row-start-3 max-md:empty:hidden md:px-4 md:py-3"
                     >
-                      {canRemove(c) ? (
+                      {siteAction !== null ? (
+                        siteAction
+                      ) : canRemove(c) ? (
                         <RemoveCommitmentForm
                           signupId={sig.id}
                           commitmentId={c.id}

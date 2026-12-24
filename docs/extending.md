@@ -25,6 +25,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
 | Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
+| Show what you know about each sign-up on Responses   | `src/site/responses.tsx` ([below](#something-of-your-own-on-responses))                    |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -943,6 +944,63 @@ A rule like that is easier to follow when the organizer hears about it while the
    ```
 
 A line only says something. The tab still saves whatever is typed, so to stop a signup opening with an unknown room, check for it in `src/site/publish-rule.ts` as well. The lines add to the tab's JavaScript, so give your number in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)). [The folder's README](../src/site/README.md) has the rest, including a control of your own in a field's form.
+
+### Something of your own on Responses
+
+What a site keeps about each sign-up is most use where the organizer already looks. `src/site/responses.tsx`, `null` here, adds to the table on a signup's Responses tab and to its CSV: something above the table, columns, a status or an action in place of OpenSignup's, and columns in the file. This example, built and run in a copy of this repository first, shows who has been checked in, from the table [above](#a-table-of-your-own):
+
+```tsx
+import { inArray } from 'drizzle-orm';
+import { StatusPill } from '@/components/status-pill';
+import { siteCheckIns } from '@/db/site-schema';
+import { getServerTranslator } from '@/i18n/server';
+import type { SiteResponses } from '@/services/site-rules';
+
+/** When each sign-up was checked in, by its id. */
+type CheckIns = Map<string, Date>;
+
+const words = 'organizer.extensions.checkIns';
+
+export const responses: SiteResponses<CheckIns> | null = {
+  load: async (db, { commitments }) => {
+    if (commitments.length === 0) return null;
+    const ids = commitments.map((c) => c.id);
+    const rows = await db
+      .select()
+      .from(siteCheckIns)
+      .where(inArray(siteCheckIns.commitmentId, ids));
+    return new Map(rows.map((row) => [row.commitmentId, row.checkedInAt]));
+  },
+  above: (checkIns, locale) => (
+    <p className="text-sm text-ink-muted">
+      {getServerTranslator(locale, words)('summary', { count: checkIns.size })}
+    </p>
+  ),
+  columns: (checkIns, locale) => [
+    {
+      header: getServerTranslator(locale, words)('time'),
+      cell: ({ id }) =>
+        checkIns
+          .get(id)
+          ?.toLocaleTimeString(locale, { timeStyle: 'short', timeZone: 'Europe/Stockholm' }),
+    },
+  ],
+  status: (checkIns, { id }, locale) =>
+    checkIns.has(id) ? (
+      <StatusPill status="confirmed" label={getServerTranslator(locale, words)('here')} />
+    ) : null,
+  // Nobody who came is taken off by mistake: no Remove on their row.
+  action: (checkIns, { id }) => (checkIns.has(id) ? <></> : null),
+  csvColumns: (checkIns, locale) => [
+    {
+      header: getServerTranslator(locale, words)('time'),
+      value: ({ id }) => checkIns.get(id)?.toISOString() ?? null,
+    },
+  ],
+};
+```
+
+Its words are yours, under `organizer.extensions.checkIns`: `summary` ("{count, plural, one {# person is} other {# people are}} here"), `time` ("Checked in") and `here` ("here"). `load` reads everything at once, and the rest is asked with what it returned. `load` is also told whether the organizer may change the signup (`canWrite`), for a site that offers an action of its own. [The folder's README](../src/site/README.md#responsestsx) says what each part is given and where it shows.
 
 ### A way into Run it again
 

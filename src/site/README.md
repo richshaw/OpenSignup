@@ -1,6 +1,6 @@
 # A site's own answers
 
-A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or nobody may cancel once a course has begun, or a signup can't open until something is set up. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or nobody may cancel once a course has begun, or a signup can't open until something is set up. Or it needs a choice of its own on each signup, such as whether that rule applies to it, or to show the organizer something it knows about each person who signed up. This folder is where it gives them, without editing OpenSignup's services or pages.
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
@@ -12,6 +12,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `build-tab.tsx`      | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
 | `build-lines.tsx`    | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
+| `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 
 ## The rules
@@ -300,6 +301,33 @@ A server component, for what an organizer chooses for each signup. It gets the s
 - **Say "Saved", or why it was refused, in the card**, from what the action returns (`useActionState`), not in the address: a refusal there would still show after the next save works. `refusalText(t, error)` (`src/lib/organizer-errors.ts`) words a refusal, with `t` from `getServerTranslator(locale, 'organizer.errors')`, and `FormError` shows it. For a `site.` reason, pass it [your own words](#words-for-a-refusal) too: `refusalText(t, error, {}, siteWords(locale, 'organizer'))`, with `siteWords` from `@/i18n/site-words`. An action gets `locale` from `localeOfOrganizer(session)` (`src/i18n/locale.ts`).
 - **Keep the choice in a table of the site's own** ([how](../../docs/extending.md#a-table-of-your-own)). A signup's `settings` drops any key OpenSignup doesn't know.
 
+## `responses.tsx`
+
+For something your site knows about each sign-up: whether a waiver has come in, a member number, who approved it. It adds to the table on a signup's Responses tab, and to the CSV downloaded there. All of it is server code. Only `load` has to be there, and the rest is optional:
+
+| Part         | Given                      | Adds                                                                                        |
+| ------------ | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `load`       | A database handle and more | Nothing itself: it reads what the rest needs, and returns it as `data`, or null for nothing |
+| `above`      | `data, locale`             | Something above the table, under the line that counts the sign-ups                          |
+| `columns`    | `data, locale`             | Columns between Notes and Status, each a `header` and a `cell(commitment)`                  |
+| `status`     | `data, commitment, locale` | What Status shows for a sign-up, or null for OpenSignup's own                               |
+| `action`     | `data, commitment, locale` | What Actions shows for a sign-up, or null for what OpenSignup shows                         |
+| `csvColumns` | `data, locale`             | Columns at the end of the CSV, each a `header` and a `value(commitment)`                    |
+
+- **`load(db, { signup, commitments, canWrite })`** runs once each time the tab is shown or the file is made, after the check that the organizer may see the signup. `signup` has its fields and slots. `commitments` are its sign-ups, cancelled ones too, each with its `id`, `slotId`, `status`, `quantity`, `notes`, `createdAt`, `participantName` and `participantEmail`. Read what you keep about them there, in one go: the rest can't wait for anything.
+- **When `load` returns null**, none of the rest is asked, and the tab and the file are as they were. Do that for a signup your site has nothing to say about.
+- **`canWrite` is false for a viewer.** They see the tab too, so keep it in `data` and don't offer them an action they'd be refused.
+- **`locale`** is the language the organizer's screens are in, which your words are in: `getServerTranslator(locale, 'organizer.extensions.<yours>')`.
+- **`status` can be more than words**, such as a link to what is missing. OpenSignup's own is a `StatusPill` (`@/components/status-pill`). The CSV keeps OpenSignup's words for it, so put yours in a column there.
+- **`action` takes the place of Remove.** It is asked for every row, cancelled ones too, where OpenSignup shows nothing. To show nothing in place of Remove, answer an empty fragment, `<></>`. That only hides the button: the REST API and the page's own action still remove people.
+- **What an action links or posts to checks for itself**, as [a card's](#settings-cardstsx) does: `requireOrganizerSession`, then `requireWorkspaceWrite` with the signup's workspace. Once it has saved, call `revalidatePath` for the tab.
+- **On a phone** each row is a card. A column of yours goes at the end of it, under its heading, and a cell that is null is left out, so answer null rather than a component that shows nothing. `status` is in the card's corner beside the name, so keep it short.
+- **`above` is asked while nobody has signed up too.** There is no table then, and it shows above the line that says so.
+- **CSV values are text, numbers or null.** Text is escaped as OpenSignup's own is, so a spreadsheet doesn't run it as a formula. A heading that is taken already gets " (2)" after it.
+- **An error in any of it fails the tab, or the download**, rather than leaving out what you add without saying so. If the tab can do without something, catch its error yourself.
+
+[Something of your own on Responses](../../docs/extending.md#something-of-your-own-on-responses) in `docs/extending.md` has an example.
+
 ## `copied-signup.ts`
 
 Run it again makes a copy of a signup, and copies only what OpenSignup knows about. A site that keeps anything about a signup in a table of its own copies it here, or the copy opens without it and nobody is told. The function is given the copy's transaction, and the ids of the original (`originalId`), the copy (`copyId`) and the workspace both are in (`workspaceId`). It writes the site's rows for the copy through that transaction. If it throws, no copy is made.
@@ -329,7 +357,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
