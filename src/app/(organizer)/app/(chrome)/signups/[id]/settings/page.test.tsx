@@ -9,6 +9,7 @@ import { CATALOG_LOCALES, languageName } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { TITLE_MAX_LENGTH } from '@/lib/signup-limits';
+import type { SettingsCards, SettingsCardsProps } from '@/services/site-rules';
 
 // Unit tests have no server environment. The instance sets no language
 // unless a test sets one. English comes from the catalog; any other language
@@ -52,6 +53,14 @@ vi.mock('../actions', () => ({
   deleteSignupAction: vi.fn(),
   copySignupAction: vi.fn(),
 }));
+// A site's own cards: none unless a test sets some, whatever the copy of
+// OpenSignup this runs in has filled in.
+const site = vi.hoisted(() => ({ cards: null as SettingsCards | null }));
+vi.mock('@/site/settings-cards', () => ({
+  get settingsCards() {
+    return site.cards;
+  },
+}));
 // A submit button shows its loading label only while its form is pending,
 // which a test can't hold. This one shows it as an attribute instead.
 vi.mock('@/components/ui/async-submit-button', async () => {
@@ -83,6 +92,7 @@ afterEach(() => {
   stored.slots = [];
   stored.organizerLocale = null;
   instance.defaultLocale = undefined;
+  site.cards = null;
 });
 
 describe('Settings tab: a refused save or delete', () => {
@@ -300,6 +310,48 @@ describe('Settings tab: Reminders', () => {
     expect(
       screen.getByText(`organizer.signupSettings.signupForm.requiredHelpReminders in ${other}`),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Settings tab: a site’s own cards', () => {
+  const headings = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+
+  it('show between Reminders and Run it again', async () => {
+    await renderTab();
+    const ours = headings();
+    cleanup();
+
+    site.cards = ({ signup }) => (
+      <section aria-labelledby="members-only">
+        <h2 id="members-only">Members only: {signup.title}</h2>
+      </section>
+    );
+    await renderTab();
+    const at = ours.indexOf('Reminders') + 1;
+    expect(ours[at]).toBe('Run it again');
+    expect(headings()).toEqual([
+      ...ours.slice(0, at),
+      'Members only: Snack duty — Spring season',
+      ...ours.slice(at),
+    ]);
+  });
+
+  it.each(TEST_LOCALES)('get the organizer’s session and language, %s', async (other) => {
+    ship('organizer', ['en', other]);
+    stored.organizerLocale = other;
+    const given: SettingsCardsProps[] = [];
+    site.cards = (props) => {
+      given.push(props);
+      return <p>Members only in {props.locale}</p>;
+    };
+    await renderTab();
+    expect(screen.getByText(`Members only in ${other}`)).toBeInTheDocument();
+    expect(given[0]).toMatchObject({
+      signup: { id: 'sig_1', workspaceId: 'ws_1' },
+      session: { locale: other },
+      locale: other,
+    });
   });
 });
 
