@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import type { OrganizerSession } from '@/auth/organizer-session';
-import type { Queryable, Tx } from '@/db/client';
+import type { Db, Queryable, Tx } from '@/db/client';
 import type { Signup } from '@/db/schema/signups';
 import type { Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
+import { serviceError, type ServiceError } from '@/lib/errors';
+import type { Actor } from '@/lib/policy';
+import type { PublicCommitment } from '@/lib/public-commitment';
 import type { SignupWithSlots } from './signups';
 
 /**
@@ -30,6 +33,20 @@ export type SiteAnswer =
       /** What the site's words for the refusal may print, such as a count. */
       values?: Readonly<Record<string, string | number>>;
     };
+
+/**
+ * The `conflict` a site's refusal becomes, or the error it throws when its
+ * reason isn't `site.` and a name: a site's mistake, which undoes the change
+ * as any thrown error does.
+ */
+export function siteRefusalError(answer: Extract<SiteAnswer, { kind: 'refuse' }>): ServiceError {
+  if (!/^site\.[A-Za-z0-9_]+$/.test(answer.reason)) {
+    throw new Error(`a site's refusal needs a reason like site.members_only, not ${answer.reason}`);
+  }
+  return serviceError('conflict', answer.message, {
+    details: { reason: answer.reason, values: { ...answer.values } },
+  });
+}
 
 /**
  * A site's answer about a new sign-up: any `SiteAnswer`, or `hold`, which
@@ -71,6 +88,55 @@ export interface NewSignUp {
  * An error it throws undoes the sign-up and answers 500.
  */
 export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<NewSignUpAnswer>;
+
+type OrganizerActor = Extract<Actor, { kind: 'organizer' }>;
+
+/**
+ * What is about to happen to a sign-up someone already has, or to a slot or a
+ * signup along with the sign-ups on it. `commitment` is the sign-up as it
+ * stands before the change, and may be a held one (`status` `tentative`).
+ */
+export type SignUpChange =
+  /** The person cancels it, from their edit link. */
+  | { kind: 'cancel'; commitment: PublicCommitment }
+  /** An organizer takes them off the slot, from the Responses tab. */
+  | { kind: 'remove'; commitment: PublicCommitment; organizer: OrganizerActor }
+  /** The person changes how many spots it takes, up or down, to `quantity`. */
+  | { kind: 'quantity'; commitment: PublicCommitment; quantity: number }
+  /**
+   * The person moves it to the slot `toSlotId`, where it will take `quantity`
+   * spots. The move cancels it and makes a new commitment there.
+   */
+  | { kind: 'move'; commitment: PublicCommitment; toSlotId: string; quantity: number }
+  /** An organizer deletes a slot, and its commitments with it. */
+  | { kind: 'delete_slot'; slotId: string; signupId: string; organizer: OrganizerActor }
+  /** An organizer deletes a signup, whose commitments can't be reached from then on. */
+  | { kind: 'delete_signup'; signupId: string; organizer: OrganizerActor };
+
+/**
+ * What a site does before a `SignUpChange`, in two parts, each optional. Both
+ * are asked only about a change that OpenSignup would otherwise make, once
+ * its permission or edit-token check and its own rules have passed, and either
+ * may refuse, which leaves everything as it was (`withChangeRule`,
+ * src/services/change-rule.ts).
+ */
+export interface SignUpChanges {
+  /**
+   * Asked first, once, with no transaction open and no row locked, so it may
+   * call another service. The change can still fail afterwards, or find that
+   * someone else changed the sign-up meanwhile, so what it does has to be safe
+   * to have done for nothing. Not asked when the change is part of a
+   * transaction the site opened itself (`removeCommitment`).
+   */
+  before?: (db: Db, change: SignUpChange) => Promise<SiteAnswer>;
+  /**
+   * Asked in the change's own transaction, under its locks, just before it is
+   * written: read and write the site's own tables through `tx`, and those rows
+   * stand or fall with the change. It calls no service, of ours or anyone
+   * else's. An error it throws undoes the change and answers 500.
+   */
+  within?: (tx: Tx, change: SignUpChange) => Promise<SiteAnswer>;
+}
 
 /** What a site's cards on a signup's Settings tab are given. */
 export interface SettingsCardsProps {

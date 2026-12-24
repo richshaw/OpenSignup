@@ -1,12 +1,13 @@
 # A site's own answers
 
-A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or nobody may cancel once a course has begun. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
 | File                 | Asked                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
+| `sign-up-changes.ts` | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 
@@ -14,7 +15,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
-3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, because a slot's row can be locked and nothing outside the transaction sees what it has written yet.
+3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, because a slot's row can be locked and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
 4. An error it throws undoes the change and is a 500, like any other.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
@@ -93,6 +94,100 @@ While a sign-up is held:
 
 OpenSignup's screens have no words of their own for a held sign-up yet (#1454). The sign-up sheet still says "You're in." and, to someone who gave an email, that their link was emailed, though no email went out. Responses shows the status "tentative". So don't hold real people's sign-ups until #1454 is in.
 
+## `sign-up-changes.ts`
+
+A site that keeps something beside a sign-up (a locker, a place on a course, a venue booked for the day) needs to know when that sign-up is about to end or change, and sometimes to say no. The value has two parts, and a site fills in either or both:
+
+```ts
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import type { SignUpChanges } from '@/services/site-rules';
+import { venueIsBooked } from './venue/booking';
+
+export const signUpChanges: SignUpChanges | null = {
+  /** Ask the venue's own service, while nobody is waiting for a lock. */
+  before: async (_db, change) =>
+    change.kind === 'delete_signup' && (await venueIsBooked(change.signupId))
+      ? { kind: 'refuse', reason: 'site.venue_booked', message: 'cancel the venue booking first' }
+      : { kind: 'confirm' },
+  /** Free the person's locker, or leave it theirs if the cancellation fails. */
+  within: async (tx, change) => {
+    if (change.kind === 'cancel' || change.kind === 'remove') {
+      await tx.delete(siteLockers).where(eq(siteLockers.commitmentId, change.commitment.id));
+    }
+    return { kind: 'confirm' };
+  },
+};
+```
+
+|                    | `before(db, change)`                                 | `within(tx, change)`                                   |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| Asked              | First, once, with no transaction open, no row locked | In the change's transaction, just before it is written |
+| May call a service | Yes                                                  | No                                                     |
+| What it writes     | Stays, whatever happens next                         | Stands or falls with the change                        |
+| When it refuses    | Nothing has been written yet                         | Everything is undone, its own rows too                 |
+
+Both are told what is about to happen (`SignUpChange`):
+
+| `kind`          | When                                            | With                                                      |
+| --------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `cancel`        | The person cancels, from their edit link        | `commitment`                                              |
+| `remove`        | An organizer removes them, on the Responses tab | `commitment`, `organizer`                                 |
+| `quantity`      | The person takes more or fewer spots            | `commitment`, and the new `quantity`                      |
+| `move`          | The person moves to another slot (the API only) | `commitment`, `toSlotId`, and the `quantity` it will have |
+| `delete_slot`   | An organizer deletes a slot, and its sign-ups   | `slotId`, `signupId`, `organizer`                         |
+| `delete_signup` | An organizer deletes a signup, and its sign-ups | `signupId`, `organizer`                                   |
+
+`commitment` is the sign-up as it stands before the change, whose `status` is `tentative` while it is [held](#holding-a-sign-up). `organizer` is who is asking, already checked. When a slot or a signup goes, look up its sign-ups yourself: none are listed, and there may be none.
+
+**A site is asked only about a change OpenSignup would make.** So not about a sign-up already cancelled, a signup already deleted, a quantity that stays the same, a slot with sign-ups that the organizer hasn't yet said to delete as well, or anything OpenSignup refuses itself. It isn't asked either when someone changes only their name or notes, when your own code ends a hold, or when an organizer edits a slot or a field, even one that moves the slot to another day.
+
+A refusal is `{ kind: 'refuse', … }`, as for [a new sign-up](#new-sign-upts): a `409` `conflict` with its `details.reason` and `details.values`, in [the site's words](#words-for-a-refusal) on the page where people change their sign-up, the Responses tab, the Build tab and the Settings tab. An AI assistant that deletes a slot or a signup reads the `message`, so say there what to do. OpenSignup doesn't record a refusal, and rows that `within` wrote go with it, so a site that wants a record of one refuses in `before` and writes it there.
+
+### `before` can say yes to a change that then fails
+
+Other people carry on while `before` waits for an answer, and OpenSignup checks everything again afterwards. By then the last spot may have gone, or the sign-up may have been cancelled in another tab, and the change is refused or has nothing left to do. The database can fail too. Nobody tells `before`, so what it does has to be safe to have done for nothing. If it isn't, write down what was started in a table of your own, mark it finished in `within`, and let a job (`src/jobs/extensions/`) undo what was never finished.
+
+When there is a `before`, OpenSignup first runs the change up to the point where it would ask, to know that it would go through, and undoes that. Once you have answered it starts again. So your rule in `new-sign-up.ts` is asked twice about one move.
+
+### What is locked in `within`
+
+| `kind`             | Locked                                                    | What can still happen meanwhile                                                                             |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `cancel`, `remove` | The sign-up                                               | People sign up for the slot, and other sign-ups on it change                                                |
+| `quantity`         | The slot, then the sign-up                                | Other sign-ups on the slot are cancelled, removed or moved away                                             |
+| `move`             | The sign-up, already cancelled in `tx`, then the new slot | People sign up for the old slot, and other sign-ups on either are cancelled or removed                      |
+| `delete_slot`      | The slot, not its sign-ups                                | Those sign-ups are cancelled, removed or moved away. Nobody signs up for it, moves in or changes a quantity |
+| `delete_signup`    | The signup, then all its slots, not its sign-ups          | Its sign-ups are cancelled or removed. Nobody signs up, moves or changes a quantity                         |
+
+A signup with a limit on spots per person locks the person's row too, last, for a move or a raised quantity.
+
+Two changes that lock the same rows in a different order stop each other, and the database fails one of them. To stay clear of that:
+
+- **For `delete_slot`, lock the slot's sign-ups before any row of your own**: select them from `commitments` by `slot_id`, ordered by `id`, `for update`. A cancel holds its sign-up and then waits for your row, and the delete would hold your row and then wait for that sign-up. Read under the lock, they are also sure to be the ones that go.
+- **For `delete_signup`, never lock its sign-ups.** Someone moving holds theirs and is waiting for a slot. Lock only your own rows, and expect a sign-up you read to be cancelled at the same moment: your `within` for that cancel takes the same row of yours, so have the second one see that it was already dealt with.
+- **Take your own rows last**, and in one order everywhere.
+
+In a move, the sign-up at `commitment.id` ends and a new one begins, with an id of its own that `within` is too early to know. A row of yours that names a sign-up finds the new one later from the `commitment.swapped` activity row, whose payload is `{ from, to }`.
+
+### Removing someone in a transaction of your own
+
+`removeCommitment` (`@/services/commitments`) takes a database handle or an open transaction, so your code can take someone off along with a row of its own, when their waiver is turned down, say:
+
+```ts
+await db.transaction(async (tx) => {
+  const removed = await removeCommitment(tx, actor, commitmentId, signupId);
+  // Comes back as a result, so throw, or the rest goes ahead without the removal.
+  if (!removed.ok) throw new ServiceException(removed.error);
+  await tx
+    .update(siteWaivers)
+    .set({ turnedDownAt: new Date() })
+    .where(eq(siteWaivers.commitmentId, commitmentId));
+});
+```
+
+Only `within` is asked then, because rows are already locked. Whatever `before` would have done is yours to do before you open the transaction.
+
 ## Words for a refusal
 
 Screens word a refusal from the site's catalog, `src/messages/extensions/<language>.json` (see [its README](../messages/extensions/README.md)), by the name after `site.`:
@@ -111,7 +206,7 @@ Screens word a refusal from the site's catalog, `src/messages/extensions/<langua
 
 The sign-up sheet and the page where people change their sign-up read `participant.extensions.errors.<name>`; organizer screens read `organizer.extensions.errors.<name>`. With no message for a reason, a screen shows its general line ("Something went wrong, so you're not signed up yet."). A page gives its forms these messages only when the site has some.
 
-Some organizer actions come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
+Some organizer actions, deleting a signup among them, come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
 
 ## `settings-cards.tsx`
 
@@ -150,11 +245,11 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
 
 Two things do meet your real rule:
 
 - `src/app/query-budget.db.test.ts`, because the numbers it checks are yours.
 - The end-to-end tests (`pnpm test:e2e`), which run the app as built, and their seed (`tests/e2e/helpers/seed.ts`).
 
-Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run.
+Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests also cancel, remove, change and delete, so the same goes for `sign-up-changes.ts`.

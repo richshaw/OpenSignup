@@ -7,6 +7,7 @@ import { requireOrganizerSession, toActor } from '@/auth/session';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { siteWords } from '@/i18n/site-words';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
 import { refusalQuery } from '@/lib/organizer-errors';
 import { requireWorkspaceWrite } from '@/lib/policy';
@@ -233,8 +234,8 @@ export async function copySignupAction(signupId: string, formData: FormData) {
 /**
  * The Responses tab's Remove. Once the person is off the slot, revalidates the
  * signup's pages, so the row re-renders as removed, and returns null. A
- * refusal (a viewer's role, a signup deleted meanwhile) returns what to tell
- * the organizer, by its code (`removeRefusal`), in their language, and
+ * refusal (a viewer's role, a signup deleted meanwhile, a site's own rule)
+ * returns what to tell the organizer (`removeRefusal`), in their language, and
  * revalidates nothing: the page stays as it is, so the confirmation stays open
  * to show it. After a delete, a revalidate would swap the page for "signup not
  * found" and the message would never be seen.
@@ -250,10 +251,14 @@ export async function removeCommitmentAction(
   if (!result.ok) {
     const locale = localeOfOrganizer(session);
     return {
-      error: removeRefusal(result.error.code, {
-        responses: getServerTranslator(locale, 'organizer.responses'),
-        errors: getServerTranslator(locale, 'organizer.errors'),
-      }),
+      error: removeRefusal(
+        result.error,
+        {
+          responses: getServerTranslator(locale, 'organizer.responses'),
+          errors: getServerTranslator(locale, 'organizer.errors'),
+        },
+        siteWords(locale, 'organizer'),
+      ),
     };
   }
   // The public page and the edit link are dynamic, so they read the change on

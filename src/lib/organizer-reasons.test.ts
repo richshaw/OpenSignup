@@ -257,8 +257,7 @@ describe('every organizer refusal comes from the catalog', () => {
     Publish: (error) => statusRefusal(error, 'publish', signup),
     'Close signup': (error) => statusRefusal(error, 'close', signup),
     'Reopen signup': (error) => statusRefusal(error, 'reopen', signup),
-    Remove: (error) =>
-      removeRefusal(error.code, { responses: inOther('organizer.responses'), errors }),
+    Remove: (error) => removeRefusal(error, { responses: inOther('organizer.responses'), errors }),
     'Build tab': (error) => saveErrorMessage(error, { build: inOther('organizer.build'), errors }),
     'Run it again': (error) => runItAgain(errors, error),
     'Magic Compose': (error) => drafted(error),
