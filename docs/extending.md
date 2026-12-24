@@ -680,7 +680,7 @@ export const editPage: EditPage | null = async (db, { commitment, locale }) => {
     .where(eq(siteLockers.commitmentId, commitment.id));
   if (!locker) return null;
   return {
-    above: <p className="text-sm">{t('yours', { number: locker.number })}</p>,
+    above: <p className="text-sm">{t('yours', { number: String(locker.number) })}</p>,
     beforeCancel: t('goes'),
     cancelLabel: t('cancel'),
     // One locker, one spot. `signUpChanges` refuses a new quantity as well.

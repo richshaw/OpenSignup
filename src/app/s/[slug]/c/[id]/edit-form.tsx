@@ -73,7 +73,7 @@ export default function EditForm({
   const cancelLine = beforeCancel ? (
     <div
       id={beforeCancelId}
-      className="order-last min-w-0 basis-full break-words text-sm text-ink-muted sm:order-none sm:flex-1 sm:basis-48"
+      className="min-w-0 basis-full break-words text-sm text-ink-muted sm:flex-1 sm:basis-48"
     >
       {beforeCancel}
     </div>

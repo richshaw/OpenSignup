@@ -447,7 +447,7 @@ describe('what a site adds to the page', () => {
     beforeCancel: 'Your locker goes to someone else.',
     cancelLabel: 'Give up my place',
     lockQuantity: true,
-    below: <a href="/s/snack-duty/waiver">See your waiver</a>,
+    below: <a href="/waiver/com_1">See your waiver</a>,
     cancelled: 'Your locker is free again.',
   }));
 
