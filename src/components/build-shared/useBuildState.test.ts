@@ -3047,6 +3047,157 @@ describe('useBuildState slot writes behind a list choice being added', () => {
 });
 
 // ---------------------------------------------------------------------------
+// useBuildState field saves the server hasn't answered yet (#1490)
+// ---------------------------------------------------------------------------
+
+describe('useBuildState field saves not answered yet', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const listField = makeApiField({
+    id: 'f-kind',
+    ref: 'kind',
+    label: 'Kind',
+    fieldType: 'enum',
+    config: { fieldType: 'enum', choices: ['Cake'] },
+  });
+  const dateField = makeApiField({
+    id: 'f-date',
+    ref: 'date',
+    label: 'Date',
+    fieldType: 'date',
+    sortOrder: 1,
+    config: { fieldType: 'date' },
+  });
+  const withChoices = (...choices: string[]) => ({
+    config: { fieldType: 'enum' as const, choices },
+  });
+  const refusal = () =>
+    jsonResponse(
+      { error: { code: 'conflict', details: { reason: 'invalidates_slot_values' } } },
+      { status: 409 },
+    );
+
+  // Holds every request until the test answers it, by its place in the calls.
+  function stubSlowServer() {
+    const waiting: ((res: Response) => void)[] = [];
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Promise<Response>((resolve) => {
+          waiting.push(resolve);
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return {
+      urls: () => fetchMock.mock.calls.map(([url]) => String(url)),
+      answer: (call: number, res: Response) =>
+        act(async () => {
+          waiting[call]!(res);
+          for (let i = 0; i < 20; i++) await Promise.resolve();
+        }),
+    };
+  }
+
+  function render() {
+    const server = stubSlowServer();
+    const { result } = renderHook(() =>
+      useBuildState('sig_test', [listField, dateField], [], {
+        ...defaultSettings,
+        reminderFromFieldRef: 'date',
+      }),
+    );
+    const kind = () => result.current.state.fields.find((f) => f.id === 'f-kind')!;
+    return { ...server, result, kind };
+  }
+
+  it('show in the column list as soon as they are sent', async () => {
+    const { result, kind, answer } = render();
+    act(() => {
+      void result.current.updateField('f-kind', { name: 'Bake' });
+    });
+    expect(kind()).toMatchObject({ name: 'Bake', config: listField.config });
+    // The server's own answer is what stays.
+    await answer(0, jsonResponse({ data: { ...listField, label: 'Bakes' } }));
+    expect(kind().name).toBe('Bakes');
+    expect(result.current.state.saveStatus).toEqual({ kind: 'saved' });
+  });
+
+  it('go from the list when refused, and the rail says why', async () => {
+    const { result, kind, answer } = render();
+    act(() => {
+      void result.current.updateField('f-kind', { config: { fieldType: 'number' } });
+    });
+    expect(kind().config).toEqual({ fieldType: 'number' });
+    await answer(0, refusal());
+    expect(kind()).toMatchObject({ name: 'Kind', config: listField.config });
+    expect(result.current.state.saveStatus).toEqual({
+      kind: 'error',
+      code: 'conflict',
+      details: { reason: 'invalidates_slot_values' },
+    });
+  });
+
+  it('keep showing past the answer to an earlier one, which is what a refusal goes back to', async () => {
+    const { result, kind, answer } = render();
+    act(() => {
+      void result.current.updateField('f-kind', withChoices('Cake', 'Pie'));
+    });
+    act(() => {
+      void result.current.updateField('f-kind', withChoices('Cake', 'Pie', 'Tart'));
+    });
+    await answer(0, jsonResponse({ data: { ...listField, ...withChoices('Cake', 'Pie') } }));
+    expect(kind().config).toEqual({ fieldType: 'enum', choices: ['Cake', 'Pie', 'Tart'] });
+    await answer(1, refusal());
+    expect(kind().config).toEqual({ fieldType: 'enum', choices: ['Cake', 'Pie'] });
+  });
+
+  it('keep showing past the refusal of an earlier one, which alone goes back', async () => {
+    const { result, kind, answer } = render();
+    act(() => {
+      void result.current.updateField('f-kind', { config: { fieldType: 'number' } });
+    });
+    act(() => {
+      void result.current.updateField('f-kind', { name: 'Bake' });
+    });
+    await answer(0, refusal());
+    expect(kind()).toMatchObject({ name: 'Bake', config: listField.config });
+    await answer(1, jsonResponse({ data: { ...listField, label: 'Bake' } }));
+    expect(kind()).toMatchObject({ name: 'Bake', config: listField.config });
+  });
+
+  it('move the reminder only once the server has answered, whatever else it answers first', async () => {
+    const { result, answer } = render();
+    act(() => {
+      void result.current.updateField('f-date', { config: { fieldType: 'number' } });
+      void result.current.updateField('f-kind', { name: 'Bake' });
+    });
+    // The rename is answered while the date field's new type is still out.
+    await answer(1, jsonResponse({ data: { ...listField, label: 'Bake' } }));
+    expect(result.current.state.reminderFieldRef).toBe('date');
+    await answer(0, refusal());
+    expect(result.current.state.reminderFieldRef).toBe('date');
+  });
+
+  it('hold back a reminder change, which shows at once and past their answer', async () => {
+    const { result, answer, urls } = render();
+    act(() => {
+      void result.current.updateField('f-date', { name: 'Day' });
+      void result.current.setReminderField(null);
+    });
+    expect(result.current.state.reminderFieldRef).toBeNull();
+    // The server checks the reminder is on a date field, so a new type for it
+    // has to land first.
+    await answer(0, jsonResponse({ data: { ...dateField, label: 'Day' } }));
+    expect(urls()).toEqual(['/api/signups/sig_test/fields/f-date', '/api/signups/sig_test']);
+    expect(result.current.state.reminderFieldRef).toBeNull();
+    await answer(1, jsonResponse({ error: { code: 'internal' } }, { status: 500 }));
+    expect(result.current.state.reminderFieldRef).toBe('date');
+    expect(result.current.state.saveStatus).toEqual({ kind: 'error', code: 'internal' });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // useBuildState slotMoved (#599)
 // ---------------------------------------------------------------------------
 

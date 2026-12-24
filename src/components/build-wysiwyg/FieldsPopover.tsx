@@ -6,11 +6,11 @@ import { Bell, ChevronDown, GripVertical, List, Plus, X } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { FIELD_TYPE_META } from '../build-shared/fieldTypes';
 import { useReorderable } from '../build-shared/useReorderable';
-import type { BuildField } from '../build-shared/useBuildState';
+import type { BuildField, FieldPatch } from '../build-shared/useBuildState';
 import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { useOutsideClose } from '@/hooks/useOutsideClose';
-import { InlineFieldForm, type FieldDefaults, type InlineFieldFormMode } from './InlineFieldForm';
+import { InlineFieldForm, type FieldDefaults } from './InlineFieldForm';
 import { PickerOption } from './PickerOption';
 import { useSignupLanguage } from './signup-language';
 
@@ -24,18 +24,11 @@ type FieldsPopoverProps = {
   /** Ref of the date field reminders are sent for, or null when they are off. */
   reminderFieldRef: string | null;
   onAddField: (name: string, config: SlotFieldConfig) => void;
-  /**
-   * Returns the save's promise so a reminder change can wait for it: the
-   * server checks the reminder field is a date field, so a retype must land
-   * before the settings PATCH that names it.
-   */
-  onUpdateField: (
-    fieldId: string,
-    patch: { name?: string; config?: SlotFieldConfig },
-  ) => Promise<void>;
+  onUpdateField: (fieldId: string, patch: FieldPatch) => void;
   onDeleteField: (fieldId: string) => void;
   onMoveField: (fieldId: string, toIdx: number) => void;
   onGroupByChange: (ref: string | null) => void;
+  /** Called after `onUpdateField` when a save changes both. */
   onSetReminder: (ref: string | null) => void;
 };
 
@@ -79,56 +72,45 @@ function FieldsPopoverBody({
   onSetReminder,
 }: Omit<FieldsPopoverProps, 'open' | 'onOpenChange'>) {
   const t = useTranslations('organizer.build.fields');
-  // null = list view; otherwise inline-edit view (create or edit existing).
-  const [formMode, setFormMode] = useState<InlineFieldFormMode | null>(null);
-  const reminderField = reminderFieldRef
-    ? (fields.find((f) => f.ref === reminderFieldRef) ?? null)
-    : null;
+  // null = list view; otherwise the form, for a new field ('new') or the one
+  // with this id. Only the id is kept: the field is looked up on each render,
+  // so its form follows it, and goes when the field does.
+  const [formFor, setFormFor] = useState<string | null>(null);
+  const field = fields.find((f) => f.id === formFor);
+  const creating = formFor === 'new';
+  const showList = () => setFormFor(null);
 
   return (
     <>
       <FieldsPopoverHeader
         title={
-          formMode?.mode === 'edit'
-            ? t('editTitle')
-            : formMode?.mode === 'create'
-              ? t('newTitle')
-              : t('title', { count: fields.length })
+          field ? t('editTitle') : creating ? t('newTitle') : t('title', { count: fields.length })
         }
       />
 
-      {formMode ? (
+      {field || creating ? (
         <InlineFieldForm
-          formMode={formMode}
+          formMode={field ? { mode: 'edit', field } : { mode: 'create' }}
           defaults={fieldDefaults}
           reminderFieldRef={reminderFieldRef}
-          reminderFieldLabel={reminderField?.name ?? null}
-          onCancel={() => setFormMode(null)}
-          onSave={({ name, config, reminder }) => {
-            if (formMode.mode === 'edit') {
-              const field = formMode.field;
-              const updated = onUpdateField(field.id, { name, config });
-              if (reminder !== undefined) {
-                const turnOn = reminder && reminderFieldRef !== field.ref;
-                const turnOff = !reminder && reminderFieldRef === field.ref;
-                if (turnOn || turnOff) {
-                  // After the field save, never alongside it: the settings
-                  // PATCH names this field as a date field.
-                  void updated.then(() => onSetReminder(turnOn ? field.ref : null));
-                }
-              }
-            } else {
+          reminderFieldLabel={fields.find((f) => f.ref === reminderFieldRef)?.name ?? null}
+          onCancel={showList}
+          onSave={({ reminder, ...patch }) => {
+            const { name, config } = patch;
+            if (field) {
+              if (name !== undefined || config) onUpdateField(field.id, patch);
+              if (reminder !== undefined) onSetReminder(reminder ? field.ref : null);
+            } else if (name !== undefined && config) {
               onAddField(name, config);
             }
-            setFormMode(null);
+            showList();
           }}
           onDelete={
-            formMode.mode === 'edit'
-              ? () => {
-                  onDeleteField(formMode.field.id);
-                  setFormMode(null);
-                }
-              : undefined
+            field &&
+            (() => {
+              onDeleteField(field.id);
+              showList();
+            })
           }
         />
       ) : (
@@ -139,8 +121,8 @@ function FieldsPopoverBody({
           onDelete={onDeleteField}
           onMoveField={onMoveField}
           onGroupByChange={onGroupByChange}
-          onEdit={(field) => setFormMode({ mode: 'edit', field })}
-          onStartCreate={() => setFormMode({ mode: 'create' })}
+          onEdit={setFormFor}
+          onStartCreate={() => setFormFor('new')}
         />
       )}
     </>
@@ -174,7 +156,7 @@ type FieldsListViewProps = {
   onDelete: (fieldId: string) => void;
   onMoveField: (fieldId: string, toIdx: number) => void;
   onGroupByChange: (ref: string | null) => void;
-  onEdit: (field: BuildField) => void;
+  onEdit: (fieldId: string) => void;
   onStartCreate: () => void;
 };
 
@@ -258,7 +240,7 @@ function FieldsListView({
               </span>
               <button
                 type="button"
-                onClick={() => onEdit(f)}
+                onClick={() => onEdit(f.id)}
                 lang={lang}
                 className="flex-1 cursor-pointer truncate border-none bg-transparent p-0 text-left text-[13px] font-medium text-ink"
               >

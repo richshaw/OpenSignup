@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import {
   act,
@@ -1126,6 +1126,76 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'What value' }), { key: 'Enter' });
     expect(screen.queryByTestId(/^slot-editor-/)).toBeNull();
     expect(handBack).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BuildWysiwyg — a field whose save is not answered yet', () => {
+  const kind = {
+    id: 'f-kind',
+    ref: 'kind',
+    label: 'Kind',
+    fieldType: 'enum' as const,
+    sortOrder: 0,
+    config: { fieldType: 'enum' as const, choices: ['Cake'] },
+  };
+  const fieldSaves = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === '/api/signups/sig_t/fields/f-kind')
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+  beforeEach(() => {
+    // Never answers.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[kind]}
+        initialSlots={[{ id: 'slot_a', capacity: 1, sortOrder: 0, values: { kind: 'Cake' } }]}
+      />,
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const addToList = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Kind value' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to list' }));
+    const box = screen.getByRole('textbox', { name: 'New option name' });
+    fireEvent.change(box, { target: { value: item } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
+
+  it('sends both of two items added to its list one straight after the other', () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Edit slot — Cake/ })[0]!);
+    addToList('Pie');
+    addToList('Tart');
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie'] } },
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie', 'Tart'] } },
+    ]);
+  });
+
+  it('opens its form on what was sent, and a rename then sends only the name', () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Fields/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Money' }));
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('EUR');
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Price' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Price' })).toBeTruthy();
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'money', config: { fieldType: 'money', currency: 'EUR' } },
+      { label: 'Price' },
+    ]);
   });
 });
 
