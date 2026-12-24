@@ -14,7 +14,7 @@ import {
 import { signups, type Signup } from '@/db/schema/signups';
 import { slots, type Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
-import { activityActor, alreadyRecorded, recordActivity } from '@/lib/activity';
+import { activityActor, recordActivity } from '@/lib/activity';
 import { commitmentName } from '@/lib/commitment-name';
 import { serviceError, ServiceException, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
@@ -1425,6 +1425,44 @@ const ENDING_BY_EVENT = new Map<string, CommitmentEnding>([
 ]);
 
 /**
+ * The commitment an `ENDING_BY_EVENT` row ended: the `from` of a
+ * `commitment.swapped` row, the `commitmentId` of the others.
+ */
+const endedCommitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.swapped'
+    then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
+
+/**
+ * How one cancelled commitment ended, from the same rows and the same reading
+ * of them as `howCommitmentsEnded`, with `movedTo` the `to` of a move: null
+ * when it was the participant's own cancel. A commitment has at most one such
+ * row, since each is written only as an active commitment is cancelled
+ * (removing one already cancelled writes nothing, only a held one can be
+ * released, and a held one can't be moved), so `limit 1` needs no order.
+ */
+async function howCommitmentEnded(
+  db: Db,
+  signupId: string,
+  commitmentId: string,
+): Promise<{ ending: CommitmentEnding; movedTo: string | null } | null> {
+  const [row] = await db
+    .select({
+      eventType: activity.eventType,
+      movedTo: sql<string | null>`${activity.payload}->>'to'`,
+    })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.signupId, signupId),
+        inArray(activity.eventType, [...ENDING_BY_EVENT.keys()]),
+        sql`${endedCommitmentId} = ${commitmentId}`,
+      ),
+    )
+    .limit(1);
+  const ending = row && ENDING_BY_EVENT.get(row.eventType);
+  return ending ? { ending, movedTo: row.movedTo } : null;
+}
+
+/**
  * How each of a signup's cancelled commitments came to be cancelled, when it
  * was not the participant's own cancel: `removed` by an organizer
  * (`removeCommitment`'s `commitment.removed` row), `moved`, the old one of a
@@ -1438,10 +1476,8 @@ export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
 ): Promise<Map<string, CommitmentEnding>> {
-  const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.swapped'
-    then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
   const rows = await db
-    .select({ eventType: activity.eventType, commitmentId })
+    .select({ eventType: activity.eventType, commitmentId: endedCommitmentId })
     .from(activity)
     .where(
       and(
@@ -1698,21 +1734,14 @@ export async function cancelledCommitmentState(
     }
 > {
   let lastId = commitment.id;
+  let ended = await howCommitmentEnded(db, commitment.signupId, lastId);
   for (let moves = 0; moves < MAX_MOVES_FOLLOWED; moves++) {
-    const [move] = await db
-      .select({ to: sql<string | null>`${activity.payload}->>'to'` })
-      .from(activity)
-      .where(
-        and(
-          eq(activity.eventType, 'commitment.swapped'),
-          eq(activity.signupId, commitment.signupId),
-          sql`(${activity.payload}->>'from') = ${lastId}`,
-        ),
-      )
-      .limit(1);
-    if (!move?.to) break;
-    lastId = move.to;
+    if (ended?.ending !== 'moved' || !ended.movedTo) break;
+    lastId = ended.movedTo;
+    ended = await howCommitmentEnded(db, commitment.signupId, lastId);
   }
+  // Past the last move followed, `ended` can still say `moved`: that reads as
+  // neither removed nor released below, so as a cancel of the slot it held.
 
   let slotId = commitment.slotId;
   if (lastId !== commitment.id) {
@@ -1728,14 +1757,14 @@ export async function cancelledCommitmentState(
 
   // Only an active commitment can be removed, so after any moves only the
   // last one can have been.
-  const removed = await alreadyRecorded(db, 'commitment.removed', commitment.signupId, lastId);
+  const removed = ended?.ending === 'removed';
   const row = await readSlotAndSignup(db, slotId);
   const name = row ? await slotNameOf(db, row, locale) : '';
   if (removed) return { movedTo: null, removed: true, slotName: name };
   return {
     movedTo: null,
     removed: false,
-    released: await alreadyRecorded(db, 'commitment.released', commitment.signupId, lastId),
+    released: ended?.ending === 'released',
     slot: await slotStateAfterCancel(db, slotId, row),
     slotName: name,
   };
