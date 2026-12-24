@@ -1,7 +1,7 @@
 import { getDb } from '@/db/client';
 import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/session';
-import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
-import { countActiveCommitmentsForSignup } from '@/services/commitments';
+import { loadSpotsBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
+import { countFinalCommitmentsForSignup } from '@/services/commitments';
 import { embedsEnabled } from '@/lib/env';
 import { publicSignupUrl, signupEmbedUrl, signupPrintUrl } from '@/lib/links';
 import { canWriteWorkspace } from '@/lib/policy';
@@ -59,8 +59,8 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   // Spots taken, which a draft's header doesn't show. The Build tab reads
   // them through the same cached read.
   const [responsesCount, filled] = await Promise.all([
-    countActiveCommitmentsForSignup(getDb(), sig),
-    sig.status === 'draft' ? null : loadCommittedBySlotForOrganizer(actor, id),
+    countFinalCommitmentsForSignup(getDb(), sig),
+    sig.status === 'draft' ? null : loadSpotsBySlotForOrganizer(actor, id),
   ]);
   if (filled && !filled.ok) {
     return (
@@ -107,7 +107,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
     sig,
     publicUrl,
     { locale: contentLocale, t: getServerTranslator(contentLocale, 'participant.share') },
-    filled?.value,
+    filled?.value.taken,
   );
 
   return (
@@ -135,7 +135,7 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             publicUrl={publicUrl}
             embedUrl={embedUrl}
             printUrl={printUrl}
-            spots={filled ? spotCounts(sig.slots, filled.value) : null}
+            spots={filled ? spotCounts(sig.slots, filled.value.taken) : null}
             closeQuestionAction={closeQuestionAction.bind(null, id)}
             shareMessage={message}
             publishAction={publishAction.bind(null, id)}

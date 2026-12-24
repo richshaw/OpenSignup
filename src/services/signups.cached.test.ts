@@ -4,7 +4,7 @@ import type { Actor } from '@/lib/policy';
 import { ok } from '@/lib/result';
 
 const getSignupForOrganizer = vi.fn();
-const committedBySlot = vi.fn();
+const spotsBySlot = vi.fn();
 const listCommitmentsForSignup = vi.fn();
 const howCommitmentsEnded = vi.fn();
 const getSignupRowBySlug = vi.fn();
@@ -42,17 +42,17 @@ vi.mock('@/services/signups', () => ({
   getPublicSignup: (...args: unknown[]) => getPublicSignup(...args),
 }));
 vi.mock('@/services/commitments', () => ({
-  committedBySlot: (...args: unknown[]) => committedBySlot(...args),
+  spotsBySlot: (...args: unknown[]) => spotsBySlot(...args),
   listCommitmentsForSignup: (...args: unknown[]) => listCommitmentsForSignup(...args),
   howCommitmentsEnded: (...args: unknown[]) => howCommitmentsEnded(...args),
 }));
 
 const {
-  loadCommittedBySlotForOrganizer,
   loadPublicSignup,
   loadResponsesForOrganizer,
   loadSignupForOrganizer,
   loadSignupRowBySlug,
+  loadSpotsBySlotForOrganizer,
 } = await import('./signups.cached');
 
 beforeEach(newRequest);
@@ -74,7 +74,7 @@ function refuseAsForeignWorkspace() {
 describe('loadSignupForOrganizer', () => {
   beforeEach(() => {
     getSignupForOrganizer.mockReset();
-    committedBySlot.mockReset();
+    spotsBySlot.mockReset();
   });
 
   it('reports a signup in another workspace as not found, the same as a made-up id', async () => {
@@ -98,9 +98,9 @@ describe('loadSignupForOrganizer', () => {
 
   it('gives no counts for a signup in another workspace', async () => {
     refuseAsForeignWorkspace();
-    const result = await loadCommittedBySlotForOrganizer(actor, 'sig_theirs');
+    const result = await loadSpotsBySlotForOrganizer(actor, 'sig_theirs');
     expect(result.ok).toBe(false);
-    expect(committedBySlot).not.toHaveBeenCalled();
+    expect(spotsBySlot).not.toHaveBeenCalled();
   });
 });
 

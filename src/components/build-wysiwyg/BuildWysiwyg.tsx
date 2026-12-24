@@ -42,6 +42,11 @@ type BuildWysiwygProps = {
    */
   committedBySlot: Record<string, number>;
   /**
+   * How many of those spots are only held, waiting for the site to confirm
+   * them; a slot with none is absent.
+   */
+  heldBySlot: Record<string, number>;
+  /**
    * The signup's language, the one its participants get. Group headings sort
    * in its alphabetical order, so the server's render and the browser's
    * agree: each sorting in its own language could disagree. Its dates and
@@ -145,6 +150,7 @@ function BuildSheet({
   initialSlots,
   initialSettings,
   committedBySlot,
+  heldBySlot,
   locale,
   fieldDefaults,
 }: BuildWysiwygProps) {
@@ -430,6 +436,7 @@ function BuildSheet({
                 groupField={groupField}
                 fields={state.fields}
                 takenBySlot={committedBySlot}
+                heldBySlot={heldBySlot}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
                 capacityRefusal={capacityRefusal}
@@ -472,9 +479,9 @@ function BuildSheet({
                   // The people who held it go with it, and the Responses
                   // tab's count is the layout's, so it loads again to stop
                   // counting them; this tab's state stays as it is (#1312).
-                  const held = (committedBySlot[rowId] ?? 0) > 0;
+                  const taken = (committedBySlot[rowId] ?? 0) > 0;
                   void deleteRow(rowId).then((deleted) => {
-                    if (deleted && held) router.refresh();
+                    if (deleted && taken) router.refresh();
                   });
                 }}
                 onAddSlot={handleAddSlot}

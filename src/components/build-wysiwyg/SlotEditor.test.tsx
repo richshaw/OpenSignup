@@ -37,6 +37,7 @@ function renderEditor(
     row?: BuildRow;
     fields?: BuildField[];
     taken?: number;
+    held?: number;
     remindersOn?: boolean;
     moved?: boolean;
     refusedTaken?: number;
@@ -69,6 +70,7 @@ function renderEditor(
       {...(overrides.focusOnOpen !== undefined ? { focusOnOpen: overrides.focusOnOpen } : {})}
       {...(overrides.onFocused ? { onFocused: overrides.onFocused } : {})}
       taken={overrides.taken ?? 0}
+      {...(overrides.held !== undefined ? { held: overrides.held } : {})}
       remindersOn={overrides.remindersOn ?? true}
       moved={overrides.moved ?? false}
       {...(overrides.refusedTaken !== undefined ? { refusedTaken: overrides.refusedTaken } : {})}
@@ -140,6 +142,55 @@ describe('SlotEditor', () => {
     renderEditor({ taken: 1, remindersOn: true, moved: true });
     expect(screen.getByRole('note').textContent).toBe(
       "You moved this slot. We'll email the person signed up in about 10 minutes, with the new details. Deleting it instead permanently deletes their sign-up, and we won't tell them.",
+    );
+  });
+
+  // A held sign-up gets no email about a new time until its site confirms it,
+  // but deleting the slot deletes it like any other.
+  it('says only the people whose spots are final will be emailed, and that deleting takes the held ones too', () => {
+    renderEditor({ taken: 3, held: 1, row: makeRow({ capacity: 3 }) });
+    expect(screen.getByRole('note').textContent).toBe(
+      "3 people are signed up. If you change the date or time, we'll email the 2 people whose spots are final. Deleting the slot permanently deletes every sign-up on it, held or not, and we won't tell anyone.",
+    );
+  });
+
+  it('says "1 person" when only one of them is final', () => {
+    renderEditor({ taken: 2, held: 1 });
+    expect(screen.getByRole('note').textContent).toContain(
+      "we'll email the 1 person whose spot is final.",
+    );
+  });
+
+  it('counts only the final ones among who a move emails', () => {
+    renderEditor({ taken: 3, held: 1, moved: true, row: makeRow({ capacity: 3 }) });
+    const moved =
+      "You moved this slot. In about 10 minutes, we'll email the 2 people whose spots are final, with the new details. Deleting it instead permanently deletes every sign-up on it, held or not, and we won't tell anyone.";
+    expect(screen.getByRole('note').textContent).toBe(moved);
+    expect(announced()).toBe(moved);
+  });
+
+  it('promises no email on a slot where every spot is only held, moved or not', () => {
+    for (const moved of [false, true]) {
+      const { unmount } = renderEditor({ taken: 2, held: 2, moved });
+      expect(screen.getByRole('note').textContent).toBe(
+        "2 people are signed up. Their spots are only held, so we won't email them about changes. Deleting the slot permanently deletes every sign-up on it, held or not, and we won't tell anyone.",
+      );
+      expect(announced()).toBe('');
+      unmount();
+    }
+  });
+
+  it('reads as ever with reminders off, held or not', () => {
+    renderEditor({ taken: 2, held: 1, remindersOn: false });
+    expect(screen.getByRole('note').textContent).toBe(
+      "2 people are signed up. Reminders are off, so we won't email them about changes. Deleting the slot permanently deletes their sign-ups.",
+    );
+  });
+
+  it('counts held spots among those a smaller number would drop', () => {
+    renderEditor({ taken: 2, held: 1, row: makeRow({ capacity: 1 }) });
+    expect(screen.getByRole('note').textContent).toBe(
+      '2 people are signed up, so this slot needs at least 2 spots.',
     );
   });
 

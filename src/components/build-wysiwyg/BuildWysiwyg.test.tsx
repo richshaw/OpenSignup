@@ -45,6 +45,7 @@ const baseProps = {
   initialSlots: [],
   initialSettings: settings,
   committedBySlot: {},
+  heldBySlot: {},
   locale: 'en' as const,
   fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' as const },
 };

@@ -60,7 +60,11 @@ export default async function EmbeddedSignupPage({ params }: PageParams) {
           {INSTANCE_NAME}
         </Link>
       </div>
-      <SignupView {...toSignupViewProps(sig, sig.committedBySlot)} locale={locale} mode="embed" />
+      <SignupView
+        {...toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot)}
+        locale={locale}
+        mode="embed"
+      />
     </main>
   );
 }

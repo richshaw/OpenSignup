@@ -7,6 +7,7 @@ import { TIME_ZONE } from '@/i18n/time-zone';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { buildMetaSegments } from '@/lib/slot-label';
 import type { SignupViewField, SignupViewSignup, SignupViewSlot } from '../signup-view-types';
+import { slotRefusal } from '../slot-format';
 import { slotLayout, slotTitle } from '../slot-groups';
 import { urlBreakSegments } from '../url-breaks';
 import { LocalDay } from './local-day';
@@ -112,6 +113,9 @@ export function PrintableSheet({
           </p>
           {meta.length ? (
             <p className="text-sm text-ink-muted print:text-black">{meta.join(' · ')}</p>
+          ) : null}
+          {slotRefusal(slot, true) === 'held' ? (
+            <p className="text-sm text-ink-muted print:text-black">{tView('mayOpen')}</p>
           ) : null}
         </div>
         {spots ? <p className="shrink-0 text-right text-sm tabular-nums">{spots}</p> : null}

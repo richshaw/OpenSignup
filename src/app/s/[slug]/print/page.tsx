@@ -35,7 +35,7 @@ export default async function PrintSheetPage({ params }: PageParams) {
   if (!result.ok) return signupNotShownPage(slug, result.error.received);
   const sig = result.value;
   const locale = localeOfSignup(sig.settings.locale);
-  const view = toSignupViewProps(sig, sig.committedBySlot);
+  const view = toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot);
   if (view.signup.status !== 'open') {
     const t = getServerTranslator(locale, 'participant.signupView');
     return (

@@ -20,7 +20,7 @@ const request = vi.hoisted(() => ({
   instanceDefault: undefined as string | undefined,
   pathLocale: 'en',
   closed: false,
-  state: { movedTo: null as string | null, removed: false, slot: 'open' },
+  state: { movedTo: null as string | null, removed: false, released: false, slot: 'open' },
 }));
 
 /** The slot's name as the services give it: its date read in `locale`. */
@@ -117,7 +117,7 @@ afterEach(() => {
   request.instanceDefault = undefined;
   request.pathLocale = 'en';
   request.closed = false;
-  request.state = { movedTo: null, removed: false, slot: 'open' };
+  request.state = { movedTo: null, removed: false, released: false, slot: 'open' };
 });
 
 // The language comes from the signup the token was checked against, by the
@@ -206,6 +206,38 @@ describe('the edit page’s words', () => {
     );
   });
 
+  it('says a held spot isn’t final yet, over the same form without its quantity', async () => {
+    request.status = 'tentative';
+    await renderPage();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /^This spot is held for youIt isn't final yet\.$/,
+    );
+    expect(screen.getByLabelText('Your name')).toHaveValue('Pat Example');
+    expect(screen.queryByLabelText('Spots')).toBeNull();
+    expect(screen.queryByText(/You can have up to/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel signup' })).toBeInTheDocument();
+  });
+
+  // The Closed banner says spots can be given back, which a held one can't.
+  it('says only that it’s held once sign-ups have closed', async () => {
+    request.status = 'tentative';
+    request.closed = true;
+    await renderPage();
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('This spot is held for you');
+  });
+
+  it('takes the held notice from the catalog in the signup’s language', async () => {
+    ship('participant', ['en', OTHER_LOCALE]);
+    request.signupLocale = OTHER_LOCALE;
+    request.status = 'tentative';
+    await renderPage();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      `participant.editPage.heldBanner.title in ${OTHER_LOCALE}participant.editPage.heldBanner.body in ${OTHER_LOCALE}`,
+    );
+  });
+
   it('takes every line from the catalog in the signup’s language', async () => {
     ship('participant', ['en', OTHER_LOCALE]);
     request.signupLocale = OTHER_LOCALE;
@@ -259,7 +291,7 @@ describe('the cancelled page’s words', () => {
     ['signupClosed', 'The signup has closed.'],
   ])('reads as before in English for a slot that is %s', async (slot, body) => {
     request.status = 'cancelled';
-    request.state = { movedTo: null, removed: false, slot };
+    request.state = { movedTo: null, removed: false, released: false, slot };
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Your spot was cancelled');
     expect(screen.getByText(body)).toBeInTheDocument();
@@ -269,9 +301,22 @@ describe('the cancelled page’s words', () => {
     );
   });
 
+  it('says the spot is no longer held when the site let it go, and whether it’s open', async () => {
+    request.status = 'cancelled';
+    request.state = { movedTo: null, removed: false, released: true, slot: 'open' };
+    await renderPage();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      "We're no longer holding this spot",
+    );
+    expect(
+      screen.getByText("There's still room if you want to sign up again."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Your spot was cancelled')).toBeNull();
+  });
+
   it('reads as before in English when the organizer took them off', async () => {
     request.status = 'cancelled';
-    request.state = { movedTo: null, removed: true, slot: 'open' };
+    request.state = { movedTo: null, removed: true, released: false, slot: 'open' };
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'The organizer took you off this slot',
@@ -284,7 +329,7 @@ describe('the cancelled page’s words', () => {
 
   it('reads as before in English when the sign-up moved, and links to the new one', async () => {
     request.status = 'cancelled';
-    request.state = { movedTo: 'com_2', removed: false, slot: 'open' };
+    request.state = { movedTo: 'com_2', removed: false, released: false, slot: 'open' };
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       'Your spot moved to another slot',
@@ -302,7 +347,7 @@ describe('the cancelled page’s words', () => {
     ship('participant', ['en', OTHER_LOCALE]);
     request.signupLocale = OTHER_LOCALE;
     request.status = 'cancelled';
-    request.state = { movedTo: null, removed: false, slot: 'full' };
+    request.state = { movedTo: null, removed: false, released: false, slot: 'full' };
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       `participant.cancelledPage.title in ${OTHER_LOCALE}`,
@@ -315,7 +360,7 @@ describe('the cancelled page’s words', () => {
     ).toBeVisible();
 
     cleanup();
-    request.state = { movedTo: 'com_2', removed: false, slot: 'open' };
+    request.state = { movedTo: 'com_2', removed: false, released: false, slot: 'open' };
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
       `participant.cancelledPage.moved.title in ${OTHER_LOCALE}`,
