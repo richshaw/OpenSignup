@@ -4,8 +4,10 @@ import { signups } from '@/db/schema/signups';
 import { slotFields, type SlotField as FieldRow } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { activityActor, recordActivity } from '@/lib/activity';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
+import { MAX_AMOUNT, currencyDecimals, isAmount } from '@/lib/money';
 import { parseInputSafe } from '@/lib/parse';
 import type { Actor } from '@/lib/policy';
 import {
@@ -476,7 +478,7 @@ export async function updateField(
       .returning();
     if (!row) throw new Error('field update returned nothing');
 
-    // A Number field that became Text or a List keeps its values, as text.
+    // A Number or Money field that became Text or a List keeps its values, as text.
     // Only the slots that held a number are written, so a type change that
     // converts nothing touches no slot row. The write takes those slots' row
     // locks, and so waits for anyone part-way through signing up for one; a
@@ -752,13 +754,16 @@ function isDateOrTime(fieldType: string): boolean {
 
 /**
  * A stored value as a field retyped from `fromType` to `toType` keeps it. A
- * number going to Text or a List becomes its `String(n)`, which loses nothing
- * and reads back the same. Anything else is kept as it is, for the new type
+ * number going to Text or a List becomes its `String(n)`, and so does an
+ * amount, without its currency: the Build tab keeps the value it had on
+ * screen, so any other text here would be undone by the slot's next save.
+ * Anything else is kept as it is, for the new type
  * to accept or refuse: turning text into a number would mean guessing what
  * "2 dozen" or "1,5" was meant to be.
  */
 function convertedValue(fromType: string, toType: string, value: unknown): unknown {
-  if (fromType === 'number' && (toType === 'text' || toType === 'enum')) {
+  const isNumber = fromType === 'number' || fromType === 'money';
+  if (isNumber && (toType === 'text' || toType === 'enum')) {
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   }
   return value;
@@ -862,6 +867,23 @@ function validateOneValue(field: FieldRule, value: unknown): Result<void, Servic
           serviceError('invalid_input', `"${field.ref}" must be a number`, {
             field: field.ref,
           }),
+        );
+      }
+      return ok(undefined);
+    }
+    case 'money': {
+      const currency =
+        field.config.fieldType === 'money' ? field.config.currency : STARTING_CURRENCY.en;
+      if (!isAmount(value, currency)) {
+        return err(
+          serviceError(
+            'invalid_input',
+            `"${field.ref}" must be an amount in ${currency} as a number from 0 to ${MAX_AMOUNT}, with at most ${currencyDecimals(currency)} decimals`,
+            {
+              field: field.ref,
+              received: value,
+            },
+          ),
         );
       }
       return ok(undefined);

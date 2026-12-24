@@ -17,9 +17,14 @@ describe('shared signup rules', () => {
   });
 
   // A bullet per type, not just the word: "enum" and "time" also turn up in other bullets.
-  it.each(FIELD_TYPES)('has a field type guide bullet for %s', (fieldType) => {
-    expect(FIELD_TYPE_GUIDE).toMatch(new RegExp(`^- ${fieldType}\\s+→`, 'm'));
-  });
+  // Not money: Magic Compose doesn't draft one yet. A bullet for it changes the prompt, which
+  // takes an eval run first (prompt.test.ts); connected assistants read about it in FIELD_GUIDE.
+  it.each(FIELD_TYPES.filter((type) => type !== 'money'))(
+    'has a field type guide bullet for %s',
+    (fieldType) => {
+      expect(FIELD_TYPE_GUIDE).toMatch(new RegExp(`^- ${fieldType}\\s+→`, 'm'));
+    },
+  );
 });
 
 describe('neverInventRule', () => {

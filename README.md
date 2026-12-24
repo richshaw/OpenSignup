@@ -24,7 +24,7 @@ Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for s
 
 - **No accounts for participants.** People click a link, pick a slot, and they're done.
 - **Ad-free, structurally.** The code is AGPL-3.0 open source — "we won't bait-and-switch you" is enforced by the license, not a pricing page.
-- **Slots, not forms.** Each signup has its own fields (text, date, time, number, or a list of choices). Slots stop taking people when they're full. Participants can get a reminder email the day before, and an email if the organizer moves their slot to a new date or time.
+- **Slots, not forms.** Each signup has its own fields (text, date, time, number, money, or a list of choices). Slots stop taking people when they're full. Participants can get a reminder email the day before, and an email if the organizer moves their slot to a new date or time.
 - **Self-hostable.** One Docker Compose file runs everything. The only outside service you need is email.
 - **Works with AI assistants.** Organizers can connect Claude, ChatGPT, or any MCP client to create and manage signups. See [`docs/connect-ai-assistant.md`](docs/connect-ai-assistant.md).
 - **In English and Swedish.** Each organizer picks their own language, and each signup has one, for its page and its emails. The home, help and legal pages are English. To add a language, see [`docs/translating.md`](docs/translating.md).

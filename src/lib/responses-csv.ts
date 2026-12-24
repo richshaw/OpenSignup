@@ -22,8 +22,10 @@ import type { LabelledField } from '@/lib/slot-label';
  * The one thing besides those words that follows the organizer's language is
  * the separator between cells (`csvSeparator`), because Excel doesn't read it
  * from the file: it splits on the list separator of the computer's regional
- * settings, which is `;` wherever the decimal mark is a comma. The values,
- * numbers included, stay as stored.
+ * settings, which is `;` wherever the decimal mark is a comma. In that file an
+ * amount of money has a decimal comma too (`csvValue`), or a spreadsheet there
+ * reads it as text and can't add it up. Every other value, a Number field's
+ * included, stays as stored.
  */
 
 export interface ResponsesCsvInput {
@@ -80,6 +82,13 @@ export function csvSeparator(locale: string): CsvSeparator {
 
 export type CsvSeparator = ',' | ';';
 
+/** A field's value as the file has it: as stored, but for an amount's decimal comma. */
+function csvValue(field: LabelledField, value: unknown, separator: CsvSeparator): unknown {
+  return field.fieldType === 'money' && typeof value === 'number' && separator === ';'
+    ? String(value).replace('.', ',')
+    : value;
+}
+
 function csvEscape(value: unknown, separator: CsvSeparator): string {
   if (value === null || value === undefined) return '';
   // A number can't carry a formula, and quoting a negative one would turn it
@@ -121,7 +130,7 @@ export function responsesCsv(
   for (const c of commitments) {
     const values = valuesBySlot.get(c.slotId) ?? {};
     lines.push([
-      ...fields.map((f) => values[f.ref]),
+      ...fields.map((f) => csvValue(f, values[f.ref], separator)),
       c.participantName,
       c.participantEmail,
       commitmentStatusLabel(shownCommitmentStatus(c, ended), t),
