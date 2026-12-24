@@ -265,7 +265,7 @@ one sign-up and as a count for several, with its tags in each branch:
 
 ```json
 "signedUp": "<b>You're signed up</b> for <slot>{count, plural, =1 {{name}} other {{count, number, ::group-off} slots}}</slot>."
-"signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du har</b> <slot>{count, number} anmälningar</slot>}}"
+"signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du är anmäld</b> till <slot>{count, number} pass</slot>.}}"
 ```
 
 Tags take no attributes, and a tag can't be added. The link that stops
@@ -1044,10 +1044,11 @@ changing that list, and the other way round.
 - **Leave out _pass_ where the sentence can do without it.** Most signups are
   shifts, where _pass_ fits, but many are things to bring, where "ditt pass"
   for a cake reads oddly. "Välj något annat.", "Det har blivit fullt sedan
-  dess.", "en påminnelse innan det är dags", "Du har 3 anmälningar", "Du
-  är redan anmäld till det här." It stays only where the noun can't be left
-  out: "Pass utan namn", "Passet är stängt.", "Arrangören har tagit bort dig
-  från passet", "Din anmälan har flyttats till ett annat pass".
+  dess.", "en påminnelse innan det är dags", "Du är redan anmäld till det
+  här." It stays only where the noun can't be left out: "Pass utan namn",
+  "Passet är stängt.", "Arrangören har tagit bort dig från passet", "Din
+  anmälan har flyttats till ett annat pass", "Du är anmäld till 3 pass" (the
+  number is of slots, and someone can have several _anmälningar_ on one).
 
 ### Settled in the first full review (#639)
 

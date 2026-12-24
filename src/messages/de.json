@@ -179,6 +179,10 @@
       "back": "← Zurück zur Liste",
       "editingAs": "Du bist eingetragen als {name}.",
       "editingAsWithEmail": "Du bist eingetragen als {name} ({email}).",
+      "others": {
+        "intro": "Das ist Nummer {number, number} deiner {total, number} Einträge für diese Aufgabe. Öffne einen anderen, wenn du ihn ändern oder dich dort austragen möchtest:",
+        "link": "Nummer {number, number}: {name}, {spots, plural, one {{spots, number} Platz} other {{spots, number} Plätze}}"
+      },
       "closedBanner": {
         "title": "Geschlossen für neue Einträge",
         "body": "Du kannst jetzt keine weiteren Plätze dazunehmen, aber du kannst deine Angaben noch ändern, Plätze zurückgeben oder dich austragen."

@@ -1,25 +1,25 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
 import { permanentRedirect } from 'next/navigation';
 import { getOrganizerSession, toActor } from '@/auth/session';
-import { getDb } from '@/db/client';
 import { openGraphLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { homePath } from '@/lib/landing-cta';
-import { commitmentEditUrl } from '@/lib/links';
-import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
-import { COMMIT_COOKIE_NAME, parseReturningCommits } from '@/lib/returning-participant';
+import {
+  ANOTHER_SIGN_UP_PARAM,
+  publicSignupPath,
+  SIGN_UP_SLOT_PARAM,
+} from '@/lib/participant-paths';
 import { shortenToLimit } from '@/lib/shorten';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { withSiteName } from '@/lib/tab-title';
 import { trimSlugTail } from '@/lib/slug';
 import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
-import { getOwnCommitmentsForSignup } from '@/services/commitments';
 import { loadPublicSignup } from '@/services/signups.cached';
 import { signupNotShownPage } from './not-shown';
 import { organizerBarSignupId } from './organizer-bar';
 import { OrganizerStrip } from './organizer-strip';
+import { rememberedSignUps } from './remembered-sign-ups';
 import { signupLocaleForSlug } from './signup-locale';
 import { toSignupViewProps } from './public-signup';
 import SignupView from './signup-view';
@@ -99,18 +99,11 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   // without its layout.
   const locale = localeOfSignup(sig.settings.locale);
 
-  const cookieStore = await cookies();
-  const returningRaw = cookieStore.get(COMMIT_COOKIE_NAME)?.value ?? null;
-  // Drop entries the cookie says belong to a different signup; legacy entries
-  // (no signupId) fall through and are filtered by the signupId-scoped query.
-  const candidates = parseReturningCommits(returningRaw).filter(
-    (e) => !e.signupId || e.signupId === sig.id,
-  );
   // The session read costs a visitor nothing: with no session cookie Auth.js
   // answers without touching the database. Only a signed-in organizer pays
   // for it, and it runs alongside the commitments read.
-  const [found, session] = await Promise.all([
-    getOwnCommitmentsForSignup(getDb(), sig.id, candidates),
+  const [remembered, session] = await Promise.all([
+    rememberedSignUps({ id: sig.id, slug }),
     getOrganizerSession(),
   ]);
   const organizerSignupId = organizerBarSignupId(toActor(session), sig);
@@ -122,13 +115,18 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
     ) : null;
   // A slot to open the sign-up form for, as an embedded signup's Sign up
   // asks. The sheet ignores an id that isn't one of this signup's open slots.
-  const opening = (await searchParams)[SIGN_UP_SLOT_PARAM];
+  const query = await searchParams;
+  const opening = query[SIGN_UP_SLOT_PARAM];
   const openSlotId = typeof opening === 'string' ? opening : null;
-  const tokenById = new Map(candidates.map((c) => [c.commitmentId, c.token]));
-  const ownCommitments = found.map((c) => ({
-    slotId: c.slotId,
-    editUrl: commitmentEditUrl(slug, c.id, tokenById.get(c.id) ?? ''),
-    held: c.status === 'tentative',
+  // The form can ask for another sign-up on a slot this browser has one on,
+  // under the same name and email. Only this address gives the page either,
+  // and they come from the sign-up itself, never from the address.
+  const another = query[ANOTHER_SIGN_UP_PARAM] === '1';
+  const again = another ? remembered.filter((c) => c.slotId === openSlotId).at(-1) : undefined;
+  const ownCommitments = remembered.map(({ slotId, editUrl, status }) => ({
+    slotId,
+    editUrl,
+    held: status === 'tentative',
   }));
 
   await trackAfterResponse(recordPublicView, {
@@ -179,6 +177,10 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           mode="live"
           ownCommitments={ownCommitments}
           openSlotId={openSlotId}
+          another={another}
+          knownAs={
+            again ? { name: again.participantName, email: again.participantEmail ?? '' } : null
+          }
         />
       </main>
     </>

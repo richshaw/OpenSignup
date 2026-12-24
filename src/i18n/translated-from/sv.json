@@ -121,6 +121,8 @@
   "participant.editPage.back": "← Back to signup",
   "participant.editPage.editingAs": "You're editing this as {name}.",
   "participant.editPage.editingAsWithEmail": "You're editing this as {name} ({email}).",
+  "participant.editPage.others.intro": "This is number {number, number, ::group-off} of your {total, number, ::group-off} sign-ups for this slot. To change or cancel another, open it:",
+  "participant.editPage.others.link": "Number {number, number, ::group-off}: {name}, {spots, plural, one {{spots, number, ::group-off} spot} other {{spots, number, ::group-off} spots}}",
   "participant.editPage.closedBanner.title": "Closed",
   "participant.editPage.closedBanner.body": "You can't add more spots now, but you can still change your details, give spots back, or cancel.",
   "participant.editPage.heldBanner.title": "This spot is held for you",
