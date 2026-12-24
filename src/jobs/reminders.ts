@@ -105,8 +105,12 @@ const reminderDueRules = {
   'address refused for this time': reminderNotRecorded('reminder.refused'),
 } satisfies Record<string, SQL>;
 
-/** Every rule in `reminderDueRules`: the reminder is due now. */
-const reminderDueCondition = allOf(reminderDueRules);
+/**
+ * Every rule in `reminderDueRules`: the reminder is due now. The slot-change
+ * email asks it too, and leaves a move to the reminder when it is (see
+ * `slotChangeDueRules` in slot-changes.ts).
+ */
+export const reminderDueCondition = allOf(reminderDueRules);
 
 /**
  * Selects the commitments whose reminder is *due* — slot still in the future,
@@ -173,11 +177,15 @@ export async function sendReminderJob(payload: ReminderSendPayload): Promise<voi
   // the first to send records reminder.sent for the rest to fail 'reminder
   // already sent' on, standing for the slot as it is now (see reminderStands).
   // A refusal for this time stops it the same way. A check, not a lock: it
-  // holds only while a single worker process runs send jobs one at a time. Two
-  // worker processes could each take a job for the same commitment, both find
-  // no row, and both send, which is why an instance runs exactly one `pnpm
-  // worker`. It also cannot catch an email that went out when recording it
-  // then failed; that job's retry sends it again.
+  // holds only while a single worker process runs this queue's jobs one at a
+  // time. Two worker processes could each take a job for the same commitment,
+  // both find no row, and both send, which is why an instance runs exactly one
+  // `pnpm worker`. It also cannot catch an email that went out when recording
+  // it then failed; that job's retry sends it again.
+  //
+  // One at a time is per queue: a slot-change send for the same commitment can
+  // run alongside this. It sends nothing while this reminder is due, so what
+  // stops two emails there is its own rule, not this check.
   const due = await loadDueRow(db, payload.commitmentId, reminderDueRules, {
     notFound: 'commitment not found for reminder',
     notDue: 'reminder no longer due; skipping',
