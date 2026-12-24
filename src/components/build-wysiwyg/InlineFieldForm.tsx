@@ -14,9 +14,11 @@ import {
 import { CURRENCIES, type Currency } from '@/lib/currencies';
 import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import { buildLines } from '@/site/build-lines';
 import type { BuildField } from '../build-shared/useBuildState';
 import { LengthCount } from './LengthCount';
 import { useSignupLanguage } from './signup-language';
+import { SiteFieldLine } from './site-lines';
 
 export type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 'create' };
 
@@ -104,7 +106,7 @@ export function InlineFieldForm({
     onSave(showReminder ? { name: trimmed, config, reminder } : { name: trimmed, config });
   };
 
-  return (
+  const form = (
     <div>
       <div className="-mt-1 mb-2.5">
         <button
@@ -269,5 +271,13 @@ export function InlineFieldForm({
         </div>
       </div>
     </div>
+  );
+  return buildLines && isEdit ? (
+    <>
+      {form}
+      <SiteFieldLine field={formMode.field} />
+    </>
+  ) : (
+    form
   );
 }

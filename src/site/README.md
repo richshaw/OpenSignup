@@ -8,6 +8,8 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
 | `publish-rule.ts`    | Before a signup is published or reopened: once every check of the service's passed.                          |
+| `build-tab.tsx`      | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
+| `build-lines.tsx`    | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
 | `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
@@ -17,7 +19,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet.
-4. An error it throws undoes the change and is a 500, like any other.
+4. An error it throws undoes the change and is a 500, like any other. Only `build-tab.tsx` differs: its error is logged, and the tab shows without the site's lines.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -172,6 +174,24 @@ The sign-up sheet and the page where people change their sign-up read `participa
 
 Some organizer actions come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
 
+## `build-tab.tsx` and `build-lines.tsx`
+
+Two kinds of line of your own on a signup's Build tab: `CellLine`, under each cell of the slot being edited, and `FieldLine`, at the end of a field's form in the Fields dialog. It takes two files, because one runs on the server and the other in the browser. Fill in both: with `buildTab` `null`, no line shows. [Lines of your own on the Build tab](../../docs/extending.md#lines-of-your-own-on-the-build-tab) in `docs/extending.md` has an example.
+
+**`build-tab.tsx`** has two parts:
+
+- **`load`** reads what the lines need. It is given a database handle and the signup, its fields, whether the organizer may change the signup (`canWrite`, false for a viewer) and the language their screens are in (`locale`). It is asked only once the organizer has been let in to the signup, but everything it returns goes to their browser, so return plain data, for this signup and its workspace only.
+- **`messages`** names the sections of your catalog the lines read with `useTranslations`, such as `['organizer.extensions.rooms']`. The browser gets no others.
+
+**`build-lines.tsx`** has the lines, as client components, either or both. Each gets the `field`, the `data` that `load` returned, and `canWrite`, and returns null when it has nothing to say.
+
+- **`CellLine`** also gets the `value` as typed so far, so it can change with each key. The tab saves by itself as the organizer types, whatever the line says. To stop a signup opening with a value you don't want, use [`publish-rule.ts`](#publish-rulets) as well. Keep it to words, or a link. A box or a button belongs in `FieldLine`.
+- **`FieldLine`** shows only for a field that is saved already, not in the form for a new one, and gets the field as it's saved, not as it's being changed. It is below the form's own buttons, because Save there doesn't save anything of yours.
+- **A control in `FieldLine` saves through a route of your own**, which checks for itself, as [a card's](#settings-cardstsx) action does. Once it has saved, call `router.refresh()` (`useRouter` from `next/navigation`): that runs `load` again, and every line shows the new data. Nothing the organizer was halfway through typing is lost. Hide the control when `canWrite` is false, though the route still has to refuse a viewer.
+- **`load` isn't run again when the organizer adds, renames or removes a field.** Decide from the `field` a line is given, not from the fields `load` saw.
+- **A screen reader isn't told when a line changes.** If it should be, put `role="status"` on an element that is always there, and change the words in it.
+- **Import only types from `build-tab.tsx`**, or from any other server code. The lines are part of the tab's JavaScript, which has [a budget](#budgets).
+
 ## `settings-cards.tsx`
 
 A server component, for what an organizer chooses for each signup. It gets the signup with its fields and slots (`signup`), the organizer's `session`, and the language their screens are in (`locale`), which its words are in: `getServerTranslator(locale, 'organizer.extensions.<yours>')`. It can show more than one card, in a fragment. The tab's own cards are `rounded-xl border border-surface-sunk bg-white p-6`.
@@ -223,6 +243,8 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
 
+The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`.
+
 ## Tests
 
 OpenSignup's database tests (`pnpm test:db`) run with every file here `null`, whatever you have filled in: `vitest.db.setup.ts` mocks each one. A test that wants an answer fills the file in itself:
@@ -236,7 +258,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
