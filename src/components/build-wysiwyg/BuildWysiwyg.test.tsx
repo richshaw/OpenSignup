@@ -46,7 +46,7 @@ const baseProps = {
   initialSettings: settings,
   committedBySlot: {},
   locale: 'en' as const,
-  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
+  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' as const },
 };
 
 function findSheet(container: HTMLElement): HTMLElement | null {
@@ -310,6 +310,54 @@ describe('BuildWysiwyg — group headers', () => {
     // Ann's group and the one empty group; no third group under an invisible heading.
     expect(screen.getAllByRole('button', { name: /Group header/ })).toHaveLength(2);
   });
+
+  it('keeps an amount typed as 12.50 in one group with a slot the server gives back as 12.5', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async (_url: string, init?: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            data:
+              init?.method === 'POST'
+                ? { id: 'slot_new', capacity: 1, sortOrder: 1, values: { price: 12.5 } }
+                : {},
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[
+          {
+            id: 'f-price',
+            ref: 'price',
+            label: 'Price',
+            fieldType: 'money',
+            sortOrder: 0,
+            config: { fieldType: 'money', currency: 'USD' },
+          },
+        ]}
+        initialSettings={{ ...settings, groupByFieldRefs: ['price'] }}
+        initialSlots={[{ id: 'slot_a', capacity: 1, sortOrder: 0, values: { price: 10 } }]}
+      />,
+    );
+
+    // Held across the rename: a click on it lands even as the heading saves.
+    const addSlot = screen.getByRole('button', { name: 'Add a slot' });
+    fireEvent.click(screen.getByRole('button', { name: /Group header.*\$10\.00/ }));
+    const input = screen.getByLabelText(/Group header/);
+    fireEvent.change(input, { target: { value: '12.50' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByRole('button', { name: /Group header.*\$12\.50/ });
+    await act(async () => {
+      fireEvent.click(addSlot);
+    });
+
+    await screen.findByTestId('slot-editor-slot_new');
+    expect(screen.getAllByRole('button', { name: /Group header/ })).toHaveLength(1);
+    expect(addSlot).toBeInTheDocument();
+  });
 });
 
 describe('BuildWysiwyg — the signup’s language', () => {
@@ -370,7 +418,7 @@ describe('BuildWysiwyg — the signup’s language', () => {
       <BuildWysiwyg
         {...baseProps}
         locale="sv"
-        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1' }}
+        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1', currency: 'SEK' }}
       />,
     );
 

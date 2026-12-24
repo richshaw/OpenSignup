@@ -119,6 +119,31 @@ describe('validateSlotValues', () => {
     expect(r.ok).toBe(false);
   });
 
+  describe('for a money field', () => {
+    const price = (currency: 'USD' | 'JPY') =>
+      def({ ref: 'price', fieldType: 'money', config: { fieldType: 'money', currency } });
+
+    it('accepts an amount, nothing included', () => {
+      expect(validateSlotValues([price('USD')], { price: 22.5 }).ok).toBe(true);
+      expect(validateSlotValues([price('USD')], { price: 0 }).ok).toBe(true);
+    });
+
+    it('rejects one written as text, below zero or with too many decimals', () => {
+      for (const value of ['22.50', '$22.50', -5, 22.505]) {
+        expect(validateSlotValues([price('USD')], { price: value }).ok, String(value)).toBe(false);
+      }
+      expect(validateSlotValues([price('JPY')], { price: 1500.5 }).ok).toBe(false);
+    });
+
+    it('says what it takes, and which field it is for', () => {
+      const r = validateSlotValues([price('USD')], { price: 22.505 });
+      if (r.ok) throw new Error('accepted a fraction of a cent');
+      expect(r.error).toMatchObject({ code: 'invalid_input', field: 'price', received: 22.505 });
+      expect(r.error.message).toContain('USD');
+      expect(r.error.message).toContain('at most 2 decimals');
+    });
+  });
+
   it('accepts an enum value from the choice list', () => {
     const r = validateSlotValues(
       [

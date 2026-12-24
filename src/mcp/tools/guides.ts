@@ -17,9 +17,9 @@ export const SLOT_VALUES_GUIDE =
   'Slot values are keyed by field ref. capacity null means unlimited; omitted means 1.';
 
 /** How a slot's value is written for each field type, for tools that take slot values. */
-export const SLOT_VALUE_FORMATS = `dates as ${DATE_VALUES}, times as ${TIME_VALUES}, numbers as numbers, enums as one of the choices`;
+export const SLOT_VALUE_FORMATS = `dates as ${DATE_VALUES}, times as ${TIME_VALUES}, numbers as numbers, money as the amount alone (12.5, never "$12.50"), enums as one of the choices`;
 
-export const FIELD_GUIDE = `Fields are columns the organizer fills in to describe each slot, such as its date or the item to bring; participants do not fill them in. Everyone who signs up gives their name and can leave a note, and gives an email unless the signup makes it optional, so the signup already records who took each slot. Field types: text, date (values are ${DATE_VALUES}), time (values are ${TIME_VALUES}), number (values are numbers, not strings), enum (give choices; values must be one of them). ${SLOT_VALUES_GUIDE}`;
+export const FIELD_GUIDE = `Fields are columns the organizer fills in to describe each slot, such as its date or the item to bring; participants do not fill them in. Everyone who signs up gives their name and can leave a note, and gives an email unless the signup makes it optional, so the signup already records who took each slot. Field types: text, date (values are ${DATE_VALUES}), time (values are ${TIME_VALUES}), number (values are numbers, not strings), money (what something costs; give currency, a code like EUR, which is USD when left out; values are the amount as a number, like 12.5, and people see it with its currency), enum (give choices; values must be one of them). ${SLOT_VALUES_GUIDE}`;
 
 /**
  * One example config per field type. A Record, so a new field type is a type
@@ -31,6 +31,7 @@ const CONFIG_EXAMPLES: Record<FieldType, string> = {
   date: '{ fieldType: "date" }',
   time: '{ fieldType: "time" }',
   number: '{ fieldType: "number" }',
+  money: '{ fieldType: "money", currency: "USD" }',
   enum: '{ fieldType: "enum", choices: [...] }',
 };
 

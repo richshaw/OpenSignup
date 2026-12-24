@@ -419,13 +419,15 @@
       "placeholder": {
         "text": "t.ex. Ta med servetter",
         "date": "ÅÅÅÅ-MM-DD",
-        "number": "t.ex. 12"
+        "number": "t.ex. 12",
+        "money": "t.ex. 20"
       },
       "fieldType": {
         "text": "Kort text",
         "date": "Datum",
         "time": "Tid",
         "number": "Tal",
+        "money": "Belopp",
         "enum": "Lista"
       },
       "list": {
@@ -463,6 +465,7 @@
         "namePlaceholder": "t.ex. Lärare, Ämne, Sak",
         "nameLabel": "Fältets namn",
         "type": "Typ",
+        "currency": "Valuta",
         "reminder": "Skicka ett påminnelsemejl före det här datumet",
         "reminderHelp": "Skickas {hours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Ett datumfält per anmälningslista styr påminnelserna, och deltagarna kan stänga av sina påminnelser.",
         "reminderTaken": "<field>{label}</field> är redan påminnelsefältet för den här anmälningslistan. Stäng av påminnelsen där om du vill använda det här fältet i stället.",
