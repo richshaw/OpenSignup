@@ -670,13 +670,14 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    }
    ```
 
-   Its form is a client component, in `src/site/members-only/form.tsx`, so it can say "Saved" beside its button without a new address:
+   Its form is a client component, in `src/site/members-only/form.tsx`, so it can say "Saved" beside its button, or why a save was refused, without a new address:
 
    ```tsx
    'use client';
 
    import { useActionState } from 'react';
    import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
+   import { FormError } from '@/components/ui/form-error';
    import { SavedNotice } from '@/components/ui/save-notice';
    import { saveMembersOnlyAction } from './actions';
 
@@ -689,7 +690,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
      on: boolean;
      text: { label: string; save: string; saving: string; saved: string };
    }) {
-     const [saved, save] = useActionState(saveMembersOnlyAction.bind(null, signupId), false);
+     const [state, save] = useActionState(saveMembersOnlyAction.bind(null, signupId), {});
      return (
        // Keyed on the stored value, so after a save the box shows it.
        <form key={String(on)} action={save} className="mt-3 flex flex-col items-start gap-4">
@@ -697,6 +698,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
            <input type="checkbox" name="on" defaultChecked={on} className="h-4 w-4 accent-brand" />
            {text.label}
          </label>
+         {state.refused ? <FormError>{state.refused}</FormError> : null}
          <div className="flex flex-wrap items-center gap-3">
            <AsyncSubmitButton
              loadingLabel={text.saving}
@@ -704,7 +706,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
            >
              {text.save}
            </AsyncSubmitButton>
-           {saved ? <SavedNotice role="status">{text.saved}</SavedNotice> : null}
+           {state.saved ? <SavedNotice role="status">{text.saved}</SavedNotice> : null}
          </div>
        </form>
      );
@@ -720,30 +722,35 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    export const settingsCards: SettingsCards | null = MembersOnlyCard;
    ```
 
-3. **The action that saves it**, in `src/site/members-only/actions.ts`. The tab checks nothing for you here, because anyone can call a server action without opening the tab. This one calls `requireOrganizerSession` itself, and `withSignupWriteLock` calls `requireWorkspaceWrite`. Once it has saved, it doesn't redirect, not even to the tab: that can build the whole tab again and drop an unsaved choice in the tab's own form:
+3. **The action that saves it**, in `src/site/members-only/actions.ts`. The tab checks nothing for you here, because anyone can call a server action without opening the tab. This one calls `requireOrganizerSession` itself, and `withSignupWriteLock` calls `requireWorkspaceWrite`. Saved or refused, it answers the form and doesn't redirect, not even to the tab: that can build the whole tab again and drop an unsaved choice in the tab's own form, and a refusal put in the address would still be there after the next save works:
 
    ```ts
    'use server';
 
    import { eq } from 'drizzle-orm';
    import { revalidatePath } from 'next/cache';
-   import { redirect } from 'next/navigation';
    import { requireOrganizerSession, toActor } from '@/auth/session';
    import { getDb } from '@/db/client';
    import { siteMembersOnly } from '@/db/site-schema';
+   import { localeOfOrganizer } from '@/i18n/locale';
+   import { getServerTranslator } from '@/i18n/server';
    import { activityActor, recordActivity } from '@/lib/activity';
    import { refusalAsResult } from '@/lib/errors';
-   import { refusalQuery } from '@/lib/organizer-errors';
+   import { refusalText } from '@/lib/organizer-errors';
    import { signupTabPath } from '@/lib/organizer-paths';
    import { ok } from '@/lib/result';
    import { withSignupWriteLock } from '@/services/locks';
 
+   /** What the form shows after Save: that it saved, or why it was refused. Neither before. */
+   type SaveState = { saved?: boolean; refused?: string };
+
    export async function saveMembersOnlyAction(
      signupId: string,
-     _saved: boolean,
+     _state: SaveState,
      formData: FormData,
-   ): Promise<boolean> {
-     const actor = toActor(await requireOrganizerSession());
+   ): Promise<SaveState> {
+     const session = await requireOrganizerSession();
+     const actor = toActor(session);
      const on = formData.get('on') === 'on';
      const result = await refusalAsResult(() =>
        // Finds the signup, calls requireWorkspaceWrite and locks the row.
@@ -763,10 +770,12 @@ A rule like that often needs a choice from the organizer: this signup is for mem
          return ok(null);
        }),
      );
-     const tab = signupTabPath(signupId, 'settings');
-     if (!result.ok) redirect(`${tab}?${refusalQuery(result.error)}`);
-     revalidatePath(tab);
-     return true;
+     if (!result.ok) {
+       const t = getServerTranslator(localeOfOrganizer(session), 'organizer.errors');
+       return { refused: refusalText(t, result.error) };
+     }
+     revalidatePath(signupTabPath(signupId, 'settings'));
+     return { saved: true };
    }
    ```
 
