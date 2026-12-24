@@ -249,12 +249,12 @@ describe("a site's own lines on a signup's page", () => {
   });
 });
 
-describe("a site's own lines in the sign-up sheet", () => {
-  async function open(name: RegExp) {
-    fireEvent.click(screen.getByRole('button', { name }));
-    return screen.findByRole('dialog', {}, { timeout: 5000 });
-  }
+async function open(name: RegExp) {
+  fireEvent.click(screen.getByRole('button', { name }));
+  return screen.findByRole('dialog', {}, { timeout: 5000 });
+}
 
+describe("a site's own lines in the sign-up sheet", () => {
   it('follow the quantity as it is typed, above the buttons', async () => {
     site.page = CLUB;
     site.sheet = SHEET;
@@ -284,6 +284,56 @@ describe("a site's own lines in the sign-up sheet", () => {
   });
 });
 
+describe('a slot the site needs an email for', () => {
+  const NEEDS: SignupPage<ClubData> = {
+    ...CLUB,
+    needsEmail: (data, slotId) => data.membersOnly.includes(slotId),
+  };
+  const OPTIONAL = { ...SIGNUP, requireEmail: false };
+
+  function expectRequired(sheet: HTMLElement) {
+    const box = within(sheet).getByRole('textbox', { name: 'Email' });
+    expect(box).toBeRequired();
+    expect(box).not.toHaveAccessibleDescription();
+    expect(within(sheet).queryByText('Email (optional)')).not.toBeInTheDocument();
+    expect(within(sheet).queryByText(/Without an email/)).not.toBeInTheDocument();
+  }
+
+  function expectOptional(sheet: HTMLElement) {
+    const box = within(sheet).getByRole('textbox', { name: 'Email (optional)' });
+    expect(box).not.toBeRequired();
+    expect(box).toHaveAccessibleDescription(/Without an email/);
+  }
+
+  it('has a required email box where the signup makes it optional', async () => {
+    site.page = NEEDS;
+    await view('live', { signup: OPTIONAL });
+    expectRequired(await open(/^Sign up for Endgames/));
+  });
+
+  it("leaves another slot's email box optional", async () => {
+    site.page = NEEDS;
+    await view('live', { signup: OPTIONAL });
+    expectOptional(await open(/^Sign up for Openers/));
+  });
+
+  it("can't make the email optional where the signup requires it", async () => {
+    site.page = { ...CLUB, needsEmail: () => false };
+    await view('live');
+    expectRequired(await open(/^Sign up for Endgames/));
+  });
+
+  it.each([
+    ['without the site file', null, {}],
+    ['when the page read nothing for the site', NEEDS, { site: null }],
+    ['when the site leaves needsEmail out', CLUB, {}],
+  ])("follows the signup's setting %s", async (_when, page, props) => {
+    site.page = page;
+    await view('live', { signup: OPTIONAL, ...props });
+    expectOptional(await open(/^Sign up for Endgames/));
+  });
+});
+
 describe('loadSitePage', () => {
   it('reads nothing when the site has no lines', async () => {
     expect(await loadSitePage(SIGNUP_ROW)).toBeNull();
@@ -301,6 +351,20 @@ describe('loadSitePage', () => {
       own,
       now: expect.any(Date),
     });
+  });
+
+  it('asks the site about the email with its data and the slot', async () => {
+    const needsEmail = vi.fn((data: ClubData, slotId: string) => data.membersOnly.includes(slotId));
+    site.page = { ...CLUB, needsEmail };
+    const page = await loadSitePage(SIGNUP_ROW);
+    expect(page?.needsEmail('s2')).toBe(true);
+    expect(needsEmail).toHaveBeenCalledWith(DATA, 's2');
+    expect(page?.needsEmail('s1')).toBe(false);
+  });
+
+  it('needs no email when the site leaves that out', async () => {
+    site.page = CLUB;
+    expect((await loadSitePage(SIGNUP_ROW))?.needsEmail('s2')).toBe(false);
   });
 
   it('logs an error in load and leaves the lines out, so the page still shows', async () => {
