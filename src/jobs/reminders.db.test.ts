@@ -414,7 +414,7 @@ describe('selectDueReminders (db)', () => {
   });
 
   it('does not remind someone whose sign-up is held, until it is confirmed', async () => {
-    const { commitmentId } = await makeScenario(fx, 'Held', { slotInHours: 20 });
+    const { signupId, commitmentId } = await makeScenario(fx, 'Held', { slotInHours: 20 });
     await fx.db
       .update(commitments)
       .set({ status: 'tentative' })
@@ -423,6 +423,12 @@ describe('selectDueReminders (db)', () => {
     await expectNoSend(commitmentId, 'commitment not confirmed');
 
     expect(await confirmHeldCommitment(fx.db, commitmentId)).toMatchObject({ ok: true });
+    // Confirmed 20 hours before the slot: too late for one, however long ago
+    // the sign-up was made.
+    expect(await dueIds()).not.toContain(commitmentId);
+    await expectNoSend(commitmentId, 'confirmed within a day of the slot');
+    // Confirmed 6 hours ago, 26 hours before the slot.
+    await ageActivity(fx.db, signupId, 6 * 60);
     expect(await dueIds()).toContain(commitmentId);
   });
 
