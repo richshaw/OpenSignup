@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useSiteWords } from '@/lib/use-site-words';
@@ -22,8 +22,15 @@ interface EditFormProps {
    * the quantity field is left out; above 1 it is the field's `max`.
    */
   maxQuantity: number | null;
-  /** Only held, so its quantity can't change and the field is left out. */
-  held?: boolean;
+  /**
+   * Its quantity can't change, because it is only held or the site says so
+   * (src/site/edit-page.tsx), so the field is left out.
+   */
+  lockQuantity?: boolean;
+  /** A site's own line beside the Cancel button. */
+  beforeCancel?: ReactNode;
+  /** A site's own words for the Cancel button. */
+  cancelLabel?: string | undefined;
 }
 
 export default function EditForm({
@@ -33,7 +40,9 @@ export default function EditForm({
   initialNotes,
   initialQuantity,
   maxQuantity,
-  held = false,
+  lockQuantity = false,
+  beforeCancel,
+  cancelLabel,
 }: EditFormProps) {
   const router = useRouter();
   const t = useTranslations('participant.editForm');
@@ -45,7 +54,8 @@ export default function EditForm({
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   // Holding more than the slot now allows can't happen (capacity can't drop
   // below what is taken), but if it did, keep the field so it can be lowered.
-  const askQuantity = !held && (maxQuantity === null || maxQuantity > 1 || initialQuantity > 1);
+  const askQuantity =
+    !lockQuantity && (maxQuantity === null || maxQuantity > 1 || initialQuantity > 1);
   // After a capacity error, the server's limit is newer than the page's. Kept
   // here rather than re-read with router.refresh(), which would re-run the
   // page and log another edit-link visit for what was only a failed save.
@@ -57,6 +67,18 @@ export default function EditForm({
   // header, rather than on a row of its own under the narrow Spots field.
   const showSpotsMax = askQuantity && spotsMax !== null;
   const spotsMaxId = useId();
+  // Beside the Cancel button, or under it on a phone, and still there, under
+  // the question, once that is pressed.
+  const beforeCancelId = useId();
+  const cancelLine = beforeCancel ? (
+    <div
+      id={beforeCancelId}
+      className="order-last min-w-0 basis-full break-words text-sm text-ink-muted sm:order-none sm:flex-1 sm:basis-48"
+    >
+      {beforeCancel}
+    </div>
+  ) : null;
+  const cancelLineId = cancelLine ? beforeCancelId : undefined;
 
   /**
    * What a refused save or cancel says. Every error the API sends has a code,
@@ -195,7 +217,8 @@ export default function EditForm({
           <div
             role="alertdialog"
             aria-label={t('confirmCancel')}
-            className="flex flex-1 flex-wrap items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm"
+            aria-describedby={cancelLineId}
+            className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm"
           >
             <span className="font-medium text-danger">{t('cancelQuestion')}</span>
             <div className="ml-auto flex gap-2">
@@ -223,20 +246,22 @@ export default function EditForm({
               type="button"
               onClick={() => setConfirmingCancel(true)}
               disabled={saving}
+              aria-describedby={cancelLineId}
               className="rounded-lg border border-surface-sunk px-4 py-2 text-sm font-medium text-danger transition disabled:opacity-50"
             >
-              {t('cancel')}
+              {cancelLabel || t('cancel')}
             </button>
-            <div className="flex-1" />
+            {cancelLine}
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
+              className="ml-auto rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
             >
               {saving ? t('saving') : t('save')}
             </button>
           </>
         )}
+        {confirmingCancel ? cancelLine : null}
       </div>
     </form>
   );

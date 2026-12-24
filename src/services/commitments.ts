@@ -44,7 +44,7 @@ import { siteRefusalError, type NewSignUp, type SignUpChange } from './site-rule
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
-type OwnCommitment = PublicCommitment & {
+export type OwnCommitment = PublicCommitment & {
   participantName: string;
   participantEmail: string | null;
 };
@@ -1592,6 +1592,22 @@ async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Pr
     workspaceId: row.signup.workspaceId,
   });
   return summarizeSlotValues(fields, row.values, locale);
+}
+
+/**
+ * The whole rows of a commitment's slot and signup, for what a site adds to its
+ * edit page (`editPageExtrasFor`), or undefined once either is gone. Guard-free,
+ * like `editLimitsForCommitment`: call it only with a commitment that
+ * `getOwnCommitment` has already verified against its edit token.
+ */
+export async function getSlotAndSignupRows(db: Db, commitment: { slotId: string }) {
+  const [row] = await db
+    .select({ slot: slots, signup: signups })
+    .from(slots)
+    .innerJoin(signups, and(eq(signups.id, slots.signupId), isNull(signups.deletedAt)))
+    .where(eq(slots.id, commitment.slotId))
+    .limit(1);
+  return row;
 }
 
 /**

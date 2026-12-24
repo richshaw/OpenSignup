@@ -9,6 +9,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
 | `another-sign-up.ts` | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
 | `sign-up-changes.ts` | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
+| `edit-page.tsx`      | When someone opens the page to change or cancel their sign-up: what the site adds there.                     |
 | `publish-rule.ts`    | Before a signup is published or reopened: once every check of the service's passed.                          |
 | `build-tab.tsx`      | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
 | `build-lines.tsx`    | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
@@ -21,7 +22,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
-4. An error it throws undoes the change and is a 500, like any other. Only `build-tab.tsx` differs: its error is logged, and the tab shows without the site's lines.
+4. An error it throws undoes the change and is a 500, like any other. Two files differ, whose error is logged: `build-tab.tsx`, whose tab then shows without the site's lines, and `edit-page.tsx`, whose page shows without anything of the site's, so people can always cancel.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -231,6 +232,28 @@ await db.transaction(async (tx) => {
 
 Only `within` is asked then, because rows are already locked. Whatever `before` would have done is yours to do before you open the transaction. The sign-up stays locked until the transaction ends, so what comes after the removal in it is your own rows, and nothing that locks a signup or a slot ([why](#what-is-locked-in-within)).
 
+## `edit-page.tsx`
+
+The page an edit link opens, where people change or cancel their sign-up, can say something of yours first: what they give up by cancelling, say, or why they can't take more spots. It is a function, server code, that answers with any of these, or null for nothing:
+
+| Part           | Type      | What it does                                                                                                        |
+| -------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `above`        | Content   | Shows above the form. For a [held](#holding-a-sign-up) sign-up, in place of "This spot is held for you"             |
+| `beforeCancel` | Content   | Shows as a line beside the Cancel button (under it on a phone), which stays while the page asks if they're sure     |
+| `cancelLabel`  | Text      | Replaces the Cancel button's words. The question after it ("Cancel this signup?") and its buttons stay OpenSignup's |
+| `lockQuantity` | `boolean` | True leaves out the box for how many spots, and the Closed notice, which says spots can be given back               |
+| `below`        | Content   | Shows under the form, such as a link                                                                                |
+| `cancelled`    | Content   | Shows on the page they see once the sign-up is cancelled, removed by an organizer, or no longer held                |
+
+It is given a database handle and what the page is about (`EditPageOpening`): the sign-up (`commitment`, with `participantName` and `participantEmail`), its `editToken`, its `slot` and `signup` rows, and the page's language (`locale`), which your words are in: `getServerTranslator(locale, 'participant.extensions.<yours>')`. [Something of your own on the edit page](../../docs/extending.md#something-of-your-own-on-the-edit-page) in `docs/extending.md` has an example.
+
+- **It is asked each time the page is shown**, once the edit token has been checked, for a sign-up that stands, one that is held (`status` `tentative`) and one that is `cancelled`. The page with the form shows every part but `cancelled`, and the cancelled page shows only that one. It isn't asked about a sign-up that moved to another slot, whose old link only leads to the new one, until the new one is cancelled too. It is then given the one the link was for, with the slot that one was on.
+- **`status` doesn't say who cancelled.** If your words depend on that, write it down in a table of yours when [`sign-up-changes.ts`](#sign-up-changests) is told of a `cancel` or a `remove`.
+- **`lockQuantity` only hides the box.** The API still takes a new quantity, so refuse it in [`sign-up-changes.ts`](#sign-up-changests) too (`quantity`). In the same way, what the page says about cancelling stops nobody: a refusal belongs there.
+- **Read everything in the function.** The page waits for it, so keep it quick. If it throws, the error is logged, unless it has the edit token in it, and the page shows without any of the parts. That can't be done for an error in a component among them, which takes the whole page down, and with it the way to cancel. So answer with finished content rather than a component that reads something itself.
+- **Leave a part out when there is nothing to show.** A component that shows nothing still counts as `above`, and takes the held notice away.
+- **The edit token lets whoever has it change or cancel the sign-up.** Use it in a link to a page of your own, never in one to another site, and never log it.
+
 ## `publish-rule.ts`
 
 The rule is given the transaction and the signup about to open (`OpeningSignup`): its row, its fields and its slots. It is asked about a publish and about a reopen, wherever they come from: the web app, the REST API and the AI connector's `publish_signup` and `reopen_signup` all get the same answer. It is asked too when the REST API or `update_signup` removes a closing time that has passed, or moves it later, since that opens the signup again; it's then given the signup as it was before the change, and that signup may have no slots. The signup's `status` is `draft` for a publish. Anything else is a reopen. The rule answers null to let it go ahead, or refuses:
@@ -388,11 +411,11 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
 - `src/app/query-budget.db.test.ts`, which meets your sign-up rule, because the numbers it checks are yours.
 - The end-to-end tests (`pnpm test:e2e`), which run the app as built, and their seed (`tests/e2e/helpers/seed.ts`).
 
-Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests also cancel, remove, change and delete, so the same goes for `sign-up-changes.ts`, and they publish signups, their own and the seed's, so it goes for a publish rule too.
+Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests also cancel, remove, change and delete, so the same goes for `sign-up-changes.ts`, and they publish signups, their own and the seed's, so it goes for a publish rule too. They look for the Cancel button and the box for how many spots on the edit page, so the same goes for a `cancelLabel` or a `lockQuantity` in `edit-page.tsx`.

@@ -15,6 +15,7 @@ import {
 } from '@/services/commitments';
 import { commitmentEditPath, commitmentEditUrl } from '@/lib/links';
 import { publicSignupPath } from '@/lib/participant-paths';
+import { editPageExtrasFor } from '@/lib/site-edit-page';
 import { editTokenFor } from '@/lib/token';
 import { recordEditLinkFollowed, trackAfterResponse } from '@/lib/view-tracker';
 import { cancelledPage } from '../../cancelled-message';
@@ -90,11 +91,13 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
         />
       );
     }
+    const extras = await editPageExtrasFor(c, token, locale);
     return (
       <SignupStateMessage
         locale={locale}
         {...(state.removed ? cancelledPage(t).removed : cancelledPage(t, state)[state.slot])}
         detail={state.slotName}
+        note={extras?.cancelled}
         action={{ label: t('back'), href: publicSignupPath(slug) }}
       />
     );
@@ -103,9 +106,10 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   // message here fits, so it gets the not-found page.
   if (!ACTIVE_COMMITMENT_STATUSES.includes(c.status)) notFound();
 
-  const [{ maxQuantity, closed, slotName }, remembered] = await Promise.all([
+  const [{ maxQuantity, closed, slotName }, remembered, extras] = await Promise.all([
     editLimitsForCommitment(getDb(), c, locale),
     rememberedSignUps({ id: c.signupId, slug }),
+    editPageExtrasFor(c, token, locale),
   ]);
   // Every sign-up this browser has on the slot, this one included, numbered
   // in the order they were made: the signup's page opens only the newest.
@@ -115,6 +119,7 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   // Held until the site confirms it, or lets it go: the person can change
   // their name and notes, and cancel, but not how many spots they asked for.
   const held = c.status === 'tentative';
+  const lockQuantity = held || extras?.lockQuantity === true;
   const t = getServerTranslator(locale, 'participant.editPage');
 
   return (
@@ -160,10 +165,15 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
       ) : null}
       {/* The organizer closed the signup or the slot, or its time has come.
           The form still works for everything but taking more spots. A held
-          sign-up can't give spots back either, so its notice stands alone. */}
+          sign-up can't give spots back either, so its notice stands alone,
+          and neither can one whose quantity the site has locked, which gets no
+          Closed notice. A site's own words about a hold replace ours. */}
+      {extras?.above}
       {held ? (
-        <Banner kind="held" title={t('heldBanner.title')} body={t('heldBanner.body')} />
-      ) : closed ? (
+        extras?.above ? null : (
+          <Banner kind="held" title={t('heldBanner.title')} body={t('heldBanner.body')} />
+        )
+      ) : closed && !lockQuantity ? (
         <Banner kind="closed" title={t('closedBanner.title')} body={t('closedBanner.body')} />
       ) : null}
       {/* The form's text, which it reads in the browser, in the page's language. */}
@@ -181,9 +191,12 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
           initialNotes={c.notes}
           initialQuantity={c.quantity}
           maxQuantity={maxQuantity}
-          held={held}
+          lockQuantity={lockQuantity}
+          beforeCancel={extras?.beforeCancel}
+          cancelLabel={extras?.cancelLabel}
         />
       </ClientMessages>
+      {extras?.below}
     </main>
   );
 }

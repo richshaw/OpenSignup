@@ -10,7 +10,7 @@ import { serviceError, type ServiceError } from '@/lib/errors';
 import type { Actor } from '@/lib/policy';
 import type { PublicCommitment } from '@/lib/public-commitment';
 import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
-import type { ListedCommitment } from './commitments';
+import type { ListedCommitment, OwnCommitment } from './commitments';
 import type { SignupWithSlots } from './signups';
 
 /**
@@ -296,6 +296,61 @@ export interface SiteResponses<Data = unknown> {
   /** More columns at the end of the CSV. */
   csvColumns?: (data: Data, locale: CatalogLocale) => readonly ResponsesCsvColumn[];
 }
+
+/** What a site is told about the sign-up an edit page is shown for. */
+export interface EditPageOpening {
+  /**
+   * The sign-up, with the name and email it is under. Its `status` says which
+   * page this is: `tentative` while it is held, `cancelled` once it has ended,
+   * and otherwise the form for one that stands.
+   */
+  commitment: OwnCommitment;
+  /**
+   * Its edit token, already checked, for a link of the site's own that needs
+   * one. Whoever has it can change or cancel the sign-up, so never log it.
+   */
+  editToken: string;
+  /** The slot it is, or was, for. */
+  slot: Slot;
+  /** The signup. */
+  signup: Signup;
+  /** The language the page is in, for the site's words. */
+  locale: CatalogLocale;
+}
+
+/** What a site adds to the page where people change or cancel a sign-up. */
+export interface EditPageExtras {
+  /** Shown above the form. For a held sign-up, in place of OpenSignup's notice. */
+  above?: ReactNode;
+  /** A line beside the Cancel button, which stays while the page asks if they're sure. */
+  beforeCancel?: ReactNode;
+  /** The Cancel button's words. The question that follows it stays OpenSignup's. */
+  cancelLabel?: string;
+  /**
+   * True leaves out the box for how many spots. It refuses nothing: `within` in
+   * `SignUpChanges` does that, for the API too.
+   */
+  lockQuantity?: boolean;
+  /** Shown under the form. */
+  below?: ReactNode;
+  /**
+   * A line on the page shown in place of the form once the sign-up is
+   * cancelled, an organizer has removed it, or its hold was released. The only
+   * part that page shows, and the only page that shows it.
+   */
+  cancelled?: ReactNode;
+}
+
+/**
+ * Asked each time an edit page is shown, once its edit token has been checked,
+ * outside any transaction, for a sign-up that stands, is held or is cancelled.
+ * Not for one that moved to another slot, whose old link only leads to the new
+ * one. Null, or leaving a part out, adds nothing. Everything it answers with
+ * goes to the person's browser. If it throws, the error is logged and the page
+ * shows without any of it (`editPageExtrasFor`, src/lib/site-edit-page.ts), so
+ * read what the parts need here rather than in a component among them.
+ */
+export type EditPage = (db: Db, opening: EditPageOpening) => Promise<EditPageExtras | null>;
 
 /** What a site's `load` for the Build tab is told. */
 export interface BuildTabOpening {
