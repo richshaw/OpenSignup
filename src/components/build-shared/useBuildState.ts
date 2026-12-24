@@ -25,6 +25,9 @@ export type BuildField = {
   sortOrder: number;
 };
 
+/** What a save changes of a field: only what it names. */
+export type FieldPatch = Partial<Pick<BuildField, 'name' | 'config'>>;
+
 export type BuildRow = {
   id: string;
   capacity: number | null;
@@ -110,7 +113,8 @@ type BuildAction =
   | { type: 'OPTIMISTIC_SET_CAPACITY'; rowId: string; capacity: number | null }
   | { type: 'OPTIMISTIC_UPDATE_META'; patch: { title?: string; description?: string } }
   | { type: 'APPEND_FIELD'; field: BuildField }
-  | { type: 'REPLACE_FIELD'; field: BuildField }
+  /** `field` can name only part of the field with its id; the rest stays. */
+  | { type: 'REPLACE_FIELD'; field: Pick<BuildField, 'id'> & Partial<BuildField> }
   | { type: 'DELETE_FIELD'; fieldId: string; fieldRef: string };
 
 // ---------------------------------------------------------------------------
@@ -181,7 +185,7 @@ export function buildReducer(state: BuildState, action: BuildAction): BuildState
     case 'REPLACE_FIELD':
       return {
         ...state,
-        fields: state.fields.map((f) => (f.id === action.field.id ? action.field : f)),
+        fields: state.fields.map((f) => (f.id === action.field.id ? { ...f, ...action.field } : f)),
       };
 
     case 'DELETE_FIELD':
@@ -381,6 +385,15 @@ export function useBuildState(
     saveStatus: IDLE,
   }));
 
+  // Each change to a field, or to which field holds the reminder, that is sent
+  // and not answered yet, oldest first (#1490). They show at once, laid over
+  // `state` in what the hook returns, while `state` keeps the fields the
+  // server last answered with. So taking a refused change off this list is all
+  // it takes to put its field back, the answer to one save leaves a later one
+  // showing, and what is worked out from `state` (what a slot save sends,
+  // `mirrorFieldChange`, `slotMoved`) never runs ahead of the server.
+  const [unanswered, setUnanswered] = useState<BuildAction[]>([]);
+
   // Per-slot debounce entries: key = `${rowId}:${fieldRef}` or `${rowId}:capacity`
   type DebounceEntry = { timeoutId: ReturnType<typeof setTimeout>; saveFn: () => Promise<void> };
   const timersRef = useRef<Map<string, DebounceEntry>>(new Map());
@@ -404,8 +417,8 @@ export function useBuildState(
   // how many have failed since the page opened, which it compares.
   const inFlightRef = useRef<Set<Promise<unknown>>>(new Set());
   const failuresRef = useRef(0);
-  // Field saves under way, which every slot write waits for (see
-  // afterFieldSaves).
+  // Field saves under way, which every slot write and a change to the
+  // reminder wait for (see afterFieldSaves).
   const fieldSavesRef = useRef<Set<Promise<void>>>(new Set());
   // Each slot's last save, values or Spots, settled either way, which its
   // next one waits for (see afterRowSaves) (#1271, #1307), and what releases
@@ -481,6 +494,13 @@ export function useBuildState(
   function apply(action: BuildAction) {
     dispatch(action);
     stateRef.current = buildReducer(stateRef.current, action);
+  }
+
+  /** Shows `change` until `save`, which sends it, has settled. Returns `save`. */
+  function showUntilSettled(change: BuildAction, save: Promise<void>): Promise<void> {
+    setUnanswered((changes) => [...changes, change]);
+    void save.then(() => setUnanswered((changes) => changes.filter((c) => c !== change)));
+    return save;
   }
 
   /**
@@ -627,22 +647,15 @@ export function useBuildState(
       mirrorFieldChange([...stateRef.current.fields, field]);
     });
 
-  const updateField = (
-    fieldId: string,
-    patch: { name?: string; config?: SlotFieldConfig },
-  ): Promise<void> => {
+  /** Saves `patch`, which shows straight away and goes back if the server refuses it. */
+  const updateField = (fieldId: string, patch: FieldPatch): Promise<void> => {
     const save = withSave(async () => {
-      const body: Record<string, unknown> = {};
-      if (patch.name !== undefined) body['label'] = patch.name;
-      if (patch.config !== undefined) {
-        body['fieldType'] = patch.config.fieldType;
-        body['config'] = patch.config;
-      }
-      const saved = await sendForData<SlotFieldDefinition>(
-        'PATCH',
-        `${fieldsUrl}/${fieldId}`,
-        body,
-      );
+      // JSON leaves out what the patch doesn't name.
+      const saved = await sendForData<SlotFieldDefinition>('PATCH', `${fieldsUrl}/${fieldId}`, {
+        label: patch.name,
+        fieldType: patch.config?.fieldType,
+        config: patch.config,
+      });
       const updated = toBuildFields([saved])[0]!;
       dispatch({ type: 'REPLACE_FIELD', field: updated });
       mirrorFieldChange(stateRef.current.fields.map((f) => (f.id === updated.id ? updated : f)));
@@ -650,7 +663,7 @@ export function useBuildState(
     const saves = fieldSavesRef.current;
     saves.add(save);
     void save.then(() => saves.delete(save));
-    return save;
+    return showUntilSettled({ type: 'REPLACE_FIELD', field: { ...patch, id: fieldId } }, save);
   };
 
   /**
@@ -1133,14 +1146,15 @@ export function useBuildState(
    * were made: each response replaces both the group-by and the reminder
    * control, so with two in flight a slow earlier one could land last and put
    * its older snapshot back, and the server could apply them in either order.
+   * `first` is anything else to wait for once its turn comes.
    */
-  const saveSettings = (changed: Partial<SignupSettings>): Promise<void> => {
+  const saveSettings = (changed: Partial<SignupSettings>, first?: () => unknown): Promise<void> => {
     markSaving();
     // withSave marks the rail saving again: the save this one waited for may
     // have marked it saved already. Tracked from now, not from when it is
     // sent, so a flush also waits for a save still queued behind another.
     const save = track(
-      settingsSaveRef.current.then(() =>
+      settingsSaveRef.current.then(first).then(() =>
         withSave(async () => {
           const res = await send('PATCH', `/api/signups/${signupId}`, { settings: changed });
           const next = (await savedSettings(res)) ?? { ...settingsRef.current, ...changed };
@@ -1182,11 +1196,18 @@ export function useBuildState(
    * Makes `ref` the reminder field, or switches reminders off with null.
    * Off sends only the switch, so the server keeps the current
    * `reminderFromFieldRef`: it still anchors every slot's instant (calendar
-   * links, date order), only the switch flips.
+   * links, date order), only the switch flips. It shows straight away and
+   * goes back if refused, but is sent after the field saves under way: the
+   * server checks that `ref` is a date field, so a new type for it has to
+   * land first.
    */
   const setReminderField = (ref: string | null): Promise<void> =>
-    saveSettings(
-      ref ? { sendReminders: true, reminderFromFieldRef: ref } : { sendReminders: false },
+    showUntilSettled(
+      { type: 'SET_REMINDER_FIELD', ref },
+      saveSettings(
+        ref ? { sendReminders: true, reminderFromFieldRef: ref } : { sendReminders: false },
+        afterFieldSaves,
+      ),
     );
 
   /**
@@ -1221,7 +1242,7 @@ export function useBuildState(
   const capacityRefusal = (rowId: string): number | undefined => capacityRefusals[rowId];
 
   return {
-    state,
+    state: unanswered.reduce(buildReducer, state),
     slotMoved,
     capacityRefusal,
     addField,
