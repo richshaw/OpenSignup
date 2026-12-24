@@ -31,3 +31,35 @@ export async function expectOneLine(target: Locator, where: string): Promise<voi
     spills: false,
   });
 }
+
+/**
+ * How far the text in `el` runs past each edge of its box, and how far its
+ * middle is from the box's, in pixels. Runs in the page.
+ */
+function measureSpill(el: Element): { past: number; offCentre: number } {
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const text = range.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  const middle = (box.left + box.right) / 2;
+  const offsets = Array.from(range.getClientRects(), (line) =>
+    Math.abs((line.left + line.right) / 2 - middle),
+  );
+  return {
+    past: Math.max(
+      box.left - text.left,
+      text.right - box.right,
+      box.top - text.top,
+      text.bottom - box.bottom,
+    ),
+    offCentre: Math.max(...offsets),
+  };
+}
+
+/** Checks `target`'s label, on however many lines, is centred and inside its box. */
+export async function expectInside(target: Locator, where: string): Promise<void> {
+  const label = `"${await target.textContent()}" ${where}`;
+  const { past, offCentre } = await target.evaluate(measureSpill);
+  expect(past, `${label} stays inside its button`).toBeLessThanOrEqual(0);
+  expect(offCentre, `${label} is centred`).toBeLessThanOrEqual(3);
+}

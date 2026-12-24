@@ -38,7 +38,7 @@ import {
 import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
 import { newSignUp } from '@/site/new-sign-up';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
-import type { NewSignUp, SiteAnswer } from './site-rules';
+import { siteRefusalError, type NewSignUp } from './site-rules';
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
@@ -306,20 +306,6 @@ function whyNotTakingPlaces(
     };
   }
   return null;
-}
-
-/**
- * The `conflict` a site's refusal becomes, or the error it throws when its
- * reason isn't `site.` and a name: a site's mistake, which undoes the sign-up
- * as any thrown error does.
- */
-function siteRefusalError(answer: Extract<SiteAnswer, { kind: 'refuse' }>): ServiceError {
-  if (!/^site\.[A-Za-z0-9_]+$/.test(answer.reason)) {
-    throw new Error(`a site's refusal needs a reason like site.members_only, not ${answer.reason}`);
-  }
-  return serviceError('conflict', answer.message, {
-    details: { reason: answer.reason, values: { ...answer.values } },
-  });
 }
 
 /**

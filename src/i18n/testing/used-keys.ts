@@ -24,14 +24,15 @@
  *
  * A site's words for its own refusals (`SITE_ERRORS`) count as used without a
  * call that names them: `siteRefusal` looks one up by the name in the refusal's
- * reason, through a type of its own.
+ * reason, through a type of its own. So do those for a refused publish
+ * (`SITE_PUBLISH`), which `sitePublishRefusal` looks up the same way.
  *
  * What it can't tell comes back in `unresolved` rather than being guessed: a
  * key typed as a plain `string` and a namespace that is a type parameter.
  */
 import path from 'node:path';
 import ts from 'typescript';
-import { SITE_ERRORS } from '@/lib/site-refusal';
+import { SITE_ERRORS, SITE_PUBLISH, SITE_PUBLISH_WORDS } from '@/lib/site-refusal';
 import type { Catalog } from './catalog-check';
 
 /**
@@ -152,18 +153,30 @@ export function findUsedKeys(
 
 /**
  * The messages that word a site's own refusals: those right under a
- * `SITE_ERRORS` section, by a name a reason can have (`site.members_only`).
+ * `SITE_ERRORS` section, by a name a reason can have (`site.members_only`),
+ * and the `SITE_PUBLISH_WORDS` of each such name under `SITE_PUBLISH`.
  */
 function siteRefusalKeys(english: Catalog): string[] {
-  return Object.values(SITE_ERRORS).flatMap((namespace) => {
+  const named = (namespace: string) => {
     let section: Catalog | string | undefined = english;
     for (const part of namespace.split('.')) {
       section = typeof section === 'object' ? section[part] : undefined;
     }
-    return Object.entries(typeof section === 'object' ? section : {})
-      .filter(([name, message]) => typeof message === 'string' && /^\w+$/.test(name))
-      .map(([name]) => `${namespace}.${name}`);
-  });
+    return Object.entries(typeof section === 'object' ? section : {}).filter(([name]) =>
+      /^\w+$/.test(name),
+    );
+  };
+  const errors = Object.values(SITE_ERRORS).flatMap((namespace) =>
+    named(namespace)
+      .filter(([, message]) => typeof message === 'string')
+      .map(([name]) => `${namespace}.${name}`),
+  );
+  const publish = named(SITE_PUBLISH).flatMap(([name, words]) =>
+    SITE_PUBLISH_WORDS.filter(
+      (word) => typeof words === 'object' && typeof words[word] === 'string',
+    ).map((word) => `${SITE_PUBLISH}.${name}.${word}`),
+  );
+  return [...errors, ...publish];
 }
 
 /** Whether `signature` is one use-intl declares on its `Translator` type. */
