@@ -25,9 +25,11 @@ import PublicSignupPage from './s/[slug]/page';
 import PrintSheetPage from './s/[slug]/print/page';
 import EmbeddedSignupPage from './s/[slug]/embed/page';
 
-// A site's own rule for new sign-ups stays in (vitest.db.setup.ts takes it out
-// of the other tests): the numbers here are the site's, with what its rule reads.
+// A site's own rule for new sign-ups and its own lines on the signup's page
+// stay in (vitest.db.setup.ts takes them out of the other tests): the numbers
+// here are the site's, with what its rule and its lines read.
 vi.unmock('@/site/new-sign-up');
+vi.unmock('@/site/signup-page');
 
 // Work handed to after() runs once the response has gone, so the participant
 // never waits on it. It is left out of the count.

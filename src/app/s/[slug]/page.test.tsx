@@ -11,7 +11,7 @@ import { INSTANCE_NAME } from '@/lib/site-config';
 import { openGraphLocale } from '@/i18n/config';
 import { serializeReturningCommits } from '@/lib/returning-participant';
 import { formatSlotDate } from '@/lib/slot-label';
-import type { HeldNext } from '@/services/site-rules';
+import type { HeldNext, SignupPage } from '@/services/site-rules';
 import { findDraftForOrganizer } from '@/services/signups';
 
 // The signup at the slug as stored, or null for none, the instance's
@@ -24,8 +24,17 @@ const request = vi.hoisted(() => ({
   /** The language stored on the signed-in organizer's account. */
   organizerLocale: null as string | null,
 }));
-// The site's own page for a held sign-up, null but where a test sets one.
-const site = vi.hoisted(() => ({ next: null as HeldNext | null }));
+// The site's own page for a held sign-up and its own lines on this page, null
+// but where a test sets one.
+const site = vi.hoisted(() => ({
+  next: null as HeldNext | null,
+  page: null as SignupPage | null,
+}));
+vi.mock('@/site/signup-page', () => ({
+  get signupPage() {
+    return site.page;
+  },
+}));
 vi.mock('@/site/held-next', () => ({
   get heldNext() {
     return site.next;
@@ -161,6 +170,7 @@ afterEach(() => {
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
   site.next = null;
+  site.page = null;
   vi.unstubAllGlobals();
   vi.mocked(findDraftForOrganizer).mockReset();
   tracked.mockReset();
@@ -516,6 +526,17 @@ describe('a held sign-up on a site with a page of its own for it (src/site/held-
     expect(reloadsWhenRestored()).toBe(true);
     cleanup();
     expect(reloadsWhenRestored()).toBe(false);
+  });
+
+  it("does so for a link of the site's own on the bar, with no such page", async () => {
+    site.page = {
+      load: async () => null,
+      bar: () => ({ text: 'Read the waiver', link: { href: '/waiver', label: 'Read it' } }),
+    };
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Read it' })).toHaveAttribute('href', '/waiver');
+    expect(reloadsWhenRestored()).toBe(true);
   });
 
   it('leaves a restored page alone on a site with no such page', async () => {

@@ -1,6 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
+import { SITE_LINE } from '@/app/s/[slug]/site-line';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { BASE_URL, loadSeed } from './helpers/fixtures';
 import { createOrganizerIn } from './helpers/organizer-language';
@@ -126,6 +127,40 @@ test.describe('a signup’s embed, inside another website', () => {
     expect(frameUrl()).toBe(`${BASE_URL}/s/${signup.slug}/embed`);
     await page.reload();
     await expect(row.getByText('4 left')).toBeVisible();
+  });
+
+  // OpenSignup has no lines of its own under a slot, so this puts one where
+  // `SignupView` does, in the style it gives a site's, to check the one thing
+  // jsdom can't: which link gets the click. The row's covers the whole row.
+  test('lets a link in a site’s own line under a slot take its own clicks', async ({ page }) => {
+    const { frame } = await openHostPage(page, `/s/${seed.publicSlug}/embed`);
+    const row = frame.locator('li').filter({ hasText: seed.openSlotLabel });
+    await row
+      .locator('p')
+      .first()
+      .evaluate((title, className) => {
+        const line = document.createElement('div');
+        line.className = className;
+        line.innerHTML = 'Members only. <a href="/help" target="_blank">Join the club</a>';
+        title.parentElement!.append(line);
+      }, SITE_LINE);
+
+    const clicked = async (click: Promise<void>) => {
+      const [tab] = await Promise.all([page.waitForEvent('popup'), click]);
+      await tab.waitForURL(/^http/);
+      const { pathname } = new URL(tab.url());
+      await tab.close();
+      return pathname;
+    };
+    // `force`, so a covered link fails on where the click went, not on a wait
+    // for it to be uncovered.
+    const link = row.getByRole('link', { name: 'Join the club' });
+    expect(await clicked(link.click({ force: true }))).toBe('/help');
+    // The words around it are still the row's.
+    const words = row.getByText('Members only.');
+    expect(await clicked(words.click({ position: { x: 4, y: 8 }, force: true }))).toBe(
+      `/s/${seed.publicSlug}`,
+    );
   });
 
   test('opens the site’s name in a new tab too', async ({ page }) => {

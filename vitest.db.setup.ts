@@ -17,3 +17,5 @@ vi.mock('@/site/responses', () => ({ responses: null }));
 vi.mock('@/site/edit-page', () => ({ editPage: null }));
 vi.mock('@/site/build-tab', () => ({ buildTab: null }));
 vi.mock('@/site/build-lines', () => ({ buildLines: null }));
+vi.mock('@/site/signup-page', () => ({ signupPage: null }));
+vi.mock('@/site/sheet-extras', () => ({ sheetExtras: null }));

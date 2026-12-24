@@ -21,6 +21,7 @@ import {
   SIGN_UP_SLOT_PARAM,
 } from '@/lib/participant-paths';
 import { SaveSpot } from '@/components/save-spot';
+import { sheetExtras } from '@/site/sheet-extras';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -32,6 +33,7 @@ import {
 import { PREFILL_KEY } from './prefill-key';
 import { Field, NotesAndSpots } from './participant-fields';
 import type { KnownAs } from './signup-view-types';
+import { SiteButtonLabel, SiteSheetLines } from './site-sheet';
 import { ACTION_SIZING } from './slot-format';
 import { urlBreakSegments } from './url-breaks';
 
@@ -107,6 +109,11 @@ interface CommitDialogProps {
    * where it's optional, since another sign-up has to be under the same one.
    */
   knownAs?: KnownAs | null;
+  /**
+   * What a site's own lines in the sheet need (`signupPage.load`), or left
+   * out for none.
+   */
+  site?: { data: unknown };
 }
 
 /** What the sheet says went wrong, and whether to offer other slots. */
@@ -169,6 +176,7 @@ export default function CommitDialog({
   openOnLoad = false,
   another,
   knownAs,
+  site,
 }: CommitDialogProps) {
   const router = useRouter();
   // Its text, from the messages the page gives ClientMessages in the signup's
@@ -613,6 +621,7 @@ export default function CommitDialog({
                   : undefined
               }
             />
+            {sheetExtras && site ? <SiteSheetLines data={site.data} slotId={slotId} /> : null}
             {error ? (
               <FormError ref={errorRef}>
                 <p className="font-medium">{error.message}</p>
@@ -643,7 +652,15 @@ export default function CommitDialog({
                 disabled={submitting}
                 className="flex-1 rounded-lg bg-brand px-4 py-3 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
               >
-                {submitting ? t('signingUp') : t('confirm')}
+                {submitting ? (
+                  t('signingUp')
+                ) : sheetExtras && site ? (
+                  <SiteButtonLabel data={site.data} slotId={slotId}>
+                    {t('confirm')}
+                  </SiteButtonLabel>
+                ) : (
+                  t('confirm')
+                )}
               </button>
             </div>
           </form>

@@ -24,6 +24,7 @@ import {
 } from './slot-format';
 import { buildMetaSegments } from '@/lib/slot-label';
 import { slotLayout, slotTitle } from './slot-groups';
+import { SiteLine } from './site-line';
 import type {
   KnownAs,
   OwnCommitment,
@@ -31,6 +32,7 @@ import type {
   SignupViewSignup,
   SignupViewSlot,
 } from './signup-view-types';
+import type { SitePage } from './site-page';
 
 export type { SignupViewField, SignupViewSlot };
 
@@ -47,6 +49,12 @@ interface SignupViewCommonProps {
   locale: CatalogLocale;
   /** This browser's sign-ups here, oldest first. One slot can have several. */
   ownCommitments?: OwnCommitment[];
+  /**
+   * A site's own lines here (`loadSitePage`), or null for none: the signup's
+   * page, its preview and its embed ask for them, and there are none when the
+   * site has no `signupPage` or reading for it failed.
+   */
+  site?: SitePage | null;
 }
 
 /**
@@ -126,7 +134,7 @@ function nameGroupFor(
 }
 
 export function SignupViewBody(props: SignupViewProps) {
-  const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments } = props;
+  const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments, site } = props;
   const t = getServerTranslator(locale, 'participant.signupView');
   const tSlot = getServerTranslator(locale, 'participant.slot');
   // The live row's Sign up is the dialog's, which reads these in the browser;
@@ -205,23 +213,36 @@ export function SignupViewBody(props: SignupViewProps) {
         {t('editOrCancel')}
       </Link>
     );
+    // A site's own words for the bar, in place of ours and of Finish.
+    const siteBar = site && own.id ? site.bar(own.id, locale) : null;
+    // A plain <a>: the site's page may be under another root layout.
+    const next = siteBar ? (
+      siteBar.link ? (
+        <a href={siteBar.link.href} {...link}>
+          {siteBar.link.label}
+        </a>
+      ) : null
+    ) : own.next ? (
+      <a href={own.next} {...link}>
+        {t('finish')}
+      </a>
+    ) : null;
     return (
       <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
         <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
-          {t.rich('holding', {
-            name: ownName(own),
-            b: (chunks) => <span className="font-medium">{chunks}</span>,
-            slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
-          })}
+          {siteBar
+            ? siteBar.text
+            : t.rich('holding', {
+                name: ownName(own),
+                b: (chunks) => <span className="font-medium">{chunks}</span>,
+                slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+              })}
         </span>
-        {own.next ? (
+        {next ? (
           // Two links leave the text no room beside them on a phone, so there
           // they go under it together.
           <span className="flex w-full flex-wrap gap-x-3 gap-y-1 sm:w-auto">
-            {/* A plain <a>: the site's page may be under another root layout. */}
-            <a href={own.next} {...link}>
-              {t('finish')}
-            </a>
+            {next}
             {edit}
           </span>
         ) : (
@@ -288,6 +309,7 @@ export function SignupViewBody(props: SignupViewProps) {
         <Title className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
           {signup.title}
         </Title>
+        <SiteLine>{site?.underTitle(locale, mode === 'embed')}</SiteLine>
         {signup.description ? (
           <p className="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
             {signup.description}
@@ -334,6 +356,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
                 const linksOut = mode === 'embed' && !closed && !isOwn;
+                const siteLine = site?.onSlot(slot.id, locale, mode === 'embed') ?? null;
                 return (
                   <li
                     key={slot.id}
@@ -367,7 +390,11 @@ export function SignupViewBody(props: SignupViewProps) {
                           {meta.join(' · ')}
                         </p>
                       ) : null}
-                      {refusal === 'held' && !isOwn ? (
+                      {siteLine !== null ? (
+                        // A site's own line, which on a held slot says what
+                        // "It may open again." would.
+                        <SiteLine>{siteLine}</SiteLine>
+                      ) : refusal === 'held' && !isOwn ? (
                         <p className="text-sm text-ink-muted">{t('mayOpen')}</p>
                       ) : null}
                     </div>
@@ -453,6 +480,7 @@ export function SignupViewBody(props: SignupViewProps) {
                             openOnLoad={slot.id === openSlotId}
                             another={another || undefined}
                             knownAs={another ? knownAs : null}
+                            {...(site ? { site: { data: site.data } } : {})}
                           />
                         )}
                       </div>
@@ -480,7 +508,17 @@ export function SignupViewBody(props: SignupViewProps) {
       ) : null}
     </>
   );
-  if (mode !== 'live') return view;
+  const siteMessages = site?.messages ?? [];
+  if (mode !== 'live') {
+    // A site's lines may read their words in the browser on these pages too.
+    return siteMessages.length ? (
+      <ClientMessages locale={locale} messages={messagesFor(locale, siteMessages)}>
+        {view}
+      </ClientMessages>
+    ) : (
+      view
+    );
+  }
   // The sign-up dialog's text, which it reads in the browser: only the live
   // page has the dialog, and the messages go into the page with it.
   return (
@@ -489,6 +527,7 @@ export function SignupViewBody(props: SignupViewProps) {
       messages={messagesFor(locale, [
         ...COMMIT_DIALOG_NAMESPACES,
         ...siteErrorNamespaces('participant'),
+        ...siteMessages,
       ])}
     >
       {view}
