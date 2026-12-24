@@ -25,6 +25,7 @@ import { ReloadWhenRestored } from '../../reload-when-restored';
 import { rememberedSignUps } from '../../remembered-sign-ups';
 import { requestedSignupLocale } from '../../signup-locale';
 import { SignupStateMessage } from '../../state-message';
+import { BEFORE_CANCEL } from './before-cancel';
 import EditForm from './edit-form';
 
 /**
@@ -203,16 +204,9 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
           maxQuantity={maxQuantity}
           lockQuantity={lockQuantity}
           beforeCancel={
-            // Beside the Cancel button, or under it on a phone. Made here, so
-            // the browser's form carries none of it on a site without one.
-            extras?.beforeCancel ? (
-              <div
-                id="before-cancel"
-                className="min-w-0 basis-full break-words text-sm text-ink-muted sm:flex-1 sm:basis-48"
-              >
-                {extras.beforeCancel}
-              </div>
-            ) : undefined
+            // Made here, so the browser's form carries none of it on a site
+            // without one.
+            extras?.beforeCancel ? <div {...BEFORE_CANCEL}>{extras.beforeCancel}</div> : undefined
           }
           cancelLabel={extras?.cancelLabel}
         />
