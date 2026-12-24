@@ -29,7 +29,19 @@ const ENGLISH = {
   },
   organizer: {
     status: { open: 'Open', closed: 'Closed', draft: 'Draft' },
-    extensions: { errors: { kept_by_club: 'The club keeps this signup.' } },
+    extensions: {
+      errors: { kept_by_club: 'The club keeps this signup.' },
+      publish: {
+        no_venue: {
+          title: 'Add a venue first',
+          body: 'A slot has no venue.',
+          action: 'Add a venue',
+          dismiss: 'Later',
+          footnote: 'Nothing shows this',
+        },
+        loose: 'Nor this',
+      },
+    },
   },
 } satisfies Catalog;
 
@@ -150,6 +162,13 @@ describe('findUsedKeys', () => {
     // Only what a refusal can reach.
     expect(found.used).not.toContain('participant.extensions.errors.nested.deeper');
     expect(found.used).not.toContain('participant.extensions.banner.hello');
+  });
+
+  it("counts a site's words for a refused publish, but only those a screen shows", () => {
+    const section = 'organizer.extensions.publish';
+    expect([...found.used].filter((key) => key.startsWith(section)).sort()).toEqual(
+      ['action', 'body', 'dismiss', 'title'].map((word) => `${section}.no_venue.${word}`),
+    );
   });
 
   it('types translators against the English it is given, not src/messages/en.d.json.ts', () => {

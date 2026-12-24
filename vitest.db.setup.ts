@@ -7,3 +7,4 @@ import { vi } from 'vitest';
 // one that wants the site's real one calls vi.unmock with its path. Give each
 // file added to src/site/ a line here.
 vi.mock('@/site/new-sign-up', () => ({ newSignUp: null }));
+vi.mock('@/site/publish-rule', () => ({ publishRule: null }));

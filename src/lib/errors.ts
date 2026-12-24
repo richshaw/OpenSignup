@@ -100,9 +100,11 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  *
  * A site that runs its own copy adds reasons of its own, each starting
  * `site.` (`site.members_only`), from its answers in `src/site/`: a refusal
- * from one is a `conflict` with `details.values` for its words. OpenSignup
- * never sends one. A screen words it from the site's catalog
- * (`siteRefusal` in src/lib/site-refusal.ts), and with its own general
+ * from one is a `conflict` with `details.values` for its words, and for a
+ * publish or a reopen `details.href`, the page that puts it right, when the
+ * rule gives one. OpenSignup never sends one. A screen words it from the
+ * site's catalog (`siteRefusal` in src/lib/site-refusal.ts, and
+ * `sitePublishRefusal` in src/lib/publish-check.ts), and with its own general
  * line when the site gave none.
  */
 export type ErrorReason =
