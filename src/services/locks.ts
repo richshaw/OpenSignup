@@ -155,7 +155,8 @@ export async function withLockedSignup<T>(
  * `updateOwnCommitment`, and `deleteSlot`) never take it afterwards.
  * Commitment rows (`lockCommitment` below) come after the slot's (see
  * `updateOwnCommitment`); a service that locks only a commitment
- * (`cancelOwnCommitment`, `removeCommitment`) takes neither lock after it.
+ * (`cancelOwnCommitment`, `removeCommitment`, `confirmHeldCommitment`,
+ * `releaseHeldCommitment`) takes neither lock after it.
  * A participant row, locked when the signup limits one person's spots, comes
  * last of all: slot then participant when signing up; slot, commitment,
  * participant when raising a quantity; old commitment, new slot, participant

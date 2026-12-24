@@ -6,7 +6,6 @@ import { participants } from '@/db/schema/participants';
 import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
-import { holdsPlace } from '@/services/commitments';
 
 /**
  * Who the worker may email about a slot they hold, as named SQL rules over a
@@ -20,7 +19,9 @@ import { holdsPlace } from '@/services/commitments';
  * switches (`willSendReminder` in src/lib/reminder-eligibility.ts).
  */
 export const notifiableRules = {
-  'commitment not active': holdsPlace,
+  // Not a held one (`tentative`): it may never become final, and its site
+  // says what it has to say (src/services/held-commitments.ts).
+  'commitment not confirmed': eq(commitments.status, 'confirmed'),
   // 'closed' too, not just 'open'. Closing a signup means "no longer
   // collecting responses" — the commitments already made stay valid and
   // their participants still need the reminder. Excluding it silently

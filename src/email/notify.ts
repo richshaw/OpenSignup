@@ -81,6 +81,13 @@ export async function notifyCommitmentCreated(
       log.info({ commitmentId }, 'signup deleted; no confirmation email');
       return;
     }
+    // Cancelled since, or still held (src/services/held-commitments.ts).
+    // A cancel can land before this runs, and before a site confirms its hold.
+    // Like the delete, one landing after this read is not caught.
+    if (row.commitment.status !== 'confirmed') {
+      log.info({ commitmentId }, 'sign-up not confirmed; no confirmation email');
+      return;
+    }
     // Signed up without an email: there is nowhere to send one. The response
     // that made the commitment, a sign-up or a move, carries its edit link
     // and puts it in the returning-participant cookie.
@@ -98,10 +105,12 @@ export async function notifyCommitmentCreated(
     // the same participant is rejected as `conflict` under the slot's
     // SELECT ... FOR UPDATE (src/services/commitments.ts), and a retry with
     // the same idempotency key gets the first commitment back and is not
-    // sent from (`repeated`, in the POST route). The check earns its
-    // place only against a future caller that retries; if one is ever added,
-    // the claim has to move before the send, not after it — an atomic guard
-    // here would still leave the email already sent.
+    // sent from (`repeated`, in the POST route). A site that confirms a held
+    // sign-up calls this too, and is told to call it once
+    // (src/site/README.md). The check earns its place only against a caller
+    // that retries; if one of ours is ever added, the claim has to move before
+    // the send, not after it — an atomic guard here would still leave the
+    // email already sent.
     if (await alreadyRecorded(db, 'commitment.confirmation_sent', row.signup.id, commitmentId)) {
       return;
     }

@@ -20,7 +20,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 
 ## `new-sign-up.ts`
 
-The rule is given the transaction and the sign-up about to be made (`NewSignUp`): the signup and slot rows, the spots asked for, the person (`id` is null for someone new, who has no row yet), and `from`, the commitment being moved here, or null for a new sign-up. It answers `{ kind: 'confirm' }` to let it through, or refuses:
+The rule is given the transaction and the sign-up about to be made (`NewSignUp`): the signup and slot rows, the spots asked for, the person (`id` is null for someone new, who has no row yet), and `from`, the commitment being moved here, or null for a new sign-up. It answers `{ kind: 'confirm' }` to let it through, `{ kind: 'hold' }` to keep the spot while something else is checked ([below](#holding-a-sign-up)), or refuses:
 
 ```ts
 import type { NewSignUpRule } from '@/services/site-rules';
@@ -44,6 +44,54 @@ A refusal reaches the person as a `409` `conflict` whose `details.reason` is the
 - **`reason`** is `site.` and a name of letters, digits and underscores. Anything else is a mistake, and throws.
 - **`message`** is English, for API callers. No screen shows it.
 - **`values`** are strings or numbers the words can print.
+
+## Holding a sign-up
+
+A sign-up that isn't final until something else has happened (an organizer approves it, a member number is checked, another service answers) can be **held**. The rule answers `{ kind: 'hold' }`, and the sign-up goes in with the status `tentative`:
+
+```ts
+/** Everyone waits for approval. Someone already approved may move by themselves. */
+export const newSignUp: NewSignUpRule | null = async (_tx, { from }) =>
+  from === null ? { kind: 'hold' } : { kind: 'confirm' };
+```
+
+**OpenSignup never ends a hold by itself.** The spot stays taken until your code ends it, or someone cancels or removes the sign-up. A site that holds must also release, so decide how long a hold may last, and run a job (`src/jobs/extensions/`) that lets go of the ones that ran out. Your code ends one with a function from `@/services/held-commitments`:
+
+|                                   | `confirmHeldCommitment` | `releaseHeldCommitment`         |
+| --------------------------------- | ----------------------- | ------------------------------- |
+| The sign-up is held               | It is final             | It is cancelled, its spot opens |
+| That was already done             | `ok`, `repeated: true`  | `ok`, `repeated: true`          |
+| It ended the other way            | `conflict`              | `conflict`: never released      |
+| Its signup was deleted            | `not_found`             | It is still released            |
+| It is gone (its slot was deleted) | `not_found`             | `not_found`                     |
+
+A `conflict` has the status it has now in `details.status`. Neither function checks who is asking, because they act for your site, not for a person: check that first, and never pass one an id straight from a request. Call them from a job or a route of your own, never from the rule.
+
+Both take a database handle or an open transaction, so a row of yours can stand or fall with the sign-up:
+
+```ts
+await db.transaction(async (tx) => {
+  await tx
+    .update(siteApprovals)
+    .set({ approvedAt: new Date() })
+    .where(eq(siteApprovals.commitmentId, commitmentId));
+  const confirmed = await confirmHeldCommitment(tx, commitmentId);
+  // Comes back as a result, so throw to undo the row above too.
+  if (!confirmed.ok) throw new ServiceException(confirmed.error);
+});
+await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId));
+```
+
+Neither sends an email. `notifyCommitmentCreated` (`@/email/notify`), as here, with the token from `editTokenFor` (`@/lib/token`), sends OpenSignup's own confirmation, and nothing when that sign-up is held or cancelled, or has had one. That last check isn't a lock, so when two calls of yours can run at once (a service that sends the same news twice), send only when `repeated` is false. Or send an email of your own.
+
+While a sign-up is held:
+
+- Its spot counts as taken, and `POST /api/slots/[id]/commitments` answers with `held: true`. The rule isn't told the new commitment's id, so find held ones by their status, `tentative`, or by the `commitment.created` rows with `held: true`.
+- No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email.
+- The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too.
+- A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
+
+OpenSignup's screens have no words of their own for a held sign-up yet (#1454). The sign-up sheet still says "You're in." and, to someone who gave an email, that their link was emailed, though no email went out. Responses shows the status "tentative". So don't hold real people's sign-ups until #1454 is in.
 
 ## Words for a refusal
 
