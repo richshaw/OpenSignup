@@ -25,6 +25,7 @@ import { rememberedSignUps } from './remembered-sign-ups';
 import { signupLocaleForSlug } from './signup-locale';
 import { toSignupViewProps } from './public-signup';
 import { ReloadWhenRestored } from './reload-when-restored';
+import { loadSitePage } from './site-page';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -129,12 +130,20 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   const ownCommitments = remembered.map(({ id, slotId, editUrl, editToken, status }) => {
     const held = status === 'tentative';
     return {
+      id,
       slotId,
       editUrl,
       held,
       next: held ? heldNextPath({ slug, commitmentId: id, editToken }) : null,
     };
   });
+
+  // What a site's own lines need, told the visitor's sign-ups without their
+  // tokens or links. Nothing is read when the site has none.
+  const site = await loadSitePage(
+    sig,
+    remembered.map(({ editToken: _token, editUrl: _url, ...own }) => own),
+  );
 
   await trackAfterResponse(recordPublicView, {
     signupId: sig.id,
@@ -184,6 +193,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           locale={locale}
           mode="live"
           ownCommitments={ownCommitments}
+          site={site}
           openSlotId={openSlotId}
           another={another}
           knownAs={

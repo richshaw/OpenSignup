@@ -16,13 +16,15 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 | `held-next.ts`       | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
+| `signup-page.tsx`    | When a signup's page, its preview or its embed is shown: the site's own lines there, and the sheet's data.   |
+| `sheet-extras.tsx`   | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
-4. An error it throws undoes the change and is a 500, like any other. Two files differ, and their errors are logged: `build-tab.tsx`, whose tab then shows without the site's lines, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
+4. An error it throws undoes the change and is a 500, like any other. Three files differ, and their errors are logged: `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -392,6 +394,69 @@ For something your site knows about each sign-up: whether a waiver has come in, 
 
 [Something of your own on Responses](../../docs/extending.md#something-of-your-own-on-responses) in `docs/extending.md` has an example.
 
+## `signup-page.tsx` and `sheet-extras.tsx`
+
+Lines of your own where people sign up, so they know a rule before it turns them down: "Members of the chess club sign up first" under the title, "Members only" under a slot, "We'll check your member number next" in the sign-up sheet. It takes two files, because one runs on the server and the other in the browser. Fill in `signup-page.tsx` alone for lines on the page, and both for lines in the sheet too: with `signupPage` `null`, nothing shows.
+
+**`signup-page.tsx`** is server code. Only `load` has to be there:
+
+| Part         | Given                        | Adds                                                                                                          |
+| ------------ | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `load`       | A database handle and more   | Nothing itself: it reads what the rest needs, once each time the page is made, as `data`                      |
+| `underTitle` | `data, locale`               | A line under the signup's title, or null                                                                      |
+| `bar`        | `data, commitmentId, locale` | `{ text, link }` for a held sign-up's bar, in place of OpenSignup's words and of "Finish", or null for ours   |
+| `onSlot`     | `data, slotId, locale`       | A line under a slot's details, or null. On a slot shown as "Held", it takes the place of "It may open again." |
+| `messages`   |                              | The sections of your catalog the sheet's lines read, such as `['participant.extensions.members']`             |
+
+- **`load(db, { signup, fields, slots, own, now })`** is given the signup's row, its fields and slots, and `own`, the visitor's sign-ups here (the ones their browser remembers, held ones included, each with its `id`, `slotId`, `status`, `quantity`, `participantName` and `participantEmail`). `own` is empty on the organizer's preview and in the embed.
+- **It runs for everyone who opens the page**, signed in or not, and what it returns goes to their browser with the sheet. Return plain data, and nothing a stranger shouldn't see: whether a slot is for members, not who the members are.
+- **An error in `load` is logged**, and the page shows without your lines. Anyone can still sign up then, so the rule that decides who may is [`new-sign-up.ts`](#new-sign-upts), never these lines.
+- **`locale`** is the signup's language, which the page is in: `getServerTranslator(locale, 'participant.extensions.<yours>')`.
+- **They show** on the signup's page, the organizer's preview and the embed. Not on the printed sheet, in the public API or on the home page's example.
+- **`text` and the lines can be more than words**, such as a link. A `link` on the bar is a plain `<a>`, and "Edit or cancel" stays beside it.
+- **The server doesn't know the visitor's time zone.** A line that shows a time of day needs a small client component of your own that formats it in the browser.
+
+**`sheet-extras.tsx`** has the sheet's parts, as client components, either or both. Each gets the `data` that `load` returned and the `slotId` the sheet is for:
+
+- **`Lines`** shows above the sheet's buttons, and also gets the `quantity` typed so far (1 until it's changed, or where the sheet doesn't ask), so it can change as the person types. Return null for nothing. A screen reader isn't told when it changes: put `role="status"` on an element that is always there, and change the words in it, if it should be.
+- **`ButtonLabel`** is the words of the sheet's sign-up button. It also gets ours as `children`: return them for a slot you have nothing to say about. While the sign-up is being sent, the button says ours ("Signing up…").
+- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the page's JavaScript, which has [a budget](#budgets).
+
+```tsx
+// src/site/signup-page.tsx
+import { getServerTranslator } from '@/i18n/server';
+import type { SignupPage } from '@/services/site-rules';
+import { membersOnlySlots } from './members/slots';
+
+/** What the lines are given: the slots kept for members. */
+export type Members = { membersOnly: string[] };
+
+export const signupPage: SignupPage<Members> | null = {
+  load: async (db, { signup }) => ({ membersOnly: await membersOnlySlots(db, signup.id) }),
+  onSlot: (data, slotId, locale) =>
+    data.membersOnly.includes(slotId)
+      ? getServerTranslator(locale, 'participant.extensions.members')('onlyMembers')
+      : null,
+  messages: ['participant.extensions.members'],
+};
+```
+
+```tsx
+// src/site/sheet-extras.tsx
+'use client';
+
+import { useTranslations } from 'next-intl';
+import type { SheetExtras } from '@/services/site-rules';
+import type { Members } from './signup-page';
+
+export const sheetExtras: SheetExtras<Members> | null = {
+  Lines: function MemberCheck({ data, slotId }) {
+    const t = useTranslations('participant.extensions.members');
+    return data.membersOnly.includes(slotId) ? t('checkNext') : null;
+  },
+};
+```
+
 ## `copied-signup.ts`
 
 Run it again makes a copy of a signup, and copies only what OpenSignup knows about. A site that keeps anything about a signup in a table of its own copies it here, or the copy opens without it and nobody is told. The function is given the copy's transaction, and the ids of the original (`originalId`), the copy (`copyId`) and the workspace both are in (`workspaceId`). It writes the site's rows for the copy through that transaction. If it throws, no copy is made.
@@ -406,7 +471,7 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
 
-The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`.
+The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`. The same goes for `sheet-extras.tsx` and a signup's page, `/s/[slug]`. What `load` in `signup-page.tsx` reads counts against the page's statements, under `queries`.
 
 ## Tests
 

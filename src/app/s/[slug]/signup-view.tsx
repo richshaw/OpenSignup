@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
@@ -10,6 +11,7 @@ import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
+import { signupPage } from '@/site/signup-page';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
 import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
@@ -31,6 +33,7 @@ import type {
   SignupViewSignup,
   SignupViewSlot,
 } from './signup-view-types';
+import type { SitePageData } from './site-page';
 
 export type { SignupViewField, SignupViewSlot };
 
@@ -47,6 +50,12 @@ interface SignupViewCommonProps {
   locale: CatalogLocale;
   /** This browser's sign-ups here, oldest first. One slot can have several. */
   ownCommitments?: OwnCommitment[];
+  /**
+   * What a site's own lines here need (`loadSitePage`), or null for none: the
+   * signup's page, its preview and its embed ask for them, and none of them
+   * show when the site has no `signupPage` or reading for it failed.
+   */
+  site?: SitePageData | null;
 }
 
 /**
@@ -127,6 +136,8 @@ function nameGroupFor(
 
 export function SignupViewBody(props: SignupViewProps) {
   const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments } = props;
+  // A site's own lines, only once its `load` has read for them.
+  const site = props.site && signupPage ? { ...signupPage, data: props.site.data } : null;
   const t = getServerTranslator(locale, 'participant.signupView');
   const tSlot = getServerTranslator(locale, 'participant.slot');
   // The live row's Sign up is the dialog's, which reads these in the browser;
@@ -205,23 +216,36 @@ export function SignupViewBody(props: SignupViewProps) {
         {t('editOrCancel')}
       </Link>
     );
+    // A site's own words for the bar, in place of ours and of Finish.
+    const siteBar = site?.bar && own.id ? site.bar(site.data, own.id, locale) : null;
+    // A plain <a>: the site's page may be under another root layout.
+    const next = siteBar ? (
+      siteBar.link ? (
+        <a href={siteBar.link.href} {...link}>
+          {siteBar.link.label}
+        </a>
+      ) : null
+    ) : own.next ? (
+      <a href={own.next} {...link}>
+        {t('finish')}
+      </a>
+    ) : null;
     return (
       <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
         <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
-          {t.rich('holding', {
-            name: ownName(own),
-            b: (chunks) => <span className="font-medium">{chunks}</span>,
-            slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
-          })}
+          {siteBar
+            ? siteBar.text
+            : t.rich('holding', {
+                name: ownName(own),
+                b: (chunks) => <span className="font-medium">{chunks}</span>,
+                slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+              })}
         </span>
-        {own.next ? (
+        {next ? (
           // Two links leave the text no room beside them on a phone, so there
           // they go under it together.
           <span className="flex w-full flex-wrap gap-x-3 gap-y-1 sm:w-auto">
-            {/* A plain <a>: the site's page may be under another root layout. */}
-            <a href={own.next} {...link}>
-              {t('finish')}
-            </a>
+            {next}
             {edit}
           </span>
         ) : (
@@ -288,6 +312,7 @@ export function SignupViewBody(props: SignupViewProps) {
         <Title className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
           {signup.title}
         </Title>
+        {site?.underTitle ? <SiteLine>{site.underTitle(site.data, locale)}</SiteLine> : null}
         {signup.description ? (
           <p className="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
             {signup.description}
@@ -334,6 +359,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
                 const linksOut = mode === 'embed' && !closed && !isOwn;
+                const siteLine = site?.onSlot ? site.onSlot(site.data, slot.id, locale) : null;
                 return (
                   <li
                     key={slot.id}
@@ -367,7 +393,11 @@ export function SignupViewBody(props: SignupViewProps) {
                           {meta.join(' · ')}
                         </p>
                       ) : null}
-                      {refusal === 'held' && !isOwn ? (
+                      {siteLine !== null && siteLine !== undefined ? (
+                        // A site's own line, which on a held slot says what
+                        // "It may open again." would.
+                        <SiteLine>{siteLine}</SiteLine>
+                      ) : refusal === 'held' && !isOwn ? (
                         <p className="text-sm text-ink-muted">{t('mayOpen')}</p>
                       ) : null}
                     </div>
@@ -453,6 +483,7 @@ export function SignupViewBody(props: SignupViewProps) {
                             openOnLoad={slot.id === openSlotId}
                             another={another || undefined}
                             knownAs={another ? knownAs : null}
+                            {...(site ? { site: { data: site.data } } : {})}
                           />
                         )}
                       </div>
@@ -489,10 +520,21 @@ export function SignupViewBody(props: SignupViewProps) {
       messages={messagesFor(locale, [
         ...COMMIT_DIALOG_NAMESPACES,
         ...siteErrorNamespaces('participant'),
+        ...(site?.messages ?? []),
       ])}
     >
       {view}
     </ClientMessages>
+  );
+}
+
+/**
+ * A line of a site's own on the page, in the page's small grey type. A long
+ * word breaks rather than widening the page.
+ */
+function SiteLine({ children }: { children: ReactNode }) {
+  return children === null || children === undefined || children === false ? null : (
+    <div className="break-words text-sm text-ink-muted">{children}</div>
   );
 }
 
