@@ -1360,25 +1360,34 @@ export async function listCommitmentsForSignup(
 
 /**
  * How a cancelled commitment ended when it was not the participant's own
- * cancel: `removed` by an organizer, or `moved` to another slot.
+ * cancel: `removed` by an organizer, `moved` to another slot, or `released` by
+ * the site that held it.
  */
-export type CommitmentEnding = 'removed' | 'moved';
+export type CommitmentEnding = 'removed' | 'moved' | 'released';
+
+/** The activity row that says each ending. */
+const ENDING_BY_EVENT = new Map<string, CommitmentEnding>([
+  ['commitment.removed', 'removed'],
+  ['commitment.swapped', 'moved'],
+  ['commitment.released', 'released'],
+]);
 
 /**
  * How each of a signup's cancelled commitments came to be cancelled, when it
  * was not the participant's own cancel: `removed` by an organizer
- * (`removeCommitment`'s `commitment.removed` row), or `moved`, the old one of a
- * move to another slot (the `from` of a `commitment.swapped` row). Keyed by
- * commitment id, from one read of the signup's activity, for the Responses
- * tab's Status. Guard-free, like `listCommitmentsForSignup`: call it only for
- * a signup already checked.
+ * (`removeCommitment`'s `commitment.removed` row), `moved`, the old one of a
+ * move to another slot (the `from` of a `commitment.swapped` row), or
+ * `released`, a held one its site let go (`releaseHeldCommitment`'s
+ * `commitment.released` row). Keyed by commitment id, from one read of the
+ * signup's activity, for the Responses tab's Status. Guard-free, like
+ * `listCommitmentsForSignup`: call it only for a signup already checked.
  */
 export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
 ): Promise<Map<string, CommitmentEnding>> {
-  const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.removed'
-    then ${activity.payload}->>'commitmentId' else ${activity.payload}->>'from' end`;
+  const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.swapped'
+    then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
   const rows = await db
     .select({ eventType: activity.eventType, commitmentId })
     .from(activity)
@@ -1386,20 +1395,20 @@ export async function howCommitmentsEnded(
       and(
         eq(activity.signupId, signup.id),
         inWorkspace(activity.workspaceId, signup.workspaceId),
-        inArray(activity.eventType, ['commitment.removed', 'commitment.swapped']),
+        inArray(activity.eventType, [...ENDING_BY_EVENT.keys()]),
       ),
     );
   const out = new Map<string, CommitmentEnding>();
   for (const r of rows) {
-    if (!r.commitmentId) continue;
-    out.set(r.commitmentId, r.eventType === 'commitment.removed' ? 'removed' : 'moved');
+    const ending = ENDING_BY_EVENT.get(r.eventType);
+    if (r.commitmentId && ending) out.set(r.commitmentId, ending);
   }
   return out;
 }
 
 /**
  * The status an organizer reads for a commitment, on the Responses tab and in
- * its CSV export: `removed` or `moved` for a cancelled one that
+ * its CSV export: `removed`, `moved` or `released` for a cancelled one that
  * `howCommitmentsEnded` says so of, and the stored status otherwise, so a
  * plain `cancelled` is the participant's own cancel.
  */
@@ -1411,12 +1420,14 @@ export function shownCommitmentStatus(
 }
 
 /**
- * How many sign-ups a signup has that are still active, for the count on its
- * Responses tab. A cancelled one, whether the participant cancelled, moved or
- * was removed, stays in the tab's table but no longer counts. Guard-free, like
- * `listCommitmentsForSignup`: call it only for a signup already checked.
+ * How many sign-ups a signup has that are active and final, for the count on
+ * its Responses tab, which says how many people are coming. A cancelled one,
+ * whether the participant cancelled, moved or was removed, stays in the tab's
+ * table but no longer counts, and a held one (`tentative`) doesn't count until
+ * its site confirms it. Guard-free, like `listCommitmentsForSignup`: call it
+ * only for a signup already checked.
  */
-export async function countActiveCommitmentsForSignup(
+export async function countFinalCommitmentsForSignup(
   db: Db,
   signup: { id: string; workspaceId: string | null },
 ): Promise<number> {
@@ -1428,30 +1439,44 @@ export async function countActiveCommitmentsForSignup(
         eq(commitments.signupId, signup.id),
         inWorkspace(commitments.workspaceId, signup.workspaceId),
         isActiveCommitment,
+        ne(commitments.status, 'tentative'),
       ),
     );
   return rows[0]?.count ?? 0;
 }
 
+/** Places taken on a signup's slots, keyed by slot id (`spotsBySlot`). */
+export interface SpotsBySlot {
+  /** Every place taken, held ones included. Slots with none are absent. */
+  taken: Record<string, number>;
+  /**
+   * How many of those are only held (`tentative`: a site's rule holds the
+   * sign-up until the site confirms or releases it). Slots with none are
+   * absent, so it is empty on a site that holds nothing.
+   */
+  held: Record<string, number>;
+}
+
 /**
- * How many places each slot has taken, keyed by slot id. Confirmed and
- * tentative commitments count; cancelled ones do not — the same
- * rule `commitToSlot` applies when it checks capacity. Slots with no
- * commitments are absent from the map.
+ * How many places each slot has taken, and how many of them are only held, in
+ * one read. Confirmed and tentative commitments count as taken; cancelled ones
+ * do not — the same rule `commitToSlot` applies when it checks capacity.
  *
  * Guard-free by design, like `listSlotsForSignup`: it is a building block
  * for a read that has already checked the signup (`getSignupForOrganizer`
  * with `includeFilled`, `getPublicSignup`). Never call it with an id taken
  * straight from a request.
  */
-export async function committedBySlot(
+export async function spotsBySlot(
   db: Queryable,
   signup: { id: string; workspaceId: string | null },
-): Promise<Record<string, number>> {
+): Promise<SpotsBySlot> {
   const rows = await db
     .select({
       slotId: commitments.slotId,
-      sum: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int`,
+      taken: sql<number>`coalesce(sum(${commitments.quantity}), 0)::int`,
+      held: sql<number>`coalesce(sum(${commitments.quantity})
+        filter (where ${commitments.status} = 'tentative'), 0)::int`,
     })
     .from(commitments)
     .where(
@@ -1462,9 +1487,20 @@ export async function committedBySlot(
       ),
     )
     .groupBy(commitments.slotId);
-  const out: Record<string, number> = {};
-  for (const r of rows) out[r.slotId] = r.sum;
+  const out: SpotsBySlot = { taken: {}, held: {} };
+  for (const r of rows) {
+    out.taken[r.slotId] = r.taken;
+    if (r.held > 0) out.held[r.slotId] = r.held;
+  }
   return out;
+}
+
+/** How many places each slot has taken, held ones included: `spotsBySlot`'s `taken`. */
+export async function committedBySlot(
+  db: Queryable,
+  signup: { id: string; workspaceId: string | null },
+): Promise<Record<string, number>> {
+  return (await spotsBySlot(db, signup)).taken;
 }
 
 /**
@@ -1579,12 +1615,14 @@ const MAX_MOVES_FOLLOWED = 10;
  * one is still active. Otherwise `movedTo` is null, and `removed` says whether
  * an organizer took the last one off its slot (`removeCommitment`, which
  * writes a `commitment.removed` row `{ commitmentId }`), so the page says who
- * did it. When they did not, `slot` says whether the slot last held would take
- * a sign-up again (`CancelledSlotState`), so the page suggests signing up
- * again only when that would not be refused, and otherwise says why. Either
- * way, `slotName` is the slot last held's values in a line, as the
- * confirmation email's subject names it, or '' when it has none to show, with
- * its dates and times read in `locale`.
+ * did it. When they did not, `released` says whether the site that held it let
+ * it go (`releaseHeldCommitment`, which writes a `commitment.released` row),
+ * and `slot` whether the slot last held would take a sign-up again
+ * (`CancelledSlotState`), so the page suggests signing up again only when that
+ * would not be refused, and otherwise says why. Either way, `slotName` is the
+ * slot last held's values in a line, as the confirmation email's subject names
+ * it, or '' when it has none to show, with its dates and times read in
+ * `locale`.
  *
  * Guard-free, like `editLimitsForCommitment`: call it only with a commitment
  * that `getOwnCommitment` has already verified against its edit token. Each
@@ -1599,7 +1637,13 @@ export async function cancelledCommitmentState(
 ): Promise<
   | { movedTo: string }
   | { movedTo: null; removed: true; slotName: string }
-  | { movedTo: null; removed: false; slot: CancelledSlotState; slotName: string }
+  | {
+      movedTo: null;
+      removed: false;
+      released: boolean;
+      slot: CancelledSlotState;
+      slotName: string;
+    }
 > {
   let lastId = commitment.id;
   for (let moves = 0; moves < MAX_MOVES_FOLLOWED; moves++) {
@@ -1639,6 +1683,7 @@ export async function cancelledCommitmentState(
   return {
     movedTo: null,
     removed: false,
+    released: await alreadyRecorded(db, 'commitment.released', commitment.signupId, lastId),
     slot: await slotStateAfterCancel(db, slotId, row),
     slotName: name,
   };

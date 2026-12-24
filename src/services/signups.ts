@@ -49,7 +49,12 @@ import {
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { shownSignupStatus } from '@/lib/signup-closing';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
+import {
+  committedBySlot,
+  howCommitmentsEnded,
+  listCommitmentsForSignup,
+  spotsBySlot,
+} from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
@@ -1078,7 +1083,16 @@ export async function getSignupRowBySlug(db: Queryable, slug: string): Promise<S
 export async function getPublicSignup(
   db: Db,
   slugOrRow: string | SignupRow | null,
-): Promise<Result<SignupWithSlots & { committedBySlot: Record<string, number> }, ServiceError>> {
+): Promise<
+  Result<
+    SignupWithSlots & {
+      committedBySlot: Record<string, number>;
+      /** How many of those are only held (`spotsBySlot`). */
+      heldBySlot: Record<string, number>;
+    },
+    ServiceError
+  >
+> {
   const row = typeof slugOrRow === 'string' ? await getSignupRowBySlug(db, slugOrRow) : slugOrRow;
   // Checked again for a row read some other way.
   if (!row || row.deletedAt) return err(serviceError('not_found', 'signup not found'));
@@ -1091,12 +1105,18 @@ export async function getPublicSignup(
     );
   }
 
-  const [signupSlots, fields, committedBySlotMap] = await Promise.all([
+  const [signupSlots, fields, spots] = await Promise.all([
     listSlotsForSignup(db, row),
     listFieldsForSignup(db, row),
-    committedBySlot(db, row),
+    spotsBySlot(db, row),
   ]);
-  return ok({ ...row, slots: signupSlots, fields, committedBySlot: committedBySlotMap });
+  return ok({
+    ...row,
+    slots: signupSlots,
+    fields,
+    committedBySlot: spots.taken,
+    heldBySlot: spots.held,
+  });
 }
 
 /**

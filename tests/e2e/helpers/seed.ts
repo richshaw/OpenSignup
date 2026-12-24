@@ -18,11 +18,13 @@ import { makeId } from '@/lib/ids';
 import { commitmentEditPath, unsubscribePath } from '@/lib/links';
 import type { Actor } from '@/lib/policy';
 import { RateLimits } from '@/lib/rate-limit';
+import { commitments } from '@/db/schema/commitments';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import type { SignupTemplate } from '@/lib/signup-templates';
 import { TEXT_DEFAULT_MAX_LENGTH } from '@/schemas/slot-fields';
 import { cancelOwnCommitment, commitToSlot, type CommitResult } from '@/services/commitments';
+import { releaseHeldCommitment } from '@/services/held-commitments';
 import { reminderOptOutTokenFor, setReminderOptOut } from '@/services/reminder-optout';
 import {
   archiveSignup,
@@ -125,6 +127,8 @@ interface OrganizerText {
   archived: { title: string; slot: string };
   /** Open, its one slot a month ago: see makeOverSignupIn. */
   over: { title: string; slot: string };
+  /** With sign-ups its site holds: see makeHeldSignupIn. */
+  held: { title: string; slots: readonly [string, string] };
   /**
    * Grouped by a text field (`group`), with a date and a time (`time`) on
    * each slot. `groups` are the group field's values, in the order the draft
@@ -156,6 +160,7 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
     closed: { title: 'Loppis i aulan', mailbox: 'loppis', slots: ['Kaffe', 'Tårta'] },
     archived: { title: 'Vårkonsert', slot: 'Biljettbord' },
     over: { title: 'Julmarknad', slot: 'Glögg' },
+    held: { title: 'Kurs i första hjälpen', slots: ['Förmiddag', 'Eftermiddag'] },
     build: {
       title: 'Städdag i parken',
       labels: { group: 'Grupp', time: 'Tid' },
@@ -178,6 +183,7 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
     closed: { title: 'Flohmarkt in der Aula', mailbox: 'flohmarkt', slots: ['Kaffee', 'Torte'] },
     archived: { title: 'Frühlingskonzert', slot: 'Kasse' },
     over: { title: 'Weihnachtsmarkt', slot: 'Glühwein' },
+    held: { title: 'Erste-Hilfe-Kurs', slots: ['Vormittag', 'Nachmittag'] },
     build: {
       title: 'Putztag im Park',
       labels: { group: 'Gruppe', time: 'Uhrzeit' },
@@ -207,6 +213,7 @@ const ANY_LANGUAGE: OrganizerText = {
   closed: { title: 'Bazar', mailbox: 'bazar', slots: ['Strudel', 'Pavlova'] },
   archived: { title: 'Concerto', slot: 'Kiosk' },
   over: { title: 'Trattoria', slot: 'Gelato' },
+  held: { title: 'Judo', slots: ['Kata', 'Randori'] },
   build: {
     title: 'Picnic',
     labels: { group: 'A–Z', time: 'hh:mm' },
@@ -272,6 +279,24 @@ interface LanguageSignups {
   archived: ArchivedSeed;
 }
 
+/** A signup with sign-ups its site holds: see makeHeldSignupIn. */
+interface HeldSeed {
+  id: string;
+  slug: string;
+  slots: {
+    /** One spot, held: Held. */
+    full: string;
+    /** Four spots: one sign-up is final, one held, and one was held and let go. */
+    some: string;
+  };
+  /** The held sign-up on `slots.full`, as its browser remembers it. */
+  remembered: Remembered;
+  /** The edit link of the held one on `slots.some`, which has a spot left. */
+  editPath: string;
+  /** The edit link of the one that was let go, which shows the cancelled page. */
+  releasedEditPath: string;
+}
+
 /**
  * An organizer whose account stores a test language, signed in through a
  * session of their own, with signups of their own in it: see makeOrganizerIn.
@@ -292,6 +317,8 @@ interface OrganizerSeed {
    * Run it again beside Share and Close signup.
    */
   over: { id: string };
+  /** With sign-ups its site holds (makeHeldSignupIn). */
+  held: HeldSeed;
 }
 
 /** A test language's signups, and its organizer. */
@@ -805,11 +832,100 @@ async function makeOverSignupIn(
 }
 
 /**
+ * A signup in `locale` with held sign-ups on it, for the words each screen
+ * has for them. OpenSignup holds none itself: a site's own rule does
+ * (`src/site/new-sign-up.ts`), and there's none here, so each is made final
+ * and its status written into the row. The language is written too
+ * (`writeLanguage`).
+ */
+async function makeHeldSignupIn(
+  db: Db,
+  actor: Actor,
+  workspaceId: string,
+  locale: TestLocale,
+  text: OrganizerText,
+): Promise<HeldSeed> {
+  const { title, slots: names } = text.held;
+  const [full, some] = names;
+  const signup = unwrap(
+    await createSignup(
+      db,
+      actor,
+      workspaceId,
+      {
+        title,
+        description: 'Seeded by tests/e2e/helpers/seed.ts',
+        tags: [],
+        visibility: 'unlisted' as const,
+        settings: { requireEmail: false },
+      },
+      {
+        template: {
+          id: `e2e-${locale}-held`,
+          fields: whatAndDate(locale),
+          slots: [
+            { capacity: 1, values: { what: full, date: dayFromNow(30) } },
+            { capacity: 4, values: { what: some, date: dayFromNow(30) } },
+          ],
+        },
+      },
+    ),
+    `createSignup(${title})`,
+  );
+  await writeLanguage(db, signup, locale);
+  unwrap(await publishSignup(db, actor, signup.id), `publishSignup(${title})`);
+
+  const rows = await db
+    .select({ id: slots.id, values: slots.values })
+    .from(slots)
+    .where(eq(slots.signupId, signup.id));
+  let n = 0;
+  const signUp = async (what: string) => {
+    n += 1;
+    return unwrap(
+      await commitToSlot(db, rows.find((row) => row.values.what === what)!.id, {
+        name: `${text.person.name} ${n}`,
+        email: `${text.person.mailbox}${n}@example.test`,
+        quantity: 1,
+      }),
+      `commitToSlot(${what})`,
+    );
+  };
+  const hold = async (what: string) => {
+    const made = await signUp(what);
+    await db
+      .update(commitments)
+      .set({ status: 'tentative' })
+      .where(eq(commitments.id, made.commitment.id));
+    return made;
+  };
+
+  const alone = await hold(full);
+  await signUp(some);
+  const held = await hold(some);
+  const released = await hold(some);
+  unwrap(await releaseHeldCommitment(db, released.commitment.id), `releaseHeldCommitment(${some})`);
+
+  return {
+    id: signup.id,
+    slug: signup.slug,
+    slots: { full, some },
+    remembered: {
+      signupId: signup.id,
+      commitmentId: alone.commitment.id,
+      token: alone.editToken,
+    },
+    editPath: commitmentEditPath(signup.slug, held.commitment.id, held.editToken),
+    releasedEditPath: commitmentEditPath(signup.slug, released.commitment.id, released.editToken),
+  };
+}
+
+/**
  * An organizer whose account stores `locale`, for the specs that check the
  * organizer app in it (tests/e2e/translated-organizer.spec.ts), signed in
  * through a session of their own, with a signup of their own in each state
- * (makeSignupsIn), and one that is open but over (makeOverSignupIn). A
- * language that hasn't shipped can't be saved on an account
+ * (makeSignupsIn), one that is open but over (makeOverSignupIn), and one with
+ * held sign-ups (makeHeldSignupIn). A language that hasn't shipped can't be saved on an account
  * (`updateOrganizerLocale` refuses it), so it's written into the row,
  * and the organizer app shows it only on a server started with it in
  * `E2E_UNSHIPPED_LOCALES` (`localeOfOrganizer` in src/i18n/locale.ts), as
@@ -841,18 +957,14 @@ async function makeOrganizerIn(db: Db, locale: TestLocale): Promise<OrganizerSee
     workspaceIds: [workspaceId],
     workspaceRoles: { [workspaceId]: 'owner' },
   };
+  const text = ORGANIZER_TEXT[locale] ?? ANY_LANGUAGE;
   return {
     id: organizerId,
     email,
     sessionToken,
     signups: await makeSignupsIn(db, actor, workspaceId, locale),
-    over: await makeOverSignupIn(
-      db,
-      actor,
-      workspaceId,
-      locale,
-      ORGANIZER_TEXT[locale] ?? ANY_LANGUAGE,
-    ),
+    over: await makeOverSignupIn(db, actor, workspaceId, locale, text),
+    held: await makeHeldSignupIn(db, actor, workspaceId, locale, text),
   };
 }
 

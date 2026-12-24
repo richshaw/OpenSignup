@@ -41,7 +41,7 @@ export interface ResponsesCsvInput {
     notes: string | null;
     createdAt: Date;
   }[];
-  /** `howCommitmentsEnded`: which cancelled ones an organizer removed or moved. */
+  /** `howCommitmentsEnded`: which cancelled ones were removed, moved or released. */
   ended: ReadonlyMap<string, CommitmentEnding>;
 }
 

@@ -130,16 +130,22 @@ export function SignupViewBody(props: SignupViewProps) {
     tSlot,
   );
   const ownBySlot = new Map((ownCommitments ?? []).map((c) => [c.slotId, c]));
-  const firstOwn = ownCommitments?.[0] ?? null;
-  const ownCount = ownCommitments?.length ?? 0;
-  const firstOwnSlot = firstOwn ? (slots.find((s) => s.id === firstOwn.slotId) ?? null) : null;
-  const firstOwnName = firstOwnSlot
-    ? slotDisplayName(
-        nameGroupFor(firstOwnSlot, groupField, locale, tSlot),
-        slotTitle(firstOwnSlot, primary, locale, t),
-        buildMetaSegments({ fields, slot: firstOwnSlot, primaryRef, groupRef, locale }),
-      )
-    : '';
+  // The sign-ups that are final, which share one bar, and those only held,
+  // which get one each: each may still go either way.
+  const finalOwn = (ownCommitments ?? []).filter((c) => !c.held);
+  const heldOwn = (ownCommitments ?? []).filter((c) => c.held);
+  const firstOwn = finalOwn[0] ?? null;
+  const ownCount = finalOwn.length;
+  const ownName = (own: OwnCommitment) => {
+    const slot = slots.find((s) => s.id === own.slotId);
+    return slot
+      ? slotDisplayName(
+          nameGroupFor(slot, groupField, locale, tSlot),
+          slotTitle(slot, primary, locale, t),
+          buildMetaSegments({ fields, slot, primaryRef, groupRef, locale }),
+        )
+      : '';
+  };
   const Title = mode === 'showcase' ? 'h2' : 'h1';
   // The sign-up sheet's line under Done leads to the home page, which is in
   // the site's languages only, so only a signup in one of them shows it: a
@@ -155,14 +161,38 @@ export function SignupViewBody(props: SignupViewProps) {
     slots.some((s) => slotRefusal(s, true) === null);
 
   // Closing only stops new sign-ups: everyone keeps their place and can still
-  // change or cancel it, so a returning participant sees this bar under the
-  // Closed banner too.
+  // change or cancel it, so a returning participant sees these bars under the
+  // Closed banner too. It doesn't end a hold either.
+  const heldBars = heldOwn.map((own, i) => (
+    <div
+      key={own.editUrl}
+      className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-warn/5 px-4 py-3 text-sm"
+    >
+      <span id={`held-spot-${i}`}>
+        {t.rich('holding', {
+          name: ownName(own),
+          b: (chunks) => <span className="font-medium">{chunks}</span>,
+          slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
+        })}
+      </span>
+      {/* One link per bar, all reading the same, so each is described by its
+          bar's text, which names the slot. In the darker blue: the usual one
+          is 4.3:1 on this tint, under the 4.5:1 small text needs. */}
+      <Link
+        href={own.editUrl}
+        aria-describedby={`held-spot-${i}`}
+        className="shrink-0 font-medium text-brand-hover hover:underline"
+      >
+        {t('editOrCancel')}
+      </Link>
+    </div>
+  ));
   const signedUpBar = firstOwn ? (
     <div className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-success/5 px-4 py-3 text-sm">
       <span>
         {t.rich('signedUp', {
           count: ownCount,
-          name: firstOwnName,
+          name: ownName(firstOwn),
           b: (chunks) => <span className="font-medium">{chunks}</span>,
           slot: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
         })}
@@ -195,10 +225,14 @@ export function SignupViewBody(props: SignupViewProps) {
               firstOwn ? t('closedBanner.keepsYours', { count: ownCount }) : t('closedBanner.body')
             }
           />
+          {heldBars}
           {signedUpBar}
         </>
       ) : (
-        signedUpBar
+        <>
+          {heldBars}
+          {signedUpBar}
+        </>
       )}
 
       <header className="space-y-2">
@@ -244,7 +278,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const meta = buildMetaSegments({ fields, slot, primaryRef, groupRef, locale });
                 const own = ownBySlot.get(slot.id) ?? null;
                 const isOwn = own !== null;
-                // A closed row says "Closed" (or "Full"), and "2 left" beside it
+                // A closed row says "Closed", "Full" or "Held", and "2 left" beside it
                 // would offer spots nobody can take.
                 const count = closed
                   ? { text: '', sr: null }
@@ -257,7 +291,7 @@ export function SignupViewBody(props: SignupViewProps) {
                     key={slot.id}
                     className={`flex items-center justify-between gap-3 px-3 py-2.5 sm:gap-4 sm:px-[18px] sm:py-3 ${
                       idx > 0 ? 'border-t border-surface-sunk' : ''
-                    } ${isOwn ? 'bg-success/5' : ''} ${
+                    } ${own ? (own.held ? 'bg-warn/5' : 'bg-success/5') : ''} ${
                       linksOut ? 'group relative transition hover:bg-surface-raised' : ''
                     }`}
                   >
@@ -285,6 +319,9 @@ export function SignupViewBody(props: SignupViewProps) {
                           {meta.join(' · ')}
                         </p>
                       ) : null}
+                      {refusal === 'held' && !isOwn ? (
+                        <p className="text-sm text-ink-muted">{t('mayOpen')}</p>
+                      ) : null}
                     </div>
                     <div className="flex shrink-0 items-center gap-3">
                       {count.text ? (
@@ -305,7 +342,7 @@ export function SignupViewBody(props: SignupViewProps) {
                           </Link>
                         ) : closed ? (
                           <span className={`${ACTION_SIZING} font-medium text-ink-soft`}>
-                            {refusal === 'full' ? t('full') : t('closed')}
+                            {t(refusal)}
                           </span>
                         ) : preview ? (
                           // The button's name and text are the participants',

@@ -734,19 +734,28 @@ describe('<CommitDialog /> sheet', () => {
         slotHasTime?: boolean;
         slotEndAt?: string | null;
         slotTitle?: string;
+        /** The site's rule holds the sign-up, so it isn't final yet. */
+        held?: boolean;
       } = {},
     ) {
+      const { held = false, ...sheet } = opts;
       const fetchMock = vi.fn(async () => ({
         ok: true,
-        json: async () => ({ data: { commitment: { id: 'com_1' }, editUrl } }),
+        json: async () => ({
+          data: { commitment: { id: 'com_1' }, editUrl, ...(held ? { held } : {}) },
+        }),
       }));
       vi.stubGlobal('fetch', fetchMock);
-      openSheet({ requireEmail: false, ...opts });
+      openSheet({ requireEmail: false, ...sheet });
       await screen.findByLabelText('Your name', {}, settle);
       fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jordan Fields' } });
       fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: email } });
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-      await screen.findByRole('heading', { name: "You're in." }, settle);
+      await screen.findByRole(
+        'heading',
+        { name: held ? "We're holding your spot" : "You're in." },
+        settle,
+      );
       const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
       return JSON.parse(String(init.body)) as Record<string, unknown>;
     }
@@ -780,6 +789,28 @@ describe('<CommitDialog /> sheet', () => {
       // No slot date, so no calendar button to mention.
       expect(screen.queryByText(/Add to calendar/)).not.toBeInTheDocument();
     });
+
+    // No email goes out until the site makes a held sign-up final, so the
+    // sheet can't say one did, and copying the link is how to keep it.
+    it.each(['', 'jordan@example.test'])(
+      'says a held spot isn’t final yet, and to keep the link (email "%s")',
+      async (email) => {
+        const writeText = vi.fn(async () => {});
+        stubClipboard(writeText);
+        await signUpWithEmail(email, { held: true, slotAt: '2030-04-06T12:00:00.000Z' });
+        expect(
+          screen.getByText("It isn't final yet. Keep your link to check on it or cancel."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("You're in.")).not.toBeInTheDocument();
+        expect(screen.queryByText(/We've saved your spot|emailed/)).not.toBeInTheDocument();
+        expect(
+          screen.getAllByRole('link').find((a) => a.getAttribute('href') === editUrl),
+        ).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Save your link' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(editUrl), settle);
+      },
+    );
 
     it('says Add to calendar saves the link when that button is there', async () => {
       await signUpWithEmail('', { slotAt: '2030-04-06T12:00:00.000Z' });

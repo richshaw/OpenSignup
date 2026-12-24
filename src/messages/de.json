@@ -31,12 +31,15 @@
         "keepsYours": "Niemand kann sich mehr neu eintragen, aber {count, plural, one {dein Platz gehört} other {deine Plätze gehören}} weiterhin dir."
       },
       "signedUp": "{count, plural, =1 {<b>Du bist eingetragen:</b> <slot>{name}</slot>} other {<b>Du bist eingetragen</b> für <slot>{count, number} Aufgaben</slot>.}}",
+      "holding": "<b>Wir halten dir den Platz frei:</b> <slot>{name}</slot> – er ist noch nicht bestätigt.",
       "editOrCancel": "Ändern oder austragen",
       "manage": "Verwalten",
       "untitledSlot": "Aufgabe ohne Namen",
       "edit": "Ändern",
       "editFor": "Deinen Eintrag für {slot} ändern",
       "full": "Voll",
+      "held": "Reserviert",
+      "mayOpen": "Vielleicht wird wieder etwas frei.",
       "closed": "Gesperrt",
       "opensInNewTab": "Öffnet sich in einem neuen Tab",
       "embedHint": "Wähl eine Aufgabe, um dich in einem neuen Tab einzutragen."
@@ -80,6 +83,10 @@
         "suggestion": "Drück noch einmal auf Bestätigen."
       },
       "youreIn": "Du bist eingetragen.",
+      "holding": {
+        "title": "Wir halten dir den Platz frei",
+        "body": "Er ist noch nicht bestätigt. Speichere den Link, um den Stand zu sehen oder dich auszutragen."
+      },
       "savedEmailed": "Dein Eintrag für <b>{slot}</b> ist gespeichert, und wir haben dir diesen Link an <email>{address}</email> geschickt. Speichere ihn als Lesezeichen, um später etwas zu ändern oder dich auszutragen:",
       "savedNotEmailed": "Dein Eintrag für <b>{slot}</b> ist gespeichert. <b>Speichere diesen Link jetzt: Wir schicken ihn nicht per E-Mail, und nur dieser Browser merkt ihn sich.</b>{calendar, select, yes { Wenn du den Eintrag zum Kalender hinzufügst, wird der Link dort auch gespeichert.} other {}}",
       "addToCalendar": "Zum Kalender hinzufügen",
@@ -115,6 +122,15 @@
         "message": "Du bist hier schon eingetragen.",
         "suggestion": "Nutze den Link in deiner Bestätigungs-E-Mail, um etwas zu ändern oder dich auszutragen.",
         "change": "Dieser Eintrag kann nicht mehr geändert werden."
+      },
+      "held": {
+        "message": "Für diese E-Mail-Adresse ist schon ein Platz reserviert.",
+        "suggestion": "Öffne die Seite in dem Browser, in dem du dich eingetragen hast, oder versuch es später noch einmal.",
+        "change": "Das kannst du ändern, sobald dein Platz bestätigt ist."
+      },
+      "wouldBeHeld": {
+        "message": "Du kannst deinen Eintrag nicht zu dieser Aufgabe verschieben.",
+        "suggestion": "Trag dich dort separat ein und trag dich danach hier aus."
       },
       "limit": {
         "reached": "Du hast die Grenze von {limit, plural, one {{limit, number} Platz} other {{limit, number} Plätzen}} pro Person erreicht.",
@@ -166,6 +182,10 @@
       "closedBanner": {
         "title": "Geschlossen für neue Einträge",
         "body": "Du kannst jetzt keine weiteren Plätze dazunehmen, aber du kannst deine Angaben noch ändern, Plätze zurückgeben oder dich austragen."
+      },
+      "heldBanner": {
+        "title": "Dieser Platz ist für dich reserviert",
+        "body": "Er ist noch nicht bestätigt."
       }
     },
     "editForm": {
@@ -186,6 +206,7 @@
     },
     "cancelledPage": {
       "title": "Du hast dich ausgetragen",
+      "released": "Wir halten dir diesen Platz nicht mehr frei",
       "open": "Es ist noch Platz frei, falls du dich wieder eintragen möchtest.",
       "full": "Inzwischen ist es voll.",
       "slotClosed": "Die Aufgabe ist geschlossen.",
@@ -465,7 +486,9 @@
         "delete": "Löschen",
         "done": "Fertig",
         "signedUp": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {reminders, select, on {Wenn du Datum oder Uhrzeit änderst, {taken, plural, one {bekommt die Person} other {bekommen sie}} eine E-Mail dazu. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.} other {Die Erinnerungen sind ausgeschaltet, deshalb {taken, plural, one {bekommt die Person} other {bekommen sie}} keine E-Mail zu Änderungen. Wenn du die Aufgabe löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht.}}",
+        "signedUpHeld": "{taken, plural, one {Hier ist {taken, number} Person eingetragen.} other {Hier sind {taken, number} Personen eingetragen.}} {emailed, plural, =0 {{taken, plural, one {Der Platz ist nur reserviert, deshalb bekommt die Person} other {Die Plätze sind nur reserviert, deshalb bekommen sie}} keine E-Mail zu Änderungen.} one {Wenn du Datum oder Uhrzeit änderst, bekommt die {emailed, number} Person, deren Platz bestätigt ist, eine E-Mail dazu.} other {Wenn du Datum oder Uhrzeit änderst, bekommen die {emailed, number} Personen, deren Plätze bestätigt sind, eine E-Mail dazu.}} Wenn du die Aufgabe löschst, werden alle Einträge endgültig gelöscht, auch die nur reservierten, und niemand bekommt eine E-Mail dazu.",
         "moved": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {taken, plural, one {bekommt die eingetragene Person} other {bekommen die {taken, number} eingetragenen Personen}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, {taken, plural, one {wird ihr Eintrag} other {werden ihre Einträge}} endgültig gelöscht, und {taken, plural, one {die Person bekommt} other {die Personen bekommen}} keine E-Mail dazu.",
+        "movedHeld": "Du hast diese Aufgabe verschoben. In etwa {minutes, plural, one {# Minute} other {# Minuten}} {emailed, plural, one {bekommt die {emailed, number} Person, deren Platz bestätigt ist,} other {bekommen die {emailed, number} Personen, deren Plätze bestätigt sind,}} eine E-Mail mit den neuen Angaben. Wenn du die Aufgabe stattdessen löschst, werden alle Einträge endgültig gelöscht, auch die nur reservierten, und niemand bekommt eine E-Mail dazu.",
         "needsSpots": "{taken, plural, one {Hier ist {taken, number} Person eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Platz.} other {Hier sind {taken, number} Personen eingetragen, deshalb braucht die Aufgabe mindestens {taken, number} Plätze.}}",
         "value": "Wert für {field}",
         "startTime": "Beginn von {field}",
@@ -545,8 +568,10 @@
     "responses": {
       "summary": {
         "signUps": "{count, plural, one {{count, number} Eintrag} other {{count, number} Einträge}}",
+        "held": "{count, number} reserviert",
         "cancelled": "{count, number} ausgetragen",
-        "removed": "{count, number} entfernt"
+        "removed": "{count, number} entfernt",
+        "released": "{count, number} freigegeben"
       },
       "downloadCsv": "CSV herunterladen",
       "empty": {
@@ -568,12 +593,13 @@
       },
       "status": {
         "confirmed": "bestätigt",
-        "tentative": "vorläufig",
+        "tentative": "reserviert",
         "waitlist": "Warteliste",
         "cancelled": "ausgetragen",
         "noShow": "nicht erschienen",
         "removed": "entfernt",
-        "moved": "verschoben"
+        "moved": "verschoben",
+        "released": "freigegeben"
       },
       "remove": {
         "button": "Entfernen",

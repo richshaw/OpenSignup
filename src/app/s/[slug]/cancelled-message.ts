@@ -10,12 +10,17 @@ import type { ApiErrorLike } from './participant-error';
  * up again then would only undo the organizer's choice. `no_show`, the other
  * end state, gets the edit link's not-found page instead.
  *
- * The first four share a title. English calls one person's place a "spot",
+ * The first four share a title, which says the hold is over instead when the
+ * site let go of a sign-up it only held (`released`): nobody cancelled that
+ * one. English calls one person's place a "spot",
  * the help pages' word: "sign-up" beside "the signup", the page, read as one
  * word spelt two ways.
  */
-export function cancelledPage(t: Translator<'participant.cancelledPage'>) {
-  const title = t('title');
+export function cancelledPage(
+  t: Translator<'participant.cancelledPage'>,
+  { released = false }: { released?: boolean } = {},
+) {
+  const title = released ? t('released') : t('title');
   return {
     /**
      * Its slot still takes places, so signing up again would work. The only

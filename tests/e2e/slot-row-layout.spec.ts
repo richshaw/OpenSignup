@@ -35,12 +35,13 @@ const DESKTOP = { width: 1280, height: 800 };
  * `shows` are the labels a signup's rows must include, so a change to the seed
  * can't quietly stop a label being measured: a language's open signup has no
  * closed slot and no sign-up of the browser's own, so its closed one, with a
- * sign-up the browser remembers, is here for Closed and Edit.
+ * sign-up the browser remembers, is here for Closed and Edit, and one with
+ * held sign-ups for Held.
  */
 interface LayoutCase {
   name: string;
   path: string;
-  labels: { full: string; closed: string };
+  labels: { full: string; held: string; closed: string };
   shows: string[];
   goto: (page: Page, path: string) => Promise<unknown>;
   sheet: { path: string; slot: string; signUp: RegExp } | null;
@@ -50,7 +51,7 @@ const SIGNUPS: LayoutCase[] = [
   {
     name: 'in English',
     path: `/s/${seed.publicSlug}`,
-    labels: { full: 'Full', closed: 'Closed' },
+    labels: { full: 'Full', held: 'Held', closed: 'Closed' },
     shows: [],
     goto: (page, path) => page.goto(path),
     sheet: {
@@ -62,8 +63,8 @@ const SIGNUPS: LayoutCase[] = [
   ...TEST_LOCALES.flatMap((locale): LayoutCase[] => {
     const language = englishName(locale);
     const view = messagesIn(locale, 'participant.signupView');
-    const labels = { full: view('full'), closed: view('closed') };
-    const { open, closed } = seed.languages[locale];
+    const labels = { full: view('full'), held: view('held'), closed: view('closed') };
+    const { open, closed, organizer } = seed.languages[locale];
     return [
       {
         name: `in ${language}`,
@@ -82,6 +83,14 @@ const SIGNUPS: LayoutCase[] = [
           await remember(page.context(), closed.remembered);
           await gotoIn(page, locale, path);
         },
+        sheet: null,
+      },
+      {
+        name: `in ${language}, with a held slot`,
+        path: `/s/${organizer.held.slug}`,
+        labels,
+        shows: [view('held')],
+        goto: (page, path) => gotoIn(page, locale, path),
         sheet: null,
       },
     ];
@@ -112,7 +121,11 @@ async function expectOneLine(target: Locator, where: string): Promise<void> {
 }
 
 for (const { name, path, labels, shows, goto, sheet } of SIGNUPS) {
-  const ACTIONS = `button, a[href*="/c/"], span:text-is("${labels.full}"), span:text-is("${labels.closed}")`;
+  const ACTIONS = [
+    'button',
+    'a[href*="/c/"]',
+    ...Object.values(labels).map((label) => `span:text-is("${label}")`),
+  ].join(', ');
 
   test.describe(`slot row layout ${name}`, () => {
     test('every action state occupies the same box, on a phone and on desktop', async ({
@@ -132,7 +145,7 @@ for (const { name, path, labels, shows, goto, sheet } of SIGNUPS) {
           expect(box).not.toBeNull();
           widths.add(Math.round(box!.width));
         }
-        // The point of the change: Full, Closed, Edit and Sign up are states of
+        // The point of the change: Full, Held, Closed, Edit and Sign up are states of
         // one control and share a width, rather than a narrow label hugging the
         // row's edge beside a wider pill.
         expect([...widths], `one width at ${viewport.width}px`).toHaveLength(1);

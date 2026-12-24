@@ -5,7 +5,7 @@ import { slotRefusal } from '../slot-format';
 
 /**
  * What the printed sheet says beside a slot, in the signup's page's own
- * words: "Closed" or "Full" as its row's button says them, and otherwise the
+ * words: "Closed", "Full" or "Held" as its row says them, and otherwise the
  * spots left. Numbers only, never who took them.
  *
  * The page leaves a one-spot slot's count out, since its Sign up button says
@@ -16,7 +16,7 @@ import { slotRefusal } from '../slot-format';
  * someone has.
  */
 export function printedSpots(
-  slot: Pick<SignupViewSlot, 'status' | 'capacity' | 'committed'>,
+  slot: Pick<SignupViewSlot, 'status' | 'capacity' | 'committed' | 'held'>,
   tSlot: Translator<'participant.slot'>,
   tView: Translator<'participant.signupView'>,
 ): string {

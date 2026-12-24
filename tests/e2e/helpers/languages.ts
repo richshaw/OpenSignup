@@ -57,7 +57,7 @@ export async function remember(context: BrowserContext, signUp: Remembered): Pro
  * Passed as a message's argument, it marks where any text may go in a
  * pattern made by `matching`: a private-use character no catalog holds.
  */
-const ANY_TEXT = '\uE000';
+export const ANY_TEXT = '\uE000';
 
 /** `text` as a regular expression that matches only itself. */
 export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
