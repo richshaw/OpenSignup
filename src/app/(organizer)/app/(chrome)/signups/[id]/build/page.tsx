@@ -1,4 +1,5 @@
 import { requireOrganizerSession, toActor } from '@/auth/session';
+import { getDb } from '@/db/client';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
@@ -9,9 +10,14 @@ import { trackOrganizerView } from '@/lib/view-tracker';
 import { Banner } from '@/components/banner';
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
+import type { SiteLinesData } from '@/components/build-wysiwyg/site-lines';
 import { STARTING_CURRENCY } from '@/lib/currencies';
+import { log } from '@/lib/log';
 import { signupTabPath } from '@/lib/organizer-paths';
+import { canWriteWorkspace } from '@/lib/policy';
 import { SignupSettingsSchema } from '@/schemas/signups';
+import type { BuildTabOpening } from '@/services/site-rules';
+import { buildTab } from '@/site/build-tab';
 
 type PageParams = {
   params: Promise<{ id: string }>;
@@ -52,6 +58,12 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
   // itself up by one gap to meet the tabs.
   const notice = exampleDraft === '1' && sig.status === 'draft';
   const n = getServerTranslator(organizerLocale, 'organizer.starter.notice');
+  const siteLines = await loadSiteLines({
+    signup: sig,
+    fields: sig.fields,
+    canWrite: canWriteWorkspace(actor, sig.workspaceId),
+    locale: organizerLocale,
+  });
   return (
     <>
       {notice ? (
@@ -70,6 +82,7 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
         messages={messagesFor(organizerLocale, [
           ...BUILD_TAB_NAMESPACES,
           ...siteErrorNamespaces('organizer'),
+          ...(buildTab?.messages ?? []),
         ])}
       >
         <BuildWysiwyg
@@ -93,8 +106,25 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
             firstChoice: t('firstChoice'),
             currency: STARTING_CURRENCY[locale],
           }}
+          {...(siteLines ? { siteLines } : {})}
         />
       </ClientMessages>
     </>
   );
+}
+
+/**
+ * What a site's own lines on the tab show, or null: OpenSignup has none, and
+ * the tab does without them when reading it fails. The lines are extras, and
+ * `router.refresh()` reads for them again while the organizer may be halfway
+ * through typing, which an error page in the tab's place would lose.
+ */
+async function loadSiteLines(opening: BuildTabOpening): Promise<SiteLinesData | null> {
+  if (!buildTab) return null;
+  try {
+    return { data: await buildTab.load(getDb(), opening), canWrite: opening.canWrite };
+  } catch (err) {
+    log.error({ err, signupId: opening.signup.id }, "build tab: a site's own lines failed to load");
+    return null;
+  }
 }

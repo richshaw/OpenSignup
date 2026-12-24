@@ -10,3 +10,5 @@ vi.mock('@/site/new-sign-up', () => ({ newSignUp: null }));
 vi.mock('@/site/publish-rule', () => ({ publishRule: null }));
 vi.mock('@/site/copied-signup', () => ({ copiedSignup: null }));
 vi.mock('@/site/settings-cards', () => ({ settingsCards: null }));
+vi.mock('@/site/build-tab', () => ({ buildTab: null }));
+vi.mock('@/site/build-lines', () => ({ buildLines: null }));

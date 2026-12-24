@@ -18,11 +18,13 @@ import { FieldsPopover } from './FieldsPopover';
 import type { FieldDefaults } from './InlineFieldForm';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
 import { SignupLanguage, useSignupLanguage } from './signup-language';
+import { SiteLines, type SiteLinesData } from './site-lines';
 import type { CatalogLocale } from '@/i18n/config';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { MAX_CHOICES } from '@/schemas/slot-field-basics';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
+import { buildLines } from '@/site/build-lines';
 
 /** Server-loaded chrome snapshot. Title + description are then edited in-place via updateSignupMeta. */
 type SignupMeta = {
@@ -53,6 +55,8 @@ type BuildWysiwygProps = {
   locale: CatalogLocale;
   /** What a new field gets for what the organizer leaves unset, in the signup's language. */
   fieldDefaults: FieldDefaults;
+  /** What a site's own lines show (`src/site/build-tab.tsx`), on a site that has some. */
+  siteLines?: SiteLinesData;
 };
 
 const EMPTY_GROUP_KEY = '__empty__';
@@ -133,7 +137,13 @@ function partitionRows(
 export function BuildWysiwyg(props: BuildWysiwygProps) {
   return (
     <SignupLanguage value={props.locale}>
-      <BuildSheet {...props} />
+      {buildLines ? (
+        <SiteLines value={props.siteLines}>
+          <BuildSheet {...props} />
+        </SiteLines>
+      ) : (
+        <BuildSheet {...props} />
+      )}
     </SignupLanguage>
   );
 }
