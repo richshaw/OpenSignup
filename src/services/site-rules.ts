@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
 import type { OrganizerSession } from '@/auth/organizer-session';
-import type { Queryable, Tx } from '@/db/client';
+import type { Db, Queryable, Tx } from '@/db/client';
 import type { Commitment } from '@/db/schema/commitments';
 import type { Signup } from '@/db/schema/signups';
 import type { Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
+import type { Namespace } from '@/i18n/translator';
 import { serviceError, type ServiceError } from '@/lib/errors';
-import type { SlotFieldDefinition } from '@/schemas/slot-fields';
+import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SignupWithSlots } from './signups';
 
 /**
@@ -182,6 +183,75 @@ export interface SettingsCardsProps {
  * `requireWorkspaceWrite`).
  */
 export type SettingsCards = (props: SettingsCardsProps) => ReactNode | Promise<ReactNode>;
+
+/** What a site's `load` for the Build tab is told. */
+export interface BuildTabOpening {
+  /** The signup the tab is about, as it is stored. */
+  signup: Signup;
+  /** Its fields, in the order they show. */
+  fields: readonly SlotFieldDefinition[];
+  /** Whether the organizer may change the signup: false for a viewer. */
+  canWrite: boolean;
+  /** The language the organizer's screens are in. */
+  locale: CatalogLocale;
+}
+
+/**
+ * The server's half of a site's own lines on a signup's Build tab; the lines
+ * themselves are `BuildLines`. `Data` is what the two share.
+ */
+export interface BuildTab<Data = unknown> {
+  /**
+   * Reads what the lines need, each time the tab is rendered on the server:
+   * when it's opened, and after a `router.refresh()`. What it returns is sent
+   * to the browser, so it must be plain data, and nothing the organizer
+   * shouldn't see. If it throws, the error is logged and the tab shows without
+   * the lines.
+   */
+  load: (db: Db, opening: BuildTabOpening) => Promise<Data>;
+  /**
+   * The sections of the site's catalog the lines read with `useTranslations`,
+   * such as `organizer.extensions.venues`. No other section of it reaches them.
+   */
+  messages?: readonly Namespace[];
+}
+
+/** A field, as the Build tab has it. */
+export interface BuildLineField {
+  id: string;
+  /** What `load` can match its own fields by, and a slot's values are kept under. */
+  ref: string;
+  /** Its label. */
+  name: string;
+  config: SlotFieldConfig;
+}
+
+/** What both kinds of line are given. */
+export interface FieldLineProps<Data = unknown> {
+  field: BuildLineField;
+  /** What `load` returned, last time the tab was rendered on the server. */
+  data: Data;
+  /** Whether the organizer may change the signup, as `load` was told. */
+  canWrite: boolean;
+}
+
+/** What a line under a slot's cell is given. */
+export interface CellLineProps<Data = unknown> extends FieldLineProps<Data> {
+  /** The cell's value as typed so far, saved or not. Empty when it has none. */
+  value: string;
+}
+
+/**
+ * The browser's half: a site's own lines on the Build tab, client components.
+ * Either can be left out, and either can return null to say nothing. They show
+ * only while `BuildTab` is filled in too.
+ */
+export interface BuildLines<Data = unknown> {
+  /** Shown under each cell of the slot being edited, as its value is typed. */
+  CellLine?: (props: CellLineProps<Data>) => ReactNode;
+  /** Shown at the end of a saved field's form, in the Fields dialog. */
+  FieldLine?: (props: FieldLineProps<Data>) => ReactNode;
+}
 
 /** What a site is told about a copy OpenSignup has just made. */
 export interface CopiedSignup {

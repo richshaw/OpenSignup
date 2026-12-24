@@ -22,6 +22,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
 | Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
+| Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
 | Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 
@@ -860,6 +861,60 @@ export const publishRule: PublishRule | null = async (_tx, { signup }) =>
 ```
 
 Null lets it go ahead. A refusal is a `409` with `details.reason` `site.no_description`, and an AI assistant reads its `message`, so say there what to do. In the web app it opens the panel by Publish and share, in the words of `organizer.extensions.publish.no_description` in your catalog: `title`, `body`, and, when the refusal has an `href` to a page of yours that puts it right, `action` for the link. The rule runs with the signup and its slots locked, so it reads through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) has the rest.
+
+### Lines of your own on the Build tab
+
+A rule like that is easier to follow when the organizer hears about it while they build. Two files in `src/site/`, both `null` here, put lines of yours on the Build tab: one under each cell of the slot being edited, which changes as they type, and one at the end of a saved field's form. This example, built and run in a copy of this repository first, checks a field called Room against the rooms a club has, kept in a table of its own (`siteRooms`, with a `workspaceId` and a `name`; [how](#a-table-of-your-own)).
+
+1. **What the lines need**, read on the server each time the tab is shown. `src/site/build-tab.tsx`:
+
+   ```tsx
+   import { eq } from 'drizzle-orm';
+   import { siteRooms } from '@/db/site-schema';
+   import type { BuildTab } from '@/services/site-rules';
+
+   /** What the lines are given: the club's rooms. */
+   export type Rooms = { rooms: string[] };
+
+   export const buildTab: BuildTab<Rooms> | null = {
+     load: async (db, { signup }) => {
+       const rows = await db
+         .select({ name: siteRooms.name })
+         .from(siteRooms)
+         .where(eq(siteRooms.workspaceId, signup.workspaceId ?? ''));
+       return { rooms: rows.map((row) => row.name) };
+     },
+     messages: ['organizer.extensions.rooms'],
+   };
+   ```
+
+   `messages` names the section of your catalog that goes to the browser with it.
+
+2. **The lines**, client components, in `src/site/build-lines.tsx`. Their words are yours, under `organizer.extensions.rooms`: `unknown` ("“{room}” isn't one of the club's rooms.") and `list` ("The club's rooms: {rooms}."):
+
+   ```tsx
+   'use client';
+
+   import { useLocale, useTranslations } from 'next-intl';
+   import type { BuildLines } from '@/services/site-rules';
+   import type { Rooms } from './build-tab';
+
+   export const buildLines: BuildLines<Rooms> | null = {
+     CellLine: function RoomCheck({ field, value, data }) {
+       const t = useTranslations('organizer.extensions.rooms');
+       if (field.name !== 'Room' || value === '' || data.rooms.includes(value)) return null;
+       return t('unknown', { room: value });
+     },
+     FieldLine: function RoomList({ field, data }) {
+       const t = useTranslations('organizer.extensions.rooms');
+       const locale = useLocale();
+       if (field.name !== 'Room') return null;
+       return t('list', { rooms: new Intl.ListFormat(locale).format(data.rooms) });
+     },
+   };
+   ```
+
+A line only says something. The tab still saves whatever is typed, so to stop a signup opening with an unknown room, check for it in `src/site/publish-rule.ts` as well. The lines add to the tab's JavaScript, so give your number in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)). [The folder's README](../src/site/README.md) has the rest, including a control of your own in a field's form.
 
 ### A way into Run it again
 
