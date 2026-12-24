@@ -7,6 +7,8 @@ import { requireOrganizerSession, toActor } from '@/auth/session';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { sitePublishWords } from '@/i18n/site-words';
+import type { StatusRefusal } from '@/components/signup/StatusActionForm';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
 import { refusalQuery } from '@/lib/organizer-errors';
 import { requireWorkspaceWrite } from '@/lib/policy';
@@ -14,6 +16,8 @@ import {
   checkBeforePublish,
   publishCheckCopy,
   publishCheckTarget,
+  sitePublishAnswer,
+  sitePublishRefusal,
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
 import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
@@ -32,6 +36,7 @@ import {
 } from '@/services/signups';
 import { removeRefusal } from './responses/remove-refusal';
 import { copyRefusalPath } from '@/lib/copy-refusal';
+import { siteRefusalLine } from './site-refusal-line';
 import { statusRefusal } from './status-refusal';
 
 function revalidateSignup(id: string) {
@@ -48,12 +53,17 @@ async function requireActorIn() {
   return { actor: toActor(session), locale: localeOfOrganizer(session) };
 }
 
-/** `statusRefusal` in `locale`. */
+/**
+ * What to tell the organizer, in `locale`: the site's words when its own rule
+ * refused and it has some (`sitePublishRefusal`), else `statusRefusal`'s line.
+ */
 function refusal(
   error: ServiceError,
   change: 'publish' | 'close' | 'reopen',
   locale: CatalogLocale,
-) {
+): StatusRefusal {
+  const bySite = sitePublishRefusal(sitePublishWords(locale), error.details);
+  if (bySite) return { error: siteRefusalLine(bySite) };
   return {
     error: statusRefusal(error, change, {
       signup: getServerTranslator(locale, 'organizer.signup.refusal'),
@@ -85,10 +95,14 @@ function refusal(
  * refused before anything is checked. A signup that isn't a draft goes
  * straight to the service, which says it changed since the page loaded. The
  * service doesn't check; the MCP tool and the REST API publish without it.
+ *
+ * The service does ask the site's own rule (`src/site/publish-rule.ts`), last.
+ * Its refusal shows in the check's panel, in the site's words, or as a general
+ * line when the site has none for it.
  */
 export async function publishAction(
   signupId: string,
-): Promise<{ error: string } | { published: true } | PublishCheckAnswer> {
+): Promise<StatusRefusal | { published: true } | PublishCheckAnswer> {
   const { actor, locale } = await requireActorIn();
   const db = getDb();
   const read = await refusalAsResult(async () => {
@@ -107,12 +121,17 @@ export async function publishAction(
     }
   }
   const result = await refusalAsResult(() => publishSignup(db, actor, signupId));
-  if (!result.ok) return refusal(result.error, 'publish', locale);
+  if (!result.ok) {
+    const bySite = sitePublishRefusal(sitePublishWords(locale), result.error.details);
+    return bySite
+      ? sitePublishAnswer(bySite, getServerTranslator(locale, 'organizer.signup.check'))
+      : refusal(result.error, 'publish', locale);
+  }
   revalidateSignup(signupId);
   return { published: true };
 }
 
-export async function closeAction(signupId: string): Promise<{ error: string } | null> {
+export async function closeAction(signupId: string): Promise<StatusRefusal | null> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() => closeSignup(getDb(), actor, signupId));
   if (!result.ok) return refusal(result.error, 'close', locale);
@@ -120,7 +139,7 @@ export async function closeAction(signupId: string): Promise<{ error: string } |
   return null;
 }
 
-export async function reopenAction(signupId: string): Promise<{ error: string } | null> {
+export async function reopenAction(signupId: string): Promise<StatusRefusal | null> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() => reopenSignup(getDb(), actor, signupId));
   if (!result.ok) return refusal(result.error, 'reopen', locale);
@@ -137,7 +156,7 @@ export async function reopenAction(signupId: string): Promise<{ error: string } 
  */
 export async function closeQuestionAction(
   signupId: string,
-): Promise<{ question: string } | { error: string }> {
+): Promise<{ question: string } | StatusRefusal> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() =>
     getSignupForOrganizer(getDb(), actor, signupId, { includeFilled: true }),
