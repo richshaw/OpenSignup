@@ -1,4 +1,5 @@
 import type { Translator } from '@/i18n/translator';
+import { siteRefusal, type SiteWords } from '@/lib/site-refusal';
 import { capacityMessage } from './capacity-message';
 import { closedMessage } from './closed-message';
 import { conflictMessage } from './conflict-message';
@@ -42,6 +43,7 @@ export interface ApiErrorLike {
     retryAfterSeconds?: unknown;
     status?: unknown;
     commitmentId?: unknown;
+    values?: unknown;
   };
 }
 
@@ -59,14 +61,21 @@ export interface ApiErrorLike {
  * say) may come after the server did it, so each form words that itself.
  *
  * The copy comes from `participant.errors` through `t`: the sign-up dialog and
- * the edit page get it from `useTranslations`, in the signup's language.
+ * the edit page get it from `useTranslations`, in the signup's language. A
+ * refusal by a site's own rule (`details.reason` `site.<name>`) reads as the
+ * site's words for it, from `site` (`useSiteWords('participant')`), and as
+ * the general line, less its "try again", when the site has none: the rule
+ * would refuse it again, and the `conflict` copy is about another case.
  */
 export function participantErrorCopy(
   error: ApiErrorLike,
   context: ErrorContext,
   t: Translator<'participant.errors'>,
+  site?: SiteWords,
 ): ParticipantErrorCopy {
   const page: ErrorPage = context === 'join' ? 'join' : 'change';
+  const bySite = siteRefusal(site, error.details);
+  if (bySite) return { message: bySite.line ?? t(`failed.${context}`) };
   return (
     capacityMessage(error, page, t) ??
     closedMessage(error, page, t) ??

@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useSiteWords } from '@/lib/use-site-words';
 import { FormError, SuccessNotice } from '@/components/ui/form-error';
 import { commitmentApiPath } from '@/lib/participant-paths';
 import { wasCancelled } from '../../cancelled-message';
@@ -35,6 +36,7 @@ export default function EditForm({
   const t = useTranslations('participant.editForm');
   const tFields = useTranslations('participant.fields');
   const tErrors = useTranslations('participant.errors');
+  const tSite = useSiteWords('participant');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -62,7 +64,7 @@ export default function EditForm({
    */
   function refusalText(failure: { code?: string } | undefined, context: 'save' | 'cancel') {
     if (!failure?.code) return t(`${context}Unreadable`);
-    return errorCopyText(participantErrorCopy(failure, context, tErrors));
+    return errorCopyText(participantErrorCopy(failure, context, tErrors, tSite));
   }
 
   async function handleSave(e: React.FormEvent<HTMLFormElement>) {

@@ -97,6 +97,13 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  *   no slots.
  * - `draft_invalid` (`internal`): Magic Compose's AI wrote a draft that isn't
  *   the shape a signup needs.
+ *
+ * A site that runs its own copy adds reasons of its own, each starting
+ * `site.` (`site.members_only`), from its answers in `src/site/`: a refusal
+ * from one is a `conflict` with `details.values` for its words. OpenSignup
+ * never sends one. A screen words it from the site's catalog
+ * (`siteRefusal` in src/lib/site-refusal.ts), and with its own general
+ * line when the site gave none.
  */
 export type ErrorReason =
   | 'refusal'
@@ -123,7 +130,8 @@ export type ErrorReason =
   | 'invalidates_slot_values'
   | 'status_changed'
   | 'no_slots'
-  | 'draft_invalid';
+  | 'draft_invalid'
+  | `site.${string}`;
 
 export interface ServiceError {
   code: ErrorCode;

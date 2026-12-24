@@ -37,6 +37,9 @@ vi.mock('@/i18n/server', async () => {
     },
   };
 });
+// A site with words for its own refusals gives its pages those too
+// (src/i18n/site-words.test.ts). These tests are of a site with none.
+vi.mock('@/messages/extensions/en.json', () => ({ default: {} }));
 // The real provider, noting what each render gives it.
 const provided = vi.hoisted(() => [] as { locale: string; messages: unknown }[]);
 vi.mock('@/i18n/ClientMessages', async (importOriginal) => {

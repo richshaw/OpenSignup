@@ -19,8 +19,18 @@ const ENGLISH = {
     welcome: 'Welcome',
     maybe: 'Maybe',
     unused: 'Nobody reads this',
+    extensions: {
+      errors: {
+        members_only: 'Only {club} members can sign up here.',
+        nested: { deeper: 'No refusal reads this' },
+      },
+      banner: { hello: 'Nobody reads this either' },
+    },
   },
-  organizer: { status: { open: 'Open', closed: 'Closed', draft: 'Draft' } },
+  organizer: {
+    status: { open: 'Open', closed: 'Closed', draft: 'Draft' },
+    extensions: { errors: { kept_by_club: 'The club keeps this signup.' } },
+  },
 } satisfies Catalog;
 
 const FIXTURES = {
@@ -132,6 +142,14 @@ describe('findUsedKeys', () => {
 
   it('sees a translator with no namespace, from useTranslations in a client component', () => {
     expect(found.used).toContain('participant.welcome');
+  });
+
+  it("counts a site's words for its own refusals, which no call names", () => {
+    expect(found.used).toContain('participant.extensions.errors.members_only');
+    expect(found.used).toContain('organizer.extensions.errors.kept_by_club');
+    // Only what a refusal can reach.
+    expect(found.used).not.toContain('participant.extensions.errors.nested.deeper');
+    expect(found.used).not.toContain('participant.extensions.banner.hello');
   });
 
   it('types translators against the English it is given, not src/messages/en.d.json.ts', () => {

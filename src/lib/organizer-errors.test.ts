@@ -4,7 +4,8 @@ import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import { serviceError, type ErrorCode, type ErrorReason } from './errors';
 import { waitInMinutes } from './format-duration';
-import { refusalFromQuery, refusalText } from './organizer-errors';
+import { refusalFromQuery, refusalQuery, refusalText } from './organizer-errors';
+import { SITE_REFUSAL, standInSiteWords } from './testing/site-words';
 import { TITLE_TOO_SHORT_MESSAGE } from './signup-limits';
 import { ERROR_CODES } from './testing/error-codes';
 
@@ -116,5 +117,46 @@ describe('refusalFromQuery', () => {
       expect(refusalFromQuery(t, error)).toBeNull();
       expect(refusalFromQuery(t, error, { internal: 'Own code', other: 'Own other' })).toBeNull();
     }
+  });
+});
+
+describe("a site's own refusal", () => {
+  const words = standInSiteWords();
+
+  it("reads as the site's words for it", () => {
+    expect(refusalText(t, SITE_REFUSAL, { other: 'Delete failed.' }, words)).toBe(
+      'Only Chess club members can sign up here.',
+    );
+  });
+
+  it("reads as the screen's other line, or Save failed, when the site has no words for it", () => {
+    expect(refusalText(t, SITE_REFUSAL, { other: 'Delete failed.', conflict: 'x' })).toBe(
+      'Delete failed.',
+    );
+    expect(refusalText(t, SITE_REFUSAL)).toBe(t('code.internal'));
+  });
+
+  it('travels in the address as its reason, without its values', () => {
+    expect(refusalQuery(serviceError('conflict', 'x', SITE_REFUSAL))).toBe(
+      'error=conflict&reason=site.members_only',
+    );
+    expect(
+      refusalQuery(serviceError('invalid_input', 'x', { details: { reason: 'title_too_short' } })),
+    ).toBe('error=invalid_input');
+    expect(refusalQuery(serviceError('closed', 'x'))).toBe('error=closed');
+  });
+
+  it("is read back from the address, a site's reason only", () => {
+    // Its values don't travel in the address, so only words that print none read well here.
+    expect(refusalFromQuery(t, 'conflict', {}, { reason: 'site.kept_by_club', words })).toBe(
+      'The club keeps this signup.',
+    );
+    expect(refusalFromQuery(t, 'conflict', {}, { reason: 'site.closed_today', words })).toBe(
+      t('code.internal'),
+    );
+    expect(
+      refusalFromQuery(t, 'invalid_input', {}, { reason: 'title_too_short', words: undefined }),
+    ).toBe(t('code.invalid_input'));
+    expect(refusalFromQuery(t, 'nope', {}, { reason: 'site.members_only', words })).toBeNull();
   });
 });
