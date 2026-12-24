@@ -3,7 +3,7 @@
 import { useId, useRef, type RefObject } from 'react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Popover } from '@/components/ui/Popover';
-import type { PublishCheckAnswer, PublishCheckCopy } from '@/lib/publish-check';
+import type { PublishCheckAnswer } from '@/lib/publish-check';
 import { OUTLINED, PRIMARY } from './header-buttons';
 
 export interface PublishCheckPanelProps {
@@ -54,8 +54,7 @@ export function PublishCheckPanel({
         {answer.copy.text}
       </p>
       <CheckActions
-        copy={answer.copy}
-        href={answer.href}
+        answer={answer}
         phone={phone}
         first={first}
         onFix={() => {
@@ -111,20 +110,18 @@ export function PublishCheckPanel({
 /**
  * The check's buttons: on a computer the other choice, then the fix (as the
  * mock-up has them); on a phone the fix first, both full width and 48px
- * tall. `first` is the fix, or the other choice when there's no fix. With
+ * tall. `first` is the fix, or the other choice when there's no fix. With an
  * `href` the fix is a link: a plain one, since the page is the site's own and
  * can have a root layout of its own.
  */
 function CheckActions({
-  copy,
-  href,
+  answer: { copy, href },
   phone,
   first,
   onFix,
   onSecondary,
 }: {
-  copy: PublishCheckCopy;
-  href: string | undefined;
+  answer: PublishCheckAnswer;
   phone: boolean;
   first: RefObject<(HTMLButtonElement & HTMLAnchorElement) | null>;
   onFix: () => void;

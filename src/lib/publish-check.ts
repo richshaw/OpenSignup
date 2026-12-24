@@ -11,12 +11,7 @@
 
 import type { Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
-import {
-  siteReasonName,
-  siteValues,
-  type SITE_PUBLISH_WORDS,
-  type SiteWords,
-} from '@/lib/site-refusal';
+import { siteRefusal, type SITE_PUBLISH_WORDS, type SiteWords } from '@/lib/site-refusal';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 
 type PublishCheckField = Pick<SlotFieldDefinition, 'ref'>;
@@ -103,11 +98,15 @@ export function sitePublishRefusal(
   words: SiteWords | undefined,
   details: { reason?: unknown; values?: unknown; href?: unknown } | undefined,
 ): SitePublishRefusal | null {
-  const name = siteReasonName(details?.reason);
-  if (!words || !name) return null;
-  const values = siteValues(details?.values);
-  const say = (key: (typeof SITE_PUBLISH_WORDS)[number]) =>
-    words.has(`${name}.${key}`) ? words(`${name}.${key}`, values) : null;
+  if (!words) return null;
+  // Each of a reason's words is read as any refusal's line is, one level down.
+  const say = (key: (typeof SITE_PUBLISH_WORDS)[number]) => {
+    const under: SiteWords = Object.assign(
+      (name: string, values?: Record<string, string | number>) => words(`${name}.${key}`, values),
+      { has: (name: string) => words.has(`${name}.${key}`) },
+    );
+    return siteRefusal(under, details)?.line ?? null;
+  };
   const title = say('title');
   const body = say('body');
   if (title === null || body === null) return null;

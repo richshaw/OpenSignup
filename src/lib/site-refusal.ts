@@ -48,21 +48,11 @@ export function siteRefusal(
   words: SiteWords | undefined,
   details: { reason?: unknown; values?: unknown } | undefined,
 ): { line: string | null } | null {
-  const name = siteReasonName(details?.reason);
+  const name = /^site\.(\w+)$/.exec(String(details?.reason))?.[1];
   if (!name) return null;
-  return { line: words?.has(name) ? words(name, siteValues(details?.values)) : null };
-}
-
-/** The name in a site's `details.reason` (`members_only` in `site.members_only`), or undefined for any other. */
-export function siteReasonName(reason: unknown): string | undefined {
-  return /^site\.(\w+)$/.exec(String(reason))?.[1];
-}
-
-/** What a site's words can print of a refusal's `details.values`: the strings and the numbers. */
-export function siteValues(values: unknown): Record<string, string | number> {
-  return Object.fromEntries(
-    Object.entries(values ?? {}).filter(
-      ([, value]) => typeof value === 'string' || typeof value === 'number',
-    ),
+  if (!words?.has(name)) return { line: null };
+  const values = Object.entries(details?.values ?? {}).filter(
+    ([, value]) => typeof value === 'string' || typeof value === 'number',
   );
+  return { line: words(name, Object.fromEntries(values)) };
 }
