@@ -180,7 +180,8 @@ describe('findUsedKeys', () => {
       used: new Set(['common.footer.help']),
       unresolved: [],
     });
-  });
+    // Runs the compiler again, as beforeAll does.
+  }, 120_000);
 
   it('sees an optional call, t?.(…)', () => {
     expect(found.used).toContain('participant.maybe');
