@@ -4,6 +4,7 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { SESSION_SETTINGS } from './client';
 import { applyConcurrentIndexes } from './concurrent-indexes';
+import { applySiteMigrations } from './site-migrate';
 
 // Load env from .env.local first (Next.js convention), then .env as fallback.
 config({ path: '.env.local' });
@@ -27,6 +28,10 @@ async function main() {
   // build with CONCURRENTLY so they never block writes to a busy table.
   console.log('Applying concurrent indexes…');
   await applyConcurrentIndexes(sql, (message) => console.log(`  ${message}`));
+
+  // Last, once everything of OpenSignup's is in place for a site's tables to
+  // refer to.
+  if (await applySiteMigrations(db)) console.log('Ran the site’s own migrations.');
   console.log('Done.');
 
   await sql.end();
