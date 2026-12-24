@@ -63,6 +63,8 @@ export const ACTIVITY_EVENTS = [
   'field.deleted',
   'participant.created',
   'commitment.created',
+  'commitment.confirmed',
+  'commitment.released',
   'commitment.confirmation_sent',
   'commitment.updated',
   'commitment.cancelled',

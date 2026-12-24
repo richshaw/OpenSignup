@@ -18,6 +18,7 @@ import { log } from '@/lib/log';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { commitToSlot } from '@/services/commitments';
+import { confirmHeldCommitment } from '@/services/held-commitments';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { addField } from '@/services/slot-fields';
 import { addSlot, updateSlot, updateSlotsBulk } from '@/services/slots';
@@ -412,6 +413,24 @@ describe('slot-change emails (db)', () => {
     await moveSlot(fx, s.slotId, dayFromNow(29));
     await ageMoves(fx.db, s.signupId, 11);
     expect(await dueIds()).not.toContain(s.commitmentIds[0]);
+  });
+
+  // A move while it was held is still news once it is final: they signed up
+  // for the old time, and nobody has told them the new one.
+  it('does not email someone whose sign-up is held, until it is confirmed', async () => {
+    const s = await makeScenario(fx, 'Held');
+    const [commitmentId] = s.commitmentIds;
+    await fx.db
+      .update(commitments)
+      .set({ status: 'tentative' })
+      .where(eq(commitments.id, commitmentId!));
+    await moveSlot(fx, s.slotId, dayFromNow(29));
+    await ageMoves(fx.db, s.signupId, 11);
+    expect(await dueIds()).not.toContain(commitmentId);
+    await expectNoSend(commitmentId!, 'commitment not confirmed');
+
+    expect(await confirmHeldCommitment(fx.db, commitmentId!)).toMatchObject({ ok: true });
+    expect(await dueIds()).toContain(commitmentId);
   });
 
   it('does not email anyone about a slot moved into the past', async () => {

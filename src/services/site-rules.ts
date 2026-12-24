@@ -59,6 +59,17 @@ export function siteRefusalError(refusal: SiteRefusal | PublishRefusal): Service
   });
 }
 
+/**
+ * A site's answer about a new sign-up: any `SiteAnswer`, or `hold`, which
+ * makes the sign-up but not final. Its spots are taken, no confirmation,
+ * reminder or time-changed email goes out, and it stays that way until the
+ * site calls `confirmHeldCommitment` or `releaseHeldCommitment`
+ * (src/services/held-commitments.ts). OpenSignup never ends a hold by itself.
+ * A move can't start held: answered `hold`, it is refused, and the old sign-up
+ * stays.
+ */
+type NewSignUpAnswer = SiteAnswer | { kind: 'hold' };
+
 /** What a site's rule is told about a sign-up OpenSignup is about to make. */
 export interface NewSignUp {
   /** The signup, as read in the sign-up's transaction. */
@@ -87,7 +98,7 @@ export interface NewSignUp {
  * row by the time theirs goes in, made by another sign-up with the same email.
  * An error it throws undoes the sign-up and answers 500.
  */
-export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<SiteAnswer>;
+export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<NewSignUpAnswer>;
 
 /** What a site's rule is told about a signup OpenSignup is about to open. */
 export interface OpeningSignup {

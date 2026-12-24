@@ -64,12 +64,13 @@ export const isActiveCommitment = inArray(commitments.status, [...ACTIVE_COMMITM
 
 /**
  * A commitment whose places count against its slot's capacity: confirmed or
- * tentative. A waitlisted one is still active (above) but holds no place, and
- * a cancelled one holds nothing. Every capacity check, and every count of
- * places taken that a page shows, goes by this.
+ * tentative (held by a site's rule until the site confirms or releases it,
+ * src/services/held-commitments.ts). A waitlisted one is still active (above)
+ * but holds no place, and a cancelled one holds nothing. Every capacity check,
+ * and every count of places taken that a page shows, goes by this.
  */
 export const PLACE_HOLDING_STATUSES: readonly CommitmentStatus[] = ['confirmed', 'tentative'];
-export const holdsPlace = inArray(commitments.status, [...PLACE_HOLDING_STATUSES]);
+const holdsPlace = inArray(commitments.status, [...PLACE_HOLDING_STATUSES]);
 
 /**
  * The sum of `quantity` over the commitments that hold a place (`holdsPlace`)
@@ -116,6 +117,18 @@ export async function placesTaken(
  */
 function notActive(status: CommitmentRow['status']): ServiceError {
   return serviceError('conflict', 'commitment is not active', { details: { status } });
+}
+
+/**
+ * The `conflict` for a change nobody can make to a sign-up while it is held
+ * (`details.reason` `held`): a new quantity, or a move to another slot. The
+ * site is deciding about the spots asked for, on that slot.
+ */
+function onlyHeld(refused: string): ServiceError {
+  return serviceError('conflict', `this sign-up is only held, so ${refused}`, {
+    details: { reason: 'held' },
+    suggestion: 'wait until it is confirmed, or cancel it',
+  });
 }
 
 type SlotAlternative = { id: string; ref: string; slotAt: string | null };
@@ -296,14 +309,30 @@ function whyNotTakingPlaces(
 }
 
 /**
- * The site's rule for new sign-ups (`src/site/new-sign-up.ts`), when it has
- * one, or null for a sign-up it lets through or a site with none. A site with
- * none sends no statement here.
+ * What the site's rule for new sign-ups (`src/site/new-sign-up.ts`) says:
+ * whether the sign-up it lets through starts `held`, or its refusal. A site
+ * with no rule lets every one through as final, and sends no statement here.
+ *
+ * A move that would start held is refused (`details.reason` `would_be_held`):
+ * it gives up the old spot at once, and the new one might never become final.
  */
-async function siteRefusesSignUp(tx: Queryable, signUp: NewSignUp): Promise<ServiceError | null> {
-  if (newSignUp === null) return null;
+async function askSiteRule(
+  tx: Queryable,
+  signUp: NewSignUp,
+): Promise<Result<{ held: boolean }, ServiceError>> {
+  if (newSignUp === null) return ok({ held: false });
   const answer = await newSignUp(tx, signUp);
-  return answer.kind === 'refuse' ? siteRefusalError(answer) : null;
+  if (answer.kind === 'refuse') return err(siteRefusalError(answer));
+  const held = answer.kind === 'hold';
+  if (held && signUp.from !== null) {
+    return err(
+      serviceError('conflict', 'a sign-up on that slot would only be held, so nothing was moved', {
+        details: { reason: 'would_be_held' },
+        suggestion: 'sign up for that slot on its own, then cancel this sign-up',
+      }),
+    );
+  }
+  return ok({ held });
 }
 
 export interface CommitResult {
@@ -319,6 +348,13 @@ export interface CommitResult {
    * confirmation email, if it has one, went after the first.
    */
   repeated: boolean;
+  /**
+   * True when the site's rule holds this sign-up: `commitment` is `tentative`,
+   * its spots are taken, and it isn't final until the site confirms it
+   * (src/services/held-commitments.ts). For one sent again, whether it is
+   * still held now.
+   */
+  held: boolean;
 }
 
 export async function commitToSlot(
@@ -385,7 +421,9 @@ export async function commitToSlot(
  * checked again, when a new participant turns out to have a row by then. A
  * retry found by its idempotency key isn't asked about, since that sign-up is
  * already made. Its refusal is a `conflict` with the site's `details.reason`,
- * recorded as ours are.
+ * recorded as ours are. When it holds the sign-up instead, the commitment goes
+ * in as `tentative`: its place is taken, but it isn't final until the site
+ * says so (src/services/held-commitments.ts).
  */
 async function commitParticipantToSlot(
   db: Queryable,
@@ -472,6 +510,7 @@ async function commitParticipantToSlot(
           signupSlug: signupRow.slug,
           slotAt: slot.slotAt,
           repeated: true,
+          held: earlier.status === 'tentative',
         });
       }
     }
@@ -542,7 +581,11 @@ async function commitParticipantToSlot(
       if (own[0]) {
         return err(
           serviceError('conflict', 'you already committed to this slot', {
-            details: { commitmentId: own[0].id },
+            // `held` when that one isn't final yet, so a page can say why.
+            details: {
+              commitmentId: own[0].id,
+              ...(own[0].status === 'tentative' ? { reason: 'held' } : {}),
+            },
             suggestion: 'edit or cancel your existing commitment',
           }),
         );
@@ -638,8 +681,8 @@ async function commitParticipantToSlot(
     if (refusedForLimit) return refusedForLimit;
 
     // The site's own rule, last, once ours have all passed.
-    const siteRefuses = async (askedAbout: string | undefined) => {
-      const error = await siteRefusesSignUp(tx, {
+    const askSite = async (askedAbout: string | undefined) => {
+      const answer = await askSiteRule(tx, {
         signup: signupRow,
         slot,
         quantity: data.quantity,
@@ -650,12 +693,14 @@ async function commitParticipantToSlot(
         },
         from: data.from?.commitmentId ?? null,
       });
-      if (!error) return null;
-      await refused({ slotId, reason: error.details?.reason, requested: data.quantity });
-      return err(error);
+      if (!answer.ok) {
+        const reason = answer.error.details?.reason;
+        await refused({ slotId, reason, requested: data.quantity });
+      }
+      return answer;
     };
-    const refusedBySite = await siteRefuses(participantId);
-    if (refusedBySite) return refusedBySite;
+    let siteAnswer = await askSite(participantId);
+    if (!siteAnswer.ok) return siteAnswer;
 
     let participantFound = participantId !== undefined;
     if (!participantFound && who.email !== undefined && data.name !== undefined) {
@@ -691,8 +736,10 @@ async function commitParticipantToSlot(
         participantFound = true;
         // Both were asked about someone new. Nothing is written yet: the
         // insert above did nothing.
-        const refusedNow = (await overLimit(participantId)) ?? (await siteRefuses(participantId));
+        const refusedNow = await overLimit(participantId);
         if (refusedNow) return refusedNow;
+        siteAnswer = await askSite(participantId);
+        if (!siteAnswer.ok) return siteAnswer;
       }
     }
 
@@ -728,6 +775,7 @@ async function commitParticipantToSlot(
       .where(eq(commitments.slotId, slotId));
     const next = nextRows[0]?.next ?? 1;
 
+    const { held } = siteAnswer.value;
     const commitmentId = makeId('com');
     const editToken = editTokenFor(commitmentId);
     const [row] = await tx
@@ -739,7 +787,7 @@ async function commitParticipantToSlot(
         workspaceId: slot.workspaceId,
         participantId,
         position: next,
-        status: 'confirmed',
+        status: held ? 'tentative' : 'confirmed',
         quantity: data.quantity,
         notes: data.notes ?? '',
         name: data.name ?? data.keptName ?? null,
@@ -754,7 +802,7 @@ async function commitParticipantToSlot(
       workspaceId: slot.workspaceId,
       actor: { actorId: participantId, actorType: 'participant' },
       eventType: 'commitment.created',
-      payload: { commitmentId, slotId },
+      payload: { commitmentId, slotId, ...(held ? { held } : {}) },
     });
 
     return ok({
@@ -763,6 +811,7 @@ async function commitParticipantToSlot(
       signupSlug: signupRow.slug,
       slotAt: slot.slotAt,
       repeated: false,
+      held,
     });
   });
 }
@@ -901,29 +950,17 @@ export async function updateOwnCommitment(
           return err(serviceError('forbidden', 'cannot swap to a slot in a different signup'));
         }
 
-        // The cancel locks the row, and what it returns is the commitment as it
-        // stands now: `getOwnCommitment` read before this transaction, and a
-        // quantity or notes change in another tab may have landed since.
+        // Locked and read again before anything is written: `getOwnCommitment`
+        // read before this transaction, and a cancel, the site confirming or
+        // releasing a hold, or a quantity or notes change in another tab may
+        // have landed since. Gone altogether when its slot was deleted.
+        // Nothing is written on these paths, so they return like the guards
+        // above, with no work to roll back.
+        const locked = await lockCommitment(tx, commitmentId, current.workspaceId);
+        if (!locked) return err(serviceError('not_found', 'commitment not found'));
+        if (locked.status === 'tentative') return err(onlyHeld("it can't move to another slot"));
         const cancelled = await cancelIfActive(tx, commitmentId, current.workspaceId);
-        if (!cancelled) {
-          // Nothing was mutated (the UPDATE matched no active row), so there is
-          // no work to roll back. Return the error like the guards above, matching
-          // cancelOwnCommitment's handling of the same condition, with the status
-          // re-read inside the tx rather than taken from the pre-flight read.
-          // Gone altogether when its slot was deleted since then.
-          const [row] = await tx
-            .select({ status: commitments.status })
-            .from(commitments)
-            .where(
-              and(
-                eq(commitments.id, commitmentId),
-                inWorkspace(commitments.workspaceId, current.workspaceId),
-              ),
-            )
-            .limit(1);
-          if (!row) return err(serviceError('not_found', 'commitment not found'));
-          return err(notActive(row.status));
-        }
+        if (!cancelled) return err(notActive(locked.status));
 
         const newCommit = await commitParticipantToSlot(
           tx,
@@ -1013,6 +1050,11 @@ export async function updateOwnCommitment(
       return data[key] !== locked[key];
     });
     if (changed.length === 0) return ok(toPublicCommitment(locked));
+
+    // Lower as well as higher: the site is deciding about the number asked for.
+    if (locked.status === 'tentative' && changed.includes('quantity')) {
+      return err(onlyHeld("its quantity can't change"));
+    }
 
     // Guards that only fire when quantity *increases* on the same slot. The
     // swap path (slotId change) returns earlier and re-runs both through
