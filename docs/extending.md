@@ -631,16 +631,15 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    });
    ```
 
-2. **The card**, a server component, in `src/site/members-only/card.tsx`. Its words are yours, under `organizer.extensions.membersOnly` (`title`, `label`, `save` and `saving`):
+2. **The card**, a server component, in `src/site/members-only/card.tsx`. Its words are yours, under `organizer.extensions.membersOnly` (`title`, `label`, `save` and `saving`), but for OpenSignup's "Saved":
 
    ```tsx
    import { eq } from 'drizzle-orm';
-   import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
    import { getDb } from '@/db/client';
    import { siteMembersOnly } from '@/db/site-schema';
    import { getServerTranslator } from '@/i18n/server';
    import type { SettingsCardsProps } from '@/services/site-rules';
-   import { saveMembersOnlyAction } from './actions';
+   import { MembersOnlyForm } from './form';
 
    export async function MembersOnlyCard({ signup, locale }: SettingsCardsProps) {
      const t = getServerTranslator(locale, 'organizer.extensions.membersOnly');
@@ -648,7 +647,6 @@ A rule like that often needs a choice from the organizer: this signup is for mem
        .select()
        .from(siteMembersOnly)
        .where(eq(siteMembersOnly.signupId, signup.id));
-     const on = rows.length > 0;
      return (
        <section
          aria-labelledby="members-only-heading"
@@ -657,29 +655,58 @@ A rule like that often needs a choice from the organizer: this signup is for mem
          <h2 id="members-only-heading" className="text-sm font-semibold">
            {t('title')}
          </h2>
-         {/* Keyed on the stored value, so after a save the box shows it. */}
-         <form
-           key={String(on)}
-           action={saveMembersOnlyAction.bind(null, signup.id)}
-           className="mt-3 flex flex-col items-start gap-4"
-         >
-           <label className="flex cursor-pointer items-center gap-2 text-sm">
-             <input
-               type="checkbox"
-               name="on"
-               defaultChecked={on}
-               className="h-4 w-4 accent-brand"
-             />
-             {t('label')}
-           </label>
+         <MembersOnlyForm
+           signupId={signup.id}
+           on={rows.length > 0}
+           text={{
+             label: t('label'),
+             save: t('save'),
+             saving: t('saving'),
+             saved: getServerTranslator(locale, 'organizer.saveNotice')('saved'),
+           }}
+         />
+       </section>
+     );
+   }
+   ```
+
+   Its form is a client component, in `src/site/members-only/form.tsx`, so it can say "Saved" beside its button without a new address:
+
+   ```tsx
+   'use client';
+
+   import { useActionState } from 'react';
+   import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
+   import { SavedNotice } from '@/components/ui/save-notice';
+   import { saveMembersOnlyAction } from './actions';
+
+   export function MembersOnlyForm({
+     signupId,
+     on,
+     text,
+   }: {
+     signupId: string;
+     on: boolean;
+     text: { label: string; save: string; saving: string; saved: string };
+   }) {
+     const [saved, save] = useActionState(saveMembersOnlyAction.bind(null, signupId), false);
+     return (
+       // Keyed on the stored value, so after a save the box shows it.
+       <form key={String(on)} action={save} className="mt-3 flex flex-col items-start gap-4">
+         <label className="flex cursor-pointer items-center gap-2 text-sm">
+           <input type="checkbox" name="on" defaultChecked={on} className="h-4 w-4 accent-brand" />
+           {text.label}
+         </label>
+         <div className="flex flex-wrap items-center gap-3">
            <AsyncSubmitButton
-             loadingLabel={t('saving')}
+             loadingLabel={text.saving}
              className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
            >
-             {t('save')}
+             {text.save}
            </AsyncSubmitButton>
-         </form>
-       </section>
+           {saved ? <SavedNotice role="status">{text.saved}</SavedNotice> : null}
+         </div>
+       </form>
      );
    }
    ```
@@ -693,7 +720,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    export const settingsCards: SettingsCards | null = MembersOnlyCard;
    ```
 
-3. **The action that saves it**, in `src/site/members-only/actions.ts`. The tab checks nothing for you here, because anyone can call a server action without opening the tab. This one calls `requireOrganizerSession` itself, and `withSignupWriteLock` calls `requireWorkspaceWrite`:
+3. **The action that saves it**, in `src/site/members-only/actions.ts`. The tab checks nothing for you here, because anyone can call a server action without opening the tab. This one calls `requireOrganizerSession` itself, and `withSignupWriteLock` calls `requireWorkspaceWrite`. Once it has saved, it doesn't redirect, not even to the tab: that can build the whole tab again and drop an unsaved choice in the tab's own form:
 
    ```ts
    'use server';
@@ -711,7 +738,11 @@ A rule like that often needs a choice from the organizer: this signup is for mem
    import { ok } from '@/lib/result';
    import { withSignupWriteLock } from '@/services/locks';
 
-   export async function saveMembersOnlyAction(signupId: string, formData: FormData) {
+   export async function saveMembersOnlyAction(
+     signupId: string,
+     _saved: boolean,
+     formData: FormData,
+   ): Promise<boolean> {
      const actor = toActor(await requireOrganizerSession());
      const on = formData.get('on') === 'on';
      const result = await refusalAsResult(() =>
@@ -735,7 +766,7 @@ A rule like that often needs a choice from the organizer: this signup is for mem
      const tab = signupTabPath(signupId, 'settings');
      if (!result.ok) redirect(`${tab}?${refusalQuery(result.error)}`);
      revalidatePath(tab);
-     redirect(tab);
+     return true;
    }
    ```
 

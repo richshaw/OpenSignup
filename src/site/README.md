@@ -71,6 +71,7 @@ A server component, for what an organizer chooses for each signup. It gets the s
 
 - **The card's form posts to a server action or a route of the site's own, which checks for itself.** Anyone can call either without opening the tab, so it calls `requireOrganizerSession` first, then `requireWorkspaceWrite` with the signup's own workspace before it writes. `withSignupWriteLock` (`src/services/locks.ts`) does the second, and skips a deleted signup.
 - **A viewer sees the card too**, as they see the rest of the tab, and is refused when they press its button.
+- **The card saves apart from the tab's own form.** Saving one can put an unsaved change in the other back to what is stored, and the organizer isn't told. The tab's own Save can do this to a card, and a site can't prevent it. A card's save can do it to the tab's form if it ends in a redirect, even one back to the tab, so once it has saved, call `revalidatePath` for the tab and don't redirect. Say "Saved" in the card, not in the address.
 - **To say why it refused**, go back to the tab with `refusalQuery(error)` (`src/lib/organizer-errors.ts`) in the address. The tab says it at the top, in the organizer's language, and words a `site.` reason as [above](#words-for-a-refusal).
 - **Keep the choice in a table of the site's own** ([how](../../docs/extending.md#a-table-of-your-own)). A signup's `settings` drops any key OpenSignup doesn't know.
 
@@ -80,7 +81,7 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 - It is called for every copy: from the Settings tab, the REST API and an AI assistant's `copy_signup`. A new signup made any other way isn't a copy, so it isn't called.
 - The copy's fields keep the original's `ref`s, so a setting that names a field by its `ref` still fits. Its fields and slots have new ids, so a row that names one by id has to be matched to the copy's.
-- The copy's dates may have moved. Read them from the copy.
+- The copy's dates may have moved. Read them, and the new ids, from OpenSignup's `slots` and `slot_fields` tables through `tx`, by `copyId`.
 
 [A setting of your own](../../docs/extending.md#a-setting-of-your-own-on-a-signup) in `docs/extending.md` uses both files together.
 
