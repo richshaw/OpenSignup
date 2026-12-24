@@ -13,7 +13,7 @@ import type { FollowUp } from '@/lib/magic-compose/questions';
 import { copyRefusal, copyRefusalPath } from './copy-refusal';
 import { httpStatusFor, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
 import { refusalFromQuery, refusalText } from './organizer-errors';
-import { ERROR_CODES } from './testing/error-codes';
+import { ERROR_CODES } from './error-codes';
 
 /**
  * Every `ErrorReason` an organizer screen can receive, with the screens that

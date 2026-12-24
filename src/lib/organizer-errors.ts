@@ -1,8 +1,9 @@
-// Server only: `errors.ts` imports zod, which no client bundle carries, so a
-// client component must not import this. The Build tab and Magic Compose word
-// their refusals in `saveErrorMessage` and `explainDraftFailure`.
+// For pages rendered on the server. The Build tab and Magic Compose word their
+// refusals in `saveErrorMessage` and `explainDraftFailure` instead, which carry
+// less into the browser's JavaScript than this file's tables would.
 import type { Translator } from '@/i18n/translator';
-import { isErrorCode, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
+import { isErrorCode, type ErrorCode } from './error-codes';
+import type { ErrorReason, ServiceError } from './errors';
 import { siteRefusal, type SiteWords } from './site-refusal';
 import { TITLE_MIN_LENGTH } from './signup-limits';
 
