@@ -166,7 +166,7 @@ describe('field tools', () => {
     const text = JSON.stringify(r.structuredContent);
     expect(text).toContain('invalid_input');
     expect(text).toContain(
-      'add_field takes signupId, ref, label, fieldType, choices and beforeFieldId.',
+      'add_field takes signupId, ref, label, fieldType, choices, currency and beforeFieldId.',
     );
     expect(text).not.toContain('no sortOrder');
     expect(fields.addField).not.toHaveBeenCalled();

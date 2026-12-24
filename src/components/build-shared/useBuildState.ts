@@ -236,10 +236,10 @@ function toBuildRow(slot: BuildSlot): BuildRow {
 }
 
 /**
- * `values` as the API takes them: a Number field's value as a number, left
- * out when it's empty; every other value as it is. The grid holds every value
- * as a string, and the server refuses `"12"` for a Number field. A Number
- * value that isn't a number goes as the string it is, so the server refuses
+ * `values` as the API takes them: a Number or Money field's value as a number,
+ * left out when it's empty; every other value as it is. The grid holds every
+ * value as a string, and the server refuses `"12"` for either. A value there
+ * that isn't a number goes as the string it is, so the server refuses
  * the save: leaving it out would blank the field and still say "Saved".
  */
 function toTypedValues(
@@ -248,7 +248,8 @@ function toTypedValues(
 ): Record<string, unknown> {
   const typed: Record<string, unknown> = {};
   for (const [ref, value] of Object.entries(values)) {
-    if (fields.find((f) => f.ref === ref)?.config.fieldType === 'number') {
+    const type = fields.find((f) => f.ref === ref)?.config.fieldType;
+    if (type === 'number' || type === 'money') {
       const str = value === null || value === undefined ? '' : String(value);
       const n = Number(str);
       if (str !== '') typed[ref] = Number.isFinite(n) ? n : str;

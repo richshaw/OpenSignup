@@ -58,12 +58,25 @@ type BuildWysiwygProps = {
 const EMPTY_GROUP_KEY = '__empty__';
 
 /**
+ * A value for the group field in the one spelling its group goes by. A row
+ * keeps a number as it was typed until the page loads again, so "12.50" and
+ * the 12.5 the server gives back would otherwise be two groups, under one
+ * heading when they're money.
+ */
+function groupSpelling(field: BuildField, value: string): string {
+  const { fieldType } = field.config;
+  if ((fieldType !== 'number' && fieldType !== 'money') || isBlankSlotValue(value)) return value;
+  const number = Number(value);
+  return Number.isFinite(number) ? String(number) : value;
+}
+
+/**
  * The group a row is in: its value for the group field, or `__empty__` when
  * it is blank by the same rule the public page groups by.
  */
-function groupKeyOf(row: BuildRow, ref: string): string {
-  const raw = row.values[ref];
-  return raw === undefined || isBlankSlotValue(raw) ? EMPTY_GROUP_KEY : raw;
+function groupKeyOf(row: BuildRow, field: BuildField): string {
+  const raw = row.values[field.ref];
+  return raw === undefined || isBlankSlotValue(raw) ? EMPTY_GROUP_KEY : groupSpelling(field, raw);
 }
 
 /** The group field value a group's rows have: `''` for `__empty__`. */
@@ -94,10 +107,9 @@ function partitionRows(
   if (!groupField) {
     return [{ key: '__flat__', rawValue: '', rows }];
   }
-  const ref = groupField.ref;
   const buckets = new Map<string, BuildRow[]>();
   for (const r of rows) {
-    const key = groupKeyOf(r, ref);
+    const key = groupKeyOf(r, groupField);
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = [];
@@ -220,7 +232,7 @@ function BuildSheet({
     },
     ...(groupField
       ? {
-          getGroupKey: (row) => groupKeyOf(row, groupField.ref),
+          getGroupKey: (row) => groupKeyOf(row, groupField),
           onTransfer: (rowId, toGroupKey, toIdx) => {
             const newGroupValue = groupValueOf(toGroupKey ?? '');
             const fromIdx = state.rows.findIndex((r) => r.id === rowId);
@@ -349,12 +361,13 @@ function BuildSheet({
     control?.focus({ preventScroll: true });
   }, [focusRequest]);
 
-  const handleRenameGroup = (oldKey: string, newKey: string) => {
+  const handleRenameGroup = (oldKey: string, typed: string) => {
     if (!groupField) return;
+    const newKey = groupSpelling(groupField, typed);
     if (newKey === oldKey) return;
     // Every row in the group takes the new group value.
     const ref = groupField.ref;
-    const rowIds = state.rows.filter((r) => groupKeyOf(r, ref) === oldKey).map((r) => r.id);
+    const rowIds = state.rows.filter((r) => groupKeyOf(r, groupField) === oldKey).map((r) => r.id);
     setFailedRenameKey(null);
     setRenamedFrom((prev) => {
       const from = prev[oldKey] ?? oldKey;

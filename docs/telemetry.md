@@ -99,8 +99,8 @@ outside any transaction, and a failed write never fails the request.
 
 `reminderFromFieldRef` is present only when the change moved the date field
 reminders are timed from (`null` when none is left).
-`convertedSlotValues` is present only when a Number field became Text or a
-List and some slots' numbers were turned into text: how many slots.
+`convertedSlotValues` is present only when a Number or Money field became Text
+or a List and some slots' numbers were turned into text: how many slots.
 
 ### Magic Compose (AI drafting)
 

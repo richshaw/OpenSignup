@@ -560,7 +560,7 @@ describe('Done after the check’s fix', () => {
       }}
       committedBySlot={{}}
       locale="en"
-      fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1' }}
+      fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' }}
     />
   );
   const what = () => screen.getByRole('textbox', { name: 'What value' });

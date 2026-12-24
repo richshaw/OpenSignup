@@ -21,6 +21,14 @@ describe('fieldValueControl', () => {
     });
   });
 
+  it('types a Money field into a number input that takes cents and nothing below zero', () => {
+    expect(fieldValueControl({ fieldType: 'money', currency: 'USD' })).toMatchObject({
+      kind: 'input',
+      fieldType: 'money',
+      input: { type: 'number', inputMode: 'decimal', min: '0', step: 'any' },
+    });
+  });
+
   it('starts and ends a Date field where the services do', () => {
     expect(fieldValueControl({ fieldType: 'date' })).toMatchObject({
       kind: 'input',
