@@ -55,6 +55,24 @@ export function joinCommitmentTables<T extends PgSelect>(query: T) {
 }
 
 /**
+ * When the commitment became final: when its site confirmed it, if it was held
+ * (its `commitment.confirmed` row, src/services/held-commitments.ts), and when
+ * it was made otherwise. Both the confirmation's promise of a reminder and the
+ * reminder's own timing count from this, so the two can't disagree.
+ *
+ * The row is found through `activity_confirmed_lookup`, by the commitment
+ * alone, for the reason `moveOfSlot` gives.
+ */
+export const commitmentFinalAt = sql`coalesce(
+  (
+    SELECT max(f.occurred_at) FROM activity f
+    WHERE f.event_type = 'commitment.confirmed'
+      AND (f.payload->>'commitmentId') = ${commitments.id}
+  ),
+  ${commitments.createdAt}
+)`.mapWith(commitments.createdAt);
+
+/**
  * A `slot.rescheduled` row, aliased `m`, for the slot `slotId`, found through
  * `activity_move_lookup`.
  *

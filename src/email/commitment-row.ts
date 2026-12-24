@@ -12,7 +12,7 @@ import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfSignup } from '@/i18n/locale';
-import { joinCommitmentTables } from '@/jobs/notify-rules';
+import { commitmentFinalAt, joinCommitmentTables } from '@/jobs/notify-rules';
 import { commitmentName } from '@/lib/commitment-name';
 import { commitmentEditUrl } from '@/lib/links';
 import { slotDetails, type SlotDetail } from '@/lib/slot-label';
@@ -20,9 +20,10 @@ import { summarizeSlotValues } from '@/lib/slot-summary';
 import { listFieldsForSignup } from '@/services/slot-fields';
 
 /**
- * The commitment with its slot, signup and participant, and the name it was
- * made under (`commitmentName`), or undefined when there is no such commitment
- * or it fails `where`, a condition over those four tables.
+ * The commitment with its slot, signup and participant, the name it was made
+ * under (`commitmentName`) and when it became final (`commitmentFinalAt`), or
+ * undefined when there is no such commitment or it fails `where`, a condition
+ * over those four tables.
  */
 export async function loadCommitmentRow(db: Db, commitmentId: string, where?: SQL) {
   const [row] = await joinCommitmentTables(
@@ -33,6 +34,7 @@ export async function loadCommitmentRow(db: Db, commitmentId: string, where?: SQ
         signup: signups,
         participant: participants,
         name: commitmentName,
+        finalAt: commitmentFinalAt,
       })
       .from(commitments)
       .$dynamic(),
@@ -44,7 +46,7 @@ export async function loadCommitmentRow(db: Db, commitmentId: string, where?: SQ
 
 /**
  * A commitment as `loadCommitmentRow` reads it, with its slot, signup and
- * participant, and the name it was made under.
+ * participant, the name it was made under and when it became final.
  */
 export type CommitmentRow = NonNullable<Awaited<ReturnType<typeof loadCommitmentRow>>>;
 
