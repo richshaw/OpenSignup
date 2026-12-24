@@ -72,13 +72,24 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm typecheck
-      - run: pnpm knip
+      # Four checks that each keep about one core busy. All four run to the end
+      # even when one fails, so a red run lists everything there is to fix.
+      - name: Lint, format, types and unused code
+        run: node scripts/run-together.mjs lint format:check typecheck knip
       - run: pnpm db:migrate
       - run: pnpm test
-      - run: pnpm test:db
+      # Two halves at once, each on a database of its own: these tests change
+      # settings and rows a test beside them would read, so within a half they
+      # still run one file at a time (vitest.db.config.ts). The second database
+      # is a copy of the first, migrations and all.
+      - name: Database tests
+        run: |
+          docker exec "$POSTGRES" createdb -U signup -T signup signup_2
+          node scripts/run-together.mjs \
+            'test:db --shard=1/2' \
+            'DATABASE_URL=postgres://signup:signup@localhost:5433/signup_2 test:db --shard=2/2'
+        env:
+          POSTGRES: ${{ job.services.postgres.id }}
       - run: pnpm build
       - run: pnpm budgets
 
@@ -128,19 +139,36 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The browser download from Playwright's CDN fails now and then, and one
-      # bad download shouldn't turn the run red. Three tries; a download that
-      # fails every time still fails the job.
-      - name: Install Playwright Chromium
-        run: |
-          for attempt in 1 2 3; do
-            pnpm exec playwright install --with-deps chromium && exit 0
-            echo "::warning::Playwright install failed (attempt $attempt of 3)"
-            [ "$attempt" -lt 3 ] && sleep 15
-          done
-          exit 1
       - run: pnpm db:migrate
-      - run: pnpm build
+      # The browser downloads while the app builds, since the download mostly
+      # waits on the network. It fails now and then, and one bad download
+      # shouldn't turn the run red: three tries, and one that fails every time
+      # still fails the job. The headless shell is all these tests open.
+      - name: Build, and install Playwright Chromium
+        run: |
+          install_chromium() {
+            for attempt in 1 2 3; do
+              pnpm exec playwright install --with-deps --only-shell chromium && return 0
+              echo "::warning::Playwright install failed (attempt $attempt of 3)"
+              [ "$attempt" -lt 3 ] && sleep 15
+            done
+            return 1
+          }
+          install_chromium > "$RUNNER_TEMP/chromium.log" 2>&1 &
+          chromium=$!
+          built=0
+          pnpm build || built=$?
+          installed=0
+          wait "$chromium" || installed=$?
+          echo "::group::Install Playwright Chromium"
+          cat "$RUNNER_TEMP/chromium.log"
+          echo "::endgroup::"
+          [ "$built" -eq 0 ] || echo "::error::pnpm build failed"
+          [ "$installed" -eq 0 ] || echo "::error::Playwright install failed three times"
+          [ "$built" -eq 0 ] && [ "$installed" -eq 0 ]
+        env:
+          # lint-type-test type-checks this same code, and its build does too.
+          SKIP_BUILD_TYPECHECK: '1'
       - run: pnpm test:e2e --project=chromium
       - uses: actions/upload-artifact@v7
         if: failure()

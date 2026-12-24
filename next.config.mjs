@@ -62,7 +62,9 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    ignoreBuildErrors: false,
+    // A type error fails the build. Only CI's e2e job sets this, because the
+    // job beside it type-checks the same code, twice (.github/workflows/ci.yml).
+    ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === '1',
   },
   experimental: {
     // An address no page matches gets src/app/global-not-found.tsx. The app
