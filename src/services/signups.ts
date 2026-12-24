@@ -59,6 +59,7 @@ import {
   withSignupWriteLock,
 } from './locks';
 import { insertSlots, listSlotsForSignup } from './slots';
+import { copiedSignup } from '@/site/copied-signup';
 
 /**
  * Every group-by ref must name one of the signup's fields. The public page
@@ -222,7 +223,9 @@ export interface SignupWithSlots extends SignupRow {
  *
  * `opts.copy` is for `copySignup`: the signup the template was copied from,
  * the days its dates moved, and where the organizer chose Run it again, if
- * they came that way, which `signup.created` records.
+ * they came that way, which `signup.created` records. A site's own rows for
+ * the copy are written last, in the same transaction
+ * (`src/site/copied-signup.ts`).
  * `opts.starter` is for `createFromStarter`: the key of the site's starter the
  * template was made from, which `signup.created` records as `starter`.
  */
@@ -328,6 +331,10 @@ export async function createSignup(
           : { locale: settings.locale, localeSource: chosen?.source ?? sentLocaleSource(opts) }),
       },
     });
+
+    if (opts.copy && copiedSignup) {
+      await copiedSignup(tx, { originalId: opts.copy.from, copyId: inserted.id, workspaceId });
+    }
     return inserted;
   });
 
