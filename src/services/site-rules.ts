@@ -525,6 +525,14 @@ export interface SignupPage<Data = unknown> {
    */
   onSlot?: (data: Data, slotId: string, locale: CatalogLocale, embed: boolean) => ReactNode;
   /**
+   * Whether a new sign-up on this slot has to give an email address, whatever
+   * the signup's own setting says, so the sign-up sheet asks for one. It can
+   * only add the need: false, or left out, leaves the setting to decide. Only
+   * the sheet knows of it, so the site's `newSignUp` rule still has to refuse
+   * a sign-up without one.
+   */
+  needsEmail?: (data: Data, slotId: string) => boolean;
+  /**
    * The sections of the site's catalog read in the browser with
    * `useTranslations`, such as `participant.extensions.members`: by the
    * sheet's lines, and by a client component in a line on the page. No other
