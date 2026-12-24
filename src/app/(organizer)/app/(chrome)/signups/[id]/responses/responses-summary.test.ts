@@ -14,13 +14,41 @@ describe('summarizeResponses', () => {
     );
   });
 
-  it('counts confirmed, tentative and waitlist as sign-ups, and leaves out zero parts', () => {
+  it('counts confirmed and waitlist as sign-ups, and leaves out zero parts', () => {
     const rows = [
       { id: 'a', status: 'confirmed' },
-      { id: 'b', status: 'tentative' },
-      { id: 'c', status: 'waitlist' },
+      { id: 'b', status: 'waitlist' },
     ] as const;
-    expect(text(summarizeResponses(rows, new Map(), english))).toBe('3 sign-ups');
+    expect(text(summarizeResponses(rows, new Map(), english))).toBe('2 sign-ups');
+  });
+
+  it('counts held ones apart, before what dropped out, and not among the sign-ups', () => {
+    const rows = [
+      { id: 'a', status: 'confirmed' },
+      { id: 'b', status: 'confirmed' },
+      { id: 'c', status: 'tentative' },
+      { id: 'd', status: 'cancelled' },
+    ] as const;
+    expect(text(summarizeResponses(rows, new Map(), english))).toBe(
+      '2 sign-ups · 1 held · 1 cancelled',
+    );
+    expect(text(summarizeResponses([rows[2]], new Map(), english))).toBe('0 sign-ups · 1 held');
+  });
+
+  it('counts the held ones that were let go apart from what people cancelled', () => {
+    const rows = [
+      { id: 'a', status: 'confirmed' },
+      { id: 'b', status: 'cancelled' },
+      { id: 'c', status: 'cancelled' },
+      { id: 'd', status: 'cancelled' },
+    ] as const;
+    const ended = new Map([
+      ['c', 'removed'],
+      ['d', 'released'],
+    ] as const);
+    expect(text(summarizeResponses(rows, ended, english))).toBe(
+      '1 sign-up · 1 cancelled · 1 removed · 1 released',
+    );
   });
 
   it('splits cancelled from removed, and leaves out the old half of a move', () => {
@@ -97,10 +125,21 @@ describe.each(TEST_LOCALES)('in %s', (locale) => {
       { id: 'a', status: 'confirmed' },
       { id: 'b', status: 'cancelled' },
       { id: 'c', status: 'cancelled' },
+      { id: 'd', status: 'tentative' },
+      { id: 'e', status: 'cancelled' },
     ] as const;
-    expect(summarizeResponses(rows, new Map([['c', 'removed']]), t)).toEqual({
+    const ended = new Map([
+      ['c', 'removed'],
+      ['e', 'released'],
+    ] as const);
+    expect(summarizeResponses(rows, ended, t)).toEqual({
       count: say('summary.signUps'),
-      rest: [say('summary.cancelled'), say('summary.removed')],
+      rest: [
+        say('summary.held'),
+        say('summary.cancelled'),
+        say('summary.removed'),
+        say('summary.released'),
+      ],
     });
   });
 

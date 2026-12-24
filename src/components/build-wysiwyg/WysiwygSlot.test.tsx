@@ -80,6 +80,7 @@ function renderSlot(overrides: RenderProps = {}) {
     <WysiwygSlot
       row={overrides.row ?? makeRow()}
       taken={overrides.taken ?? 0}
+      held={0}
       remindersOn={false}
       fields={overrides.fields ?? displayFields}
       displayFields={displayFields}

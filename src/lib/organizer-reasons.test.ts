@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { connectedAppsLines } from '@/app/(organizer)/app/(chrome)/settings/connected-apps/refusal-lines';
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { statusRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/status-refusal';
+import { conflictMessage } from '@/app/s/[slug]/conflict-message';
 import { inputMessage } from '@/app/s/[slug]/input-message';
 import { limitMessage } from '@/app/s/[slug]/limit-message';
 import { saveErrorMessage } from '@/components/build-shared/save-error-message';
@@ -49,11 +50,10 @@ const PARTICIPANT_CONFLICT_REASONS = [
   'spots_per_participant',
 ] as const satisfies readonly ErrorReason[];
 /**
- * Reasons a held sign-up meets on the participant pages, which only a site
- * whose own rule holds sign-ups sends. They read as any other `conflict` there
- * until a held sign-up has words of its own (#1454).
+ * Reasons a held sign-up meets on the participant pages, also on a `conflict`,
+ * which only a site whose own rule holds sign-ups sends.
  */
-type HeldReason = Extract<ErrorReason, 'held' | 'would_be_held'>;
+const HELD_REASONS = ['held', 'would_be_held'] as const satisfies readonly ErrorReason[];
 /**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
@@ -80,7 +80,7 @@ type OrganizerReason = Exclude<
   | (typeof API_ONLY_REASONS)[number]
   | (typeof SLOT_EDITOR_REASONS)[number]
   | SignInReason
-  | HeldReason
+  | (typeof HELD_REASONS)[number]
 >;
 
 const t = getTestTranslator('organizer.errors');
@@ -228,6 +228,17 @@ describe('every reason an organizer screen can receive', () => {
     for (const reason of PARTICIPANT_CONFLICT_REASONS) {
       const error = { code: 'conflict', details: { reason, limit: 2, remaining: 0 } };
       expect(limitMessage(error, 'join', participant), reason).not.toBeNull();
+    }
+    for (const context of ['join', 'change'] as const) {
+      const plain = conflictMessage({ code: 'conflict' }, context, participant);
+      for (const reason of HELD_REASONS) {
+        const said = conflictMessage(
+          { code: 'conflict', details: { reason } },
+          context,
+          participant,
+        );
+        expect(said, `${reason}, ${context}`).not.toEqual(plain);
+      }
     }
   });
 });

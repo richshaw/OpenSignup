@@ -22,6 +22,8 @@ interface EditFormProps {
    * the quantity field is left out; above 1 it is the field's `max`.
    */
   maxQuantity: number | null;
+  /** Only held, so its quantity can't change and the field is left out. */
+  held?: boolean;
 }
 
 export default function EditForm({
@@ -31,6 +33,7 @@ export default function EditForm({
   initialNotes,
   initialQuantity,
   maxQuantity,
+  held = false,
 }: EditFormProps) {
   const router = useRouter();
   const t = useTranslations('participant.editForm');
@@ -42,7 +45,7 @@ export default function EditForm({
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   // Holding more than the slot now allows can't happen (capacity can't drop
   // below what is taken), but if it did, keep the field so it can be lowered.
-  const askQuantity = maxQuantity === null || maxQuantity > 1 || initialQuantity > 1;
+  const askQuantity = !held && (maxQuantity === null || maxQuantity > 1 || initialQuantity > 1);
   // After a capacity error, the server's limit is newer than the page's. Kept
   // here rather than re-read with router.refresh(), which would re-run the
   // page and log another edit-link visit for what was only a failed save.

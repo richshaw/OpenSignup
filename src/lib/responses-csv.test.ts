@@ -77,7 +77,7 @@ describe('responsesCsv', () => {
     expect(row?.startsWith(',Juice,Pat,')).toBe(true);
   });
 
-  it('says removed or moved where the Responses tab does, and keeps a participant cancel', () => {
+  it('says removed, moved or released where the Responses tab does, and keeps a participant cancel', () => {
     const commitment = base.commitments[0]!;
     const out = rows(
       inEnglish({
@@ -86,10 +86,12 @@ describe('responsesCsv', () => {
           { ...commitment, id: 'com_a', status: 'cancelled' },
           { ...commitment, id: 'com_b', status: 'cancelled' },
           { ...commitment, id: 'com_c', status: 'cancelled' },
+          { ...commitment, id: 'com_d', status: 'cancelled' },
         ],
         ended: new Map([
           ['com_a', 'removed'],
           ['com_b', 'moved'],
+          ['com_d', 'released'],
         ]),
       }),
     );
@@ -97,7 +99,15 @@ describe('responsesCsv', () => {
       'removed',
       'moved',
       'cancelled',
+      'released',
     ]);
+  });
+
+  it('says held for a sign-up that isn’t final yet', () => {
+    const [, row] = rows(
+      inEnglish({ ...base, commitments: [{ ...base.commitments[0]!, status: 'tentative' }] }),
+    );
+    expect(row?.split(',')[4]).toBe('held');
   });
 
   it('gives repeated labels distinct headers, the fixed columns included', () => {

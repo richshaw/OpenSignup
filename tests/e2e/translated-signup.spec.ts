@@ -7,7 +7,15 @@ import { participantErrorCopy } from '@/app/s/[slug]/participant-error';
 import { printedDay } from '@/app/s/[slug]/print/printed-day';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { loadSeed } from './helpers/fixtures';
-import { escaped, gotoIn, matching, messagesIn, remember, signUpButton } from './helpers/languages';
+import {
+  ANY_TEXT,
+  escaped,
+  gotoIn,
+  matching,
+  messagesIn,
+  remember,
+  signUpButton,
+} from './helpers/languages';
 import { noEnglishCheck } from './helpers/no-english';
 import { expectSignupLayoutIn } from './helpers/signup-layout';
 import { translationShot } from './helpers/translation-shots';
@@ -296,6 +304,7 @@ for (const locale of TEST_LOCALES) {
         ['closed', 409, { code: 'closed' }],
         ['gone', 404, { code: 'not_found' }],
         ['already-signed-up', 409, { code: 'conflict' }],
+        ['already-held', 409, { code: 'conflict', details: { reason: 'held' } }],
         ['rate-limited', 429, { code: 'rate_limited', details: { retryAfterSeconds: 60 } }],
         ['rate-limited-no-time', 429, { code: 'rate_limited' }],
         ['name', 400, { code: 'invalid_input', details: { reason: 'name_too_long' } }],
@@ -358,6 +367,34 @@ for (const locale of TEST_LOCALES) {
       await shot(page, 'sheet-saved-not-emailed', { sheet: true });
     });
 
+    // Stood in for too: OpenSignup holds nobody's sign-up itself, only a
+    // site's own rule does (src/site/README.md).
+    test(`says a sign-up is only held, in ${language}`, async ({ page }) => {
+      const editUrl = `https://example.test/s/${slug}/c/com_e2e?token=e2e`;
+      await page.route('**/api/slots/*/commitments', (route) =>
+        route.fulfill({
+          status: 201,
+          json: { data: { commitment: { id: 'com_e2e' }, editUrl, held: true } },
+        }),
+      );
+      await goto(page, `/s/${slug}`);
+      const dialog = say('participant.dialog');
+      const fields = say('participant.fields');
+      await page
+        .locator('li')
+        .filter({ hasText: slots.many })
+        .getByRole('button', { name: signUp })
+        .click();
+      const sheet = page.getByRole('dialog');
+      await sheet.getByLabel(fields('name')).fill(PERSON);
+      await sheet.getByLabel(fields('emailOptional')).fill('kim@example.test');
+      await sheet.getByRole('button', { name: dialog('confirm') }).click();
+      await expect(sheet.getByRole('heading', { name: dialog('holding.title') })).toBeVisible();
+      await expect(sheet.getByText(dialog('holding.body'))).toBeVisible();
+      await expectNoEnglish(sheet);
+      await shot(page, 'sheet-held', { sheet: true });
+    });
+
     test(`shows a returning participant their spot, in ${language}`, async ({ page, context }) => {
       await remember(context, remembered);
       await goto(page, `/s/${slug}`);
@@ -411,6 +448,66 @@ for (const locale of TEST_LOCALES) {
       );
       const tip = page.locator(`[id="${await button.getAttribute('aria-describedby')}"]`);
       await expect(tip).toHaveAttribute('lang', 'en');
+    });
+  });
+
+  // What a signup shows while its site holds a sign-up on it, and once the
+  // site has let one go.
+  test.describe(`a ${language} test signup with held sign-ups`, () => {
+    const { held } = seed.languages[locale].organizer;
+    const view = say('participant.signupView');
+
+    test(`says a slot is held, and that it may open again, in ${language}`, async ({ page }) => {
+      await goto(page, `/s/${held.slug}`);
+      const main = page.locator('main');
+      const row = main.locator('li').filter({ hasText: held.slots.full });
+      await expect(row.getByText(view('held'), { exact: true })).toBeVisible();
+      await expect(row.getByText(view('mayOpen'))).toBeVisible();
+      await expectNoEnglish(main);
+      await shot(page, 'page-held');
+    });
+
+    test(`shows its participant what’s held for them, in ${language}`, async ({
+      page,
+      context,
+    }) => {
+      await remember(context, held.remembered);
+      await goto(page, `/s/${held.slug}`);
+      const main = page.locator('main');
+      const row = main.locator('li').filter({ hasText: held.slots.full });
+      await expect(row.getByRole('link', { name: view('edit') })).toBeVisible();
+      const says = view.markup('holding', { name: ANY_TEXT, b: plain, slot: plain });
+      const bar = main.locator('span[id^="held-spot-"]');
+      await expect(bar).toHaveText(matching(says));
+      await expect(bar).toContainText(held.slots.full);
+      await expect(main.getByRole('link', { name: view('editOrCancel') })).toBeVisible();
+      await expectNoEnglish(main);
+      await shot(page, 'page-held-for-you');
+    });
+
+    test(`lets them edit it, but not its spots, in ${language}`, async ({ page }) => {
+      const t = say('participant.editPage');
+      const form = say('participant.editForm');
+      const fields = say('participant.fields');
+      await goto(page, held.editPath);
+      const main = page.locator('main');
+      await expect(main.getByText(t('heldBanner.title'))).toBeVisible();
+      await expect(main.getByText(t('heldBanner.body'))).toBeVisible();
+      await expect(main.getByLabel(fields('name'))).toBeVisible();
+      await expect(main.getByLabel(fields('spots'))).toHaveCount(0);
+      await expect(main.getByRole('button', { name: form('cancel') })).toBeVisible();
+      await expectNoEnglish(main);
+      await shot(page, 'edit-held');
+    });
+
+    test(`says when it’s no longer held, in ${language}`, async ({ page }) => {
+      const cancelled = say('participant.cancelledPage');
+      await goto(page, held.releasedEditPath);
+      const main = page.locator('main');
+      await expect(main.getByRole('heading', { level: 1 })).toHaveText(cancelled('released'));
+      await expect(main).toContainText(cancelled('open'));
+      await expectNoEnglish(main);
+      await shot(page, 'released-page');
     });
   });
 
