@@ -47,6 +47,7 @@ function renderForm(
   initialQuantity = 1,
   // What gives the form its messages: the page's, in English, unless a test says.
   wrapper: (props: { children: ReactNode }) => ReactNode = englishMessages(EDIT_FORM_NAMESPACES),
+  cancelLabel?: string,
 ) {
   render(
     <EditForm
@@ -56,6 +57,7 @@ function renderForm(
       initialNotes=""
       initialQuantity={initialQuantity}
       maxQuantity={maxQuantity}
+      cancelLabel={cancelLabel}
     />,
     { wrapper },
   );
@@ -489,6 +491,30 @@ describe('<EditForm /> quantity', () => {
     expect(alert).not.toHaveTextContent('cancelled');
     expect(screen.getByRole('button', { name: 'Cancel signup' })).toBeEnabled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  // A site can give the button words of its own (src/site/edit-page.tsx), and
+  // then there is no Cancel signup to press.
+  it.each([
+    [
+      'no answer comes',
+      async () => Promise.reject(new TypeError('Failed to fetch')),
+      "Couldn't reach the server. Check your connection and press Give up my place again.",
+    ],
+    [
+      'a refused cancel has no JSON body',
+      async () => new Response('<h1>502 Bad Gateway</h1>', { status: 502 }),
+      'Something went wrong. Press Give up my place again.',
+    ],
+  ])('names the button by a site’s own words for it when %s', async (_, answer, words) => {
+    vi.stubGlobal('fetch', vi.fn(answer));
+    renderForm(4, 2, undefined, 'Give up my place');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Give up my place' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, cancel' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(words);
+    expect(screen.getByRole('button', { name: 'Give up my place' })).toBeEnabled();
   });
 
   it.each([

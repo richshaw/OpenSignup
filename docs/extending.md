@@ -23,6 +23,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Take a held sign-up on to a page of your own         | `src/site/held-next.ts` ([README](../src/site/README.md#held-nextts))                      |
 | Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
 | Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
+| Say something of your own where people cancel        | `src/site/edit-page.tsx` ([below](#something-of-your-own-on-the-edit-page))                |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
@@ -667,6 +668,36 @@ export const signUpChanges: SignUpChanges | null = {
 ```
 
 Either can refuse, which leaves everything as it was, and screens word the refusal from your catalog as they do for a new sign-up. **A change that `before` let through can still fail afterwards**, so what `before` does has to be safe to have done for nothing. **It can also go through on a sign-up that changed while `before` was answering**, and only `within` is told how it stands by then, so a refusal that has to hold belongs in `within`. [The folder's README](../src/site/README.md#sign-up-changests) says what each kind of change comes with, which rows are locked in `within` and how to avoid a deadlock there, and how to remove someone as part of a transaction of your own.
+
+### Something of your own on the edit page
+
+A refusal comes after someone has pressed the button. `src/site/edit-page.tsx`, `null` here, lets the page where people change or cancel their sign-up say what to expect first. This example, built and run in a copy of this repository first, goes with the lockers above:
+
+```tsx
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import { getServerTranslator } from '@/i18n/server';
+import type { EditPage } from '@/services/site-rules';
+
+export const editPage: EditPage | null = async (db, { commitment, locale }) => {
+  const t = getServerTranslator(locale, 'participant.extensions.locker');
+  if (commitment.status === 'cancelled') return { cancelled: t('freed') };
+  const [locker] = await db
+    .select()
+    .from(siteLockers)
+    .where(eq(siteLockers.commitmentId, commitment.id));
+  if (!locker) return null;
+  return {
+    beforeCancel: t('goes'),
+    cancelLabel: t('cancel'),
+    // One locker, one spot. `signUpChanges` refuses a new quantity as well.
+    lockQuantity: true,
+    below: <p className="text-sm">{t('yours', { number: String(locker.number) })}</p>,
+  };
+};
+```
+
+Its words are yours, under `participant.extensions.locker`: `yours` ("Your locker is number {number}."), `goes` ("If you cancel, your locker goes to someone else."), `cancel` ("Cancel and give up my locker") and `freed` ("If you had a locker, it's free for someone else now."). It can also put something above the form (`above`), which on a held sign-up takes the place of OpenSignup's own notice. If it throws, the error is logged and the page shows without any of it, so people can always cancel. **It only says things:** what refuses a change is still `signUpChanges`. [The folder's README](../src/site/README.md#edit-pagetsx) says what it is given and where each part shows.
 
 ### A setting of your own on a signup
 

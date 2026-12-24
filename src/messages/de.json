@@ -209,8 +209,8 @@
       "keep": "Behalten",
       "yesCancel": "Ja, austragen",
       "cancelling": "Wird ausgetragen…",
-      "cancelUnreachable": "Der Server ist nicht erreichbar. Prüf deine Verbindung und drück noch einmal auf Austragen.",
-      "cancelUnreadable": "Etwas ist schiefgelaufen. Drück noch einmal auf Austragen."
+      "cancelUnreachable": "Der Server ist nicht erreichbar. Prüf deine Verbindung und drück noch einmal auf {button}.",
+      "cancelUnreadable": "Etwas ist schiefgelaufen. Drück noch einmal auf {button}."
     },
     "cancelledPage": {
       "title": "Du hast dich ausgetragen",
