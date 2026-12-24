@@ -4,6 +4,7 @@ import { getOrganizerSession, toActor } from '@/auth/session';
 import { openGraphLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
+import { heldNextPath } from '@/lib/held-next';
 import { homePath } from '@/lib/landing-cta';
 import {
   ANOTHER_SIGN_UP_PARAM,
@@ -16,12 +17,14 @@ import { withSiteName } from '@/lib/tab-title';
 import { trimSlugTail } from '@/lib/slug';
 import { recordPublicView, trackAfterResponse } from '@/lib/view-tracker';
 import { loadPublicSignup } from '@/services/signups.cached';
+import { heldNext } from '@/site/held-next';
 import { signupNotShownPage } from './not-shown';
 import { organizerBarSignupId } from './organizer-bar';
 import { OrganizerStrip } from './organizer-strip';
 import { rememberedSignUps } from './remembered-sign-ups';
 import { signupLocaleForSlug } from './signup-locale';
 import { toSignupViewProps } from './public-signup';
+import { ReloadWhenRestored } from './reload-when-restored';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -123,11 +126,15 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   // and they come from the sign-up itself, never from the address.
   const another = query[ANOTHER_SIGN_UP_PARAM] === '1';
   const again = another ? remembered.filter((c) => c.slotId === openSlotId).at(-1) : undefined;
-  const ownCommitments = remembered.map(({ slotId, editUrl, status }) => ({
-    slotId,
-    editUrl,
-    held: status === 'tentative',
-  }));
+  const ownCommitments = remembered.map(({ id, slotId, editUrl, editToken, status }) => {
+    const held = status === 'tentative';
+    return {
+      slotId,
+      editUrl,
+      held,
+      next: held ? heldNextPath({ slug, commitmentId: id, editToken }) : null,
+    };
+  });
 
   await trackAfterResponse(recordPublicView, {
     signupId: sig.id,
@@ -144,6 +151,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   return (
     <>
       {strip}
+      {heldNext ? <ReloadWhenRestored /> : null}
       <main lang={locale} className="flex min-h-[100svh] flex-col pb-24 pt-10 sm:pt-14">
         {/* Brand mark only. The old "· Public signup" segment told participants
           nothing actionable — they arrive from a shared link, and the title and

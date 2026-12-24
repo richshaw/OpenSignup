@@ -20,6 +20,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Offer example signups to start from                  | `src/lib/site-starters.ts`                                                                 |
 | Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 | Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
+| Take a held sign-up on to a page of your own         | `src/site/held-next.ts` ([README](../src/site/README.md#held-nextts))                      |
 | Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
 | Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
@@ -629,6 +630,13 @@ await releaseHeldCommitment(db, commitmentId); // cancelled: someone else can ta
 ```
 
 Check what comes back, as here: the person may have cancelled first, and then nothing was confirmed. `notifyCommitmentCreated` is in `@/email/notify`, and `editTokenFor` in `@/lib/token`.
+
+When the person has something to do first, such as accept a venue's waiver, give the path of your page for it in `src/site/held-next.ts`. The sign-up sheet then goes straight there, and the signup's page and the edit page link to it as "Finish" for as long as the spot is held:
+
+```ts
+export const heldNext: HeldNext | null = ({ slug, commitmentId, editToken }) =>
+  `/s/${slug}/waiver/${commitmentId}?token=${encodeURIComponent(editToken)}`;
+```
 
 **OpenSignup never ends a hold by itself,** so a site that holds sign-ups must also release them, or the spots stay taken. Both functions take your open transaction too, and neither checks who is asking: do that first. [The folder's README](../src/site/README.md#holding-a-sign-up) says what each answers, and what people can and can't do with a sign-up while it is held.
 

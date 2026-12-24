@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq, inArray } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
@@ -15,7 +15,7 @@ import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
 import { RateLimits } from '@/lib/rate-limit';
 import { parseReturningCommits } from '@/lib/returning-participant';
 import { confirmHeldCommitment } from '@/services/held-commitments';
-import type { NewSignUpRule } from '@/services/site-rules';
+import type { HeldNext, NewSignUpRule } from '@/services/site-rules';
 import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { POST } from './route';
@@ -28,11 +28,20 @@ vi.mock('next/server', async (importOriginal) => ({
   after,
 }));
 
-// The site's rule, null but where a test sets one.
-const site = vi.hoisted(() => ({ rule: null as NewSignUpRule | null }));
+// The site's rule, and its page for a held sign-up, null but where a test sets
+// one.
+const site = vi.hoisted(() => ({
+  rule: null as NewSignUpRule | null,
+  next: null as HeldNext | null,
+}));
 vi.mock('@/site/new-sign-up', () => ({
   get newSignUp() {
     return site.rule;
+  },
+}));
+vi.mock('@/site/held-next', () => ({
+  get heldNext() {
+    return site.next;
   },
 }));
 
@@ -62,10 +71,10 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     return slot.value.id;
   }
 
-  async function signUp(slotId: string, extra: { idempotencyKey?: string } = {}) {
+  async function signUp(slotId: string, extra: { idempotencyKey?: string } = {}, from = ip) {
     const req = new NextRequest(`http://localhost/api/slots/${slotId}/commitments`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': ip },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': from },
       body: JSON.stringify({ name: 'Robin Example', quantity: 1, ...extra }),
     });
     const res = await POST(req, { params: Promise.resolve({ id: slotId }) });
@@ -196,6 +205,69 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     // Nor is the word there for a sign-up that never was.
     expect((await signUp(slotId)).payload.data).not.toHaveProperty('held');
     expect(after).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the link to the site's own page for a held sign-up", () => {
+    // Its own address, so these stay clear of the per-IP limit the tests above
+    // spend.
+    const heldIp = `2001:db8::2:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+
+    beforeEach(() => {
+      site.rule = async () => ({ kind: 'hold' });
+    });
+
+    afterEach(() => {
+      site.rule = null;
+      site.next = null;
+    });
+
+    afterAll(async () => {
+      await db
+        .delete(rateLimits)
+        .where(
+          and(
+            eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
+            eq(rateLimits.subject, heldIp),
+          ),
+        );
+    });
+
+    it('is there for as long as it is held, and on no other sign-up', async () => {
+      site.next = ({ slug, commitmentId, editToken }) =>
+        `/s/${slug}/waiver/${commitmentId}?token=${editToken}`;
+      const slotId = await newSlot(null);
+      const idempotencyKey = randomBytes(16).toString('hex');
+      const { data, _links } = (await signUp(slotId, { idempotencyKey }, heldIp)).payload;
+      const slug = /\/s\/([^/]+)\/c\//.exec(data.editUrl)?.[1];
+      const next = {
+        href: `/s/${slug}/waiver/${data.commitment.id}?token=${data.editToken}`,
+        method: 'GET',
+      };
+      expect(_links.next).toEqual(next);
+      // Beside the links every sign-up has.
+      expect(Object.keys(_links).sort()).toEqual(['cancel', 'edit', 'next', 'self']);
+
+      // A retry gets it too, until the sign-up is final.
+      const again = await signUp(slotId, { idempotencyKey }, heldIp);
+      expect(again.payload._links.next).toEqual(next);
+      expect(await confirmHeldCommitment(db, data.commitment.id)).toMatchObject({ ok: true });
+      const onceFinal = await signUp(slotId, { idempotencyKey }, heldIp);
+      expect(onceFinal.payload._links).not.toHaveProperty('next');
+
+      site.rule = null;
+      const neverHeld = await signUp(slotId, {}, heldIp);
+      expect(neverHeld.payload._links).not.toHaveProperty('next');
+    });
+
+    it.each(['//example.com/waiver', 'https://example.com/waiver'])(
+      'is left out when the site answers %s, which is not on this site',
+      async (address) => {
+        site.next = () => address;
+        const { data, _links } = (await signUp(await newSlot(null), {}, heldIp)).payload;
+        expect(data.held).toBe(true);
+        expect(_links).not.toHaveProperty('next');
+      },
+    );
   });
 
   // The sign-up sheet words an `invalid_input` by its `details.reason`. The

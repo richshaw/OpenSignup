@@ -13,12 +13,14 @@ import {
   editLimitsForCommitment,
   getOwnCommitment,
 } from '@/services/commitments';
+import { heldNextPath } from '@/lib/held-next';
 import { commitmentEditPath, commitmentEditUrl } from '@/lib/links';
 import { publicSignupPath } from '@/lib/participant-paths';
 import { editTokenFor } from '@/lib/token';
 import { recordEditLinkFollowed, trackAfterResponse } from '@/lib/view-tracker';
 import { cancelledPage } from '../../cancelled-message';
 import { EDIT_FORM_NAMESPACES } from '../../client-namespaces';
+import { ReloadWhenRestored } from '../../reload-when-restored';
 import { rememberedSignUps } from '../../remembered-sign-ups';
 import { requestedSignupLocale } from '../../signup-locale';
 import { SignupStateMessage } from '../../state-message';
@@ -115,10 +117,13 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
   // Held until the site confirms it, or lets it go: the person can change
   // their name and notes, and cancel, but not how many spots they asked for.
   const held = c.status === 'tentative';
+  // Where it goes on, on a site with a page of its own for that.
+  const next = held ? heldNextPath({ slug, commitmentId: c.id, editToken: token }) : null;
   const t = getServerTranslator(locale, 'participant.editPage');
 
   return (
     <main lang={locale} className="container-tight flex min-h-[100svh] flex-col gap-6 py-8">
+      {next ? <ReloadWhenRestored /> : null}
       <header className="space-y-1">
         <a href={publicSignupPath(slug)} className="text-sm text-ink-muted hover:underline">
           {t('back')}
@@ -162,7 +167,12 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
           The form still works for everything but taking more spots. A held
           sign-up can't give spots back either, so its notice stands alone. */}
       {held ? (
-        <Banner kind="held" title={t('heldBanner.title')} body={t('heldBanner.body')} />
+        <Banner
+          kind="held"
+          title={t('heldBanner.title')}
+          body={t('heldBanner.body')}
+          link={next ? { href: next, label: t('heldBanner.finish') } : undefined}
+        />
       ) : closed ? (
         <Banner kind="closed" title={t('closedBanner.title')} body={t('closedBanner.body')} />
       ) : null}

@@ -316,7 +316,7 @@ every language with a catalog has a row in.
 A slot's name can end in a full stop of its own: a Swedish date such as
 "fre 4 dec." does. A message that ends a sentence right after the name then
 shows two ("Du är anmäld till Kaffe · fre 4 dec.."). In English that's
-`participant.signupView.signedUp`, `participant.dialog.shareText`, and
+`participant.signupView.signedUp`, `participant.saveSpot.shareText`, and
 `savedNotEmailed` after `<b>{slot}</b>`; English dates never end in a full
 stop, so English is fine. A language whose dates can should word the sentence
 so the name doesn't end it. Swedish does it three ways: a label and a colon
@@ -823,6 +823,7 @@ undo it by accident.
 | Full (a slot)                                                | Fullt                         | Agrees with _pass_; "Tyvärr, det blev precis fullt."                                                                                                  |
 | Held (a slot)                                                | Reserverat                    | A site holds the spot until it confirms it. Agrees with _pass_, as _Fullt_ does                                                                       |
 | holding your spot                                            | Vi håller plats åt dig        | A held sign-up, in a sentence, never _din plats_, nor _en plats_, which counts one. "Final" is _bekräftad_, the status it gets then, not _slutgiltig_ |
+| Finish (a held sign-up)                                      | Slutför                       | The link on a held sign-up's bar and edit page, to the site's page with what is left to do                                                            |
 | Closed (a slot's row)                                        | Stängt                        | Agrees with _pass_, and reads as a sign                                                                                                               |
 | Closed (the signup page's banner)                            | Anmälan är stängd             | The usual phrase                                                                                                                                      |
 | Closed (the edit page's banner)                              | Stängt för nya anmälningar    | The signup or the slot closed; the participant's own sign-up still works                                                                              |
@@ -1168,8 +1169,8 @@ so the next pass sees it.
    requests, not attempts.
 5. **"Länk kopierad" or "Länken är kopierad".** The sign-up sheet's button
    says "Länk kopierad" once the link is copied
-   (`participant.dialog.linkCopied`), while what's announced on the same
-   sheet (`participant.dialog.copied`) and the share panel's chip and
+   (`participant.saveSpot.linkCopied`), while what's announced on the same
+   sheet (`participant.saveSpot.copied`) and the share panel's chip and
    message say "Länken är kopierad", the state with _är_ that Organizer terms
    chose. From the review of the joined stack.
 6. **"Du är anmäld som" on a held sign-up's edit page**
@@ -1211,6 +1212,7 @@ end, says what was chosen and why.
 | Full (a slot)                                                | Voll                                                        | A predicate adjective, so it agrees with nothing                                                                                                              |
 | Held (a slot)                                                | Reserviert                                                  | A site holds the spot until it confirms it. _Gehalten_ says nothing on its own                                                                                |
 | holding your spot                                            | Wir halten dir den Platz frei                               | A held sign-up, in a sentence. "Final" is _bestätigt_, the status it gets then, never _endgültig_, which says a deletion can't be undone                      |
+| Finish (a held sign-up)                                      | Abschließen                                                 | The link on a held sign-up's bar and edit page, to the site's page with what is left to do                                                                    |
 | Closed (a slot's row)                                        | Gesperrt                                                    | _Geschlossen_ ran past a 320-pixel screen; banners, with room, keep it                                                                                        |
 | Closed (the signup page's banner)                            | Geschlossen                                                 | Body: "Für diese Liste kannst du dich nicht mehr eintragen."                                                                                                  |
 | Closed (the edit page's banner)                              | Geschlossen für neue Einträge                               | The signup or the slot closed; the participant's own entry still works                                                                                        |

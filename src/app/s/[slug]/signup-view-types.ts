@@ -7,6 +7,8 @@ export interface OwnCommitment {
   editUrl: string;
   /** True while it is only held, waiting for the site to confirm it. */
   held?: boolean;
+  /** The site's own page where a held one goes on (`heldNextPath`), or null. */
+  next?: string | null;
 }
 
 /** Who a sign-up is under, for the sign-up form to start from. */

@@ -15,13 +15,14 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
 | `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
+| `held-next.ts`       | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
-4. An error it throws undoes the change and is a 500, like any other. Only `build-tab.tsx` differs: its error is logged, and the tab shows without the site's lines.
+4. An error it throws undoes the change and is a 500, like any other. Two files differ, and their errors are logged: `build-tab.tsx`, whose tab then shows without the site's lines, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -99,9 +100,41 @@ While a sign-up is held:
 
 Everyone sees that it isn't final yet:
 
-- **The person** gets "We're holding your spot" on the sign-up sheet, with their link to copy, since no email went out. The signup's page shows a bar of its own for each held one, and the edit page a notice over its form, which leaves out how many spots. Once you release it, that link says "We're no longer holding this spot".
+- **The person** gets "We're holding your spot" on the sign-up sheet, with their link to copy, since no email went out. The signup's page shows a bar of its own for each held one, and the edit page a notice over its form, which leaves out how many spots. Once you release it, that link says "We're no longer holding this spot". With a page of yours in [`held-next.ts`](#held-nextts), the sheet goes there instead, and the bar and the notice link to it.
 - **Everyone else** sees "Held" and "It may open again." in place of "Full", on a slot with no spots left where at least one is only held.
 - **The organizer** sees the status "held" on Responses and in its CSV, and "released" once you let it go. Neither is in the count of sign-ups on the tab, and the summary line counts each apart ("5 sign-ups · 1 held"). A slot's editor on the Build tab doesn't promise the people held there an email about a new date or time.
+
+## `held-next.ts`
+
+When the person has something left to do before their sign-up is final (read a waiver, enter a member number), this takes them to the page where they do it. It is a plain function: given the signup's `slug`, the held commitment's `commitmentId` and its `editToken`, it returns the path of a page of yours.
+
+```ts
+import type { HeldNext } from '@/services/site-rules';
+
+/** The venue holds a spot until the person has accepted its waiver. */
+export const heldNext: HeldNext | null = ({ slug, commitmentId, editToken }) =>
+  `/s/${slug}/waiver/${commitmentId}?token=${encodeURIComponent(editToken)}`;
+```
+
+- **The sign-up sheet** goes there as soon as the sign-up is made, with its button busy until the page changes, in place of "We're holding your spot".
+- **The bar** on the signup's page links to it as "Finish", for each held sign-up the visitor has, and so does **the notice** on the edit page, until the sign-up is confirmed or let go.
+- **`POST /api/slots/[id]/commitments`** carries it as `_links.next`, beside `held: true`.
+
+It is called outside any transaction, each time one of those is made, so it reads nothing and returns the path at once, not a promise. The path starts with one `/`. Any other answer, or an error, is logged and ignored, so a mistake can't send people to another site: they then see what they would with no page of yours.
+
+**The path has the edit token in it,** and whoever has that can change or cancel the sign-up. Treat it like an edit link: never log it, and never send it to another site. OpenSignup's `Referrer-Policy` header (`next.config.mjs`) already keeps it out of what other sites are told when your page links to them.
+
+Your page checks the token itself, with `getOwnCommitment(db, commitmentId, token)` (`@/services/commitments`), and says something sensible for each status: the link may be opened after the sign-up is confirmed (`confirmed`) or gone (`cancelled`). Put it under `src/app/s/[slug]/`, as here, and it gets what a signup's pages share, such as staying out of search engines.
+
+Once the sign-up is final, show the sheet's own two buttons there, Add to calendar and Save your link, with `SaveSpot` (`@/components/save-spot`):
+
+```tsx
+<ClientMessages locale={locale} messages={messagesFor(locale, ['participant.saveSpot'])}>
+  <SaveSpot commitmentId={commitmentId} editUrl={editUrl} emailed={emailed} {...slot} />
+</ClientMessages>
+```
+
+`ClientMessages` is in `@/i18n/ClientMessages` and `messagesFor` in `@/i18n/translator`. `locale` is `localeOfSignup` of the `signupLocale` that `getOwnCommitment` gives, `editUrl` comes from `commitmentEditUrl` (`@/lib/links`), and the types of the props say what the rest are. With `emailed` false, its button copies the link, so show the link above it too, for a browser that won't copy.
 
 ## `another-sign-up.ts`
 

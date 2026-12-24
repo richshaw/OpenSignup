@@ -9,7 +9,9 @@ import { serviceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { openGraphLocale } from '@/i18n/config';
+import { serializeReturningCommits } from '@/lib/returning-participant';
 import { formatSlotDate } from '@/lib/slot-label';
+import type { HeldNext } from '@/services/site-rules';
 import { findDraftForOrganizer } from '@/services/signups';
 
 // The signup at the slug as stored, or null for none, the instance's
@@ -21,6 +23,13 @@ const request = vi.hoisted(() => ({
   actor: { kind: 'anonymous' } as Record<string, unknown>,
   /** The language stored on the signed-in organizer's account. */
   organizerLocale: null as string | null,
+}));
+// The site's own page for a held sign-up, null but where a test sets one.
+const site = vi.hoisted(() => ({ next: null as HeldNext | null }));
+vi.mock('@/site/held-next', () => ({
+  get heldNext() {
+    return site.next;
+  },
 }));
 // English from the catalog; any other language answers each key with where
 // it was asked for ("participant.signupPage.title in sv"), so a test sees which
@@ -151,6 +160,8 @@ afterEach(() => {
   request.instanceDefault = undefined;
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
+  site.next = null;
+  vi.unstubAllGlobals();
   vi.mocked(findDraftForOrganizer).mockReset();
   tracked.mockReset();
   remembered.cookie = undefined;
@@ -437,6 +448,80 @@ describe('a signup link naming a slot, as an embedded signup’s Sign up sends',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a held sign-up on a site with a page of its own for it (src/site/held-next.ts)', () => {
+  const waiver: HeldNext = ({ slug, commitmentId, editToken }) =>
+    `/s/${slug}/waiver/${commitmentId}?token=${editToken}`;
+
+  /** The visitor holds one sign-up here, with this status. */
+  function signedUp(status: string) {
+    storeSignup({});
+    remembered.signUps = [{ id: 'com_1', slotId: 'slot_1', status }];
+    remembered.cookie = serializeReturningCommits([
+      { commitmentId: 'com_1', token: 'tok-1', signupId: 'sig_1' },
+    ]);
+  }
+
+  /** Whether the page loads again when the browser restores it. */
+  function reloadsWhenRestored(persisted = true) {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+    return reload.mock.calls.length > 0;
+  }
+
+  it('is linked to that page from its bar', async () => {
+    site.next = waiver;
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Finish' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/waiver/com_1?token=tok-1',
+    );
+  });
+
+  it('has no link when the site answers with an address elsewhere', async () => {
+    site.next = () => '//example.com/waiver';
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('is only held, with no link, on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('has no link once it is final, and the site isn’t asked for one', async () => {
+    const asked = vi.fn(waiver);
+    site.next = asked;
+    signedUp('confirmed');
+    await renderPage();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  // Back from the site's page: the sheet left from is still busy, and the bar
+  // knows nothing of what happened there. Someone just signed up had no bar.
+  it('loads the page again when the browser restores it, and only then', async () => {
+    site.next = waiver;
+    storeSignup({});
+    await renderPage();
+    expect(reloadsWhenRestored(false)).toBe(false);
+    expect(reloadsWhenRestored()).toBe(true);
+    cleanup();
+    expect(reloadsWhenRestored()).toBe(false);
+  });
+
+  it('leaves a restored page alone on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(reloadsWhenRestored()).toBe(false);
   });
 });
 

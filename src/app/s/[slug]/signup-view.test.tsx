@@ -220,7 +220,13 @@ describe('the sign-up dialog’s messages', () => {
       messages: messagesFor(OTHER_LOCALE, COMMIT_DIALOG_NAMESPACES),
     });
     const given = provided.at(-1)?.messages as { participant: Record<string, unknown> };
-    expect(Object.keys(given.participant).sort()).toEqual(['dialog', 'errors', 'fields', 'slot']);
+    expect(Object.keys(given.participant).sort()).toEqual([
+      'dialog',
+      'errors',
+      'fields',
+      'saveSpot',
+      'slot',
+    ]);
     const strict = {
       onError: (error: Error) => {
         throw error;
@@ -1245,10 +1251,11 @@ describe('<SignupViewBody /> for a returning participant', () => {
         held: 1,
       },
     ];
-    const own = (slotId: string, held: boolean) => ({
+    const own = (slotId: string, held: boolean, next: string | null = null) => ({
       slotId,
       editUrl: `/s/example/c/${slotId}?t=tok`,
       held,
+      next,
     });
 
     function renderHeld(
@@ -1294,6 +1301,15 @@ describe('<SignupViewBody /> for a returning participant', () => {
       ]);
       expect(links[0]).toHaveAccessibleDescription(/Owls/);
       expect(links[1]).toHaveAccessibleDescription(/Wrens/);
+    });
+
+    it("links each held one to the site's own page for it, where there is one", () => {
+      renderHeld([own('s1', false), own('s2', true, '/s/example/waiver/a'), own('s3', true)]);
+      const finish = screen.getByRole('link', { name: 'Finish' });
+      expect(finish).toHaveAttribute('href', '/s/example/waiver/a');
+      expect(finish).toHaveAccessibleDescription(/Owls/);
+      // Beside the link to its edit page, which stays.
+      expect(screen.getAllByRole('link', { name: 'Edit or cancel' })).toHaveLength(3);
     });
 
     it('never says they are signed up when all they have is held', () => {
@@ -1350,9 +1366,10 @@ describe('<SignupViewBody /> for a returning participant', () => {
     });
 
     it('asks for its words in the signup’s language', () => {
-      renderHeld([own('s2', true)], 'open', OTHER_LOCALE);
+      renderHeld([own('s2', true, '/s/example/waiver/a')], 'open', OTHER_LOCALE);
       const view = (key: string) => `participant.signupView.${key} in ${OTHER_LOCALE}`;
       expect(screen.getByText(view('holding'))).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: view('finish') })).toBeInTheDocument();
       expect(screen.getByText(view('held'))).toBeInTheDocument();
       expect(screen.getByText(view('mayOpen'))).toBeInTheDocument();
     });
