@@ -15,7 +15,6 @@ export interface PublishCheckPanelProps {
   onClose: () => void;
   /** Opens the slot the check is about; false when it can't, and focus comes back here. */
   onFix: () => boolean;
-  onSecondary: () => void;
   /** The sheet's ✕ on a phone, from the server. */
   closeLabel: string;
 }
@@ -34,7 +33,6 @@ export function PublishCheckPanel({
   triggerRef,
   onClose,
   onFix,
-  onSecondary,
   closeLabel,
 }: PublishCheckPanelProps) {
   const first = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
@@ -60,7 +58,7 @@ export function PublishCheckPanel({
         onFix={() => {
           giveFocusBack.current = !onFix();
         }}
-        onSecondary={onSecondary}
+        onClose={onClose}
       />
     </>
   ) : null;
@@ -102,7 +100,7 @@ export function PublishCheckPanel({
         if (giveFocusBack.current) triggerRef.current?.focus();
       }}
     >
-      <div className="space-y-4">{body}</div>
+      <div className="space-y-[18px]">{body}</div>
     </BottomSheet>
   );
 }
@@ -110,36 +108,34 @@ export function PublishCheckPanel({
 /**
  * The check's buttons: on a computer the other choice, then the fix (as the
  * mock-up has them); on a phone the fix first, both full width and 48px
- * tall. `first` is the fix, or the other choice when there's no fix. With an
- * `href` the fix is a link: a plain one, since the page is the site's own and
- * can have a root layout of its own.
+ * tall. A site writes its own labels, of any length: on a computer two that
+ * don't fit side by side take a line each, and a button grows for a label
+ * longer than one line. `first` is the fix, or the other choice when there's
+ * no fix. With an `href` the fix is a link: a plain one, since the page is the
+ * site's own and can have a root layout of its own.
  */
 function CheckActions({
   answer: { copy, href },
   phone,
   first,
   onFix,
-  onSecondary,
+  onClose,
 }: {
   answer: PublishCheckAnswer;
   phone: boolean;
   first: RefObject<(HTMLButtonElement & HTMLAnchorElement) | null>;
   onFix: () => void;
-  onSecondary: () => void;
+  onClose: () => void;
 }) {
-  const size = phone
-    ? 'h-12 w-full rounded-lg text-[15px]'
-    : 'h-[34px] rounded-lg px-3.5 text-[13px]';
+  const button = `inline-flex items-center justify-center rounded-lg px-3.5 py-1.5 text-center [overflow-wrap:anywhere] ${
+    phone ? 'min-h-12 w-full text-[15px]' : 'min-h-[34px] text-[13px]'
+  }`;
   const fixButton = !copy.fix ? null : href ? (
-    <a
-      ref={first}
-      href={href}
-      className={`inline-flex items-center justify-center ${size} ${PRIMARY}`}
-    >
+    <a ref={first} href={href} className={`${button} ${PRIMARY}`}>
       {copy.fix}
     </a>
   ) : (
-    <button ref={first} type="button" onClick={onFix} className={`${size} ${PRIMARY}`}>
+    <button ref={first} type="button" onClick={onFix} className={`${button} ${PRIMARY}`}>
       {copy.fix}
     </button>
   );
@@ -147,21 +143,16 @@ function CheckActions({
     <button
       ref={copy.fix ? undefined : first}
       type="button"
-      onClick={onSecondary}
-      className={`${size} ${OUTLINED} text-ink`}
+      onClick={onClose}
+      className={`${button} ${OUTLINED} text-ink`}
     >
       {copy.secondary}
     </button>
   );
-  return phone ? (
-    <div className="flex flex-col gap-2 pt-1">
-      {fixButton}
-      {other}
-    </div>
-  ) : (
-    <div className="flex justify-end gap-2 pt-0.5">
-      {other}
-      {fixButton}
+  return (
+    <div className="flex flex-wrap justify-end gap-2 pt-0.5">
+      {phone ? fixButton : other}
+      {phone ? other : fixButton}
     </div>
   );
 }
