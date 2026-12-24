@@ -7,12 +7,35 @@ import type { SiteWords } from '@/lib/site-refusal';
  * which prints `club`, and `kept_by_club`, which prints nothing.
  */
 export function standInSiteWords(): SiteWords {
+  return wordsFrom({
+    members_only: 'Only {club} members can sign up here.',
+    kept_by_club: 'The club keeps this signup.',
+  });
+}
+
+/**
+ * A site's words for its own refusals of a publish or a reopen, as a site with
+ * `organizer.extensions.publish` in its catalog has them: `no_venue` with
+ * all four, `not_today` with only the two it needs, and `half_worded`, which
+ * misses one of those.
+ */
+export function standInPublishWords(): SiteWords {
+  return wordsFrom({
+    no_venue: {
+      title: 'Add a venue first',
+      body: '{count, plural, one {# slot has} other {# slots have}} no venue.',
+      action: 'Add a venue',
+      dismiss: 'Later',
+    },
+    not_today: { title: 'Not today', body: 'Come back tomorrow.' },
+    half_worded: { title: 'No body' },
+  });
+}
+
+function wordsFrom(messages: Record<string, string | Record<string, string>>): SiteWords {
   return createTranslator({
     locale: 'en',
-    messages: {
-      members_only: 'Only {club} members can sign up here.',
-      kept_by_club: 'The club keeps this signup.',
-    },
+    messages,
     onError: (error) => {
       throw error;
     },
