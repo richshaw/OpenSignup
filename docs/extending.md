@@ -688,16 +688,16 @@ export const editPage: EditPage | null = async (db, { commitment, locale }) => {
     .where(eq(siteLockers.commitmentId, commitment.id));
   if (!locker) return null;
   return {
-    above: <p className="text-sm">{t('yours', { number: String(locker.number) })}</p>,
     beforeCancel: t('goes'),
     cancelLabel: t('cancel'),
     // One locker, one spot. `signUpChanges` refuses a new quantity as well.
     lockQuantity: true,
+    below: <p className="text-sm">{t('yours', { number: String(locker.number) })}</p>,
   };
 };
 ```
 
-Its words are yours, under `participant.extensions.locker`: `yours` ("Your locker is number {number}."), `goes` ("If you cancel, your locker goes to someone else."), `cancel` ("Cancel and give up my locker") and `freed` ("If you had a locker, it's free for someone else now."). It can also put something under the form (`below`). If it throws, the error is logged and the page shows without any of it, so people can always cancel. **It only says things:** what refuses a change is still `signUpChanges`. [The folder's README](../src/site/README.md#edit-pagetsx) says what it is given and where each part shows.
+Its words are yours, under `participant.extensions.locker`: `yours` ("Your locker is number {number}."), `goes` ("If you cancel, your locker goes to someone else."), `cancel` ("Cancel and give up my locker") and `freed` ("If you had a locker, it's free for someone else now."). It can also put something above the form (`above`), which on a held sign-up takes the place of OpenSignup's own notice. If it throws, the error is logged and the page shows without any of it, so people can always cancel. **It only says things:** what refuses a change is still `signUpChanges`. [The folder's README](../src/site/README.md#edit-pagetsx) says what it is given and where each part shows.
 
 ### A setting of your own on a signup
 
