@@ -21,6 +21,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 | Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
 | Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
+| Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
@@ -593,7 +594,7 @@ The rules:
 - **Start every table's name with `site_`.** OpenSignup never does, so a table of its own never takes your name, and `pnpm db:push` leaves yours alone. `pnpm test src/db` fails if one of yours doesn't.
 - **Never change one of OpenSignup's tables from there,** by hand in a migration or by exporting it from `site-schema.ts`. Its next migration expects them as it left them.
 - **Use a `text` column with a `$type`, not a `pgEnum`.** `pnpm db:push` would offer to drop the enum, since it only knows to leave tables alone.
-- **Say what deleting does on every foreign key to one of OpenSignup's tables.** With `cascade`, your row goes with the row it refers to. With `restrict`, or with no `onDelete` at all, your row makes OpenSignup's delete fail, and the organizer gets a 500: one check-in would stop them deleting that slot. Use it only behind a rule of yours that refuses first.
+- **Say what deleting does on every foreign key to one of OpenSignup's tables.** With `cascade`, your row goes with the row it refers to. With `restrict`, or with no `onDelete` at all, your row makes OpenSignup's delete fail, and the organizer gets a 500: one check-in would stop them deleting that slot. Use it only behind a rule of yours that refuses first ([`src/site/sign-up-changes.ts`](#a-say-before-a-sign-up-changes)).
 - **Not every delete removes a row.** A deleted signup is only marked (`signups.deletedAt`), and so is a cancelled sign-up (`commitments.status`), so your row stays and your queries have to check.
 - **Look before you upgrade.** OpenSignup's migrations run before yours. If a new version drops or changes a column one of your foreign keys refers to, its migration can fail on that key. Deploy a migration of yours that lets go of the column first, then the new version.
 
@@ -630,6 +631,34 @@ await releaseHeldCommitment(db, commitmentId); // cancelled: someone else can ta
 Check what comes back, as here: the person may have cancelled first, and then nothing was confirmed. `notifyCommitmentCreated` is in `@/email/notify`, and `editTokenFor` in `@/lib/token`.
 
 **OpenSignup never ends a hold by itself,** so a site that holds sign-ups must also release them, or the spots stay taken. Both functions take your open transaction too, and neither checks who is asking: do that first. [The folder's README](../src/site/README.md#holding-a-sign-up) says what each answers, and what people can and can't do with a sign-up while it is held.
+
+### A say before a sign-up changes
+
+A site that keeps something beside each sign-up, such as a locker or a place on a course, needs to know when one is about to end. `src/site/sign-up-changes.ts` exports `null`. Replace it with one or both of these, and OpenSignup asks before someone cancels, takes more or fewer spots or moves to another slot, before an organizer removes them, and before an organizer deletes a slot or a signup:
+
+```ts
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import type { SignUpChanges } from '@/services/site-rules';
+import { courseHasBegun } from './course/calendar';
+
+export const signUpChanges: SignUpChanges | null = {
+  // Asked first, outside any transaction, so it may call another service.
+  before: async (_db, change) =>
+    change.kind === 'cancel' && (await courseHasBegun(change.commitment.slotId))
+      ? { kind: 'refuse', reason: 'site.course_begun', message: 'the course has already begun' }
+      : { kind: 'confirm' },
+  // Asked in the change's own transaction: what it writes is undone if the change fails.
+  within: async (tx, change) => {
+    if (change.kind === 'cancel' || change.kind === 'remove') {
+      await tx.delete(siteLockers).where(eq(siteLockers.commitmentId, change.commitment.id));
+    }
+    return { kind: 'confirm' };
+  },
+};
+```
+
+Either can refuse, which leaves everything as it was, and screens word the refusal from your catalog as they do for a new sign-up. **A change that `before` let through can still fail afterwards**, so what `before` does has to be safe to have done for nothing. **It can also go through on a sign-up that changed while `before` was answering**, and only `within` is told how it stands by then, so a refusal that has to hold belongs in `within`. [The folder's README](../src/site/README.md#sign-up-changests) says what each kind of change comes with, which rows are locked in `within` and how to avoid a deadlock there, and how to remove someone as part of a transaction of your own.
 
 ### A setting of your own on a signup
 

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { activity } from '@/db/schema/activity';
@@ -16,8 +16,11 @@ import { getTestTranslator } from '@/i18n/testing/translator';
 import type { Actor } from '@/lib/policy';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { publishCheckCopy, publishCheckTarget, type PublishCheck } from '@/lib/publish-check';
+import type { SiteWords } from '@/lib/site-refusal';
+import { SITE_REFUSAL, standInSiteWords } from '@/lib/testing/site-words';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, publishSignup, updateSignup } from '@/services/signups';
+import type { SignUpChanges } from '@/services/site-rules';
 import { addSlot, listSlotsForSignup } from '@/services/slots';
 import {
   closeAction,
@@ -48,6 +51,22 @@ vi.mock('@/auth/session', () => ({
 vi.mock('@/i18n/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/i18n/server')>()),
   getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
+}));
+
+// A site's say in what happens to sign-ups, and its words for its refusals:
+// none unless a test gives some, in place of vitest.db.setup.ts's null.
+const site = vi.hoisted(() => ({
+  changes: null as SignUpChanges | null,
+  words: undefined as SiteWords | undefined,
+}));
+vi.mock('@/site/sign-up-changes', () => ({
+  get signUpChanges() {
+    return site.changes;
+  },
+}));
+vi.mock('@/i18n/site-words', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/i18n/site-words')>()),
+  siteWords: () => site.words,
 }));
 
 // Next's redirect() throws to end the action; this one throws the address.
@@ -869,6 +888,34 @@ describe('removeCommitmentAction (db)', () => {
       expect(await status()).toBe('confirmed');
     },
   );
+
+  describe('when the site’s own rule refuses', () => {
+    beforeEach(() => {
+      session.actor = owner;
+      const { message, details } = SITE_REFUSAL;
+      site.changes = { within: async () => ({ kind: 'refuse', message, ...details }) };
+      site.words = standInSiteWords();
+    });
+    afterEach(() => {
+      site.changes = null;
+      site.words = undefined;
+    });
+
+    it('Remove says so in the site’s words and leaves the person on', async () => {
+      expect(await removeCommitmentAction(signupId, commitmentId)).toEqual({
+        error: 'Only Chess club members can sign up here.',
+      });
+      expect(await status()).toBe('confirmed');
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
+    it('Delete comes back to Settings with the reason, which that page puts into words', async () => {
+      expect(await redirectOf(() => deleteSignupAction(signupId))).toBe(
+        `/app/signups/${signupId}/settings?error=conflict&reason=site.members_only`,
+      );
+      expect(await status()).toBe('confirmed');
+    });
+  });
 
   it('takes the person off and re-renders the signup', async () => {
     session.actor = owner;
