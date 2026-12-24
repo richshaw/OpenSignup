@@ -33,8 +33,9 @@ const textBox = (target: Locator): Promise<Box> =>
 const seed = loadSeed();
 
 /**
- * Browser-level geometry for the Build tab's top bar while it shows a long
- * refusal. The message is the only thing in the bar that may give up room: it
+ * Browser-level geometry for the Build tab's top bar during an ordinary save,
+ * whose Saving and Saved leave the bar's height and the Fields button where
+ * they were, and while it shows a long refusal. The message is the only thing in the bar that may give up room: it
  * wraps, and the Editing chip, both icons and the Fields button keep their
  * size, and its text stays clear of the button. jsdom computes no layout, so
  * only a browser can tell. Each test language runs at phone widths, where its
@@ -50,7 +51,7 @@ const RUNS: { locale: TestLocale | null; width: number; height: number }[] = [
 
 for (const { locale, ...viewport } of RUNS) {
   const language = locale ?? 'en';
-  test(`a long refusal in the Build tab's bar leaves the rest of it whole at ${viewport.width}px, in ${language}`, async ({
+  test(`a save, and a long refusal, in the Build tab's bar leave the rest of it whole at ${viewport.width}px, in ${language}`, async ({
     context,
     page,
   }) => {
@@ -82,6 +83,50 @@ for (const { locale, ...viewport } of RUNS) {
     // The slot's row, whose name runs on into the spots it says are taken.
     const editSlot = build('slot.edit', { kind: 'named', name: 'Juice' });
     await page.getByRole('button', { name: new RegExp(`^${escaped(editSlot)}.`) }).click();
+    const whatValue = () =>
+      page.getByRole('textbox', { name: build('editor.value', { field: what }) });
+    // A draft's fields are named in its language, which is English until
+    // its organizer's has shipped.
+    const signup = await page.request.get(`/api/signups/${draft.id}`);
+    expect(signup.ok()).toBe(true);
+    const { fields: drafted } = (
+      (await signup.json()) as {
+        data: { fields: { ref: string; label: string }[] };
+      }
+    ).data;
+    const what = drafted.find((field) => field.ref === 'what')?.label ?? 'What';
+
+    // An ordinary save leaves the bar as it was: Saving and Saved show
+    // beside the chip, and the Fields button keeps its place on that row.
+    // The save is held back a moment so Saving can be measured.
+    let release: () => void = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`**/api/slots/${draft.slotId}`, async (route) => {
+      if (route.request().method() === 'PATCH') await held;
+      await route.continue();
+    });
+    await whatValue().fill('Juice cartons');
+    const notices = [
+      { text: build('rail.saving'), done: release },
+      { text: messagesIn(language, 'organizer.saveNotice')('saved'), done: () => {} },
+    ];
+    for (const { text, done } of notices) {
+      const notice = rail.getByText(text, { exact: true });
+      await expect(notice).toBeVisible();
+      const during = {
+        rail: await box(rail),
+        fields: await box(fields),
+        notice: await box(notice),
+      };
+      const detail = JSON.stringify({ rest, during });
+      expect(during.rail.height, detail).toBeCloseTo(rest.rail.height, 0);
+      expect(during.fields.y, detail).toBeCloseTo(rest.fields.y, 0);
+      expect(during.fields.width, detail).toBeCloseTo(rest.fields.width, 0);
+      expect(overlap(during.notice, during.fields), detail).toBe(false);
+      done();
+    }
+    await page.unroute(`**/api/slots/${draft.slotId}`);
+
     // The server refuses every slot save from here on, with one of the
     // longest lines the bar can show.
     await page.route(`**/api/slots/${draft.slotId}`, (route) =>
@@ -99,19 +144,7 @@ for (const { locale, ...viewport } of RUNS) {
           })
         : route.continue(),
     );
-    // A draft's fields are named in its language, which is English until
-    // its organizer's has shipped.
-    const signup = await page.request.get(`/api/signups/${draft.id}`);
-    expect(signup.ok()).toBe(true);
-    const { fields: drafted } = (
-      (await signup.json()) as {
-        data: { fields: { ref: string; label: string }[] };
-      }
-    ).data;
-    const what = drafted.find((field) => field.ref === 'what')?.label ?? 'What';
-    await page
-      .getByRole('textbox', { name: build('editor.value', { field: what }) })
-      .fill('Juice boxes');
+    await whatValue().fill('Juice boxes');
 
     const status = rail.getByRole('status');
     await expect(status).toHaveText(build('refusal.slotsMoved'));
