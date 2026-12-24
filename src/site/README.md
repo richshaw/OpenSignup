@@ -1,6 +1,6 @@
 # A site's own answers
 
-A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or a signup can't open until something is set up. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
@@ -8,6 +8,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
 | `another-sign-up.ts` | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
+| `publish-rule.ts`    | Before a signup is published or reopened: once every check of the service's passed.                          |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 
@@ -15,7 +16,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
-3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, because a slot's row can be locked and nothing outside the transaction sees what it has written yet.
+3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet.
 4. An error it throws undoes the change and is a 500, like any other.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
@@ -124,7 +125,60 @@ In the browser they signed up in, that slot's row then has the form in place of 
 
 Each sign-up has its own link to change or cancel it, and its own emails. In the browser that made them, the row's **Edit** opens the newest, and that page links the others.
 
+## `publish-rule.ts`
+
+The rule is given the transaction and the signup about to open (`OpeningSignup`): its row, its fields and its slots. It is asked about a publish and about a reopen, wherever they come from: the web app, the REST API and the AI connector's `publish_signup` and `reopen_signup` all get the same answer. It is asked too when the REST API or `update_signup` removes a closing time that has passed, or moves it later, since that opens the signup again; it's then given the signup as it was before the change, and that signup may have no slots. The signup's `status` is `draft` for a publish. Anything else is a reopen. The rule answers null to let it go ahead, or refuses:
+
+```ts
+import type { PublishRule } from '@/services/site-rules';
+
+/** A signup with a "Host" field needs a name in it on every slot. */
+export const publishRule: PublishRule | null = async (_tx, { fields, slots }) => {
+  const host = fields.find((field) => field.label === 'Host');
+  const without = host ? slots.filter((slot) => !slot.values[host.ref]).length : 0;
+  if (without === 0) return null;
+  return {
+    kind: 'refuse',
+    reason: 'site.hosts_missing',
+    message: 'Every slot needs a host. Set them at /app/hosts, then publish again.',
+    values: { count: without },
+    href: '/app/hosts',
+  };
+};
+```
+
+A refusal is a `409` `conflict` with the same `details.reason` and `details.values` as a refused sign-up's, and `details.href` when the rule gives an `href`. A refused publish is recorded as a `signup.publish_refused` row with its reason. A refused reopen isn't recorded, as none is.
+
+- **`reason`** and **`values`** are as for a sign-up.
+- **`message`** is English, for API callers. An AI assistant reads it and acts on it, so say what to do and where: "Set this up at …, then publish again."
+- **`href`** is the path of a page on your site where the organizer can put it right, starting with one `/`. Anything else is a mistake, and throws.
+
+In the web app the refusal opens the panel OpenSignup's own checks use, beside Publish and share. Its words are a section of your catalog, named by what follows `site.`, under `organizer.extensions.publish`:
+
+```json
+{
+  "organizer": {
+    "extensions": {
+      "publish": {
+        "hosts_missing": {
+          "title": "Some slots have no host",
+          "body": "{count, plural, one {# slot needs} other {# slots need}} a host before people can sign up.",
+          "action": "Choose hosts",
+          "dismiss": "Not now"
+        }
+      }
+    }
+  }
+}
+```
+
+`action` is the words of the link to `href`: with either one missing, there's no link. Without `dismiss`, the other button says "Not now" in the organizer's language. Reopen signup has no panel, so there the `title`, the `body` and the link show under the button, where its other refusals do. All four can print the refusal's `values`. With no `title` and `body` for a reason, the screen says its general line ("Couldn't publish. Try again."), which tells the organizer nothing useful, so write them.
+
+The Publish button makes a few checks of its own first (no slots, no fields, every slot empty), so your rule isn't asked about a draft those stop. The API and the AI connector check only that there is a slot, so your rule can be asked there about a signup whose slots are all empty.
+
 ## Words for a refusal
+
+These are the words for every refusal but a publish's or a reopen's, which are above.
 
 Screens word a refusal from the site's catalog, `src/messages/extensions/<language>.json` (see [its README](../messages/extensions/README.md)), by the name after `site.`:
 
@@ -181,11 +235,11 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
-Two things do meet your real rule:
+Two things do meet your real rules:
 
-- `src/app/query-budget.db.test.ts`, because the numbers it checks are yours.
+- `src/app/query-budget.db.test.ts`, which meets your sign-up rule, because the numbers it checks are yours.
 - The end-to-end tests (`pnpm test:e2e`), which run the app as built, and their seed (`tests/e2e/helpers/seed.ts`).
 
-Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run.
+Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests publish signups too, their own and the seed's, so the same goes for a publish rule.
