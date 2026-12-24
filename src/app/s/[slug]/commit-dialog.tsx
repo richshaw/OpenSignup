@@ -72,9 +72,10 @@ interface CommitDialogProps {
   signupTitle: string;
   slug: string;
   /**
-   * The signup's `requireEmail` setting when the page rendered. When false the
-   * email box is optional, and someone who leaves it blank gets no email, so
-   * the success screen tells them to save the link it shows.
+   * Whether this slot needs an email, when the page rendered: the signup's
+   * `requireEmail` setting, or a site's own need (`SignupPage.needsEmail`).
+   * When false the email box is optional, and someone who leaves it blank gets
+   * no email, so the success screen tells them to save the link it shows.
    */
   requireEmail: boolean;
   /**

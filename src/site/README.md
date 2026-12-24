@@ -16,7 +16,7 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 | `held-next.ts`       | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
-| `signup-page.tsx`    | When a signup's page, its preview or its embed is shown: the site's own lines there, and the sheet's data.   |
+| `signup-page.tsx`    | When a signup's page, preview or embed is shown: the site's lines, the sheet's data, slots needing an email. |
 | `sheet-extras.tsx`   | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
 
 ## The rules
@@ -413,12 +413,14 @@ Lines of your own where people sign up, so they know a rule before it turns them
 | `underTitle` | `data, locale, embed`         | A line under the signup's title, or null                                                                      |
 | `bar`        | `data, commitmentId, locale`  | `{ text, link }` for a held sign-up's bar, in place of OpenSignup's words and of "Finish", or null for ours   |
 | `onSlot`     | `data, slotId, locale, embed` | A line under a slot's details, or null. On a slot shown as "Held", it takes the place of "It may open again." |
+| `needsEmail` | `data, slotId`                | Nothing itself: true makes the sheet ask for an email on this slot, whatever the signup's setting says        |
 | `messages`   |                               | The sections of your catalog read in the browser, such as `['participant.extensions.members']`                |
 
 - **`load(db, { signup, fields, slots, own, now })`** is given the signup's row, its fields and slots, and `own`, the visitor's sign-ups here (the ones their browser remembers, held ones included, each with its `id`, `slotId`, `status`, `quantity`, `participantName` and `participantEmail`). `own` is empty on the organizer's preview and in the embed.
 - **It runs for everyone who opens the page**, signed in or not, and what it returns goes to their browser with the sheet. Return plain data, and nothing a stranger shouldn't see: whether a slot is for members, not who the members are.
 - **An error in `load` is logged**, and the page shows without your lines. Anyone can still sign up then, so the rule that decides who may is [`new-sign-up.ts`](#new-sign-upts), never these lines.
-- **An error in `underTitle`, `bar`, `onSlot` or a component they return isn't caught.** The page is then a 500 and nobody can sign up, so do anything that can fail in `load`.
+- **`needsEmail` is for a rule that can't do without an email address.** Where the organizer left the email optional, the sheet otherwise says "Email (optional)" until your rule turns the person down. Answer true for a slot, and its box is "Email" and has to be filled in: `needsEmail: (data, slotId) => data.membersOnly.includes(slotId)`. It can only add the need: false leaves the signup's own setting to decide. It changes the sheet alone, not what the server accepts, so the rule in [`new-sign-up.ts`](#new-sign-upts) still has to refuse a blank email itself: `load` can fail, and someone using the public API never sees the sheet.
+- **An error in `underTitle`, `bar`, `onSlot`, `needsEmail` or a component they return isn't caught.** The page is then a 500 and nobody can sign up, so do anything that can fail in `load`.
 - **`locale`** is the signup's language, which the page is in: `getServerTranslator(locale, 'participant.extensions.<yours>')`.
 - **They show** on the signup's page, the organizer's preview and the embed. Not on the printed sheet, in the public API or on the home page's example.
 - **`text` and the lines can be more than words**, such as a link. A `link` on the bar is a plain `<a>`, and "Edit or cancel" stays beside it.
