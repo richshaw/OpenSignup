@@ -1,5 +1,5 @@
 import type { Translator } from '@/i18n/translator';
-import type { ErrorCode } from '@/lib/errors';
+import { isErrorCode } from '@/lib/error-codes';
 import { waitMinutes } from '@/lib/format-duration';
 import { MAGIC_COMPOSE_BUCKET } from '@/lib/magic-compose/limits';
 import { answeredNothing, type FollowUp } from '@/lib/magic-compose/questions';
@@ -27,26 +27,6 @@ function minutesToWait(details: Record<string, unknown> | undefined): number | u
 }
 
 const message = (text: string): DraftError => ({ kind: 'message', text });
-
-type WordedCode = Exclude<ErrorCode, 'internal'>;
-
-/**
- * The line in `organizer.errors` for each code a failed draft is worded by,
- * all but `internal`. A table, so a code read from the response is looked up
- * only if it's one of its own keys, and a new code fails the type check until
- * it's listed.
- */
-const CODE_LINE: { [C in WordedCode]: `code.${C}` } = {
-  forbidden: 'code.forbidden',
-  unauthorized: 'code.unauthorized',
-  conflict: 'code.conflict',
-  capacity_full: 'code.capacity_full',
-  closed: 'code.closed',
-  not_found: 'code.not_found',
-  invalid_input: 'code.invalid_input',
-  rate_limited: 'code.rate_limited',
-  already_consumed: 'code.already_consumed',
-};
 
 /**
  * The messages a failed draft is worded with, in the organizer's language:
@@ -141,8 +121,6 @@ export function explainDraftFailure(
   const provider = providerFailure(details, followUp !== null, compose);
   if (provider) return message(provider);
   const code = error?.code;
-  if (code !== undefined && Object.hasOwn(CODE_LINE, code)) {
-    return message(errors(CODE_LINE[code as WordedCode]));
-  }
+  if (isErrorCode(code) && code !== 'internal') return message(errors(`code.${code}`));
   return message(compose('failed', { status }));
 }
