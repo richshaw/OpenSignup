@@ -1364,6 +1364,9 @@ export async function listCommitmentsForSignup(
     .orderBy(asc(commitments.createdAt));
 }
 
+/** A sign-up as the Responses tab and its CSV list it. */
+export type ListedCommitment = Awaited<ReturnType<typeof listCommitmentsForSignup>>[number];
+
 /**
  * How a cancelled commitment ended when it was not the participant's own
  * cancel: `removed` by an organizer, `moved` to another slot, or `released` by
