@@ -30,7 +30,7 @@
         "body": "Den här anmälningslistan tar inte längre emot anmälningar.",
         "keepsYours": "Inga fler kan anmäla sig, men {count, plural, one {din anmälan finns kvar} other {dina anmälningar finns kvar}}."
       },
-      "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du har</b> <slot>{count, number} anmälningar</slot>}}",
+      "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du är anmäld</b> till <slot>{count, number} pass</slot>.}}",
       "editOrCancel": "Ändra eller avboka",
       "manage": "Hantera",
       "untitledSlot": "Pass utan namn",
