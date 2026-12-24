@@ -655,7 +655,7 @@ export const signUpChanges: SignUpChanges | null = {
 };
 ```
 
-Either can refuse, which leaves everything as it was, and screens word the refusal from your catalog as they do for a new sign-up. **A change that `before` let through can still fail afterwards**, so what `before` does has to be safe to have done for nothing. [The folder's README](../src/site/README.md#sign-up-changests) says what each kind of change comes with, which rows are locked in `within` and how to avoid a deadlock there, and how to remove someone as part of a transaction of your own.
+Either can refuse, which leaves everything as it was, and screens word the refusal from your catalog as they do for a new sign-up. **A change that `before` let through can still fail afterwards**, so what `before` does has to be safe to have done for nothing. **It can also go through on a sign-up that changed while `before` was answering**, and only `within` is told how it stands by then, so a refusal that has to hold belongs in `within`. [The folder's README](../src/site/README.md#sign-up-changests) says what each kind of change comes with, which rows are locked in `within` and how to avoid a deadlock there, and how to remove someone as part of a transaction of your own.
 
 ### A setting of your own on a signup
 

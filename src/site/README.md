@@ -145,9 +145,12 @@ Both are told what is about to happen (`SignUpChange`):
 
 A refusal is `{ kind: 'refuse', … }`, as for [a new sign-up](#new-sign-upts): a `409` `conflict` with its `details.reason` and `details.values`, in [the site's words](#words-for-a-refusal) on the page where people change their sign-up, the Responses tab, the Build tab and the Settings tab. An AI assistant that deletes a slot or a signup reads the `message`, so say there what to do. OpenSignup doesn't record a refusal, except one an AI assistant gets: that is an `mcp.call_failed` row with the reason, which doesn't say what the change was to. Rows that `within` wrote go with the refusal, so a site that wants a record of one refuses in `before` and writes it there.
 
-### `before` can say yes to a change that then fails
+### What can happen after `before` says yes
 
-Other people carry on while `before` waits for an answer, and OpenSignup checks everything again afterwards. By then the last spot may have gone, or the sign-up may have been cancelled in another tab, and the change is refused or has nothing left to do. The database can fail too. Nobody tells `before`, so what it does has to be safe to have done for nothing. If it isn't, write down what was started in a table of your own, mark it finished in `within`, and let a job (`src/jobs/extensions/`) undo what was never finished.
+Other people carry on while `before` waits for an answer, and OpenSignup checks everything again afterwards, by how things stand then. Nobody tells `before` how it ended, and it isn't asked again. So one of two things can happen instead of the change it said yes to:
+
+- **The change doesn't happen.** By then the last spot may have gone, or the sign-up may have been cancelled in another tab, and the change is refused or has nothing left to do. The database can fail too. So what `before` does has to be safe to have done for nothing. If it isn't, write down what was started in a table of your own, mark it finished in `within`, and let a job (`src/jobs/extensions/`) undo what was never finished.
+- **The change happens, but not as `before` was told about it.** By then a held sign-up may have become final, one that `before` was told takes 2 spots may take 5, and a slot that had no sign-ups may have one, which is deleted with it. `within` is told how the sign-up stands by then, and for a slot or a signup it can look again at who is on it. **So a refusal that has to hold belongs in `within`**, whether or not `before` makes it too. And when `before` booked something, write down what it booked in that table of yours, compare it in `within`, and refuse if it no longer fits, which leaves the booking for the same job to undo.
 
 When there is a `before`, OpenSignup first runs the change up to the point where it would ask, to know that it would go through, and undoes that. Once you have answered it starts again. So your rule in `new-sign-up.ts` is asked twice about one move.
 

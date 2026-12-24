@@ -43,9 +43,10 @@ class RefusedBySite extends Error {
  * Its `before` may call another service, so it is asked with no transaction
  * open and no row locked, and only about a change that would go through as
  * things stand. So on a site that has one, `work` runs twice: once up to where
- * it asks, which is undone, and again for real when `before` lets it. A first
- * run that never asks changed nothing the site has a say in, or was refused by
- * a rule of ours, so it stands and the site hears nothing.
+ * it asks, which is undone, and again for real when `before` lets it, by how
+ * things stand by then, which may not be what `before` was told. A first run
+ * that never asks changed nothing the site has a say in, or was refused by a
+ * rule of ours, so it stands and the site hears nothing.
  *
  * Given a transaction that is already open, it skips `before`: rows can be
  * locked by then, and nobody should wait for them while another service

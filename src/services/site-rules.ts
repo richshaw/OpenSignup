@@ -136,17 +136,20 @@ export type SignUpChange =
 export interface SignUpChanges {
   /**
    * Asked first, once, with no transaction open and no row locked, so it may
-   * call another service. The change can still fail afterwards, or find that
-   * someone else changed the sign-up meanwhile, so what it does has to be safe
-   * to have done for nothing. Not asked when the change is part of a
-   * transaction the site opened itself (`removeCommitment`).
+   * call another service. The change can still fail afterwards, so what it does
+   * has to be safe to have done for nothing. The change can also go through on
+   * a sign-up that has changed since, or take one made since, and this isn't
+   * asked again: a refusal that has to hold belongs in `within`. Not asked when
+   * the change is part of a transaction the site opened itself
+   * (`removeCommitment`).
    */
   before?: (db: Db, change: SignUpChange) => Promise<SiteAnswer>;
   /**
    * Asked in the change's own transaction, under its locks, just before it is
-   * written: read and write the site's own tables through `tx`, and those rows
-   * stand or fall with the change. It calls no service, of ours or anyone
-   * else's. An error it throws undoes the change and answers 500.
+   * written, and told how things stand then, whatever `before` was told: read
+   * and write the site's own tables through `tx`, and those rows stand or fall
+   * with the change. It calls no service, of ours or anyone else's. An error it
+   * throws undoes the change and answers 500.
    */
   within?: (tx: Tx, change: SignUpChange) => Promise<SiteAnswer>;
 }

@@ -23,6 +23,7 @@ import {
   removeCommitment,
   updateOwnCommitment,
 } from '@/services/commitments';
+import { confirmHeldCommitment } from '@/services/held-commitments';
 import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
 import { addSlot, deleteSlot } from '@/services/slots';
 import { settle, untilServiceBlockedOn } from '@/services/testing/locks';
@@ -548,6 +549,56 @@ describe('a change that happens while the site is being asked (db)', () => {
     const events = await eventsOf(sam);
     expect(events).toContain('commitment.removed');
     expect(events).not.toContain('commitment.cancelled');
+  });
+
+  it('tells within the spots the sign-up takes by then, when before was told fewer', async () => {
+    const sam = await samSignedUp();
+    const told: Record<string, unknown> = {};
+    const spots = (change: SignUpChange) =>
+      change.kind === 'move' && { from: change.commitment.quantity, to: change.quantity };
+    site.changes = {
+      before: async (_db, change) => {
+        told.before = spots(change);
+        // Sam asks for more in another tab meanwhile.
+        site.changes = null;
+        const more = await updateOwnCommitment(db, sam.id, sam.editToken, { quantity: 5 });
+        expect(more.ok).toBe(true);
+        return { kind: 'confirm' };
+      },
+      within: async (_tx, change) => {
+        told.within = spots(change);
+        return { kind: 'confirm' };
+      },
+    };
+
+    expect(await CHANGES.move.make(db, sam)).toMatchObject({
+      ok: true,
+      value: { slotId: sam.slotB, quantity: 5 },
+    });
+
+    expect(told).toEqual({ before: { from: 2, to: 2 }, within: { from: 5, to: 5 } });
+  });
+
+  it('lets within refuse what before let through, once a hold is final', async () => {
+    site.newSignUp = async () => ({ kind: 'hold' });
+    const sam = await samSignedUp();
+    site.newSignUp = null;
+    const onlyWhileHeld = (change: SignUpChange): SiteAnswer =>
+      change.kind === 'cancel' && change.commitment.status === 'tentative'
+        ? { kind: 'confirm' }
+        : REFUSAL;
+    const before = vi.fn(async (_db: Db, change: SignUpChange) => {
+      const answer = onlyWhileHeld(change);
+      expect((await confirmHeldCommitment(db, sam.id)).ok).toBe(true);
+      return answer;
+    });
+    site.changes = { before, within: async (_tx, change) => onlyWhileHeld(change) };
+
+    expect(await CHANGES.cancel.make(db, sam)).toEqual(REFUSED);
+
+    await expect(before.mock.results[0]?.value).resolves.toEqual({ kind: 'confirm' });
+    expect(before).toHaveBeenCalledOnce();
+    expect((await stored(sam)).commitments).toMatchObject([{ status: 'confirmed' }]);
   });
 
   it('refuses a sign-up that starts while deleting the signup is being asked about', async () => {
