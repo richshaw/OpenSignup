@@ -1,6 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
@@ -25,6 +24,7 @@ import {
 } from './slot-format';
 import { buildMetaSegments } from '@/lib/slot-label';
 import { slotLayout, slotTitle } from './slot-groups';
+import { SiteLine } from './site-line';
 import type {
   KnownAs,
   OwnCommitment,
@@ -309,7 +309,7 @@ export function SignupViewBody(props: SignupViewProps) {
         <Title className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
           {signup.title}
         </Title>
-        <SiteLine>{site?.underTitle(locale)}</SiteLine>
+        <SiteLine>{site?.underTitle(locale, mode === 'embed')}</SiteLine>
         {signup.description ? (
           <p className="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
             {signup.description}
@@ -356,7 +356,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
                 const linksOut = mode === 'embed' && !closed && !isOwn;
-                const siteLine = site?.onSlot(slot.id, locale) ?? null;
+                const siteLine = site?.onSlot(slot.id, locale, mode === 'embed') ?? null;
                 return (
                   <li
                     key={slot.id}
@@ -508,7 +508,17 @@ export function SignupViewBody(props: SignupViewProps) {
       ) : null}
     </>
   );
-  if (mode !== 'live') return view;
+  const siteMessages = site?.messages ?? [];
+  if (mode !== 'live') {
+    // A site's lines may read their words in the browser on these pages too.
+    return siteMessages.length ? (
+      <ClientMessages locale={locale} messages={messagesFor(locale, siteMessages)}>
+        {view}
+      </ClientMessages>
+    ) : (
+      view
+    );
+  }
   // The sign-up dialog's text, which it reads in the browser: only the live
   // page has the dialog, and the messages go into the page with it.
   return (
@@ -517,21 +527,11 @@ export function SignupViewBody(props: SignupViewProps) {
       messages={messagesFor(locale, [
         ...COMMIT_DIALOG_NAMESPACES,
         ...siteErrorNamespaces('participant'),
-        ...(site?.messages ?? []),
+        ...siteMessages,
       ])}
     >
       {view}
     </ClientMessages>
-  );
-}
-
-/**
- * A line of a site's own on the page, in the page's small grey type. A long
- * word breaks rather than widening the page.
- */
-function SiteLine({ children }: { children: ReactNode }) {
-  return children === null || children === undefined ? null : (
-    <div className="break-words text-sm text-ink-muted">{children}</div>
   );
 }
 

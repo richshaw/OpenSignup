@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { useTranslations } from 'next-intl';
 import type { SignupWithSlots } from '@/services/signups';
 import type {
   SheetButtonLabelProps,
@@ -10,6 +11,8 @@ import type {
   SheetLinesProps,
   SignupPage,
 } from '@/services/site-rules';
+import { NEW_TAB } from './new-tab';
+import { SITE_LINE } from './site-line';
 import type { SignupViewField, SignupViewSlot } from './signup-view';
 
 // A site that fills in both files: a members-only club, whose `load` names
@@ -183,6 +186,56 @@ describe("a site's own lines on a signup's page", () => {
     expect(screen.getAllByRole('link', { name: 'Finish' })).toHaveLength(1);
     expect(screen.getAllByRole('link', { name: 'Edit or cancel' })).toHaveLength(2);
   });
+
+  it.each([
+    ['live', false],
+    ['preview', false],
+    ['embed', true],
+  ] as const)('can open a link in a new tab where the page is framed: %s', async (mode, framed) => {
+    const link = (label: string, embed: boolean) => (
+      <a href="/club" {...(embed ? NEW_TAB : {})}>
+        {label}
+      </a>
+    );
+    site.page = {
+      ...CLUB,
+      underTitle: (_data, _locale, embed) => link('Join the club', embed),
+      onSlot: (data, slotId, _locale, embed) =>
+        data.membersOnly.includes(slotId) ? link('Members only', embed) : null,
+    };
+    await view(mode);
+    for (const name of ['Join the club', 'Members only']) {
+      const a = screen.getByRole('link', { name });
+      if (framed) {
+        expect(a).toHaveAttribute('target', '_blank');
+        expect(a).toHaveAccessibleDescription('Opens in a new tab');
+      } else {
+        expect(a).not.toHaveAttribute('target');
+      }
+      // What keeps the link above the row's own in an embed, which
+      // tests/e2e/embed.spec.ts clicks.
+      expect(a.parentElement).toHaveClass(SITE_LINE, { exact: true });
+    }
+  });
+
+  it.each(['live', 'preview', 'embed'] as const)(
+    'can read their own words in the browser, in %s',
+    async (mode) => {
+      // Stands in for a section of the site's own catalog: one that
+      // no page here passes unasked.
+      function CancelledLine() {
+        return <>{useTranslations('participant.cancelledPage')('title')}</>;
+      }
+      site.page = {
+        ...CLUB,
+        onSlot: (data, slotId) => (data.membersOnly.includes(slotId) ? <CancelledLine /> : null),
+        messages: ['participant.cancelledPage'],
+      };
+      await view(mode);
+      const rows = screen.getAllByRole('listitem');
+      expect(within(rows[1]!).getByText('Your spot was cancelled')).toBeInTheDocument();
+    },
+  );
 
   it('show nothing without data from the page, or without the site file', async () => {
     site.page = CLUB;

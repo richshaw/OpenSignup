@@ -444,7 +444,9 @@ export interface SignupPageBar {
  * A site's own lines on a signup's page: on the page itself, the organizer's
  * preview and the embed. All of it is server code; the sign-up sheet's lines
  * are `SheetExtras`. Only `load` has to be there. `locale` is the signup's
- * language, which the page is in.
+ * language, which the page is in. `embed` is true on the embed, inside another
+ * website's frame, where a link has to open a new tab: spread `NEW_TAB`
+ * (`@/app/s/[slug]/new-tab`) on it there.
  */
 export interface SignupPage<Data = unknown> {
   /**
@@ -456,7 +458,7 @@ export interface SignupPage<Data = unknown> {
    */
   load: (db: Db, opening: SignupPageOpening) => Promise<Data>;
   /** A line under the signup's title, or null for none. */
-  underTitle?: (data: Data, locale: CatalogLocale) => ReactNode;
+  underTitle?: (data: Data, locale: CatalogLocale, embed: boolean) => ReactNode;
   /**
    * What a held sign-up's bar says, or null for OpenSignup's own. Asked for
    * each of the visitor's held sign-ups, by its commitment id.
@@ -466,10 +468,11 @@ export interface SignupPage<Data = unknown> {
    * A line under a slot's details, or null for none. On a slot shown as
    * "Held", it takes the place of "It may open again."
    */
-  onSlot?: (data: Data, slotId: string, locale: CatalogLocale) => ReactNode;
+  onSlot?: (data: Data, slotId: string, locale: CatalogLocale, embed: boolean) => ReactNode;
   /**
-   * The sections of the site's catalog the sheet's lines read with
-   * `useTranslations`, such as `participant.extensions.members`. No other
+   * The sections of the site's catalog read in the browser with
+   * `useTranslations`, such as `participant.extensions.members`: by the
+   * sheet's lines, and by a client component in a line on the page. No other
    * section of it reaches the browser.
    */
   messages?: readonly Namespace[];

@@ -13,9 +13,9 @@ export interface SitePage {
   /** What `load` returned, for the sign-up sheet's lines. */
   data: unknown;
   /** Null, here and in the two below, where the site has nothing to say. */
-  underTitle: (locale: CatalogLocale) => ReactNode;
+  underTitle: (locale: CatalogLocale, embed: boolean) => ReactNode;
   bar: (commitmentId: string, locale: CatalogLocale) => SignupPageBar | null;
-  onSlot: (slotId: string, locale: CatalogLocale) => ReactNode;
+  onSlot: (slotId: string, locale: CatalogLocale, embed: boolean) => ReactNode;
   messages: readonly Namespace[];
 }
 
@@ -52,9 +52,9 @@ async function withData<Data>(
   const data = await site.load(getDb(), opening);
   return {
     data,
-    underTitle: (locale) => orNull(site.underTitle?.(data, locale)),
+    underTitle: (locale, embed) => orNull(site.underTitle?.(data, locale, embed)),
     bar: (commitmentId, locale) => site.bar?.(data, commitmentId, locale) ?? null,
-    onSlot: (slotId, locale) => orNull(site.onSlot?.(data, slotId, locale)),
+    onSlot: (slotId, locale, embed) => orNull(site.onSlot?.(data, slotId, locale, embed)),
     messages: site.messages ?? [],
   };
 }

@@ -160,7 +160,8 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
   return (
     <>
       {strip}
-      {heldNext ? <ReloadWhenRestored /> : null}
+      {/* Either can link a held sign-up to a page of the site's own. */}
+      {heldNext || site ? <ReloadWhenRestored /> : null}
       <main lang={locale} className="flex min-h-[100svh] flex-col pb-24 pt-10 sm:pt-14">
         {/* Brand mark only. The old "· Public signup" segment told participants
           nothing actionable — they arrive from a shared link, and the title and
