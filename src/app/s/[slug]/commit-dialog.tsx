@@ -176,7 +176,12 @@ export default function CommitDialog({
   const [success, setSuccess] = useState<{
     commitmentId: string;
     editUrl: string;
-    /** False when they left the email blank, so nothing will send them the link. */
+    /** The site's rule holds this sign-up, so it isn't final yet. */
+    held: boolean;
+    /**
+     * False when they left the email blank, or the sign-up is only held, so
+     * nothing sends them the link.
+     */
     emailed: boolean;
     /** The address the link went to, as they typed it, or '' when blank. */
     email: string;
@@ -358,7 +363,8 @@ export default function CommitDialog({
       setSuccess({
         commitmentId: payload.data.commitment.id,
         editUrl: payload.data.editUrl,
-        emailed: email !== '',
+        held: payload.data.held === true,
+        emailed: email !== '' && payload.data.held !== true,
         email,
       });
       // Don't refresh server state yet — that would re-render the parent and
@@ -488,7 +494,7 @@ export default function CommitDialog({
         // assistive tech rather than read twice.
         title={
           success ? (
-            t('youreIn')
+            t(success.held ? 'holding.title' : 'youreIn')
           ) : (
             <>
               <span className="sr-only">{signUpFor}</span>
@@ -506,21 +512,23 @@ export default function CommitDialog({
         {success ? (
           <div className="space-y-4">
             <p className="text-sm text-ink-muted">
-              {success.emailed
-                ? // Named so a typo the suggestion list doesn't know is seen
-                  // here, not when no confirmation ever arrives.
-                  t.rich('savedEmailed', {
-                    slot: slotName,
-                    address: success.email,
-                    b: strong,
-                    email: (chunks) => <strong className="break-words text-ink">{chunks}</strong>,
-                  })
-                : t.rich('savedNotEmailed', {
-                    slot: slotName,
-                    // The calendar event carries the link: see handleDownloadIcs.
-                    calendar: slotAt ? 'yes' : 'no',
-                    b: strong,
-                  })}
+              {success.held
+                ? t('holding.body')
+                : success.emailed
+                  ? // Named so a typo the suggestion list doesn't know is seen
+                    // here, not when no confirmation ever arrives.
+                    t.rich('savedEmailed', {
+                      slot: slotName,
+                      address: success.email,
+                      b: strong,
+                      email: (chunks) => <strong className="break-words text-ink">{chunks}</strong>,
+                    })
+                  : t.rich('savedNotEmailed', {
+                      slot: slotName,
+                      // The calendar event carries the link: see handleDownloadIcs.
+                      calendar: slotAt ? 'yes' : 'no',
+                      b: strong,
+                    })}
             </p>
             <a
               href={success.editUrl}

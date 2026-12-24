@@ -29,20 +29,26 @@ export function formatGroupLabel(
 
 /**
  * Why a slot's row takes no sign-up, as the word its button shows instead:
- * `'closed'`, `'full'`, or null when it takes one. The page's rows, an
- * embed's links and the printed sheet all ask this, so they agree.
+ * `'closed'`, `'full'`, `'held'`, or null when it takes one. The page's rows,
+ * an embed's links and the printed sheet all ask this, so they agree.
  *
  * A closed slot reads "Closed" even with no spots left, as the server has it
  * (it refuses a closed slot before it counts): "Full" would suggest a spot may
  * free up when someone cancels, and a closed slot won't take it. A full slot
  * in a signup that isn't open still reads "Full".
+ *
+ * A full slot where at least one spot is only held reads "Held", with a line
+ * saying it may open again, since the site may let that spot go. Only while
+ * the signup is open: once it has closed, nobody new gets the spot.
  */
 export function slotRefusal(
-  slot: Pick<SignupViewSlot, 'status' | 'capacity' | 'committed'>,
+  slot: Pick<SignupViewSlot, 'status' | 'capacity' | 'committed' | 'held'>,
   signupOpen: boolean,
-): 'closed' | 'full' | null {
+): 'closed' | 'full' | 'held' | null {
   if (slot.status !== 'open') return 'closed';
-  if (spotsLeft(slot.capacity, slot.committed) === 0) return 'full';
+  if (spotsLeft(slot.capacity, slot.committed) === 0) {
+    return signupOpen && slot.held ? 'held' : 'full';
+  }
   return signupOpen ? null : 'closed';
 }
 

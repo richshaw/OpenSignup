@@ -559,6 +559,7 @@ describe('Done after the check’s fix', () => {
         groupByFieldRefs: [],
       }}
       committedBySlot={{}}
+      heldBySlot={{}}
       locale="en"
       fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' }}
     />

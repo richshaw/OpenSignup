@@ -92,7 +92,11 @@ While a sign-up is held:
 - The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too.
 - A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
 
-OpenSignup's screens have no words of their own for a held sign-up yet (#1454). The sign-up sheet still says "You're in." and, to someone who gave an email, that their link was emailed, though no email went out. Responses shows the status "tentative". So don't hold real people's sign-ups until #1454 is in.
+Everyone sees that it isn't final yet:
+
+- **The person** gets "We're holding your spot" on the sign-up sheet, with their link to copy, since no email went out. The signup's page shows a bar of its own for each held one, and the edit page a notice over its form, which leaves out how many spots. Once you release it, that link says "We're no longer holding this spot".
+- **Everyone else** sees "Held" and "It may open again." in place of "Full", on a slot with no spots left where at least one is only held.
+- **The organizer** sees the status "held" on Responses and in its CSV, and "released" once you let it go. Neither is in the count of sign-ups on the tab, and the summary line counts each apart ("5 sign-ups · 1 held"). A slot's editor on the Build tab doesn't promise the people held there an email about a new date or time.
 
 ## `publish-rule.ts`
 

@@ -9,15 +9,26 @@ import { workspaces } from '@/db/schema/workspaces';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import {
+  cancelledCommitmentState,
   cancelOwnCommitment,
+  committedBySlot,
   commitToSlot,
+  countFinalCommitmentsForSignup,
+  howCommitmentsEnded,
   placesTaken,
   removeCommitment,
+  spotsBySlot,
   updateOwnCommitment,
 } from '@/services/commitments';
 import { confirmHeldCommitment, releaseHeldCommitment } from '@/services/held-commitments';
 import type { NewSignUpRule } from '@/services/site-rules';
-import { closeSignup, createSignup, deleteSignup, publishSignup } from '@/services/signups';
+import {
+  closeSignup,
+  createSignup,
+  deleteSignup,
+  getPublicSignup,
+  publishSignup,
+} from '@/services/signups';
 import { addSlot, deleteSlot } from '@/services/slots';
 import { settle, untilServiceBlockedOn } from '@/services/testing/locks';
 
@@ -83,7 +94,8 @@ async function makeSignup(capacity = 5) {
   if (!a.ok || !b.ok) throw new Error('addSlot failed');
   const published = await publishSignup(db, actor, created.value.id);
   if (!published.ok) throw new Error(published.error.message);
-  return { signupId: created.value.id, slotA: a.value.id, slotB: b.value.id };
+  const { id: signupId, slug } = created.value;
+  return { signupId, slug, slotA: a.value.id, slotB: b.value.id };
 }
 
 /** Signs `who` up to the slot and gives what came back, which has to be a sign-up. */
@@ -441,6 +453,64 @@ describe('releaseHeldCommitment (db)', () => {
     expect(await releaseHeldCommitment(db, id)).toMatchObject({
       ok: false,
       error: { code: 'not_found' },
+    });
+  });
+});
+
+describe('what the pages read about a held sign-up (db)', () => {
+  it('counts its spots as taken, and says how many are only held', async () => {
+    const { signupId, slug, slotA, slotB, id } = await heldSignUp({ quantity: 2 });
+    await signUp(slotA, robin);
+    await signUp(slotB, robin);
+    const ref = { id: signupId, workspaceId };
+
+    expect(await spotsBySlot(db, ref)).toEqual({
+      taken: { [slotA]: 3, [slotB]: 1 },
+      held: { [slotA]: 2 },
+    });
+    expect(await committedBySlot(db, ref)).toEqual({ [slotA]: 3, [slotB]: 1 });
+    expect(await getPublicSignup(db, slug)).toMatchObject({
+      ok: true,
+      value: { committedBySlot: { [slotA]: 3, [slotB]: 1 }, heldBySlot: { [slotA]: 2 } },
+    });
+
+    expect(await confirmHeldCommitment(db, id)).toMatchObject({ ok: true });
+    expect(await spotsBySlot(db, ref)).toEqual({ taken: { [slotA]: 3, [slotB]: 1 }, held: {} });
+  });
+
+  it('leaves it out of the Responses tab’s count until it is final', async () => {
+    const { signupId, slotA, id } = await heldSignUp();
+    await signUp(slotA, robin);
+    const ref = { id: signupId, workspaceId };
+    expect(await countFinalCommitmentsForSignup(db, ref)).toBe(1);
+    expect(await confirmHeldCommitment(db, id)).toMatchObject({ ok: true });
+    expect(await countFinalCommitmentsForSignup(db, ref)).toBe(2);
+  });
+
+  it('tells one the site released from one the person cancelled', async () => {
+    const released = await heldSignUp();
+    expect(await releaseHeldCommitment(db, released.id)).toMatchObject({ ok: true });
+    expect(await howCommitmentsEnded(db, { id: released.signupId, workspaceId })).toEqual(
+      new Map([[released.id, 'released']]),
+    );
+    expect(await cancelledCommitmentState(db, await rowOf(released.id), 'en')).toEqual({
+      movedTo: null,
+      removed: false,
+      released: true,
+      slot: 'open',
+      slotName: '',
+    });
+
+    const cancelled = await heldSignUp();
+    expect(await cancelOwnCommitment(db, cancelled.id, cancelled.editToken)).toMatchObject({
+      ok: true,
+    });
+    expect(await howCommitmentsEnded(db, { id: cancelled.signupId, workspaceId })).toEqual(
+      new Map(),
+    );
+    expect(await cancelledCommitmentState(db, await rowOf(cancelled.id), 'en')).toMatchObject({
+      removed: false,
+      released: false,
     });
   });
 });

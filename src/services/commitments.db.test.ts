@@ -30,7 +30,7 @@ import {
   cancelOwnCommitment,
   committedBySlot,
   commitToSlot,
-  countActiveCommitmentsForSignup,
+  countFinalCommitmentsForSignup,
   editLimitsForCommitment,
   getOwnCommitment,
   getOwnCommitmentsForSignup,
@@ -2465,6 +2465,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'open',
       slotName: '',
     });
@@ -2473,6 +2474,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'signupClosed',
       slotName: '',
     });
@@ -2485,6 +2487,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'slotClosed',
       slotName: '',
     });
@@ -2494,6 +2497,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'signupClosed',
       slotName: '',
     });
@@ -2512,6 +2516,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'open',
       slotName: '',
     });
@@ -2525,6 +2530,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'full',
       slotName: '',
     });
@@ -2580,6 +2586,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'open',
       slotName: '',
     });
@@ -2605,6 +2612,7 @@ describe('cancelledCommitmentState (db)', () => {
       expect(await cancelledCommitmentState(db, s.commitment, 'en')).toEqual({
         movedTo: null,
         removed: false,
+        released: false,
         slot: 'open',
         slotName: '',
       });
@@ -2621,6 +2629,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'open',
       slotName: 'Juice',
     });
@@ -2630,6 +2639,7 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
       movedTo: null,
       removed: false,
+      released: false,
       slot: 'slotClosed',
       slotName: 'Juice',
     });
@@ -2663,9 +2673,7 @@ describe('the Responses tab: its count and its Status (db)', () => {
       people.push(r.value);
     }
     const [cancels, removed, moves] = people as [CommitResult, CommitResult, CommitResult];
-    expect(await countActiveCommitmentsForSignup(fx.db, await signupRef(fx.db, a.signupId))).toBe(
-      3,
-    );
+    expect(await countFinalCommitmentsForSignup(fx.db, await signupRef(fx.db, a.signupId))).toBe(3);
 
     const own = await cancelOwnCommitment(fx.db, cancels.commitment.id, cancels.editToken);
     expect(own.ok).toBe(true);
@@ -2682,9 +2690,7 @@ describe('the Responses tab: its count and its Status (db)', () => {
   it('counts only the sign-ups still active', async () => {
     const s = await threeWaysOut();
     // Only the one the move made.
-    expect(await countActiveCommitmentsForSignup(fx.db, await signupRef(fx.db, s.signupId))).toBe(
-      1,
-    );
+    expect(await countFinalCommitmentsForSignup(fx.db, await signupRef(fx.db, s.signupId))).toBe(1);
   });
 
   it('says which cancelled sign-ups were removed and which moved', async () => {
@@ -3590,7 +3596,7 @@ describe("a signup's read helpers stay in the workspace they're given (db)", () 
     expect((await listSlotsForSignup(fx.db, own)).length).toBeGreaterThan(0);
     expect((await listFieldsForSignup(fx.db, own)).length).toBeGreaterThan(0);
     expect(await listCommitmentsForSignup(fx.db, own)).toHaveLength(1);
-    expect(await countActiveCommitmentsForSignup(fx.db, own)).toBe(1);
+    expect(await countFinalCommitmentsForSignup(fx.db, own)).toBe(1);
     expect(await committedBySlot(fx.db, own)).toEqual({ [slotId]: 1 });
 
     for (const workspaceId of [makeId('ws'), null]) {
@@ -3598,7 +3604,7 @@ describe("a signup's read helpers stay in the workspace they're given (db)", () 
       expect(await listSlotsForSignup(fx.db, other)).toEqual([]);
       expect(await listFieldsForSignup(fx.db, other)).toEqual([]);
       expect(await listCommitmentsForSignup(fx.db, other)).toEqual([]);
-      expect(await countActiveCommitmentsForSignup(fx.db, other)).toBe(0);
+      expect(await countFinalCommitmentsForSignup(fx.db, other)).toBe(0);
       expect(await committedBySlot(fx.db, other)).toEqual({});
     }
   });

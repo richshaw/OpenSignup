@@ -5,6 +5,8 @@ import type { SlotStatus } from '@/schemas/slots';
 export interface OwnCommitment {
   slotId: string;
   editUrl: string;
+  /** True while it is only held, waiting for the site to confirm it. */
+  held?: boolean;
 }
 
 export interface SignupViewSlot {
@@ -26,7 +28,10 @@ export interface SignupViewSlot {
   endAt: string | null;
   capacity: number | null;
   status: SlotStatus;
+  /** Spots taken, held ones included. */
   committed: number;
+  /** How many of `committed` are only held. Left out when none are. */
+  held?: number;
 }
 
 export interface SignupViewField {
