@@ -420,7 +420,7 @@ Lines of your own where people sign up, so they know a rule before it turns them
 
 - **`Lines`** shows above the sheet's buttons, and also gets the `quantity` typed so far (1 until it's changed, or where the sheet doesn't ask), so it can change as the person types. Return null for nothing. A screen reader isn't told when it changes: put `role="status"` on an element that is always there, and change the words in it, if it should be.
 - **`ButtonLabel`** is the words of the sheet's sign-up button. It also gets ours as `children`: return them for a slot you have nothing to say about. While the sign-up is being sent, the button says ours ("Signing up…").
-- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the page's JavaScript, which has [a budget](#budgets).
+- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the JavaScript of every page that has it, each with [a budget](#budgets).
 
 ```tsx
 // src/site/signup-page.tsx
@@ -471,7 +471,11 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
 
-The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`. The same goes for `sheet-extras.tsx` and a signup's page, `/s/[slug]`. What `load` in `signup-page.tsx` reads counts against the page's statements, under `queries`.
+The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`.
+
+The sheet's lines in `sheet-extras.tsx` add to every page that has the sign-up sheet: a signup's page (`/s/[slug]`), its embed (`/s/[slug]/embed`), the organizer's preview (`/app/signups/[id]/preview`), and the home page in each language, for the example signup on it (`/`, `/sv` and `/de`). `pnpm budgets` names each one that is over, with what it weighs: give each its own line under `firstLoadJsKb`.
+
+What `load` in `signup-page.tsx` reads counts under `queries`, against `GET /s/[slug]`, `GET /s/[slug], signed in as its organizer` and `GET /s/[slug]/embed`.
 
 ## Tests
 
@@ -486,11 +490,11 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
-- `src/app/query-budget.db.test.ts`, which meets your sign-up rule, because the numbers it checks are yours.
+- `src/app/query-budget.db.test.ts`, which meets your sign-up rule and your `signup-page.tsx`, because the numbers it checks are yours.
 - The end-to-end tests (`pnpm test:e2e`), which run the app as built, and their seed (`tests/e2e/helpers/seed.ts`).
 
 Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests also cancel, remove, change and delete, so the same goes for `sign-up-changes.ts`, and they publish signups, their own and the seed's, so it goes for a publish rule too.

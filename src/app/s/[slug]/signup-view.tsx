@@ -11,7 +11,6 @@ import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
-import { signupPage } from '@/site/signup-page';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
 import CommitDialog from './commit-dialog';
 import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
@@ -33,7 +32,7 @@ import type {
   SignupViewSignup,
   SignupViewSlot,
 } from './signup-view-types';
-import type { SitePageData } from './site-page';
+import type { SitePage } from './site-page';
 
 export type { SignupViewField, SignupViewSlot };
 
@@ -51,11 +50,11 @@ interface SignupViewCommonProps {
   /** This browser's sign-ups here, oldest first. One slot can have several. */
   ownCommitments?: OwnCommitment[];
   /**
-   * What a site's own lines here need (`loadSitePage`), or null for none: the
-   * signup's page, its preview and its embed ask for them, and none of them
-   * show when the site has no `signupPage` or reading for it failed.
+   * A site's own lines here (`loadSitePage`), or null for none: the signup's
+   * page, its preview and its embed ask for them, and there are none when the
+   * site has no `signupPage` or reading for it failed.
    */
-  site?: SitePageData | null;
+  site?: SitePage | null;
 }
 
 /**
@@ -135,9 +134,7 @@ function nameGroupFor(
 }
 
 export function SignupViewBody(props: SignupViewProps) {
-  const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments } = props;
-  // A site's own lines, only once its `load` has read for them.
-  const site = props.site && signupPage ? { ...signupPage, data: props.site.data } : null;
+  const { signup, fields, groupByRef, slots, slug, locale, mode, ownCommitments, site } = props;
   const t = getServerTranslator(locale, 'participant.signupView');
   const tSlot = getServerTranslator(locale, 'participant.slot');
   // The live row's Sign up is the dialog's, which reads these in the browser;
@@ -217,7 +214,7 @@ export function SignupViewBody(props: SignupViewProps) {
       </Link>
     );
     // A site's own words for the bar, in place of ours and of Finish.
-    const siteBar = site?.bar && own.id ? site.bar(site.data, own.id, locale) : null;
+    const siteBar = site && own.id ? site.bar(own.id, locale) : null;
     // A plain <a>: the site's page may be under another root layout.
     const next = siteBar ? (
       siteBar.link ? (
@@ -312,7 +309,7 @@ export function SignupViewBody(props: SignupViewProps) {
         <Title className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]">
           {signup.title}
         </Title>
-        {site?.underTitle ? <SiteLine>{site.underTitle(site.data, locale)}</SiteLine> : null}
+        <SiteLine>{site?.underTitle(locale)}</SiteLine>
         {signup.description ? (
           <p className="whitespace-pre-line text-ink-muted [overflow-wrap:anywhere]">
             {signup.description}
@@ -359,7 +356,7 @@ export function SignupViewBody(props: SignupViewProps) {
                 const actionName = slotAccessibleName(group.label || null, title, meta);
                 const nameGroup = nameGroupFor(slot, groupField, locale, tSlot);
                 const linksOut = mode === 'embed' && !closed && !isOwn;
-                const siteLine = site?.onSlot ? site.onSlot(site.data, slot.id, locale) : null;
+                const siteLine = site?.onSlot(slot.id, locale) ?? null;
                 return (
                   <li
                     key={slot.id}
@@ -393,7 +390,7 @@ export function SignupViewBody(props: SignupViewProps) {
                           {meta.join(' · ')}
                         </p>
                       ) : null}
-                      {siteLine !== null && siteLine !== undefined ? (
+                      {siteLine !== null ? (
                         // A site's own line, which on a held slot says what
                         // "It may open again." would.
                         <SiteLine>{siteLine}</SiteLine>
@@ -533,7 +530,7 @@ export function SignupViewBody(props: SignupViewProps) {
  * word breaks rather than widening the page.
  */
 function SiteLine({ children }: { children: ReactNode }) {
-  return children === null || children === undefined || children === false ? null : (
+  return children === null || children === undefined ? null : (
     <div className="break-words text-sm text-ink-muted">{children}</div>
   );
 }

@@ -39,8 +39,10 @@ vi.mock('@/lib/log', () => ({ log: logged }));
 const { SignupViewBody } = await import('./signup-view');
 const { loadSitePage } = await import('./site-page');
 
+const DATA: ClubData = { membersOnly: ['s2'], checking: 'com_1' };
+
 const CLUB: SignupPage<ClubData> = {
-  load: async () => ({ membersOnly: ['s2'], checking: 'com_1' }),
+  load: async () => DATA,
   underTitle: () => 'Members of the chess club sign up first.',
   bar: (data, commitmentId) =>
     data.checking === commitmentId
@@ -54,8 +56,6 @@ const SHEET: SheetExtras<ClubData> = {
   ButtonLabel: ({ data, slotId, children }: SheetButtonLabelProps<ClubData>) =>
     data.membersOnly.includes(slotId) ? <>Ask for a spot</> : <>{children}</>,
 };
-
-const DATA: ClubData = { membersOnly: ['s2'], checking: 'com_1' };
 
 const FIELDS: SignupViewField[] = [{ ref: 'what', label: 'What', fieldType: 'text' }];
 const slot = (id: string, what: string, extra: Partial<SignupViewSlot> = {}): SignupViewSlot => ({
@@ -79,7 +79,17 @@ const SIGNUP = {
   sendReminders: true,
 };
 
-function view(
+const SIGNUP_ROW = {
+  id: 'sig_1',
+  title: 'Chess night',
+  slots: [],
+  fields: [],
+  committedBySlot: { s1: 1 },
+  heldBySlot: {},
+} as unknown as SignupWithSlots;
+
+/** The page's content as a page shows it: with the site's lines, read for first. */
+async function view(
   mode: 'live' | 'embed' | 'preview',
   props: Partial<Parameters<typeof SignupViewBody>[0]> = {},
 ) {
@@ -93,7 +103,7 @@ function view(
       groupByRef={null}
       slots={SLOTS}
       slug="chess-night"
-      site={{ data: DATA }}
+      site={await loadSitePage(SIGNUP_ROW)}
       {...props}
       {...modeProps}
     />,
@@ -110,9 +120,9 @@ afterEach(() => {
 describe("a site's own lines on a signup's page", () => {
   it.each(['live', 'preview', 'embed'] as const)(
     'show under the title and under a slot, in %s',
-    (mode) => {
+    async (mode) => {
       site.page = CLUB;
-      view(mode);
+      await view(mode);
       expect(screen.getByText('Members of the chess club sign up first.')).toBeInTheDocument();
       const rows = screen.getAllByRole('listitem');
       expect(within(rows[1]!).getByText('Members only')).toBeInTheDocument();
@@ -120,23 +130,41 @@ describe("a site's own lines on a signup's page", () => {
     },
   );
 
-  it('take the place of "It may open again." on a held slot', () => {
+  it('take the place of "It may open again." on a held slot', async () => {
     site.page = CLUB;
-    view('live', { slots: [slot('s2', 'Endgames', { capacity: 1, committed: 1, held: 1 })] });
+    await view('live', { slots: [slot('s2', 'Endgames', { capacity: 1, committed: 1, held: 1 })] });
     expect(screen.getByText('Held')).toBeInTheDocument();
     expect(screen.getByText('Members only')).toBeInTheDocument();
     expect(screen.queryByText('It may open again.')).not.toBeInTheDocument();
   });
 
-  it('leave "It may open again." where the site has nothing to say about the slot', () => {
+  it('leave "It may open again." where the site has nothing to say about the slot', async () => {
     site.page = CLUB;
-    view('live', { slots: [slot('s1', 'Openers', { capacity: 1, committed: 1, held: 1 })] });
+    await view('live', { slots: [slot('s1', 'Openers', { capacity: 1, committed: 1, held: 1 })] });
     expect(screen.getByText('It may open again.')).toBeInTheDocument();
   });
 
-  it("word a held sign-up's bar, with the site's link in place of Finish", () => {
+  it('count false as nothing to say, in both places', async () => {
+    site.page = {
+      ...CLUB,
+      underTitle: () => false,
+      onSlot: (data, slotId) => data.membersOnly.includes(slotId) && 'Members only',
+    };
+    const held = { capacity: 1, committed: 1, held: 1 };
+    const { container } = await view('live', {
+      slots: [slot('s1', 'Openers', held), slot('s2', 'Endgames', held)],
+    });
+    const rows = screen.getAllByRole('listitem');
+    expect(within(rows[0]!).getByText('It may open again.')).toBeInTheDocument();
+    expect(within(rows[1]!).getByText('Members only')).toBeInTheDocument();
+    expect(within(rows[1]!).queryByText('It may open again.')).not.toBeInTheDocument();
+    // Nor is an empty line left under the title.
+    expect(container.querySelector('div:empty')).toBeNull();
+  });
+
+  it("word a held sign-up's bar, with the site's link in place of Finish", async () => {
     site.page = CLUB;
-    view('live', {
+    await view('live', {
       ownCommitments: [
         { id: 'com_1', slotId: 's1', editUrl: '/s/chess-night/c/com_1?token=t1', held: true },
         {
@@ -156,13 +184,13 @@ describe("a site's own lines on a signup's page", () => {
     expect(screen.getAllByRole('link', { name: 'Edit or cancel' })).toHaveLength(2);
   });
 
-  it('show nothing without data from the page, or without the site file', () => {
+  it('show nothing without data from the page, or without the site file', async () => {
     site.page = CLUB;
-    view('live', { site: null });
+    await view('live', { site: null });
     expect(screen.queryByText('Members only')).not.toBeInTheDocument();
     cleanup();
     site.page = null;
-    view('live');
+    await view('live');
     expect(screen.queryByText('Members only')).not.toBeInTheDocument();
     expect(screen.queryByText(/chess club/)).not.toBeInTheDocument();
   });
@@ -177,7 +205,7 @@ describe("a site's own lines in the sign-up sheet", () => {
   it('follow the quantity as it is typed, above the buttons', async () => {
     site.page = CLUB;
     site.sheet = SHEET;
-    view('live');
+    await view('live');
     const sheet = await open(/^Sign up for Openers/);
     expect(within(sheet).getByText('Bring 1 boards')).toBeInTheDocument();
     fireEvent.input(within(sheet).getByLabelText('Spots'), { target: { value: '3' } });
@@ -188,7 +216,7 @@ describe("a site's own lines in the sign-up sheet", () => {
   it("word the button for the site's slots, and keep ours on the rest", async () => {
     site.page = CLUB;
     site.sheet = SHEET;
-    view('live');
+    await view('live');
     const sheet = await open(/^Sign up for Endgames/);
     expect(within(sheet).getByRole('button', { name: 'Ask for a spot' })).toBeInTheDocument();
   });
@@ -196,7 +224,7 @@ describe("a site's own lines in the sign-up sheet", () => {
   it('show nothing when the page read nothing for them', async () => {
     site.page = CLUB;
     site.sheet = SHEET;
-    view('live', { site: null });
+    await view('live', { site: null });
     const sheet = await open(/^Sign up for Openers/);
     expect(within(sheet).queryByText(/boards/)).not.toBeInTheDocument();
     expect(within(sheet).getByRole('button', { name: 'Confirm' })).toBeInTheDocument();
@@ -204,15 +232,6 @@ describe("a site's own lines in the sign-up sheet", () => {
 });
 
 describe('loadSitePage', () => {
-  const SIGNUP_ROW = {
-    id: 'sig_1',
-    title: 'Chess night',
-    slots: [],
-    fields: [],
-    committedBySlot: { s1: 1 },
-    heldBySlot: {},
-  } as unknown as SignupWithSlots;
-
   it('reads nothing when the site has no lines', async () => {
     expect(await loadSitePage(SIGNUP_ROW)).toBeNull();
   });
@@ -221,7 +240,7 @@ describe('loadSitePage', () => {
     const load = vi.fn(async () => DATA);
     site.page = { load };
     const own = [{ id: 'com_1' }] as never;
-    expect(await loadSitePage(SIGNUP_ROW, own)).toEqual({ data: DATA });
+    expect(await loadSitePage(SIGNUP_ROW, own)).toMatchObject({ data: DATA, messages: [] });
     expect(load).toHaveBeenCalledWith(db.handle, {
       signup: { id: 'sig_1', title: 'Chess night' },
       fields: [],

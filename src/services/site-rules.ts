@@ -433,7 +433,7 @@ export interface SignupPageOpening {
 }
 
 /** What a site puts on a held sign-up's bar, in place of OpenSignup's words and of "Finish". */
-interface SignupPageBar {
+export interface SignupPageBar {
   /** The bar's words, which name the slot or not, as the site likes. */
   text: ReactNode;
   /** A link after them, or null for none. "Edit or cancel" stays beside it. */
