@@ -91,7 +91,7 @@ Neither sends an email. `notifyCommitmentCreated` (`@/email/notify`), as here, w
 While a sign-up is held:
 
 - Its spot counts as taken, and `POST /api/slots/[id]/commitments` answers with `held: true`. The rule isn't told the new commitment's id, so find held ones by their status, `tentative`, or by the `commitment.created` rows with `held: true`.
-- No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email.
+- No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email. Someone confirmed less than about a day before their slot gets no reminder, just as someone who signs up that late gets none, so make sure they get a confirmation.
 - The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too, even where [`another-sign-up.ts`](#another-sign-upts) would allow it.
 - A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
 
