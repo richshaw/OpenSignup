@@ -8,3 +8,5 @@ import { vi } from 'vitest';
 // file added to src/site/ a line here.
 vi.mock('@/site/new-sign-up', () => ({ newSignUp: null }));
 vi.mock('@/site/publish-rule', () => ({ publishRule: null }));
+vi.mock('@/site/copied-signup', () => ({ copiedSignup: null }));
+vi.mock('@/site/settings-cards', () => ({ settingsCards: null }));
