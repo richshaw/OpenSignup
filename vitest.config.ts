@@ -8,6 +8,9 @@ export default defineConfig({
     environment: 'node',
     // TZ changes in the time-zone tests take effect only in a child process.
     pool: 'forks',
+    // Vitest leaves a core free for whoever is at the keyboard, which on a
+    // two-core CI machine means running one file at a time.
+    ...(process.env.CI ? { maxWorkers: '100%' } : {}),
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
     exclude: ['**/*.e2e.test.ts', 'src/**/*.db.test.ts', 'node_modules', '.next'],
     globals: false,

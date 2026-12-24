@@ -62,7 +62,9 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
   typescript: {
-    ignoreBuildErrors: false,
+    // A type error fails the build. Only CI sets this, because it runs
+    // `pnpm typecheck` on the same code (.github/workflows/ci.yml).
+    ignoreBuildErrors: process.env.SKIP_BUILD_TYPECHECK === '1',
   },
   experimental: {
     // An address no page matches gets src/app/global-not-found.tsx. The app
