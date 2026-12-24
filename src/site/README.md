@@ -68,17 +68,17 @@ export const newSignUp: NewSignUpRule | null = async (_tx, { from }) =>
 
 A `conflict` has the status it has now in `details.status`. Neither function checks who is asking, because they act for your site, not for a person: check that first, and never pass one an id straight from a request. Call them from a job or a route of your own, never from the rule.
 
-Both take a database handle or an open transaction, so a row of yours can stand or fall with the sign-up:
+Both take a database handle or an open transaction, so a row of yours can stand or fall with the sign-up. Write yours after the call, never before it ([why](#what-is-locked-in-within)):
 
 ```ts
 await db.transaction(async (tx) => {
+  const confirmed = await confirmHeldCommitment(tx, commitmentId);
+  // Comes back as a result, so throw, or the row below says approved anyway.
+  if (!confirmed.ok) throw new ServiceException(confirmed.error);
   await tx
     .update(siteApprovals)
     .set({ approvedAt: new Date() })
     .where(eq(siteApprovals.commitmentId, commitmentId));
-  const confirmed = await confirmHeldCommitment(tx, commitmentId);
-  // Comes back as a result, so throw to undo the row above too.
-  if (!confirmed.ok) throw new ServiceException(confirmed.error);
 });
 await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId));
 ```
@@ -142,7 +142,7 @@ Both are told what is about to happen (`SignUpChange`):
 
 **A site is asked only about a change OpenSignup would make.** So not about a sign-up already cancelled, a signup already deleted, a quantity that stays the same, a slot with sign-ups that the organizer hasn't yet said to delete as well, or anything OpenSignup refuses itself. It isn't asked either when someone changes only their name or notes, when your own code ends a hold, or when an organizer edits a slot or a field, even one that moves the slot to another day.
 
-A refusal is `{ kind: 'refuse', … }`, as for [a new sign-up](#new-sign-upts): a `409` `conflict` with its `details.reason` and `details.values`, in [the site's words](#words-for-a-refusal) on the page where people change their sign-up, the Responses tab, the Build tab and the Settings tab. An AI assistant that deletes a slot or a signup reads the `message`, so say there what to do. OpenSignup doesn't record a refusal, and rows that `within` wrote go with it, so a site that wants a record of one refuses in `before` and writes it there.
+A refusal is `{ kind: 'refuse', … }`, as for [a new sign-up](#new-sign-upts): a `409` `conflict` with its `details.reason` and `details.values`, in [the site's words](#words-for-a-refusal) on the page where people change their sign-up, the Responses tab, the Build tab and the Settings tab. An AI assistant that deletes a slot or a signup reads the `message`, so say there what to do. OpenSignup doesn't record a refusal, except one an AI assistant gets: that is an `mcp.call_failed` row with the reason, which doesn't say what the change was to. Rows that `within` wrote go with the refusal, so a site that wants a record of one refuses in `before` and writes it there.
 
 ### `before` can say yes to a change that then fails
 
@@ -152,13 +152,13 @@ When there is a `before`, OpenSignup first runs the change up to the point where
 
 ### What is locked in `within`
 
-| `kind`             | Locked                                                    | What can still happen meanwhile                                                                             |
-| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `cancel`, `remove` | The sign-up                                               | People sign up for the slot, and other sign-ups on it change                                                |
-| `quantity`         | The slot, then the sign-up                                | Other sign-ups on the slot are cancelled, removed or moved away                                             |
-| `move`             | The sign-up, already cancelled in `tx`, then the new slot | People sign up for the old slot, and other sign-ups on either are cancelled or removed                      |
-| `delete_slot`      | The slot, not its sign-ups                                | Those sign-ups are cancelled, removed or moved away. Nobody signs up for it, moves in or changes a quantity |
-| `delete_signup`    | The signup, then all its slots, not its sign-ups          | Its sign-ups are cancelled or removed. Nobody signs up, moves or changes a quantity                         |
+| `kind`             | Locked                                                    | What can still happen meanwhile                                                                                                           |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `cancel`, `remove` | The sign-up                                               | People sign up for the slot, and other sign-ups on it change                                                                              |
+| `quantity`         | The slot, then the sign-up                                | Other sign-ups on the slot are cancelled, removed or moved away                                                                           |
+| `move`             | The sign-up, already cancelled in `tx`, then the new slot | People sign up for the old slot, move there or change a quantity on it, and other sign-ups on either are cancelled, removed or moved away |
+| `delete_slot`      | The slot, not its sign-ups                                | Those sign-ups are cancelled, removed or moved away. Nobody signs up for it, moves in or changes a quantity                               |
+| `delete_signup`    | The signup, then all its slots, not its sign-ups          | Its sign-ups are cancelled or removed. Nobody signs up, moves or changes a quantity                                                       |
 
 A signup with a limit on spots per person locks the person's row too, last, for a move or a raised quantity.
 
@@ -166,7 +166,8 @@ Two changes that lock the same rows in a different order stop each other, and th
 
 - **For `delete_slot`, lock the slot's sign-ups before any row of your own**: select them from `commitments` by `slot_id`, ordered by `id`, `for update`. A cancel holds its sign-up and then waits for your row, and the delete would hold your row and then wait for that sign-up. Read under the lock, they are also sure to be the ones that go.
 - **For `delete_signup`, never lock its sign-ups.** Someone moving holds theirs and is waiting for a slot. Lock only your own rows, and expect a sign-up you read to be cancelled at the same moment: your `within` for that cancel takes the same row of yours, so have the second one see that it was already dealt with.
-- **Take your own rows last**, and in one order everywhere.
+- **Take your own rows last**, and in one order everywhere. That goes for a transaction you open yourself too, such as one that [ends a hold](#holding-a-sign-up) or [removes someone](#removing-someone-in-a-transaction-of-your-own): call OpenSignup's function first, then lock or write your rows. If it took your row first, it would wait for the sign-up while a cancel, which holds the sign-up, waits for your row.
+- **Lock no signup or slot once a sign-up is locked**, in `within` or in a transaction of your own that has ended a hold or removed someone. So change neither there, and sign nobody up. OpenSignup locks a slot before the sign-ups on it, so an organizer deleting that slot at the same moment would deadlock with you.
 
 In a move, the sign-up at `commitment.id` ends and a new one begins, with an id of its own that `within` is too early to know. A row of yours that names a sign-up finds the new one later from the `commitment.swapped` activity row, whose payload is `{ from, to }`.
 
@@ -186,7 +187,7 @@ await db.transaction(async (tx) => {
 });
 ```
 
-Only `within` is asked then, because rows are already locked. Whatever `before` would have done is yours to do before you open the transaction.
+Only `within` is asked then, because rows are already locked. Whatever `before` would have done is yours to do before you open the transaction. The sign-up stays locked until the transaction ends, so what comes after the removal in it is your own rows, and nothing that locks a signup or a slot ([why](#what-is-locked-in-within)).
 
 ## Words for a refusal
 
