@@ -10,9 +10,11 @@ import {
 } from '../build-shared/fieldTypes';
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
+import { buildLines } from '@/site/build-lines';
 import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
+import { SiteCellLine } from './site-lines';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type SlotEditorProps = {
@@ -297,7 +299,7 @@ export function SlotEditor({
           // each on its own.
           const control = fieldValueControl(f.config);
           const Cell = control.kind === 'enum' || control.kind === 'time' ? 'div' : 'label';
-          return (
+          const cell = (
             <Cell
               key={f.id}
               data-field-ref={f.ref}
@@ -339,6 +341,16 @@ export function SlotEditor({
                 />
               )}
             </Cell>
+          );
+          // Beside the cell, not in it: a cell that's a label would pass a click
+          // on the line, or on a link in it, on to the cell's box.
+          return buildLines ? (
+            <div key={f.id} className="flex flex-col gap-1">
+              {cell}
+              <SiteCellLine field={f} value={row.values[f.ref] ?? ''} />
+            </div>
+          ) : (
+            cell
           );
         })}
         <label className="col-span-full flex flex-col gap-1 text-[11px] text-ink-muted">
