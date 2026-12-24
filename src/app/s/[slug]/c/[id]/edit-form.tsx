@@ -27,7 +27,11 @@ interface EditFormProps {
    * (src/site/edit-page.tsx), so the field is left out.
    */
   lockQuantity?: boolean;
-  /** A site's own line beside the Cancel button. */
+  /**
+   * A site's own line about cancelling, in an element with the id
+   * `before-cancel`, which describes the button and the question. It stays on
+   * the page once Cancel is pressed.
+   */
   beforeCancel?: ReactNode;
   /** A site's own words for the Cancel button. */
   cancelLabel?: string | undefined;
@@ -67,18 +71,6 @@ export default function EditForm({
   // header, rather than on a row of its own under the narrow Spots field.
   const showSpotsMax = askQuantity && spotsMax !== null;
   const spotsMaxId = useId();
-  // Beside the Cancel button, or under it on a phone, and still there, under
-  // the question, once that is pressed.
-  const beforeCancelId = useId();
-  const cancelLine = beforeCancel ? (
-    <div
-      id={beforeCancelId}
-      className="min-w-0 basis-full break-words text-sm text-ink-muted sm:flex-1 sm:basis-48"
-    >
-      {beforeCancel}
-    </div>
-  ) : null;
-  const cancelLineId = cancelLine ? beforeCancelId : undefined;
 
   /**
    * What a refused save or cancel says. Every error the API sends has a code,
@@ -217,7 +209,7 @@ export default function EditForm({
           <div
             role="alertdialog"
             aria-label={t('confirmCancel')}
-            aria-describedby={cancelLineId}
+            aria-describedby={beforeCancel ? 'before-cancel' : undefined}
             className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm"
           >
             <span className="font-medium text-danger">{t('cancelQuestion')}</span>
@@ -246,12 +238,12 @@ export default function EditForm({
               type="button"
               onClick={() => setConfirmingCancel(true)}
               disabled={saving}
-              aria-describedby={cancelLineId}
+              aria-describedby={beforeCancel ? 'before-cancel' : undefined}
               className="rounded-lg border border-surface-sunk px-4 py-2 text-sm font-medium text-danger transition disabled:opacity-50"
             >
               {cancelLabel || t('cancel')}
             </button>
-            {cancelLine}
+            {beforeCancel}
             <button
               type="submit"
               disabled={saving}
@@ -261,7 +253,7 @@ export default function EditForm({
             </button>
           </>
         )}
-        {confirmingCancel ? cancelLine : null}
+        {confirmingCancel && beforeCancel}
       </div>
     </form>
   );

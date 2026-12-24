@@ -202,7 +202,18 @@ export default async function CommitmentEditPage({ params, searchParams }: PageP
           initialQuantity={c.quantity}
           maxQuantity={maxQuantity}
           lockQuantity={lockQuantity}
-          beforeCancel={extras?.beforeCancel}
+          beforeCancel={
+            // Beside the Cancel button, or under it on a phone. Made here, so
+            // the browser's form carries none of it on a site without one.
+            extras?.beforeCancel ? (
+              <div
+                id="before-cancel"
+                className="min-w-0 basis-full break-words text-sm text-ink-muted sm:flex-1 sm:basis-48"
+              >
+                {extras.beforeCancel}
+              </div>
+            ) : undefined
+          }
           cancelLabel={extras?.cancelLabel}
         />
       </ClientMessages>
