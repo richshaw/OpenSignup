@@ -98,10 +98,12 @@ export async function notifyCommitmentCreated(
     // the same participant is rejected as `conflict` under the slot's
     // SELECT ... FOR UPDATE (src/services/commitments.ts), and a retry with
     // the same idempotency key gets the first commitment back and is not
-    // sent from (`repeated`, in the POST route). The check earns its
-    // place only against a future caller that retries; if one is ever added,
-    // the claim has to move before the send, not after it — an atomic guard
-    // here would still leave the email already sent.
+    // sent from (`repeated`, in the POST route). A site that confirms a held
+    // sign-up calls this too, and is told to call it once
+    // (src/site/README.md). The check earns its place only against a caller
+    // that retries; if one of ours is ever added, the claim has to move before
+    // the send, not after it — an atomic guard here would still leave the
+    // email already sent.
     if (await alreadyRecorded(db, 'commitment.confirmation_sent', row.signup.id, commitmentId)) {
       return;
     }

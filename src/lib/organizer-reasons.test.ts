@@ -49,6 +49,12 @@ const PARTICIPANT_CONFLICT_REASONS = [
   'spots_per_participant',
 ] as const satisfies readonly ErrorReason[];
 /**
+ * Reasons a held sign-up meets on the participant pages, which only a site
+ * whose own rule holds sign-ups sends. They read as any other `conflict` there
+ * until a held sign-up has words of its own (#1454).
+ */
+type HeldReason = Extract<ErrorReason, 'held' | 'would_be_held'>;
+/**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
  * Build tab's Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
@@ -74,6 +80,7 @@ type OrganizerReason = Exclude<
   | (typeof API_ONLY_REASONS)[number]
   | (typeof SLOT_EDITOR_REASONS)[number]
   | SignInReason
+  | HeldReason
 >;
 
 const t = getTestTranslator('organizer.errors');

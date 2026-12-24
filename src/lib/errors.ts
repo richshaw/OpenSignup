@@ -64,6 +64,13 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  *   it. `details.limit` is that limit. `details.remaining` is how many more
  *   spots they could take when signing up or moving, and on raising a
  *   quantity the most that sign-up may hold, as `capacity_full`'s is there.
+ * - `held` (`conflict`): the sign-up is only held, waiting for the site to
+ *   confirm it (src/services/held-commitments.ts), so its quantity can't
+ *   change and it can't move. Also on signing up again for its slot, with the
+ *   held one's `details.commitmentId`. Only a site whose own rule holds
+ *   sign-ups sends this one or the next.
+ * - `would_be_held` (`conflict`): a move to a slot where the sign-up would
+ *   start held. Nothing moved.
  *
  * The participant ones come from signing up and from the edit link
  * (`POST /api/slots/[id]/commitments`, `PATCH /api/commitments/[id]`) and
@@ -120,6 +127,8 @@ export type ErrorReason =
   | 'quantity_too_large'
   | 'quantity_not_whole'
   | 'spots_per_participant'
+  | 'held'
+  | 'would_be_held'
   | 'title_too_short'
   | 'date_too_early'
   | 'first_date_passed'

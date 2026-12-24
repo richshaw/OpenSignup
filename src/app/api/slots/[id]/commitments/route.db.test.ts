@@ -14,6 +14,8 @@ import type { Actor } from '@/lib/policy';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
 import { RateLimits } from '@/lib/rate-limit';
 import { parseReturningCommits } from '@/lib/returning-participant';
+import { confirmHeldCommitment } from '@/services/held-commitments';
+import type { NewSignUpRule } from '@/services/site-rules';
 import { createSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { POST } from './route';
@@ -24,6 +26,14 @@ const after = vi.hoisted(() => vi.fn());
 vi.mock('next/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/server')>()),
   after,
+}));
+
+// The site's rule, null but where a test sets one.
+const site = vi.hoisted(() => ({ rule: null as NewSignUpRule | null }));
+vi.mock('@/site/new-sign-up', () => ({
+  get newSignUp() {
+    return site.rule;
+  },
 }));
 
 const DAY = 24 * 60 * 60;
@@ -161,6 +171,31 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
         expect.objectContaining({ commitmentId: id, token: first.payload.data.editToken }),
       ]);
     }
+  });
+
+  it("says a sign-up the site's rule holds is held, for as long as it is, and mails nothing", async () => {
+    const slotId = await newSlot(null);
+    const idempotencyKey = randomBytes(16).toString('hex');
+
+    after.mockClear();
+    site.rule = async () => ({ kind: 'hold' });
+    const first = await signUp(slotId, { idempotencyKey }).finally(() => (site.rule = null));
+    expect(first.payload.data).toMatchObject({ held: true, commitment: { status: 'tentative' } });
+    // Its edit link and cookie come as any sign-up's do, so they can cancel.
+    const { id } = first.payload.data.commitment;
+    expect(first.payload.data.editUrl).toContain(id);
+    expect(first.entries).toEqual([expect.objectContaining({ commitmentId: id })]);
+
+    expect((await signUp(slotId, { idempotencyKey })).payload.data.held).toBe(true);
+    expect(await confirmHeldCommitment(db, id)).toMatchObject({ ok: true });
+    const onceFinal = await signUp(slotId, { idempotencyKey });
+    expect(onceFinal.payload.data.commitment).toMatchObject({ id, status: 'confirmed' });
+    expect(onceFinal.payload.data).not.toHaveProperty('held');
+    expect(after).not.toHaveBeenCalled();
+
+    // Nor is the word there for a sign-up that never was.
+    expect((await signUp(slotId)).payload.data).not.toHaveProperty('held');
+    expect(after).toHaveBeenCalledTimes(1);
   });
 
   // The sign-up sheet words an `invalid_input` by its `details.reason`. The
