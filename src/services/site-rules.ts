@@ -298,7 +298,7 @@ export interface SiteResponses<Data = unknown> {
 }
 
 /** What a site is told about the sign-up an edit page is shown for. */
-export interface EditPageOpening {
+interface EditPageOpening {
   /**
    * The sign-up, with the name and email it is under. Its `status` says which
    * page this is: `tentative` while it is held, `cancelled` once it has ended,
