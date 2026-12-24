@@ -7,6 +7,8 @@ import type { Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
 import type { Namespace } from '@/i18n/translator';
 import { serviceError, type ServiceError } from '@/lib/errors';
+import type { Actor } from '@/lib/policy';
+import type { PublicCommitment } from '@/lib/public-commitment';
 import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { ListedCommitment } from './commitments';
 import type { SignupWithSlots } from './signups';
@@ -36,7 +38,7 @@ export interface SiteRefusal {
 }
 
 /** A site's answer to a question: go ahead, or refuse. */
-type SiteAnswer = { kind: 'confirm' } | SiteRefusal;
+export type SiteAnswer = { kind: 'confirm' } | SiteRefusal;
 
 /**
  * Whether `path`, from a site's own answer, is a path on this site: it starts
@@ -135,6 +137,58 @@ export interface AnotherSignUp {
  * throws undoes the sign-up and answers 500.
  */
 export type AnotherSignUpRule = (tx: Queryable, about: AnotherSignUp) => Promise<boolean>;
+
+type OrganizerActor = Extract<Actor, { kind: 'organizer' }>;
+
+/**
+ * What is about to happen to a sign-up someone already has, or to a slot or a
+ * signup along with the sign-ups on it. `commitment` is the sign-up as it
+ * stands before the change, and may be a held one (`status` `tentative`).
+ */
+export type SignUpChange =
+  /** The person cancels it, from their edit link. */
+  | { kind: 'cancel'; commitment: PublicCommitment }
+  /** An organizer takes them off the slot, from the Responses tab. */
+  | { kind: 'remove'; commitment: PublicCommitment; organizer: OrganizerActor }
+  /** The person changes how many spots it takes, up or down, to `quantity`. */
+  | { kind: 'quantity'; commitment: PublicCommitment; quantity: number }
+  /**
+   * The person moves it to the slot `toSlotId`, where it will take `quantity`
+   * spots. The move cancels it and makes a new commitment there.
+   */
+  | { kind: 'move'; commitment: PublicCommitment; toSlotId: string; quantity: number }
+  /** An organizer deletes a slot, and its commitments with it. */
+  | { kind: 'delete_slot'; slotId: string; signupId: string; organizer: OrganizerActor }
+  /** An organizer deletes a signup, whose commitments can't be reached from then on. */
+  | { kind: 'delete_signup'; signupId: string; organizer: OrganizerActor };
+
+/**
+ * What a site does before a `SignUpChange`, in two parts, each optional. Both
+ * are asked only about a change that OpenSignup would otherwise make, once
+ * its permission or edit-token check and its own rules have passed, and either
+ * may refuse, which leaves everything as it was (`withChangeRule`,
+ * src/services/change-rule.ts).
+ */
+export interface SignUpChanges {
+  /**
+   * Asked first, once, with no transaction open and no row locked, so it may
+   * call another service. The change can still fail afterwards, so what it does
+   * has to be safe to have done for nothing. The change can also go through on
+   * a sign-up that has changed since, or take one made since, and this isn't
+   * asked again: a refusal that has to hold belongs in `within`. Not asked when
+   * the change is part of a transaction the site opened itself
+   * (`removeCommitment`).
+   */
+  before?: (db: Db, change: SignUpChange) => Promise<SiteAnswer>;
+  /**
+   * Asked in the change's own transaction, under its locks, just before it is
+   * written, and told how things stand then, whatever `before` was told: read
+   * and write the site's own tables through `tx`, and those rows stand or fall
+   * with the change. It calls no service, of ours or anyone else's. An error it
+   * throws undoes the change and answers 500.
+   */
+  within?: (tx: Tx, change: SignUpChange) => Promise<SiteAnswer>;
+}
 
 /** What a site's rule is told about a signup OpenSignup is about to open. */
 export interface OpeningSignup {
