@@ -12,7 +12,8 @@ import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
 import { log, logOptions } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
-import { commitToSlot } from '@/services/commitments';
+import { cancelOwnCommitment, commitToSlot } from '@/services/commitments';
+import { confirmHeldCommitment } from '@/services/held-commitments';
 import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { commitments } from '@/db/schema/commitments';
@@ -207,6 +208,42 @@ describe('notifyCommitmentCreated (db)', () => {
     expect(gone.ok).toBe(true);
     await notifyCommitmentCreated(fx.db, commitmentId, editToken);
     expect(await confirmationRows(fx.db, commitmentId)).toBe(0);
+  });
+
+  // The email goes after the response, so a cancel can land before it. One can
+  // also beat a site that is confirming a held sign-up.
+  it('sends nothing once the sign-up is cancelled', async () => {
+    const { commitmentId, editToken } = await commitOnce(fx, 'Cancelled before email');
+    expect((await cancelOwnCommitment(fx.db, commitmentId, editToken)).ok).toBe(true);
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await notifyCommitmentCreated(fx.db, commitmentId, editToken);
+      expect(send).not.toHaveBeenCalled();
+    } finally {
+      send.mockRestore();
+    }
+    expect(await confirmationRows(fx.db, commitmentId)).toBe(0);
+  });
+
+  it('sends nothing while the sign-up is held, and once it is final, does', async () => {
+    const { commitmentId, editToken } = await commitOnce(fx, 'Held before email');
+    await fx.db
+      .update(commitments)
+      .set({ status: 'tentative' })
+      .where(eq(commitments.id, commitmentId));
+    const send = vi.spyOn(getEmailTransport(), 'send');
+    try {
+      await notifyCommitmentCreated(fx.db, commitmentId, editToken);
+      expect(send).not.toHaveBeenCalled();
+      expect(await confirmationRows(fx.db, commitmentId)).toBe(0);
+
+      expect((await confirmHeldCommitment(fx.db, commitmentId)).ok).toBe(true);
+      await notifyCommitmentCreated(fx.db, commitmentId, editToken);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      send.mockRestore();
+    }
+    expect(await confirmationRows(fx.db, commitmentId)).toBe(1);
   });
 
   it('sends nothing to a participant without an email', async () => {

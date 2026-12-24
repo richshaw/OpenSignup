@@ -613,11 +613,15 @@ A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up 
 The same rule can answer `{ kind: 'hold' }`, for a sign-up that isn't final until something else has happened: an organizer approves it, say, or another service answers. The person's spot is taken, but no email goes out. Then code of yours, a job or a route, ends the hold with one of two functions from `@/services/held-commitments`:
 
 ```ts
-await confirmHeldCommitment(db, commitmentId); // final: reminders go out as usual
-await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId)); // the usual confirmation
+const confirmed = await confirmHeldCommitment(db, commitmentId); // final: reminders go out as usual
+if (confirmed.ok) {
+  await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId)); // the usual confirmation
+}
 
 await releaseHeldCommitment(db, commitmentId); // cancelled: someone else can take the spot
 ```
+
+Check what comes back, as here: the person may have cancelled first, and then nothing was confirmed. `notifyCommitmentCreated` is in `@/email/notify`, and `editTokenFor` in `@/lib/token`.
 
 **OpenSignup never ends a hold by itself,** so a site that holds sign-ups must also release them, or the spots stay taken. Both functions take your open transaction too, and neither checks who is asking: do that first. [The folder's README](../src/site/README.md#holding-a-sign-up) says what each answers, and what people can and can't do with a sign-up while it is held.
 

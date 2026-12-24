@@ -81,6 +81,13 @@ export async function notifyCommitmentCreated(
       log.info({ commitmentId }, 'signup deleted; no confirmation email');
       return;
     }
+    // Cancelled since, or still held (src/services/held-commitments.ts).
+    // A cancel can land before this runs, and before a site confirms its hold.
+    // Like the delete, one landing after this read is not caught.
+    if (row.commitment.status !== 'confirmed') {
+      log.info({ commitmentId }, 'sign-up not confirmed; no confirmation email');
+      return;
+    }
     // Signed up without an email: there is nowhere to send one. The response
     // that made the commitment, a sign-up or a move, carries its edit link
     // and puts it in the returning-participant cookie.

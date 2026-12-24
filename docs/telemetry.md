@@ -181,8 +181,8 @@ of these until it fills in that rule.
 
 A participant who gave no email is sent nothing, so their commitments get no
 `commitment.confirmation_sent` row (and no `reminder.sent`), and neither does a
-sign-up while it is held. A commitment without one has not always had a send
-fail.
+sign-up while it is held, or one cancelled before its confirmation went out. A
+commitment without one has not always had a send fail.
 
 ### Reminder pipeline
 

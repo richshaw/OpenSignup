@@ -80,7 +80,7 @@ await db.transaction(async (tx) => {
 await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId));
 ```
 
-Neither sends an email. `notifyCommitmentCreated` (`@/email/notify`), as here, sends OpenSignup's own confirmation, and nothing when that sign-up has had one. That check isn't a lock, so when two calls of yours can run at once (a service that sends the same news twice), send only when `repeated` is false. Or send an email of your own.
+Neither sends an email. `notifyCommitmentCreated` (`@/email/notify`), as here, with the token from `editTokenFor` (`@/lib/token`), sends OpenSignup's own confirmation, and nothing when that sign-up is held or cancelled, or has had one. That last check isn't a lock, so when two calls of yours can run at once (a service that sends the same news twice), send only when `repeated` is false. Or send an email of your own.
 
 While a sign-up is held:
 
@@ -89,7 +89,7 @@ While a sign-up is held:
 - The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too.
 - A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
 
-OpenSignup's screens have no words of their own for a held sign-up yet (#1454): the sign-up sheet still says "You're in.", and Responses shows the status "tentative".
+OpenSignup's screens have no words of their own for a held sign-up yet (#1454). The sign-up sheet still says "You're in." and, to someone who gave an email, that their link was emailed, though no email went out. Responses shows the status "tentative". So don't hold real people's sign-ups until #1454 is in.
 
 ## Words for a refusal
 

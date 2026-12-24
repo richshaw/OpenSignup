@@ -39,7 +39,7 @@ export interface HoldEnded {
  * cancelled sign-up (by the person, an organizer or a release) is a `conflict`
  * with its `details.status`, and one whose signup was deleted is not found.
  *
- * Sends no email. Afterwards, once its transaction is over, call
+ * Sends no email. When it answers `ok`, and once its transaction is over, call
  * `notifyCommitmentCreated` (src/email/notify.ts) with the commitment's id and
  * `editTokenFor(commitmentId)` for OpenSignup's own confirmation, or send one
  * of the site's own. Reminders and time-changed emails follow by themselves.
