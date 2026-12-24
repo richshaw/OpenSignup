@@ -22,7 +22,7 @@ export function SaveStatus({ status }: SaveStatusProps) {
   if (status.kind === 'saving') {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-ink-soft">
-        <Spinner className="size-3 border-[1.5px]" />
+        <Spinner className="size-3 shrink-0 border-[1.5px]" />
         {build('rail.saving')}
       </span>
     );
@@ -31,9 +31,11 @@ export function SaveStatus({ status }: SaveStatusProps) {
   if (status.kind === 'saved') return <SavedNotice>{saveNotice('saved')}</SavedNotice>;
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-danger" role="status">
-      <AlertCircle size={12} />
-      {saveErrorMessage(status, { build, errors, site })}
+    <span className="inline-flex min-w-0 items-start gap-1.5 text-xs text-danger" role="status">
+      {/* Top-aligned with the first line, so it stays beside the start of a
+          message that wraps. */}
+      <AlertCircle size={12} className="mt-0.5 shrink-0" />
+      <span className="min-w-0">{saveErrorMessage(status, { build, errors, site })}</span>
     </span>
   );
 }
