@@ -182,6 +182,10 @@
       "back": "← Back to signup",
       "editingAs": "You're editing this as {name}.",
       "editingAsWithEmail": "You're editing this as {name} ({email}).",
+      "others": {
+        "intro": "This is number {number, number, ::group-off} of your {total, number, ::group-off} sign-ups for this slot. To change or cancel another, open it:",
+        "link": "Number {number, number, ::group-off}: {name}, {spots, plural, one {{spots, number, ::group-off} spot} other {{spots, number, ::group-off} spots}}"
+      },
       "closedBanner": {
         "title": "Closed",
         "body": "You can't add more spots now, but you can still change your details, give spots back, or cancel."

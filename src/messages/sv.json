@@ -30,7 +30,7 @@
         "body": "Den här anmälningslistan tar inte längre emot anmälningar.",
         "keepsYours": "Inga fler kan anmäla sig, men {count, plural, one {din anmälan finns kvar} other {dina anmälningar finns kvar}}."
       },
-      "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du har</b> <slot>{count, number} anmälningar</slot>}}",
+      "signedUp": "{count, plural, =1 {<b>Du är anmäld:</b> <slot>{name}</slot>} other {<b>Du är anmäld</b> till <slot>{count, number} pass</slot>.}}",
       "holding": "<b>Vi håller plats åt dig:</b> <slot>{name}</slot> – anmälan är inte bekräftad än.",
       "finish": "Slutför",
       "editOrCancel": "Ändra eller avboka",
@@ -182,6 +182,10 @@
       "back": "← Tillbaka till anmälningslistan",
       "editingAs": "Du är anmäld som {name}.",
       "editingAsWithEmail": "Du är anmäld som {name} ({email}).",
+      "others": {
+        "intro": "Du har {total, number} anmälningar till det här, och den här är nummer {number, number}. Öppna en annan om du vill ändra eller avboka den:",
+        "link": "Nummer {number, number}: {name}, {spots, plural, one {{spots, number} plats} other {{spots, number} platser}}"
+      },
       "closedBanner": {
         "title": "Stängt för nya anmälningar",
         "body": "Du kan inte lägga till fler platser nu, men du kan fortfarande ändra dina uppgifter, minska antalet platser eller avboka."

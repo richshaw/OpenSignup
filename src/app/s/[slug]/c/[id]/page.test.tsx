@@ -22,6 +22,11 @@ const request = vi.hoisted(() => ({
   pathLocale: 'en',
   closed: false,
   state: { movedTo: null as string | null, removed: false, released: false, slot: 'open' },
+  /** This browser's other sign-ups on the signup, as its cookie finds them. */
+  remembered: [] as Record<string, unknown>[],
+}));
+vi.mock('../../remembered-sign-ups', () => ({
+  rememberedSignUps: async () => request.remembered,
 }));
 
 // The site's own page for a held sign-up, null but where a test sets one.
@@ -48,6 +53,7 @@ vi.mock('@/services/commitments', () => ({
       slotId: 'slot_1',
       workspaceId: 'ws_1',
       participantId: 'par_1',
+      position: 5,
       status: request.status,
       quantity: 1,
       notes: '',
@@ -127,6 +133,7 @@ afterEach(() => {
   request.pathLocale = 'en';
   request.closed = false;
   request.state = { movedTo: null, removed: false, released: false, slot: 'open' };
+  request.remembered = [];
   site.next = null;
   vi.unstubAllGlobals();
 });
@@ -325,6 +332,49 @@ describe('the edit page’s words', () => {
     expect(
       screen.getByText(`participant.editPage.editingAs in ${OTHER_LOCALE}`),
     ).toBeInTheDocument();
+  });
+});
+
+describe('the other sign-ups this browser has on the slot', () => {
+  const signUp = (id: string, position: number, over: Record<string, unknown> = {}) => ({
+    id,
+    slotId: 'slot_1',
+    position,
+    quantity: 1,
+    participantName: 'Pat Example',
+    editUrl: `/s/snack-duty/c/${id}?token=${id}`,
+    ...over,
+  });
+
+  it('links each one, numbered in the order they were made', async () => {
+    request.remembered = [
+      signUp('com_0', 2),
+      signUp('com_1', 5),
+      signUp('com_2', 9, { quantity: 2, participantName: 'Robin Example' }),
+      signUp('com_3', 1, { slotId: 'slot_2' }),
+    ];
+    await renderPage();
+    expect(
+      screen.getByText(
+        'This is number 2 of your 3 sign-ups for this slot. To change or cancel another, open it:',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Number 1: Pat Example, 1 spot' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_0?token=com_0',
+    );
+    expect(screen.getByRole('link', { name: 'Number 3: Robin Example, 2 spots' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=com_2',
+    );
+  });
+
+  it('says nothing when there are none', async () => {
+    request.remembered = [signUp('com_1', 5), signUp('com_3', 1, { slotId: 'slot_2' })];
+    await renderPage();
+    expect(screen.queryByRole('list')).toBeNull();
+    expect(screen.queryByText(/sign-ups for this slot/)).toBeNull();
   });
 });
 

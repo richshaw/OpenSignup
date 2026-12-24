@@ -21,6 +21,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 | Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
 | Take a held sign-up on to a page of your own         | `src/site/held-next.ts` ([README](../src/site/README.md#held-nextts))                      |
+| Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |

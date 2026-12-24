@@ -23,9 +23,6 @@ const request = vi.hoisted(() => ({
   actor: { kind: 'anonymous' } as Record<string, unknown>,
   /** The language stored on the signed-in organizer's account. */
   organizerLocale: null as string | null,
-  /** The visitor's sign-ups here, and the cookie that names them with their edit tokens. */
-  own: [] as { id: string; slotId: string; status: string }[],
-  cookie: undefined as string | undefined,
 }));
 // The site's own page for a held sign-up, null but where a test sets one.
 const site = vi.hoisted(() => ({ next: null as HeldNext | null }));
@@ -68,18 +65,15 @@ vi.mock('@/services/signups.cached', () => ({
   },
 }));
 
-// The site's address, for an edit link, without the environment.
-vi.mock('@/lib/links', async (importOriginal) => {
-  const links = await importOriginal<typeof import('@/lib/links')>();
-  return {
-    ...links,
-    commitmentEditUrl: (...held: [string, string, string]) =>
-      `https://signup.example${links.commitmentEditPath(...held)}`,
-  };
-});
+// The returning-participant cookie, and the sign-ups it finds: none unless a
+// test remembers some.
+const remembered = vi.hoisted(() => ({
+  cookie: undefined as string | undefined,
+  signUps: [] as Record<string, unknown>[],
+}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({
-    get: () => (request.cookie === undefined ? undefined : { value: request.cookie }),
+    get: () => (remembered.cookie === undefined ? undefined : { value: remembered.cookie }),
   }),
 }));
 vi.mock('next/navigation', () => ({
@@ -98,7 +92,17 @@ vi.mock('@/auth/session', () => ({
   toActor: () => request.actor,
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
-vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => request.own }));
+vi.mock('@/services/commitments', () => ({
+  getOwnCommitmentsForSignup: async (
+    _db: unknown,
+    _signupId: string,
+    items: { commitmentId: string }[],
+  ) => remembered.signUps.filter((s) => items.some((i) => i.commitmentId === s.id)),
+}));
+vi.mock('@/lib/links', async (importOriginal) => {
+  const links = await importOriginal<typeof import('@/lib/links')>();
+  return { ...links, commitmentEditUrl: links.commitmentEditPath };
+});
 vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
 // What the page asked to record of the visit.
 const tracked = vi.hoisted(() => vi.fn());
@@ -156,12 +160,12 @@ afterEach(() => {
   request.instanceDefault = undefined;
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
-  request.own = [];
-  request.cookie = undefined;
   site.next = null;
   vi.unstubAllGlobals();
   vi.mocked(findDraftForOrganizer).mockReset();
   tracked.mockReset();
+  remembered.cookie = undefined;
+  remembered.signUps = [];
 });
 
 describe('the public signup page, in its signup’s language', () => {
@@ -454,8 +458,8 @@ describe('a held sign-up on a site with a page of its own for it (src/site/held-
   /** The visitor holds one sign-up here, with this status. */
   function signedUp(status: string) {
     storeSignup({});
-    request.own = [{ id: 'com_1', slotId: 'slot_1', status }];
-    request.cookie = serializeReturningCommits([
+    remembered.signUps = [{ id: 'com_1', slotId: 'slot_1', status }];
+    remembered.cookie = serializeReturningCommits([
       { commitmentId: 'com_1', token: 'tok-1', signupId: 'sig_1' },
     ]);
   }
@@ -518,5 +522,72 @@ describe('a held sign-up on a site with a page of its own for it (src/site/held-
     signedUp('tentative');
     await renderPage();
     expect(reloadsWhenRestored()).toBe(false);
+  });
+});
+
+describe('a signup link asking for another sign-up on a slot', () => {
+  const visit = async (query: Record<string, string>) =>
+    render(
+      await PublicSignupPage({
+        params: Promise.resolve({ slug: 'snack-duty' }),
+        searchParams: Promise.resolve(query),
+      }),
+    );
+
+  /** Two sign-ups on the slot, the older one under another name and email. */
+  function rememberTwo() {
+    remembered.cookie = 'com_1.tok1.sig_1,com_2.tok2.sig_1';
+    remembered.signUps = [
+      { id: 'com_1', participantName: 'Sam Example', participantEmail: 'sam@example.com' },
+      { id: 'com_2', participantName: 'Pat Example', participantEmail: 'pat@example.com' },
+    ].map((s) => ({ ...s, slotId: 'slot_1' }));
+  }
+
+  it('opens the form as the person their newest sign-up there is under', async () => {
+    rememberTwo();
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1', name: 'Not Them', email: 'not-them@example.com' });
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(screen.getByLabelText('Your name')).toHaveValue('Pat Example');
+    expect(screen.getByLabelText('Email')).toHaveValue('pat@example.com');
+  });
+
+  it('opens it blank in a browser that knows no sign-up there', async () => {
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1', name: 'Not Them', email: 'not-them@example.com' });
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(screen.getByLabelText('Your name')).toHaveValue('');
+    expect(screen.getByLabelText('Email')).toHaveValue('');
+  });
+
+  it('keeps Edit, and says so, while their newest there is only held', async () => {
+    rememberTwo();
+    remembered.signUps[1]!.status = 'tentative';
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText("We're holding your spot")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=tok2',
+    );
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { slot: 'slot_1' },
+    { slot: 'slot_1', another: 'yes' },
+    { another: '1' },
+  ])('shows Edit for their newest at %o, as before', async (query) => {
+    rememberTwo();
+    storeSignup({});
+    await visit(query);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=tok2',
+    );
   });
 });
