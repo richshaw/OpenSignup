@@ -7,6 +7,7 @@ import { INSTANCE_NAME } from '@/lib/site-config';
 import { loadPublicSignup } from '@/services/signups.cached';
 import { NEW_TAB } from '../new-tab';
 import { signupNotShownPage } from '../not-shown';
+import { loadSitePage } from '../site-page';
 import { toSignupViewProps } from '../public-signup';
 import SignupView from '../signup-view';
 import { signupTitleMetadata } from '../title-metadata';
@@ -45,6 +46,8 @@ export default async function EmbeddedSignupPage({ params }: PageParams) {
   const sig = result.value;
   // Worked out here, not left to the layout, as the signup's page does.
   const locale = localeOfSignup(sig.settings.locale);
+  // A site's own lines: the frame has no visitor's sign-ups to tell it of.
+  const site = await loadSitePage(sig);
   return (
     <main lang={locale} className="flex flex-col pb-8 pt-6">
       {/* The site's name, as on the signup's page, but without its `ref`:
@@ -64,6 +67,7 @@ export default async function EmbeddedSignupPage({ params }: PageParams) {
         {...toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot)}
         locale={locale}
         mode="embed"
+        site={site}
       />
     </main>
   );
