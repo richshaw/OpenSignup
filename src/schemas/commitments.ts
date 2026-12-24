@@ -21,6 +21,12 @@ export const CommitmentCreateInputSchema = z.object({
   notes: withoutNul(z.string().max(NOTES_MAX_LENGTH)).optional(),
   quantity: z.number().int().positive().max(QUANTITY_MAX).default(1),
   /**
+   * Asks for another sign-up on a slot the same email already has one on,
+   * which is refused without it. A site's own rule has to allow it too
+   * (`src/site/another-sign-up.ts`), so on most sites it changes nothing.
+   */
+  another: z.literal(true).optional(),
+  /**
    * Random, made by the client for one sign-up and sent again with any retry
    * of it. A sign-up sent with the key and details of one already made on the
    * slot gets that one back, edit link and all, so the key has to be
@@ -48,8 +54,8 @@ export type CommitmentUpdateInput = z.infer<typeof CommitmentUpdateInputSchema>;
  * Zod's English. Both schemas above share these fields. A wrong JSON type on a
  * text field (a number for `name`) gets no reason, since the forms always send
  * text; on `quantity` it does, because Zod reports a fraction that way too.
- * Anything not listed (`idempotencyKey`, `swapToSlotId`, which the forms
- * don't type) gets none either, and the pages word it from the code.
+ * Anything not listed (`another`, `idempotencyKey`, `swapToSlotId`, which the
+ * forms don't type) gets none either, and the pages word it from the code.
  */
 export const COMMITMENT_INPUT_REASONS = {
   name: { too_small: 'name_required', too_big: 'name_too_long' },

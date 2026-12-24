@@ -9,6 +9,13 @@ export interface OwnCommitment {
   held?: boolean;
 }
 
+/** Who a sign-up is under, for the sign-up form to start from. */
+export interface KnownAs {
+  name: string;
+  /** '' when they gave none. */
+  email: string;
+}
+
 export interface SignupViewSlot {
   id: string;
   ref: string;
