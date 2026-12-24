@@ -1,6 +1,10 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { TEST_LOCALES, type TestLocale } from '@/i18n/testing/locales';
 import { loginAsSeededOrganizer } from './helpers/auth';
+import { loadSeed } from './helpers/fixtures';
+import { escaped, messagesIn } from './helpers/languages';
 import { createDraft } from './helpers/signups';
+import { unshippedHint } from './helpers/unshipped-locales';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -10,40 +14,74 @@ async function box(target: Locator): Promise<Box> {
   return found;
 }
 
+/** Whether two boxes share any area. */
+const overlap = (a: Box, b: Box) =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+/**
+ * Where an element's text is painted, which can run past the element's own
+ * box when a word is longer than the room it's given.
+ */
+const textBox = (target: Locator): Promise<Box> =>
+  target.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+
+const seed = loadSeed();
+
 /**
  * Browser-level geometry for the Build tab's top bar while it shows a long
  * refusal. The message is the only thing in the bar that may give up room: it
  * wraps, and the Editing chip, both icons and the Fields button keep their
- * size. jsdom computes no layout, so only a browser can tell.
+ * size, and its text stays clear of the button. jsdom computes no layout, so
+ * only a browser can tell. Each test language runs at phone widths, where its
+ * longer words have the least room.
  *
  * Viewports are set per test rather than left to the project, because CI runs
  * `--project=chromium` only.
  */
-for (const viewport of [
-  { width: 320, height: 640 },
-  { width: 390, height: 844 },
-  { width: 1280, height: 800 },
-]) {
-  test(`a long refusal in the Build tab's bar leaves the rest of it whole at ${viewport.width}px`, async ({
+const RUNS: { locale: TestLocale | null; width: number; height: number }[] = [
+  ...[320, 390, 1280].map((width) => ({ locale: null, width, height: 800 })),
+  ...TEST_LOCALES.flatMap((locale) => [320, 390].map((width) => ({ locale, width, height: 844 }))),
+];
+
+for (const { locale, ...viewport } of RUNS) {
+  const language = locale ?? 'en';
+  test(`a long refusal in the Build tab's bar leaves the rest of it whole at ${viewport.width}px, in ${language}`, async ({
     context,
     page,
   }) => {
-    await loginAsSeededOrganizer(context);
+    await loginAsSeededOrganizer(
+      context,
+      locale ? { sessionToken: seed.languages[locale].organizer.sessionToken } : {},
+    );
+    const build = messagesIn(locale ?? 'en', 'organizer.build');
     await page.setViewportSize(viewport);
     const draft = await createDraft(page.request, {
       title: `Rail refusal ${Date.now()}`,
       values: { what: 'Juice', date: '2030-04-06' },
     });
     await page.goto(`/app/signups/${draft.id}/build`);
+    if (locale) {
+      await expect(page.locator('html'), unshippedHint(locale)).toHaveAttribute('lang', locale);
+    }
     await page.waitForLoadState('networkidle');
 
-    const fields = page.getByRole('button', { name: /^Fields/ });
+    const fields = page.getByRole('button', {
+      name: build('rail.fields', { count: 2 }),
+      exact: true,
+    });
     // The bar is the sticky row that holds the Fields button.
     const rail = fields.locator('xpath=ancestor::div[contains(@class, "sticky")][1]');
     const gear = fields.locator('svg');
     const rest = { rail: await box(rail), fields: await box(fields) };
 
-    await page.getByRole('button', { name: /^Edit slot .*Juice.*taken$/ }).click();
+    // The slot's row, whose name runs on into the spots it says are taken.
+    const editSlot = build('slot.edit', { kind: 'named', name: 'Juice' });
+    await page.getByRole('button', { name: new RegExp(`^${escaped(editSlot)}.`) }).click();
     // The server refuses every slot save from here on, with one of the
     // longest lines the bar can show.
     await page.route(`**/api/slots/${draft.slotId}`, (route) =>
@@ -61,12 +99,23 @@ for (const viewport of [
           })
         : route.continue(),
     );
-    await page.getByRole('textbox', { name: 'What value' }).fill('Juice boxes');
+    // A draft's fields are named in its language, which is English until
+    // its organizer's has shipped.
+    const signup = await page.request.get(`/api/signups/${draft.id}`);
+    expect(signup.ok()).toBe(true);
+    const { fields: drafted } = (
+      (await signup.json()) as {
+        data: { fields: { ref: string; label: string }[] };
+      }
+    ).data;
+    const what = drafted.find((field) => field.ref === 'what')?.label ?? 'What';
+    await page
+      .getByRole('textbox', { name: build('editor.value', { field: what }) })
+      .fill('Juice boxes');
 
     const status = rail.getByRole('status');
-    await expect(status).toHaveText(
-      "The slots changed in another window, so your move wasn't saved. Drag it again.",
-    );
+    await expect(status).toHaveText(build('refusal.slotsMoved'));
+    const message = status.locator('xpath=./span');
     const warning = status.locator('svg');
 
     const shown = {
@@ -74,6 +123,7 @@ for (const viewport of [
       fields: await box(fields),
       gear: await box(gear),
       status: await box(status),
+      text: await textBox(message),
       warning: await box(warning),
     };
     const detail = JSON.stringify(shown);
@@ -84,8 +134,17 @@ for (const viewport of [
     expect(shown.gear.width, detail).toBeCloseTo(12, 0);
     expect(shown.warning.width, detail).toBeCloseTo(12, 0);
     expect(shown.warning.height, detail).toBeCloseTo(12, 0);
-    // Nothing runs past the bar, or into the button.
-    expect(shown.status.x + shown.status.width, detail).toBeLessThanOrEqual(shown.fields.x);
+    // The message, and every word of it, stays clear of the button and
+    // inside the bar.
+    expect(overlap(shown.status, shown.fields), detail).toBe(false);
+    expect(overlap(shown.text, shown.fields), detail).toBe(false);
+    expect(shown.text.x + shown.text.width, detail).toBeLessThanOrEqual(
+      shown.status.x + shown.status.width + 0.5,
+    );
+    expect(
+      await message.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      'no word of the message runs past it',
+    ).toBe(true);
     expect(shown.fields.x + shown.fields.width, detail).toBeLessThanOrEqual(
       shown.rail.x + shown.rail.width,
     );
