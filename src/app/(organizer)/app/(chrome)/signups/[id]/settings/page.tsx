@@ -18,6 +18,7 @@ import { loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { FormError } from '@/components/ui/form-error';
 import { RefusalInView } from '@/components/ui/refusal-in-view';
+import { settingsCards as SettingsCards } from '@/site/settings-cards';
 import { copySignupAction, saveSignupSettingsAction } from '../actions';
 import { copyDates, type CopyDates } from './copy-dates';
 import {
@@ -182,6 +183,8 @@ export default async function SettingsTab({ params, searchParams }: PageParams) 
               : t('reminders.off', { label: reminders.label })}
         </p>
       </section>
+      {/* A site's own cards. OpenSignup has none. */}
+      {SettingsCards ? <SettingsCards signup={sig} session={session} locale={locale} /> : null}
       <CopySignupCard
         signupId={id}
         title={sig.title}

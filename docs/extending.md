@@ -19,6 +19,8 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
 | Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
 | Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
+| Let organizers choose something for each signup     | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
+| Keep that choice when a signup is copied            | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -606,6 +608,179 @@ export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
 ```
 
 A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. It runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
+
+### A setting of your own on a signup
+
+A rule like that often needs a choice from the organizer: this signup is for members only, that one isn't. Two files in `src/site/`, both `null` here, make room for it. `settings-cards.tsx` shows a card of yours on the signup's Settings tab, and `copied-signup.ts` copies what the organizer chose when they run the signup again. This example, like the others, was built and run in a copy of this repository first.
+
+1. **A table for the choice**, in `src/db/site-schema.ts`, with its migration ([as above](#a-table-of-your-own)):
+
+   ```ts
+   import { pgTable, text } from 'drizzle-orm/pg-core';
+   import { signups } from '@/db/schema/signups';
+   import { workspaces } from '@/db/schema/workspaces';
+
+   /** The signups only club members may sign up for: a row for each, none for the rest. */
+   export const siteMembersOnly = pgTable('site_members_only', {
+     signupId: text()
+       .primaryKey()
+       .references(() => signups.id, { onDelete: 'cascade' }),
+     workspaceId: text()
+       .notNull()
+       .references(() => workspaces.id, { onDelete: 'cascade' }),
+   });
+   ```
+
+2. **The card**, a server component, in `src/site/members-only/card.tsx`. Its words are yours, under `organizer.extensions.membersOnly` (`title`, `label`, `save` and `saving`):
+
+   ```tsx
+   import { eq } from 'drizzle-orm';
+   import { AsyncSubmitButton } from '@/components/ui/async-submit-button';
+   import { getDb } from '@/db/client';
+   import { siteMembersOnly } from '@/db/site-schema';
+   import { getServerTranslator } from '@/i18n/server';
+   import type { SettingsCardsProps } from '@/services/site-rules';
+   import { saveMembersOnlyAction } from './actions';
+
+   export async function MembersOnlyCard({ signup, locale }: SettingsCardsProps) {
+     const t = getServerTranslator(locale, 'organizer.extensions.membersOnly');
+     const rows = await getDb()
+       .select()
+       .from(siteMembersOnly)
+       .where(eq(siteMembersOnly.signupId, signup.id));
+     const on = rows.length > 0;
+     return (
+       <section
+         aria-labelledby="members-only-heading"
+         className="rounded-xl border border-surface-sunk bg-white p-6"
+       >
+         <h2 id="members-only-heading" className="text-sm font-semibold">
+           {t('title')}
+         </h2>
+         {/* Keyed on the stored value, so after a save the box shows it. */}
+         <form
+           key={String(on)}
+           action={saveMembersOnlyAction.bind(null, signup.id)}
+           className="mt-3 flex flex-col items-start gap-4"
+         >
+           <label className="flex cursor-pointer items-center gap-2 text-sm">
+             <input
+               type="checkbox"
+               name="on"
+               defaultChecked={on}
+               className="h-4 w-4 accent-brand"
+             />
+             {t('label')}
+           </label>
+           <AsyncSubmitButton
+             loadingLabel={t('saving')}
+             className="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white hover:bg-brand-hover"
+           >
+             {t('save')}
+           </AsyncSubmitButton>
+         </form>
+       </section>
+     );
+   }
+   ```
+
+   and `src/site/settings-cards.tsx` names it:
+
+   ```tsx
+   import type { SettingsCards } from '@/services/site-rules';
+   import { MembersOnlyCard } from './members-only/card';
+
+   export const settingsCards: SettingsCards | null = MembersOnlyCard;
+   ```
+
+3. **The action that saves it**, in `src/site/members-only/actions.ts`. The tab checks nothing for you here, because anyone can call a server action without opening the tab. This one calls `requireOrganizerSession` itself, and `withSignupWriteLock` calls `requireWorkspaceWrite`:
+
+   ```ts
+   'use server';
+
+   import { eq } from 'drizzle-orm';
+   import { revalidatePath } from 'next/cache';
+   import { redirect } from 'next/navigation';
+   import { requireOrganizerSession, toActor } from '@/auth/session';
+   import { getDb } from '@/db/client';
+   import { siteMembersOnly } from '@/db/site-schema';
+   import { activityActor, recordActivity } from '@/lib/activity';
+   import { refusalAsResult } from '@/lib/errors';
+   import { refusalQuery } from '@/lib/organizer-errors';
+   import { signupTabPath } from '@/lib/organizer-paths';
+   import { ok } from '@/lib/result';
+   import { withSignupWriteLock } from '@/services/locks';
+
+   export async function saveMembersOnlyAction(signupId: string, formData: FormData) {
+     const actor = toActor(await requireOrganizerSession());
+     const on = formData.get('on') === 'on';
+     const result = await refusalAsResult(() =>
+       // Finds the signup, calls requireWorkspaceWrite and locks the row.
+       withSignupWriteLock(getDb(), actor, signupId, async (tx, { workspaceId }) => {
+         if (on && workspaceId !== null) {
+           await tx.insert(siteMembersOnly).values({ signupId, workspaceId }).onConflictDoNothing();
+         } else {
+           await tx.delete(siteMembersOnly).where(eq(siteMembersOnly.signupId, signupId));
+         }
+         await recordActivity(tx, {
+           signupId,
+           workspaceId,
+           actor: activityActor(actor),
+           eventType: 'site.members_only.saved',
+           payload: { on },
+         });
+         return ok(null);
+       }),
+     );
+     const tab = signupTabPath(signupId, 'settings');
+     if (!result.ok) redirect(`${tab}?${refusalQuery(result.error)}`);
+     revalidatePath(tab);
+     redirect(tab);
+   }
+   ```
+
+4. **The copy.** Run it again copies only what OpenSignup knows about, so without this a copy of a members-only signup would be open to everyone, and nobody would be told. `src/site/copied-signup.ts`:
+
+   ```ts
+   import { eq } from 'drizzle-orm';
+   import { siteMembersOnly } from '@/db/site-schema';
+   import type { CopiedSignupWriter } from '@/services/site-rules';
+
+   export const copiedSignup: CopiedSignupWriter | null = async (
+     tx,
+     { originalId, copyId, workspaceId },
+   ) => {
+     const [on] = await tx
+       .select()
+       .from(siteMembersOnly)
+       .where(eq(siteMembersOnly.signupId, originalId));
+     if (on) await tx.insert(siteMembersOnly).values({ signupId: copyId, workspaceId });
+   };
+   ```
+
+   It runs in the copy's transaction, so if it throws, no copy is made. It covers a copy made through the REST API or by an AI assistant too. A copy's fields keep their `ref`s, but its fields and slots have new ids.
+
+5. **The rule reads it**, through the transaction it is given. `src/site/new-sign-up.ts`:
+
+   ```ts
+   import { eq } from 'drizzle-orm';
+   import { siteMembersOnly } from '@/db/site-schema';
+   import type { NewSignUpRule } from '@/services/site-rules';
+
+   export const newSignUp: NewSignUpRule | null = async (tx, { signup, participant }) => {
+     const [on] = await tx
+       .select()
+       .from(siteMembersOnly)
+       .where(eq(siteMembersOnly.signupId, signup.id));
+     return !on || participant.email?.toLowerCase().endsWith('@chess.example.org')
+       ? { kind: 'confirm' }
+       : { kind: 'refuse', reason: 'site.members_only', message: 'only club members can sign up' };
+   };
+   ```
+
+   It now sends one more statement for each sign-up, so give your number in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)).
+
+[The folder's README](../src/site/README.md) says what each file is given and the rules for both.
 
 ### A way into Run it again
 

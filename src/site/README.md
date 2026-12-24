@@ -1,18 +1,20 @@
 # A site's own answers
 
-A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say. This folder is where it gives one, without editing OpenSignup's services.
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
-| File             | Asked                                                                                              |
-| ---------------- | -------------------------------------------------------------------------------------------------- |
-| `new-sign-up.ts` | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed. |
+| File                 | Asked                                                                                                        |
+| -------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
+| `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
+| `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
-3. While it holds OpenSignup's transaction, it may read what it needs through it. It never calls another service there, because a slot's row is locked.
+3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, because a slot's row can be locked and nothing outside the transaction sees what it has written yet.
 4. An error it throws undoes the change and is a 500, like any other.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
@@ -63,6 +65,25 @@ The sign-up sheet and the page where people change their sign-up read `participa
 
 Some organizer actions come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
 
+## `settings-cards.tsx`
+
+A server component, for what an organizer chooses for each signup. It gets the signup with its fields and slots (`signup`), the organizer's `session`, and the language their screens are in (`locale`), which its words are in: `getServerTranslator(locale, 'organizer.extensions.<yours>')`. It can show more than one card, in a fragment. The tab's own cards are `rounded-xl border border-surface-sunk bg-white p-6`.
+
+- **The card's form posts to a server action or a route of the site's own, which checks for itself.** Anyone can call either without opening the tab, so it calls `requireOrganizerSession` first, then `requireWorkspaceWrite` with the signup's own workspace before it writes. `withSignupWriteLock` (`src/services/locks.ts`) does the second, and skips a deleted signup.
+- **A viewer sees the card too**, as they see the rest of the tab, and is refused when they press its button.
+- **To say why it refused**, go back to the tab with `refusalQuery(error)` (`src/lib/organizer-errors.ts`) in the address. The tab says it at the top, in the organizer's language, and words a `site.` reason as [above](#words-for-a-refusal).
+- **Keep the choice in a table of the site's own** ([how](../../docs/extending.md#a-table-of-your-own)). A signup's `settings` drops any key OpenSignup doesn't know.
+
+## `copied-signup.ts`
+
+Run it again makes a copy of a signup, and copies only what OpenSignup knows about. A site that keeps anything about a signup in a table of its own copies it here, or the copy opens without it and nobody is told. The function is given the copy's transaction, and the ids of the original (`originalId`), the copy (`copyId`) and the workspace both are in (`workspaceId`). It writes the site's rows for the copy through that transaction. If it throws, no copy is made.
+
+- It is called for every copy: from the Settings tab, the REST API and an AI assistant's `copy_signup`. A new signup made any other way isn't a copy, so it isn't called.
+- The copy's fields keep the original's `ref`s, so a setting that names a field by its `ref` still fits. Its fields and slots have new ids, so a row that names one by id has to be matched to the copy's.
+- The copy's dates may have moved. Read them from the copy.
+
+[A setting of your own](../../docs/extending.md#a-setting-of-your-own-on-a-signup) in `docs/extending.md` uses both files together.
+
 ## Budgets
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
@@ -80,7 +101,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts` tests OpenSignup's side this way. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first, or it gets the `null` too.
 
 Two things do meet your real rule:
 

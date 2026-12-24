@@ -1,6 +1,10 @@
-import type { Queryable } from '@/db/client';
+import type { ReactNode } from 'react';
+import type { OrganizerSession } from '@/auth/organizer-session';
+import type { Queryable, Tx } from '@/db/client';
 import type { Signup } from '@/db/schema/signups';
 import type { Slot } from '@/db/schema/slots';
+import type { CatalogLocale } from '@/i18n/config';
+import type { SignupWithSlots } from './signups';
 
 /**
  * The types of a site's own answers, the files in `src/site/` (see the README
@@ -56,3 +60,41 @@ export interface NewSignUp {
  * An error it throws undoes the sign-up and answers 500.
  */
 export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<SiteAnswer>;
+
+/** What a site's cards on a signup's Settings tab are given. */
+export interface SettingsCardsProps {
+  /** The signup, with its fields and slots. */
+  signup: SignupWithSlots;
+  /** The organizer looking at the tab, who may be a viewer. */
+  session: OrganizerSession;
+  /** The language their screens are in, for the cards' words. */
+  locale: CatalogLocale;
+}
+
+/**
+ * A site's own cards on a signup's Settings tab: a server component, shown
+ * after the Reminders card and before Run it again. It shows a choice; saving
+ * one is the site's own server action or route, which gets none of the tab's
+ * checks and makes its own (`requireOrganizerSession`, then
+ * `requireWorkspaceWrite`).
+ */
+export type SettingsCards = (props: SettingsCardsProps) => ReactNode | Promise<ReactNode>;
+
+/** What a site is told about a copy OpenSignup has just made. */
+export interface CopiedSignup {
+  /** The id of the signup that was copied. */
+  originalId: string;
+  /** The id of the copy. */
+  copyId: string;
+  /** The workspace both are in. */
+  workspaceId: string;
+}
+
+/**
+ * Called by `createSignup` for a copy (`copySignup`), once the copy, its
+ * fields and its slots are written and before they are committed, so a site
+ * can write its own rows for the copy. `tx` is the copy's transaction: read
+ * and write through it, since nothing outside it sees the copy yet, and call
+ * no service. An error it throws undoes the copy and answers 500.
+ */
+export type CopiedSignupWriter = (tx: Tx, copied: CopiedSignup) => Promise<void>;
