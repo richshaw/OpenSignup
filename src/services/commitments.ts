@@ -1343,8 +1343,10 @@ export async function cancelOwnCommitment(
  * Takes an open transaction too, so a site's own code can take someone off
  * along with rows of its own. The site's `before` (`src/site/sign-up-changes.ts`)
  * isn't asked then, and the commitment's row stays locked until that
- * transaction ends: take no signup or slot lock in it afterwards
- * (src/services/locks.ts).
+ * transaction ends, as does the organizer's own row, which recording the
+ * activity updates last: take no signup or slot lock in it afterwards
+ * (src/services/locks.ts), and take the site's own rows before calling this,
+ * after locking the commitment (src/site/README.md).
  */
 export async function removeCommitment(
   db: Queryable,
