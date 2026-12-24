@@ -36,7 +36,9 @@ const DESKTOP = { width: 1280, height: 800 };
  * can't quietly stop a label being measured: a language's open signup has no
  * closed slot and no sign-up of the browser's own, so its closed one, with a
  * sign-up the browser remembers, is here for Closed and Edit, and one with
- * held sign-ups for Held.
+ * held sign-ups for Held. `barLink` is the link in the bar above the slots
+ * that names the browser's own sign-up, where it has one: final on the closed
+ * signup, held on the other.
  */
 interface LayoutCase {
   name: string;
@@ -45,6 +47,7 @@ interface LayoutCase {
   shows: string[];
   goto: (page: Page, path: string) => Promise<unknown>;
   sheet: { path: string; slot: string; signUp: RegExp } | null;
+  barLink: string | null;
 }
 
 const SIGNUPS: LayoutCase[] = [
@@ -59,6 +62,7 @@ const SIGNUPS: LayoutCase[] = [
       slot: seed.optionalEmailSlotLabel,
       signUp: /^Sign up for /,
     },
+    barLink: null,
   },
   ...TEST_LOCALES.flatMap((locale): LayoutCase[] => {
     const language = englishName(locale);
@@ -73,6 +77,7 @@ const SIGNUPS: LayoutCase[] = [
         shows: [view('full')],
         goto: (page, path) => gotoIn(page, locale, path),
         sheet: { path: `/s/${open.slug}`, slot: open.slots.many, signUp: signUpButton(locale) },
+        barLink: null,
       },
       {
         name: `in ${language}, closed, with your own sign-up`,
@@ -84,6 +89,7 @@ const SIGNUPS: LayoutCase[] = [
           await gotoIn(page, locale, path);
         },
         sheet: null,
+        barLink: view('editOrCancel'),
       },
       {
         name: `in ${language}, with a held slot`,
@@ -92,6 +98,19 @@ const SIGNUPS: LayoutCase[] = [
         shows: [view('held')],
         goto: (page, path) => gotoIn(page, locale, path),
         sheet: null,
+        barLink: null,
+      },
+      {
+        name: `in ${language}, with a spot held for you`,
+        path: `/s/${organizer.held.slug}`,
+        labels,
+        shows: [view('edit')],
+        goto: async (page, path) => {
+          await remember(page.context(), organizer.held.remembered);
+          await gotoIn(page, locale, path);
+        },
+        sheet: null,
+        barLink: view('editOrCancel'),
       },
     ];
   }),
@@ -113,6 +132,13 @@ function measureFit(el: Element): { lines: number; spills: boolean } {
   return { lines, spills: el.scrollWidth > el.clientWidth };
 }
 
+/** How far `link` runs past the right edge of the text area of the bar it's in, in pixels. */
+function pastItsBar(link: Element): number {
+  const bar = link.parentElement!;
+  const right = bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+  return Math.round(link.getBoundingClientRect().right - right);
+}
+
 async function expectOneLine(target: Locator, where: string): Promise<void> {
   expect(await target.evaluate(measureFit), `"${await target.textContent()}" ${where}`).toEqual({
     lines: 1,
@@ -120,7 +146,7 @@ async function expectOneLine(target: Locator, where: string): Promise<void> {
   });
 }
 
-for (const { name, path, labels, shows, goto, sheet } of SIGNUPS) {
+for (const { name, path, labels, shows, goto, sheet, barLink } of SIGNUPS) {
   const ACTIONS = [
     'button',
     'a[href*="/c/"]',
@@ -214,6 +240,22 @@ for (const { name, path, labels, shows, goto, sheet } of SIGNUPS) {
           expect(Math.round(spotsBox!.y), `Notes and Spots line up at ${viewport.width}px`).toBe(
             Math.round(notesBox!.y),
           );
+        }
+      });
+
+    // The bar names the slot, which can be one long word ("Gemeindezentrum"),
+    // beside a link that keeps to one line. Together they can be wider than a
+    // narrow phone, and the link used to be pushed out of the bar.
+    if (barLink)
+      test('the link in the bar for your own sign-up stays inside it, down to 320px', async ({
+        page,
+      }) => {
+        for (const viewport of [NARROW, PHONE, DESKTOP]) {
+          await page.setViewportSize(viewport);
+          await goto(page, path);
+          const link = page.locator('main').getByRole('link', { name: barLink, exact: true });
+          await expectOneLine(link, `at ${viewport.width}px`);
+          expect(await link.evaluate(pastItsBar), `at ${viewport.width}px`).toBeLessThanOrEqual(0);
         }
       });
 

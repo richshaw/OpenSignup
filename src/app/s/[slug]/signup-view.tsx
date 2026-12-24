@@ -87,6 +87,17 @@ type SignupViewProps = SignupViewCommonProps &
 const PREVIEW_TIP_ID = 'preview-sign-up-tip';
 
 /**
+ * The bars above the slots for the browser's own sign-ups: the text, which
+ * names a slot, then a link. The link goes beside the text, or under it when
+ * the longest word leaves no room for both, as one long word in a slot's name
+ * ("Gemeindezentrum") does on a 320px phone. `break-words` breaks a word only
+ * when it's wider than the whole bar.
+ */
+const OWN_BAR =
+  'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-surface-sunk px-4 py-3 text-sm';
+const OWN_BAR_TEXT = 'max-w-full flex-1 break-words';
+
+/**
  * The group a slot's name starts with, or null when the signup isn't grouped
  * or the slot has no value for the group field: "(no date)" heads that group
  * on the page, but says nothing in a slot's name.
@@ -164,11 +175,8 @@ export function SignupViewBody(props: SignupViewProps) {
   // change or cancel it, so a returning participant sees these bars under the
   // Closed banner too. It doesn't end a hold either.
   const heldBars = heldOwn.map((own, i) => (
-    <div
-      key={own.editUrl}
-      className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-warn/5 px-4 py-3 text-sm"
-    >
-      <span id={`held-spot-${i}`}>
+    <div key={own.editUrl} className={`${OWN_BAR} bg-warn/5`}>
+      <span id={`held-spot-${i}`} className={OWN_BAR_TEXT}>
         {t.rich('holding', {
           name: ownName(own),
           b: (chunks) => <span className="font-medium">{chunks}</span>,
@@ -188,8 +196,8 @@ export function SignupViewBody(props: SignupViewProps) {
     </div>
   ));
   const signedUpBar = firstOwn ? (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-surface-sunk bg-success/5 px-4 py-3 text-sm">
-      <span>
+    <div className={`${OWN_BAR} bg-success/5`}>
+      <span className={OWN_BAR_TEXT}>
         {t.rich('signedUp', {
           count: ownCount,
           name: ownName(firstOwn),

@@ -122,7 +122,11 @@ interface OrganizerText {
   /** Each sign-up's person, numbered: "Deltagare 1", deltagare1@example.test. */
   person: { name: string; mailbox: string };
   open: { title: string; description: string; slots: OpenSlots };
-  /** Its first slot keeps a sign-up, made by `mailbox`1@example.test. */
+  /**
+   * Its first slot keeps a sign-up, made by `mailbox`1@example.test. That slot
+   * and `held`'s first are one long word where the language has such words, for
+   * the bars that name your own slot beside a link (slot-row-layout.spec.ts).
+   */
   closed: { title: string; mailbox: string; slots: readonly [string, string] };
   archived: { title: string; slot: string };
   /** Open, its one slot a month ago: see makeOverSignupIn. */
@@ -157,10 +161,14 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
         unlimitedTwo: 'Städning',
       },
     },
-    closed: { title: 'Loppis i aulan', mailbox: 'loppis', slots: ['Kaffe', 'Tårta'] },
+    closed: {
+      title: 'Loppis i aulan',
+      mailbox: 'loppis',
+      slots: ['Kanelbulleförsäljning', 'Tårta'],
+    },
     archived: { title: 'Vårkonsert', slot: 'Biljettbord' },
     over: { title: 'Julmarknad', slot: 'Glögg' },
-    held: { title: 'Kurs i första hjälpen', slots: ['Förmiddag', 'Eftermiddag'] },
+    held: { title: 'Kurs i första hjälpen', slots: ['Församlingshemmet', 'Biblioteket'] },
     build: {
       title: 'Städdag i parken',
       labels: { group: 'Grupp', time: 'Tid' },
@@ -180,10 +188,14 @@ const ORGANIZER_TEXT: { [L in TestLocale]?: OrganizerText } = {
         unlimitedTwo: 'Aufräumen',
       },
     },
-    closed: { title: 'Flohmarkt in der Aula', mailbox: 'flohmarkt', slots: ['Kaffee', 'Torte'] },
+    closed: {
+      title: 'Flohmarkt in der Aula',
+      mailbox: 'flohmarkt',
+      slots: ['Kaffeeausschank', 'Torte'],
+    },
     archived: { title: 'Frühlingskonzert', slot: 'Kasse' },
     over: { title: 'Weihnachtsmarkt', slot: 'Glühwein' },
-    held: { title: 'Erste-Hilfe-Kurs', slots: ['Vormittag', 'Nachmittag'] },
+    held: { title: 'Erste-Hilfe-Kurs', slots: ['Gemeindezentrum', 'Stadtbibliothek'] },
     build: {
       title: 'Putztag im Park',
       labels: { group: 'Gruppe', time: 'Uhrzeit' },
