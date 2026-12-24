@@ -18,6 +18,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Say what your additions do with people's data       | `src/lib/privacy-additions.ts`                                                             |
 | Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
 | Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
+| Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -590,6 +591,21 @@ The rules:
 - **Look before you upgrade.** OpenSignup's migrations run before yours. If a new version drops or changes a column one of your foreign keys refers to, its migration can fail on that key. Deploy a migration of yours that lets go of the column first, then the new version.
 
 If the table keeps anything about people, say so on your privacy page (see below).
+
+### A rule for who may sign up
+
+`src/site/new-sign-up.ts` exports `null`. Replace it with a function, and OpenSignup asks it before each new sign-up and each move to another slot, once its own checks (closed, full, the per-person limit) have passed and before anything is written:
+
+```ts
+import type { NewSignUpRule } from '@/services/site-rules';
+
+export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
+  participant.email?.toLowerCase().endsWith('@chess.example.org')
+    ? { kind: 'confirm' }
+    : { kind: 'refuse', reason: 'site.members_only', message: 'only club members can sign up' };
+```
+
+A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. It runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
 
 ### A way into Run it again
 

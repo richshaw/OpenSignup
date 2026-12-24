@@ -8,6 +8,7 @@ import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
+import { refusalQuery } from '@/lib/organizer-errors';
 import { requireWorkspaceWrite } from '@/lib/policy';
 import {
   checkBeforePublish,
@@ -185,7 +186,7 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
   const actor = await requireActor();
   const settingsPath = `/app/signups/${signupId}/settings`;
   const result = await refusalAsResult(() => updateSignup(getDb(), actor, signupId, { settings }));
-  if (!result.ok) redirect(`${settingsPath}?error=${result.error.code}`);
+  if (!result.ok) redirect(`${settingsPath}?${refusalQuery(result.error)}`);
   // This tab re-renders with the saved choices. The public page is dynamic,
   // so it reads the change on its next request.
   revalidateSignup(signupId);
@@ -265,7 +266,7 @@ export async function deleteSignupAction(signupId: string) {
   const actor = await requireActor();
   const result = await refusalAsResult(() => deleteSignup(getDb(), actor, signupId));
   // Its code, which the tab words, as for Save on the same tab.
-  if (!result.ok) redirect(`/app/signups/${signupId}/settings?error=${result.error.code}`);
+  if (!result.ok) redirect(`/app/signups/${signupId}/settings?${refusalQuery(result.error)}`);
   // Bust any open tab on the deleted signup so the next interaction shows the
   // organizer "signup not found" state instead of a stale cached layout.
   revalidatePath(`/app/signups/${signupId}`, 'layout');

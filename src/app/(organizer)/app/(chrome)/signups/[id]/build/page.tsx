@@ -2,6 +2,7 @@ import { requireOrganizerSession, toActor } from '@/auth/session';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor } from '@/i18n/translator';
+import { siteErrorNamespaces } from '@/i18n/site-words';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
@@ -65,7 +66,10 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
       ) : null}
       <ClientMessages
         locale={organizerLocale}
-        messages={messagesFor(organizerLocale, BUILD_TAB_NAMESPACES)}
+        messages={messagesFor(organizerLocale, [
+          ...BUILD_TAB_NAMESPACES,
+          ...siteErrorNamespaces('organizer'),
+        ])}
       >
         <BuildWysiwyg
           signupId={id}

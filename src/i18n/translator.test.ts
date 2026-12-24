@@ -5,9 +5,14 @@ import { _createCache, _createIntlFormatters, IntlErrorCode } from 'use-intl/cor
 // The formatter next-intl's plugin puts in place of use-intl's full one in
 // the Next build when messages are precompiled.
 import formatPrecompiled from 'use-intl/format-message/format-only';
-import en from '@/messages/en.json';
+import openSignupsEnglish from '@/messages/en.json';
+import sitesEnglish from '@/messages/extensions/en.json';
+import { withExtensions } from './extensions';
 import { getTestTranslator } from './testing/translator';
 import { getTranslator, messagesFor, namespaceMessages, withEnglishUnder } from './translator';
+
+// English as the translator has it: a site's own messages laid in.
+const en = withExtensions(openSignupsEnglish, sitesEnglish);
 
 describe('getTranslator', () => {
   it('translates from the English catalog', () => {

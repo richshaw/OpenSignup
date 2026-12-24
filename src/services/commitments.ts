@@ -36,7 +36,9 @@ import {
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
 import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
+import { newSignUp } from '@/site/new-sign-up';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
+import type { NewSignUp, SiteAnswer } from './site-rules';
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
@@ -293,6 +295,31 @@ function whyNotTakingPlaces(
   return null;
 }
 
+/**
+ * The `conflict` a site's refusal becomes, or the error it throws when its
+ * reason isn't `site.` and a name: a site's mistake, which undoes the sign-up
+ * as any thrown error does.
+ */
+function siteRefusalError(answer: Extract<SiteAnswer, { kind: 'refuse' }>): ServiceError {
+  if (!/^site\.[A-Za-z0-9_]+$/.test(answer.reason)) {
+    throw new Error(`a site's refusal needs a reason like site.members_only, not ${answer.reason}`);
+  }
+  return serviceError('conflict', answer.message, {
+    details: { reason: answer.reason, values: { ...answer.values } },
+  });
+}
+
+/**
+ * The site's rule for new sign-ups (`src/site/new-sign-up.ts`), when it has
+ * one, or null for a sign-up it lets through or a site with none. A site with
+ * none sends no statement here.
+ */
+async function siteRefusesSignUp(tx: Queryable, signUp: NewSignUp): Promise<ServiceError | null> {
+  if (newSignUp === null) return null;
+  const answer = await newSignUp(tx, signUp);
+  return answer.kind === 'refuse' ? siteRefusalError(answer) : null;
+}
+
 export interface CommitResult {
   commitment: PublicCommitment;
   editToken: string;
@@ -365,6 +392,14 @@ export async function commitToSlot(
  * row, by no one in particular, in a savepoint. A move passes
  * `onRefused` instead, and gets the row's payload to write itself, because a
  * refused move throws and rolls back the savepoint with everything else.
+ *
+ * Once every check of ours has passed, the site's own rule is asked
+ * (`src/site/new-sign-up.ts`), before anything is written; a move tells it
+ * the commitment it moves (`from`). It is asked again, as our own limit is
+ * checked again, when a new participant turns out to have a row by then. A
+ * retry found by its idempotency key isn't asked about, since that sign-up is
+ * already made. Its refusal is a `conflict` with the site's `details.reason`,
+ * recorded as ours are.
  */
 async function commitParticipantToSlot(
   db: Queryable,
@@ -382,6 +417,12 @@ async function commitParticipantToSlot(
     /** The name a move keeps when it sends none: the one its old commitment had. */
     keptName?: string | null;
     idempotencyKeyHash?: string;
+    /**
+     * A move: the commitment it moves, and the name and email it is under, for
+     * the site's rule. `name` falls back to the participant's (`commitmentName`)
+     * where `keptName` is null.
+     */
+    from?: { commitmentId: string; name: string; email: string | null };
   },
   onRefused?: (payload: Record<string, unknown>) => void,
 ): Promise<Result<CommitResult, ServiceError>> {
@@ -610,6 +651,26 @@ async function commitParticipantToSlot(
     const refusedForLimit = await overLimit(participantId);
     if (refusedForLimit) return refusedForLimit;
 
+    // The site's own rule, last, once ours have all passed.
+    const siteRefuses = async (askedAbout: string | undefined) => {
+      const error = await siteRefusesSignUp(tx, {
+        signup: signupRow,
+        slot,
+        quantity: data.quantity,
+        participant: {
+          id: askedAbout ?? null,
+          name: data.name ?? data.keptName ?? data.from?.name ?? null,
+          email: who.email ?? data.from?.email ?? null,
+        },
+        from: data.from?.commitmentId ?? null,
+      });
+      if (!error) return null;
+      await refused({ slotId, reason: error.details?.reason, requested: data.quantity });
+      return err(error);
+    };
+    const refusedBySite = await siteRefuses(participantId);
+    if (refusedBySite) return refusedBySite;
+
     let participantFound = participantId !== undefined;
     if (!participantFound && who.email !== undefined && data.name !== undefined) {
       // `on conflict do nothing` on (signup_id, email_lower): another sign-up
@@ -642,7 +703,9 @@ async function commitParticipantToSlot(
           return err(serviceError('internal', 'participant insert conflicted but none found'));
         }
         participantFound = true;
-        const refusedNow = await overLimit(participantId);
+        // Both were asked about someone new. Nothing is written yet: the
+        // insert above did nothing.
+        const refusedNow = (await overLimit(participantId)) ?? (await siteRefuses(participantId));
         if (refusedNow) return refusedNow;
       }
     }
@@ -885,6 +948,11 @@ export async function updateOwnCommitment(
             keptName: cancelled.name,
             notes: data.notes ?? cancelled.notes,
             quantity: data.quantity ?? cancelled.quantity,
+            from: {
+              commitmentId,
+              name: current.participantName,
+              email: current.participantEmail,
+            },
           },
           (payload) => {
             refusal = payload;

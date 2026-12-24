@@ -4,6 +4,7 @@ import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { messagesFor, type Translator } from '@/i18n/translator';
+import { siteErrorNamespaces } from '@/i18n/site-words';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { signUpForSlotPath } from '@/lib/participant-paths';
 import { spotsLeft } from '@/lib/spot-counts';
@@ -396,7 +397,13 @@ export function SignupViewBody(props: SignupViewProps) {
   // The sign-up dialog's text, which it reads in the browser: only the live
   // page has the dialog, and the messages go into the page with it.
   return (
-    <ClientMessages locale={locale} messages={messagesFor(locale, COMMIT_DIALOG_NAMESPACES)}>
+    <ClientMessages
+      locale={locale}
+      messages={messagesFor(locale, [
+        ...COMMIT_DIALOG_NAMESPACES,
+        ...siteErrorNamespaces('participant'),
+      ])}
+    >
       {view}
     </ClientMessages>
   );

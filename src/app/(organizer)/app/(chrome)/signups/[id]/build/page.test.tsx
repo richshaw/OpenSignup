@@ -45,6 +45,9 @@ vi.mock('@/services/signups.cached', () => ({
   }),
   loadCommittedBySlotForOrganizer: async () => ({ ok: true, value: {} }),
 }));
+// A site with words for its own refusals gives its pages those too
+// (src/i18n/site-words.test.ts). These tests are of a site with none.
+vi.mock('@/messages/extensions/en.json', () => ({ default: {} }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
 const builder = vi.hoisted(() => ({
   props: undefined as Record<string, unknown> | undefined,

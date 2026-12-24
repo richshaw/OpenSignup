@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import postgres from 'postgres';
-import budgets from '../../budgets.json';
 import { getDb, SESSION_SETTINGS } from '@/db/client';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
@@ -16,6 +15,7 @@ import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { RateLimits } from '@/lib/rate-limit';
+import { readQueryBudgets, type QueryBudgetName } from '@/lib/testing/query-budgets';
 import { COMMIT_COOKIE_NAME, serializeReturningCommits } from '@/lib/returning-participant';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, publishSignup } from '@/services/signups';
@@ -24,6 +24,10 @@ import { POST as commitPost } from './api/slots/[id]/commitments/route';
 import PublicSignupPage from './s/[slug]/page';
 import PrintSheetPage from './s/[slug]/print/page';
 import EmbeddedSignupPage from './s/[slug]/embed/page';
+
+// A site's own rule for new sign-ups stays in (vitest.db.setup.ts takes it out
+// of the other tests): the numbers here are the site's, with what its rule reads.
+vi.unmock('@/site/new-sign-up');
 
 // Work handed to after() runs once the response has gone, so the participant
 // never waits on it. It is left out of the count.
@@ -68,14 +72,18 @@ function newKey(): string {
   return randomBytes(16).toString('hex');
 }
 
-function expectWithinBudget(name: keyof typeof budgets.queries, actual: number) {
-  const budget = budgets.queries[name];
+// budgets.json's numbers, with a site's own over them (budgets.instance.json).
+const { budgets, fileFor } = readQueryBudgets();
+
+function expectWithinBudget(name: QueryBudgetName, actual: number) {
+  const budget = budgets[name];
+  const file = fileFor(name);
   const hint =
     actual > budget
       ? `${name} sends ${actual} statements to Postgres, over its budget of ${budget}. ` +
-        'Cut one, or raise the budget in budgets.json and say why in the PR.'
+        `Cut one, or raise the budget in ${file} and say why in the PR.`
       : `${name} sends ${actual} statements, under its budget of ${budget}. ` +
-        `Lower the budget in budgets.json to ${actual} so it stays there.`;
+        `Lower the budget in ${file} to ${actual} so it stays there.`;
   expect(actual, hint).toBe(budget);
 }
 

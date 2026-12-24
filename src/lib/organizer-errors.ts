@@ -3,6 +3,7 @@
 // their refusals in `saveErrorMessage` and `explainDraftFailure`.
 import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
+import { siteRefusal, type SiteWords } from './site-refusal';
 import { TITLE_MIN_LENGTH } from './signup-limits';
 
 /**
@@ -17,7 +18,12 @@ export type OwnLines = Partial<
 /**
  * What an organizer page rendered on the server says for a refusal, in the
  * translator's language. A viewer's refusal (`forbidden`) reads the same on
- * every screen: the line for its code. Any other, the first of:
+ * every screen: the line for its code. A refusal by a site's own rule
+ * (`details.reason` `site.<name>`) reads as the site's words for it, from
+ * `site` (`siteWords(locale, 'organizer')`), and otherwise as the screen's
+ * `other` or the line for `internal`: the line for its code (`conflict`'s
+ * "Reload to see the latest changes") is about another case. Any other, the
+ * first of:
  *
  * 1. the screen's line for the reason;
  * 2. the line every screen gives that reason (`title_too_short`);
@@ -32,9 +38,12 @@ export function refusalText(
   t: Translator<'organizer.errors'>,
   error: Pick<ServiceError, 'code' | 'details'>,
   own: OwnLines = {},
+  site?: SiteWords,
 ): string {
   if (error.code === 'forbidden') return t('code.forbidden');
   const reason = error.details?.reason;
+  const bySite = siteRefusal(site, error.details);
+  if (bySite) return bySite.line ?? own.other ?? t('code.internal');
   return (
     ownLine(own, reason) ??
     (reason === 'title_too_short' ? t('titleTooShort', { min: TITLE_MIN_LENGTH }) : undefined) ??
@@ -46,15 +55,35 @@ export function refusalText(
 
 /**
  * The same, for the error code a page's `?error=` carries, which a server
- * action put there after a refusal. Null for anything that isn't a code, so
- * a link can't put words of its own on the page.
+ * action put there after a refusal (`refusalQuery`). Null for anything that
+ * isn't a code, so a link can't put words of its own on the page. A site's
+ * reason in `?reason=` is read too, but only a site's: its words come from
+ * the catalog, and its `values` don't travel in the address, so they can't
+ * use any.
  */
 export function refusalFromQuery(
   t: Translator<'organizer.errors'>,
   error: string | undefined,
   own: OwnLines = {},
+  site?: { reason: string | undefined; words: SiteWords | undefined },
 ): string | null {
-  return isErrorCode(error) ? refusalText(t, { code: error }, own) : null;
+  if (!isErrorCode(error)) return null;
+  const reason = site?.reason;
+  return siteRefusal(undefined, { reason })
+    ? refusalText(t, { code: error, details: { reason: reason as ErrorReason } }, own, site?.words)
+    : refusalText(t, { code: error }, own);
+}
+
+/**
+ * The query a server action redirects with after a refusal, for
+ * `refusalFromQuery`: `error=<code>`, and `&reason=site.<name>` when a site's
+ * rule refused.
+ */
+export function refusalQuery(error: Pick<ServiceError, 'code' | 'details'>): string {
+  const reason = error.details?.reason;
+  return siteRefusal(undefined, { reason })
+    ? `error=${error.code}&reason=${reason}`
+    : `error=${error.code}`;
 }
 
 /** The screen's line for `reason`, if it is one of `own`'s keys (not `toString` or the like). */

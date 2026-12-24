@@ -7,6 +7,7 @@ import { everyIdOnceError } from '@/services/reorder-ids';
 import { validateSlotValues } from '@/services/slot-fields';
 import { getStandInTranslator, getTestTranslator } from '@/i18n/testing/translator';
 import { saveErrorMessage } from './save-error-message';
+import { SITE_REFUSAL, standInSiteWords } from '@/lib/testing/site-words';
 import type { SaveError } from './useBuildState';
 
 const errors = getTestTranslator('organizer.errors');
@@ -123,5 +124,19 @@ describe('saveErrorMessage', () => {
       [{ code: 'forbidden' }, 'organizer.errors.code.forbidden in sv'],
     ];
     for (const [error, words] of cases) expect(saveErrorMessage(error, swedish)).toBe(words);
+  });
+});
+
+describe("saveErrorMessage for a site's own refusal", () => {
+  const build = getTestTranslator('organizer.build');
+
+  it("says the site's words for it", () => {
+    expect(saveErrorMessage(kept(SITE_REFUSAL), { build, errors, site: standInSiteWords() })).toBe(
+      'Only Chess club members can sign up here.',
+    );
+  });
+
+  it('says the line for internal when the site has no words for it', () => {
+    expect(said(kept(SITE_REFUSAL))).toBe(errors('code.internal'));
   });
 });
