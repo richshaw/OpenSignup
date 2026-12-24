@@ -28,7 +28,8 @@ async function main(): Promise<void> {
     console.log(
       `A reminder is due when the slot is still ahead and within the next ${REMINDER_LEAD_HOURS}\n` +
         `hours, the participant gave an email, signed up more than ${REMINDER_CUTOFF_HOURS} hours\n` +
-        'before the slot and has not opted out, sendReminders is on for the\n' +
+        'before the slot (or had a held sign-up confirmed by then) and has not\n' +
+        'opted out, sendReminders is on for the\n' +
         'signup, and no reminder.sent was recorded for the commitment yet.',
     );
   } else {

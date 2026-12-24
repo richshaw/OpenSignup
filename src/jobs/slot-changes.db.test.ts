@@ -22,7 +22,7 @@ import { confirmHeldCommitment } from '@/services/held-commitments';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { addField } from '@/services/slot-fields';
 import { addSlot, updateSlot, updateSlotsBulk } from '@/services/slots';
-import { slotMovedSinceToldQuery } from './notify-rules';
+import { commitmentFinalAt, joinCommitmentTables, slotMovedSinceToldQuery } from './notify-rules';
 import { sendReminderJob } from './reminders';
 import { dueOnSlotsQuery, selectDueSlotChanges, sendSlotChangeJob } from './slot-changes';
 
@@ -733,6 +733,34 @@ describe('slot-change scan, query shape (db)', () => {
       return rows.map((r) => r['QUERY PLAN']).join('\n');
     });
     expect(plan).toContain('activity_told_lookup');
+  });
+
+  it('finds when a held sign-up was confirmed through activity_confirmed_lookup', async () => {
+    const client = postgres(getEnv().DATABASE_URL, { max: 1, connection: SESSION_SETTINGS });
+    try {
+      await applyConcurrentIndexes(client);
+    } finally {
+      await client.end();
+    }
+    const plan = await inRolledBackTx(getDb(), async (tx) => {
+      // A site that has confirmed many: with a handful, activity_by_event
+      // looks as cheap.
+      await tx.execute(sql`
+        INSERT INTO activity (id, actor_type, event_type, payload)
+        SELECT 'act_confirmed_' || n, 'system', 'commitment.confirmed',
+          jsonb_build_object('commitmentId', 'com_explain_' || n)
+        FROM generate_series(1, 5000) AS n`);
+      await tx.execute(sql`ANALYZE activity`);
+      // As above.
+      await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+      const rows = await tx.execute<{ 'QUERY PLAN': string }>(
+        sql`EXPLAIN ${joinCommitmentTables(
+          tx.select({ finalAt: commitmentFinalAt }).from(commitments).$dynamic(),
+        )}`,
+      );
+      return rows.map((r) => r['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain('activity_confirmed_lookup');
   });
 
   it("keeps a slot's lookups off the signup's page views", async () => {
