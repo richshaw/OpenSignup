@@ -11,6 +11,12 @@
 
 import type { Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import {
+  siteReasonName,
+  siteValues,
+  type SITE_PUBLISH_WORDS,
+  type SiteWords,
+} from '@/lib/site-refusal';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 
 type PublishCheckField = Pick<SlotFieldDefinition, 'ref'>;
@@ -75,14 +81,70 @@ export function publishCheckCopy(
   }
 }
 
+/** A refusal of a publish or a reopen by the site's own rule, in the site's words. */
+export interface SitePublishRefusal {
+  title: string;
+  body: string;
+  /** The link to where the organizer can put it right, when the rule gave one and it has words. */
+  link: { href: string; label: string } | null;
+  /** The panel's other button; null for ours. */
+  dismiss: string | null;
+}
+
 /**
- * What Publish answers with when its check finds something: the problem, the
- * words its panel shows, and where its fix goes, all worked out on the server.
+ * What the web app says when the site's own rule (`src/site/publish-rule.ts`)
+ * refused a publish or a reopen: the site's words for its reason, from `words`
+ * (`sitePublishWords`), filled in with the refusal's `details.values`. Null
+ * for any other refusal, and for one the site gave no `title` and `body`, for
+ * which the screen says its general line. Never the refusal's `message`,
+ * which is English for API callers.
+ */
+export function sitePublishRefusal(
+  words: SiteWords | undefined,
+  details: { reason?: unknown; values?: unknown; href?: unknown } | undefined,
+): SitePublishRefusal | null {
+  const name = siteReasonName(details?.reason);
+  if (!words || !name) return null;
+  const values = siteValues(details?.values);
+  const say = (key: (typeof SITE_PUBLISH_WORDS)[number]) =>
+    words.has(`${name}.${key}`) ? words(`${name}.${key}`, values) : null;
+  const title = say('title');
+  const body = say('body');
+  if (title === null || body === null) return null;
+  const label = say('action');
+  const href = details?.href;
+  return {
+    title,
+    body,
+    link: label !== null && typeof href === 'string' ? { href, label } : null,
+    dismiss: say('dismiss'),
+  };
+}
+
+/** `refusal` as Publish's panel shows it, with `t`'s Not now where the site has no words for it. */
+export function sitePublishAnswer(
+  { title, body, link, dismiss }: SitePublishRefusal,
+  t: Translator<'organizer.signup.check'>,
+): PublishCheckAnswer {
+  return {
+    check: { kind: 'site' },
+    copy: { title, text: body, fix: link?.label ?? null, secondary: dismiss ?? t('notNow') },
+    target: null,
+    ...(link ? { href: link.href } : {}),
+  };
+}
+
+/**
+ * What Publish answers with when its check finds something, or the site's own
+ * rule refuses it (`check.kind` `site`): the problem, the words its panel
+ * shows, and where its fix goes, all worked out on the server.
  */
 export interface PublishCheckAnswer {
-  check: PublishCheck;
+  check: PublishCheck | { kind: 'site' };
   copy: PublishCheckCopy;
   target: PublishCheckTarget | null;
+  /** The page its fix is a link to, for a site's refusal that gives one. */
+  href?: string;
 }
 
 interface PublishCheckTarget {

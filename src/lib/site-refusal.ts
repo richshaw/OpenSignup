@@ -15,8 +15,19 @@ export const SITE_ERRORS = {
 export type SiteAudience = keyof typeof SITE_ERRORS;
 
 /**
- * A translator for one audience's `SITE_ERRORS` section, as `siteWords`
- * (src/i18n/site-words.ts) gives a server component and `useTranslations`
+ * Where a site keeps the words for its own refusals of a publish or a reopen
+ * (`src/site/publish-rule.ts`): a section `<name>` with `title`, `body`,
+ * `action` and `dismiss` (`sitePublishRefusal`). OpenSignup ships none.
+ */
+export const SITE_PUBLISH = 'organizer.extensions.publish';
+
+/** The messages of a `SITE_PUBLISH` section. */
+export const SITE_PUBLISH_WORDS = ['title', 'body', 'action', 'dismiss'] as const;
+
+/**
+ * A translator for one audience's `SITE_ERRORS` section, or for
+ * `SITE_PUBLISH`, as `siteWords` and `sitePublishWords`
+ * (src/i18n/site-words.ts) give a server component and `useTranslations`
  * a client one. Untyped, because OpenSignup's own catalog has no such
  * section for the types to know.
  */
@@ -37,11 +48,21 @@ export function siteRefusal(
   words: SiteWords | undefined,
   details: { reason?: unknown; values?: unknown } | undefined,
 ): { line: string | null } | null {
-  const name = /^site\.(\w+)$/.exec(String(details?.reason))?.[1];
+  const name = siteReasonName(details?.reason);
   if (!name) return null;
-  if (!words?.has(name)) return { line: null };
-  const values = Object.entries(details?.values ?? {}).filter(
-    ([, value]) => typeof value === 'string' || typeof value === 'number',
+  return { line: words?.has(name) ? words(name, siteValues(details?.values)) : null };
+}
+
+/** The name in a site's `details.reason` (`members_only` in `site.members_only`), or undefined for any other. */
+export function siteReasonName(reason: unknown): string | undefined {
+  return /^site\.(\w+)$/.exec(String(reason))?.[1];
+}
+
+/** What a site's words can print of a refusal's `details.values`: the strings and the numbers. */
+export function siteValues(values: unknown): Record<string, string | number> {
+  return Object.fromEntries(
+    Object.entries(values ?? {}).filter(
+      ([, value]) => typeof value === 'string' || typeof value === 'number',
+    ),
   );
-  return { line: words(name, Object.fromEntries(values)) };
 }

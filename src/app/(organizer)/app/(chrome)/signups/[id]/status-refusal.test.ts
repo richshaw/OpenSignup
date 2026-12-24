@@ -82,6 +82,14 @@ describe('statusRefusal', () => {
     expect(statusRefusal(noReason, 'reopen', en)).toBe("Couldn't reopen the signup. Try again.");
   });
 
+  it('says the general line when a site’s own rule refused and it has no words for that', () => {
+    const e = serviceError('conflict', 'set up payments first', {
+      details: { reason: 'site.no_payments' },
+    });
+    expect(statusRefusal(e, 'publish', en)).toBe("Couldn't publish. Try again.");
+    expect(statusRefusal(e, 'reopen', en)).toBe("Couldn't reopen the signup. Try again.");
+  });
+
   it.each(TEST_LOCALES)('words each refusal from the catalog in %s, a viewer’s too', (locale) => {
     const t = {
       signup: getStandInTranslator(locale, 'organizer.signup.refusal'),

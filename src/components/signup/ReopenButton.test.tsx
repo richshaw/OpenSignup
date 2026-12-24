@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { siteRefusalLine } from '@/app/(organizer)/app/(chrome)/signups/[id]/site-refusal-line';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import type { SignupStatus } from '@/schemas/signups';
 import { HeaderAnnouncer } from './HeaderAnnouncer';
@@ -73,6 +74,28 @@ describe('Reopen signup in a computer’s header', () => {
     const form = container.querySelector('form');
     expect(form?.compareDocumentPosition(refusal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(reopenButton()).toBeEnabled();
+  });
+
+  it('shows a site’s own refusal with its text under its title, and its link after', async () => {
+    const error = siteRefusalLine({
+      title: 'Set up payments first',
+      body: '2 slots have a price.',
+      link: { href: '/app/payments', label: 'Set up payments' },
+      dismiss: null,
+    });
+    render(<Header action={async () => ({ error })} />);
+    await press(reopenButton());
+
+    const refusal = await screen.findByRole('alert');
+    expect(Array.from(refusal.children, (line) => line.textContent)).toEqual([
+      'Set up payments first',
+      '2 slots have a price.',
+      'Set up payments',
+    ]);
+    expect(within(refusal).getByRole('link', { name: 'Set up payments' })).toHaveAttribute(
+      'href',
+      '/app/payments',
+    );
   });
 
   it('gives focus back to the button after a refusal', async () => {

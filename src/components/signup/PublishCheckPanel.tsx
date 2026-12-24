@@ -25,7 +25,8 @@ export interface PublishCheckPanelProps {
  * sheet over the bar on a phone, named by its title and described by its
  * text, focus on its first button. Escape, the sheet's ✕ or Not now puts
  * focus back on Publish and share; the fix leaves it where the fix puts it,
- * or gives it back when the slot isn't one this page has.
+ * or gives it back when the slot isn't one this page has. A refusal by the
+ * site's own rule shows here too, and its fix is a link (`answer.href`).
  */
 export function PublishCheckPanel({
   variant,
@@ -36,7 +37,7 @@ export function PublishCheckPanel({
   onSecondary,
   closeLabel,
 }: PublishCheckPanelProps) {
-  const first = useRef<HTMLButtonElement>(null);
+  const first = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   // Off once the fix has sent focus to the slot it opens.
   const giveFocusBack = useRef(true);
   const titleId = useId();
@@ -54,6 +55,7 @@ export function PublishCheckPanel({
       </p>
       <CheckActions
         copy={answer.copy}
+        href={answer.href}
         phone={phone}
         first={first}
         onFix={() => {
@@ -109,29 +111,41 @@ export function PublishCheckPanel({
 /**
  * The check's buttons: on a computer the other choice, then the fix (as the
  * mock-up has them); on a phone the fix first, both full width and 48px
- * tall. `first` is the fix, or the other choice when there's no fix.
+ * tall. `first` is the fix, or the other choice when there's no fix. With
+ * `href` the fix is a link: a plain one, since the page is the site's own and
+ * can have a root layout of its own.
  */
 function CheckActions({
   copy,
+  href,
   phone,
   first,
   onFix,
   onSecondary,
 }: {
   copy: PublishCheckCopy;
+  href: string | undefined;
   phone: boolean;
-  first: RefObject<HTMLButtonElement | null>;
+  first: RefObject<(HTMLButtonElement & HTMLAnchorElement) | null>;
   onFix: () => void;
   onSecondary: () => void;
 }) {
   const size = phone
     ? 'h-12 w-full rounded-lg text-[15px]'
     : 'h-[34px] rounded-lg px-3.5 text-[13px]';
-  const fixButton = copy.fix ? (
+  const fixButton = !copy.fix ? null : href ? (
+    <a
+      ref={first}
+      href={href}
+      className={`inline-flex items-center justify-center ${size} ${PRIMARY}`}
+    >
+      {copy.fix}
+    </a>
+  ) : (
     <button ref={first} type="button" onClick={onFix} className={`${size} ${PRIMARY}`}>
       {copy.fix}
     </button>
-  ) : null;
+  );
   const other = (
     <button
       ref={copy.fix ? undefined : first}

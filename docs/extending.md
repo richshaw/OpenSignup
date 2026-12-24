@@ -6,19 +6,20 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 
 ## Where things go
 
-| You want to                                         | Add it here                                                                                |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Run code on a schedule, or when something queues it | A `*.jobs.ts` file in `src/jobs/extensions/` ([README](../src/jobs/extensions/README.md))  |
-| Show people words, in every language                | `src/messages/extensions/<language>.json` ([README](../src/messages/extensions/README.md)) |
-| Remember what a job did                             | Activity rows under event names starting `site.`                                           |
-| Keep data that changes, or that must be unique      | A table in `src/db/site-schema.ts` ([below](#a-table-of-your-own))                         |
-| Send an email                                       | A template in a folder of your own, such as `src/email/templates/site/`                    |
-| Link to a signup's Run it again card from an email  | A `via` of your own in `src/lib/site-run-again.ts`                                         |
-| Let people stop an email                            | A page and a route of your own, with `UnsubscribeCard`                                     |
-| Say what your additions do with people's data       | `src/lib/privacy-additions.ts`                                                             |
-| Link your own pages from the footer                 | `src/lib/footer-links.ts`                                                                  |
-| Offer example signups to start from                 | `src/lib/site-starters.ts`                                                                 |
-| Turn down a sign-up by a rule of your own           | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
+| You want to                                          | Add it here                                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Run code on a schedule, or when something queues it  | A `*.jobs.ts` file in `src/jobs/extensions/` ([README](../src/jobs/extensions/README.md))  |
+| Show people words, in every language                 | `src/messages/extensions/<language>.json` ([README](../src/messages/extensions/README.md)) |
+| Remember what a job did                              | Activity rows under event names starting `site.`                                           |
+| Keep data that changes, or that must be unique       | A table in `src/db/site-schema.ts` ([below](#a-table-of-your-own))                         |
+| Send an email                                        | A template in a folder of your own, such as `src/email/templates/site/`                    |
+| Link to a signup's Run it again card from an email   | A `via` of your own in `src/lib/site-run-again.ts`                                         |
+| Let people stop an email                             | A page and a route of your own, with `UnsubscribeCard`                                     |
+| Say what your additions do with people's data        | `src/lib/privacy-additions.ts`                                                             |
+| Link your own pages from the footer                  | `src/lib/footer-links.ts`                                                                  |
+| Offer example signups to start from                  | `src/lib/site-starters.ts`                                                                 |
+| Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
+| Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -606,6 +607,25 @@ export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
 ```
 
 A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. It runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
+
+### A rule for what may be published
+
+`src/site/publish-rule.ts` exports `null` too. Replace it with a function, and OpenSignup asks it before a signup is published or reopened, from the web app, the REST API and the AI connector alike, once the service's own checks have passed:
+
+```ts
+import type { PublishRule } from '@/services/site-rules';
+
+export const publishRule: PublishRule | null = async (_tx, { signup }) =>
+  signup.description
+    ? null
+    : {
+        kind: 'refuse',
+        reason: 'site.no_description',
+        message: 'Add a description that says who to contact, then publish again.',
+      };
+```
+
+Null lets it go ahead. A refusal is a `409` with `details.reason` `site.no_description`, and an AI assistant reads its `message`, so say there what to do. In the web app it opens the panel by Publish and share, in the words of `organizer.extensions.publish.no_description` in your catalog: `title`, `body`, and, when the refusal has an `href` to a page of yours that puts it right, `action` for the link. The rule runs with the signup and its slots locked, so it reads through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) has the rest.
 
 ### A way into Run it again
 

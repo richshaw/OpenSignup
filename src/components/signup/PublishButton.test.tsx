@@ -12,7 +12,12 @@ import {
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
 import { shareText } from '@/components/share/share-text';
 import { getTestTranslator } from '@/i18n/testing/translator';
-import { publishCheckCopy, publishCheckTarget, type PublishCheck } from '@/lib/publish-check';
+import {
+  publishCheckCopy,
+  publishCheckTarget,
+  sitePublishAnswer,
+  type PublishCheck,
+} from '@/lib/publish-check';
 import { BuildBridge, useRegisterBuildTab } from './BuildBridge';
 import { HeaderAnnouncer } from './HeaderAnnouncer';
 import { signupHeaderText } from './header-text';
@@ -62,6 +67,17 @@ const answer = (check: PublishCheck) => ({
   copy: publishCheckCopy(check, getTestTranslator('organizer.signup.check')),
   target: publishCheckTarget(check),
 });
+
+/** What the action answers when the site's own rule refused, in the site's words. */
+const bySite = sitePublishAnswer(
+  {
+    title: 'Set up payments first',
+    body: '2 slots have a price.',
+    link: { href: '/app/payments', label: 'Set up payments' },
+    dismiss: 'Later',
+  },
+  getTestTranslator('organizer.signup.check'),
+);
 
 /** A window this wide; jsdom has no matchMedia of its own. */
 function windowWidth(width: number) {
@@ -436,6 +452,28 @@ describe('the check on a computer', () => {
     await press(publishIn('desktop'));
     fireEvent.click(screen.getByRole('button', { name: 'Fill it in' }));
     expect(router.push).toHaveBeenCalledWith('/app/signups/sig_1/build');
+  });
+});
+
+describe('a refusal by the site’s own rule', () => {
+  it.each([
+    ['desktop', 1280],
+    ['phone', 390],
+  ] as const)('shows in the check’s panel on a %s, its fix a link', async (where, width) => {
+    windowWidth(width);
+    render(<Header action={async () => bySite} />);
+    const publish = publishIn(where);
+    await press(publish);
+
+    const panel = await screen.findByRole('dialog', { name: 'Set up payments first' });
+    expect(panel).toHaveAccessibleDescription('2 slots have a price.');
+    const link = within(panel).getByRole('link', { name: 'Set up payments' });
+    expect(link).toHaveAttribute('href', '/app/payments');
+    await waitFor(() => expect(link).toHaveFocus());
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Later' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(publish).toHaveFocus());
   });
 });
 

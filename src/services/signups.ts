@@ -48,6 +48,7 @@ import {
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { shownSignupStatus } from '@/lib/signup-closing';
+import { publishRule } from '@/site/publish-rule';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
 import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
 import {
@@ -58,6 +59,7 @@ import {
   readOrganizersSignups,
   withSignupWriteLock,
 } from './locks';
+import { siteRefusalError } from './site-rules';
 import { insertSlots, listSlotsForSignup } from './slots';
 
 /**
@@ -625,7 +627,8 @@ export async function publishSignup(
 /**
  * What a refused publish records, by the field its conflict names: no slots
  * yet, or a signup that stopped being a draft since the page loaded (closed
- * or archived in another tab). Null for anything else, including a signup
+ * or archived in another tab), or by its reason when the site's own rule
+ * refused (`site.…`). Null for anything else, including a signup
  * that is already open: a second click, or a retry after a publish that
  * worked, is not a publish anyone was refused.
  */
@@ -635,6 +638,8 @@ function publishRefusal(error: ServiceError): Record<string, unknown> | null {
   if (error.field === 'status' && error.received !== 'open') {
     return { code: error.code, reason: 'not_draft', status: error.received };
   }
+  const reason = error.details?.reason;
+  if (reason?.startsWith('site.')) return { code: error.code, reason };
   return null;
 }
 
@@ -823,6 +828,13 @@ async function transitionStatus(
             details: { reason: 'no_slots' },
           }),
         );
+      }
+      // The site's own rule (`src/site/publish-rule.ts`), last, once ours have
+      // all passed. A site with none sends no statement here.
+      if (publishRule !== null) {
+        const fields = await listFieldsForSignup(tx, row);
+        const refusal = await publishRule(tx, { signup: row, fields, slots: slotRows });
+        if (refusal) return err(siteRefusalError(refusal));
       }
     }
 

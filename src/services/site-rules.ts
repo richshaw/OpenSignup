@@ -1,6 +1,8 @@
 import type { Queryable } from '@/db/client';
 import type { Signup } from '@/db/schema/signups';
 import type { Slot } from '@/db/schema/slots';
+import { serviceError, type ServiceError } from '@/lib/errors';
+import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 
 /**
  * The types of a site's own answers, the files in `src/site/` (see the README
@@ -9,23 +11,49 @@ import type { Slot } from '@/db/schema/slots';
  */
 
 /**
- * A site's answer to a question: go ahead, or refuse. A refusal reaches the
- * person as a `conflict` whose `details.reason` is `reason` and whose
- * `details.values` are `values`; screens word it from the site's own catalog
- * (`<audience>.extensions.errors.<name>`, where `<name>` follows `site.`),
- * never from `message`, which is English for API callers.
+ * A site's refusal. It reaches the person as a `conflict` whose
+ * `details.reason` is `reason` and whose `details.values` are `values`;
+ * screens word it from the site's own catalog, by the name that follows
+ * `site.` (`<audience>.extensions.errors.<name>`, or
+ * `organizer.extensions.publish.<name>` for a publish or a reopen), never
+ * from `message`, which is English for API callers.
  */
-export type SiteAnswer =
-  | { kind: 'confirm' }
-  | {
-      kind: 'refuse';
-      /** `site.` and a name of letters, digits and underscores, such as `site.members_only`. */
-      reason: `site.${string}`;
-      /** English, for API callers. No screen shows it. */
-      message: string;
-      /** What the site's words for the refusal may print, such as a count. */
-      values?: Readonly<Record<string, string | number>>;
-    };
+export interface SiteRefusal {
+  kind: 'refuse';
+  /** `site.` and a name of letters, digits and underscores, such as `site.members_only`. */
+  reason: `site.${string}`;
+  /** English, for API callers. No screen shows it. */
+  message: string;
+  /** What the site's words for the refusal may print, such as a count. */
+  values?: Readonly<Record<string, string | number>>;
+}
+
+/** A site's answer to a question: go ahead, or refuse. */
+type SiteAnswer = { kind: 'confirm' } | SiteRefusal;
+
+/**
+ * The `conflict` a site's refusal becomes, or the error it throws when its
+ * `reason` isn't `site.` and a name, or its `href` isn't a path on this site:
+ * a site's mistake, which undoes the change as any thrown error does.
+ */
+export function siteRefusalError(refusal: SiteRefusal | PublishRefusal): ServiceError {
+  if (!/^site\.[A-Za-z0-9_]+$/.test(refusal.reason)) {
+    throw new Error(
+      `a site's refusal needs a reason like site.members_only, not ${refusal.reason}`,
+    );
+  }
+  const href = 'href' in refusal ? refusal.href : undefined;
+  if (href !== undefined && !/^\/(?![/\\])/.test(href)) {
+    throw new Error(`a site's refusal needs an href on this site, like /app/payments, not ${href}`);
+  }
+  return serviceError('conflict', refusal.message, {
+    details: {
+      reason: refusal.reason,
+      values: { ...refusal.values },
+      ...(href !== undefined ? { href } : {}),
+    },
+  });
+}
 
 /** What a site's rule is told about a sign-up OpenSignup is about to make. */
 export interface NewSignUp {
@@ -56,3 +84,37 @@ export interface NewSignUp {
  * An error it throws undoes the sign-up and answers 500.
  */
 export type NewSignUpRule = (tx: Queryable, signUp: NewSignUp) => Promise<SiteAnswer>;
+
+/** What a site's rule is told about a signup OpenSignup is about to open. */
+export interface OpeningSignup {
+  /**
+   * The signup as it stands, locked for the rest of the transaction. Its
+   * `status` is `draft` for a publish. Anything else is a reopen: `closed`, or
+   * `open` with a closing time that has passed.
+   */
+  signup: Signup;
+  /** Its fields, in the order they show. */
+  fields: readonly SlotFieldDefinition[];
+  /** Its slots, at least one, in the order they show, locked as the signup is. */
+  slots: readonly Slot[];
+}
+
+/** A `SiteRefusal` of a publish or a reopen, which can say where to put it right. */
+export interface PublishRefusal extends SiteRefusal {
+  /**
+   * The path of a page on this site where the organizer can put it right, such
+   * as `/app/payments`. The web app links to it, with the site's words for the
+   * link (`action`); API callers get it as `details.href`.
+   */
+  href?: string;
+}
+
+/**
+ * Asked by `transitionStatus` before a signup is published or reopened, from
+ * the web app, the REST API and the MCP tools alike, after every check of
+ * OpenSignup's in there has passed and before anything is written. Null lets
+ * it go ahead. `tx` is the change's transaction, which holds the signup's row
+ * lock and its slots': read what the rule needs through it, and call no
+ * service. An error it throws undoes the change and answers 500.
+ */
+export type PublishRule = (tx: Queryable, opening: OpeningSignup) => Promise<PublishRefusal | null>;

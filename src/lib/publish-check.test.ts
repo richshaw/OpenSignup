@@ -6,8 +6,11 @@ import {
   checkBeforePublish,
   publishCheckCopy,
   publishCheckTarget,
+  sitePublishAnswer,
+  sitePublishRefusal,
   type PublishCheck,
 } from './publish-check';
+import { standInPublishWords } from './testing/site-words';
 
 const en = getTestTranslator('organizer.signup.check');
 
@@ -197,5 +200,65 @@ describe('publishCheckTarget', () => {
     for (const check of checks) {
       expect(publishCheckTarget(check) !== null).toBe(publishCheckCopy(check, en).fix !== null);
     }
+  });
+});
+
+describe('sitePublishRefusal', () => {
+  const words = standInPublishWords();
+  const details = {
+    reason: 'site.no_payments',
+    values: { count: 2 },
+    href: '/app/payments',
+  };
+
+  it("gives the site's words, filled in from the refusal's values, and its link", () => {
+    expect(sitePublishRefusal(words, details)).toEqual({
+      title: 'Set up payments first',
+      body: '2 slots have a price.',
+      link: { href: '/app/payments', label: 'Set up payments' },
+      dismiss: 'Later',
+    });
+  });
+
+  it('has a link only with both a page to go to and words for it', () => {
+    const noPage = { reason: details.reason, values: details.values };
+    expect(sitePublishRefusal(words, noPage)?.link).toBeNull();
+    expect(sitePublishRefusal(words, { reason: 'site.not_today', href: '/app/payments' })).toEqual({
+      title: 'Not today',
+      body: 'Come back tomorrow.',
+      link: null,
+      dismiss: null,
+    });
+  });
+
+  it('is null for a reason the site has no title and body for, or a site with no words', () => {
+    expect(sitePublishRefusal(words, { reason: 'site.half_worded' })).toBeNull();
+    expect(sitePublishRefusal(words, { reason: 'site.other' })).toBeNull();
+    expect(sitePublishRefusal(undefined, details)).toBeNull();
+  });
+
+  it("is null for a refusal that isn't the site's", () => {
+    expect(sitePublishRefusal(words, { reason: 'no_slots' })).toBeNull();
+    expect(sitePublishRefusal(words, undefined)).toBeNull();
+  });
+
+  it("shows in the check's panel, with our Not now where the site has no words for it", () => {
+    expect(sitePublishAnswer(sitePublishRefusal(words, details)!, en)).toEqual({
+      check: { kind: 'site' },
+      copy: {
+        title: 'Set up payments first',
+        text: '2 slots have a price.',
+        fix: 'Set up payments',
+        secondary: 'Later',
+      },
+      target: null,
+      href: '/app/payments',
+    });
+    const plain = sitePublishRefusal(words, { reason: 'site.not_today' })!;
+    expect(sitePublishAnswer(plain, en)).toEqual({
+      check: { kind: 'site' },
+      copy: { title: 'Not today', text: 'Come back tomorrow.', fix: null, secondary: 'Not now' },
+      target: null,
+    });
   });
 });
