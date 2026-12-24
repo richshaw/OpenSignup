@@ -790,11 +790,12 @@ describe('slot-change emails (db)', () => {
         [later.commitmentIds[0]!]: QUEUES.slotChangeSend,
       });
       expect(queued).toHaveLength(3);
-      // Every 2 minutes until it is sent, but one job in 10: the queue is shared.
+      // The queue is shared: this goes ahead of the ordinary reminders in it, and
+      // though the scan runs every 2 minutes until it is sent, one job in 10.
       expect(boss.send).toHaveBeenCalledWith(
         QUEUES.reminderSend,
         { commitmentId: reminded },
-        { singletonKey: reminded, singletonSeconds: 600 },
+        { priority: 1, singletonKey: reminded, singletonSeconds: 600 },
       );
     });
   });

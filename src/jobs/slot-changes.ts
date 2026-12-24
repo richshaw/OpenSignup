@@ -139,13 +139,18 @@ export async function dispatchSlotChanges(): Promise<{ enqueued: number }> {
   for (const { commitmentId, reminderDue } of rows) {
     if (reminderDue) {
       const payload: ReminderSendPayload = { commitmentId };
+      // Every signup's reminders wait in this queue, which takes a job every 2
+      // seconds, and slots with only a date all come due in the same scan. So
+      // these go ahead of the reminder scan's jobs, which have priority 0: word
+      // of a move is more urgent than a reminder a day before.
+      //
       // singletonSeconds makes pg-boss dedupe these, unlike the other sends: one
-      // job per commitment in the time between two reminder scans. Every
-      // signup's reminders wait in this queue, which takes a job every 2
-      // seconds, and this scan runs every 2 minutes, so for a slot many people
-      // hold, its repeats would hold up everyone else's. News of a later move
-      // isn't held back: a move takes that long to settle anyway.
+      // job per commitment in the time between two reminder scans. This scan
+      // runs every 2 minutes, so for a slot many people hold, its repeats would
+      // hold up everyone else's reminders. News of a later move isn't held back:
+      // a move takes that long to settle anyway.
       const jobId = await boss.send(QUEUES.reminderSend, payload, {
+        priority: 1,
         singletonKey: commitmentId,
         singletonSeconds: REMINDER_DISPATCH_EVERY_MINUTES * 60,
       });
