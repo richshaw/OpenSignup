@@ -150,6 +150,22 @@ describe("a site's line in a field's form", () => {
     expect(screen.queryByText(/list:/)).toBeNull();
   });
 
+  it('gets the field as last sent, before that save is answered', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    show(withRooms(['Oak', 'Elm']));
+    openFields();
+    fireEvent.click(screen.getByRole('button', { name: 'Room' }));
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Where' } });
+    // Not while it's only typed.
+    expect(screen.getByText(/^Room list: 2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Where' }));
+    expect(screen.getByText(/^Where list: 2/)).toBeTruthy();
+  });
+
   it('is told whether the organizer may change the signup', () => {
     show(withRooms(['Oak'], false));
     openFields();

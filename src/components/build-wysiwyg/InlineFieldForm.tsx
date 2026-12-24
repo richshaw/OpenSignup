@@ -12,15 +12,15 @@ import {
   type FieldType,
 } from '@/schemas/slot-field-basics';
 import { CURRENCIES, type Currency } from '@/lib/currencies';
-import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { buildLines } from '@/site/build-lines';
-import type { BuildField } from '../build-shared/useBuildState';
+import type { BuildField, FieldPatch } from '../build-shared/useBuildState';
 import { LengthCount } from './LengthCount';
 import { useSignupLanguage } from './signup-language';
 import { SiteFieldLine } from './site-lines';
 
-export type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 'create' };
+/** `field` is the field as it is now, which can change while its form is open. */
+type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 'create' };
 
 /**
  * What a saved field gets for what the organizer left unset: the name of a
@@ -30,6 +30,8 @@ export type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 
  */
 export type FieldDefaults = { name: string; firstChoice: string; currency: Currency };
 
+type FormValues = { name: string; type: FieldType; currency: Currency; reminder: boolean };
+
 type InlineFieldFormProps = {
   formMode: InlineFieldFormMode;
   defaults: FieldDefaults;
@@ -38,10 +40,11 @@ type InlineFieldFormProps = {
   /** Label of that field, for telling the organizer which one holds the reminder. */
   reminderFieldLabel: string | null;
   /**
-   * `reminder` is present only when editing a field whose (current) type is
-   * date: whether this field should be the one reminders are sent for.
+   * Given a new field's name and config, or only what was changed of a saved
+   * one, which can be nothing. `reminder` is whether a saved date field should
+   * be the one reminders are sent for.
    */
-  onSave: (input: { name: string; config: SlotFieldConfig; reminder?: boolean }) => void;
+  onSave: (input: FieldPatch & { reminder?: boolean }) => void;
   onCancel: () => void;
   onDelete?: () => void;
 };
@@ -63,19 +66,19 @@ export function InlineFieldForm({
     const names = new Intl.DisplayNames(organizerLocale, { type: 'currency' });
     return CURRENCIES.map((code) => ({ code, label: `${code} · ${names.of(code) ?? code}` }));
   }, [organizerLocale]);
-  const isEdit = formMode.mode === 'edit';
-  const initialName = isEdit ? formMode.field.name : '';
-  const initialType: FieldType = isEdit ? formMode.field.config.fieldType : 'text';
-  const editingRef = isEdit ? formMode.field.ref : null;
-
-  const [name, setName] = useState(initialName);
-  const [type, setType] = useState<FieldType>(initialType);
-  const [currency, setCurrency] = useState<Currency>(
-    isEdit && formMode.field.config.fieldType === 'money'
-      ? formMode.field.config.currency
-      : defaults.currency,
-  );
-  const [reminder, setReminder] = useState(isEdit && reminderFieldRef === editingRef);
+  const field = formMode.mode === 'edit' ? formMode.field : undefined;
+  const current: FormValues = {
+    name: field ? field.name : '',
+    type: field ? field.config.fieldType : 'text',
+    currency:
+      field && field.config.fieldType === 'money' ? field.config.currency : defaults.currency,
+    reminder: !!field && reminderFieldRef === field.ref,
+  };
+  // Only what was typed, picked or ticked here. The rest follows the field, so
+  // a form opened while a save is on its way shows what that save changes, and
+  // never sends back a value it only showed (#1490).
+  const [changed, setChanged] = useState<Partial<FormValues>>({});
+  const { name, type, currency, reminder } = { ...current, ...changed };
   const nameRef = useRef<HTMLInputElement>(null);
   const reminderTitleId = useId();
   const reminderHelpId = useId();
@@ -84,8 +87,8 @@ export function InlineFieldForm({
 
   // Only one date field per signup carries the reminder. Creating a field
   // never shows the control: the server anchors the first date field itself.
-  const showReminder = isEdit && type === 'date';
-  const reminderBlocked = reminderFieldRef !== null && reminderFieldRef !== editingRef;
+  const showReminder = field && type === 'date';
+  const reminderBlocked = reminderFieldRef !== null && !current.reminder;
 
   useEffect(() => {
     nameRef.current?.focus();
@@ -95,15 +98,21 @@ export function InlineFieldForm({
   const save = () => {
     // The box stops at the limit; the cut covers a value set some other way.
     const trimmed = (name.trim() || defaults.name).slice(0, LABEL_MAX_LENGTH);
+    // An untouched name can differ once trimmed: only the form trims it.
+    const renamed = name !== current.name && trimmed !== current.name;
+    const reconfigured =
+      type !== current.type || (type === 'money' && currency !== current.currency);
     // When the type changes on an existing field, reset its config to the
     // type's default. Enum options land via the inline EnumPicker, not here:
     // the server schema requires choices.min(1), so an enum field starts with
     // a placeholder option that the organizer renames (or replaces).
-    const config: SlotFieldConfig =
-      isEdit && type !== 'money' && formMode.field.config.fieldType === type
-        ? formMode.field.config
-        : configFor(type, [defaults.firstChoice], currency);
-    onSave(showReminder ? { name: trimmed, config, reminder } : { name: trimmed, config });
+    onSave({
+      ...((!field || renamed) && { name: trimmed }),
+      ...((!field || reconfigured) && {
+        config: configFor(type, [defaults.firstChoice], currency),
+      }),
+      ...(showReminder && reminder !== current.reminder && { reminder }),
+    });
   };
 
   const form = (
@@ -126,7 +135,7 @@ export function InlineFieldForm({
           ref={nameRef}
           value={name}
           maxLength={LABEL_MAX_LENGTH}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => setChanged({ ...changed, name: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
               e.preventDefault();
@@ -160,7 +169,7 @@ export function InlineFieldForm({
               <button
                 key={option}
                 type="button"
-                onClick={() => setType(option)}
+                onClick={() => setChanged({ ...changed, type: option })}
                 aria-pressed={active}
                 className={
                   'inline-flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-[11px] font-medium transition-colors duration-180 ' +
@@ -182,7 +191,7 @@ export function InlineFieldForm({
           <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.currency')}</span>
           <select
             value={currency}
-            onChange={(e) => setCurrency(e.target.value as Currency)}
+            onChange={(e) => setChanged({ ...changed, currency: e.target.value as Currency })}
             className="mt-0.5 w-full rounded-md border border-surface-sunk bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
           >
             {currencies.map(({ code, label }) => (
@@ -210,7 +219,7 @@ export function InlineFieldForm({
               type="checkbox"
               checked={reminder}
               disabled={reminderBlocked}
-              onChange={(e) => setReminder(e.target.checked)}
+              onChange={(e) => setChanged({ ...changed, reminder: e.target.checked })}
               aria-labelledby={reminderTitleId}
               aria-describedby={reminderBlocked ? reminderNoteId : reminderHelpId}
               className="mt-px h-3.5 w-3.5 shrink-0 rounded border-surface-sunk text-brand focus:ring-1 focus:ring-brand disabled:cursor-not-allowed"
@@ -266,16 +275,16 @@ export function InlineFieldForm({
             onClick={save}
             className="rounded-md border border-brand bg-brand px-3 py-1 text-[11px] font-medium text-white hover:bg-brand-hover"
           >
-            {isEdit ? t('fieldForm.save') : t('fieldForm.add')}
+            {field ? t('fieldForm.save') : t('fieldForm.add')}
           </button>
         </div>
       </div>
     </div>
   );
-  return buildLines && isEdit ? (
+  return buildLines && field ? (
     <>
       {form}
-      <SiteFieldLine field={formMode.field} />
+      <SiteFieldLine field={field} />
     </>
   ) : (
     form

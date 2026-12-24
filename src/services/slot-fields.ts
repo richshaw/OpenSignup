@@ -409,17 +409,17 @@ export async function updateField(
     const stale = configMismatch(data, current.fieldType);
     if (stale) return err(stale);
 
-    // A value equal to the field's own counts as not sent. The builder's
-    // Fields dialog sends the label, type and config with every save, a rename
-    // included, so whether they were sent says nothing about whether they
-    // changed. The value check, the re-anchor, the slot_at rebuild, the write
-    // and the log below all go by `sent`. Compared with the row read under the
-    // lock: a save that got in first may have changed it.
+    // A value equal to the field's own counts as not sent. A client can send
+    // the label, type and config with every save, a rename included, so whether
+    // they were sent says nothing about whether they changed. The value check,
+    // the re-anchor, the slot_at rebuild, the write and the log below all go by
+    // `sent`. Compared with the row read under the lock: a save that got in
+    // first may have changed it.
     const sent = withoutUnchanged(data, current);
     // Nothing is left when every value sent is one the field already has, as
-    // when the dialog is opened and saved without an edit. That is still a
-    // save, so it succeeds, but Drizzle refuses an empty update and there is
-    // no change to log.
+    // when a client saves a field back unedited. That is still a save, so it
+    // succeeds, but Drizzle refuses an empty update and there is no change to
+    // log.
     if (asksForNothing(sent)) return ok(rowToDefinition(current));
 
     // Only a new type or config can make a stored value invalid. A rename or a
@@ -512,10 +512,10 @@ export async function updateField(
     // read only the type and order of date and time fields
     // (src/lib/reminder-fields.ts), never a label, so a change that moves
     // neither, or a field that is not one of those before or after, is safe.
-    // Asked of `sent`, so a type, config or position sent unchanged (every
-    // builder rename) moves nothing. A changed config for a date or time field
-    // rebuilds too: neither has options today, and one that arrives may well
-    // move the instant.
+    // Asked of `sent`, so a type, config or position sent unchanged (along
+    // with a rename, say) moves nothing. A changed config for a date or time
+    // field rebuilds too: neither has options today, and one that arrives may
+    // well move the instant.
     const feedsSlotAt = isDateOrTime(current.fieldType) || isDateOrTime(row.fieldType);
     const mayMoveSlotAt =
       sent.fieldType !== undefined || sent.sortOrder !== undefined || sent.config !== undefined;
