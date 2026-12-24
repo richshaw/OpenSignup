@@ -209,8 +209,8 @@
       "keep": "Behåll",
       "yesCancel": "Ja, avboka",
       "cancelling": "Avbokar…",
-      "cancelUnreachable": "Det gick inte att nå servern. Kontrollera anslutningen och tryck på Avboka igen.",
-      "cancelUnreadable": "Något gick fel. Tryck på Avboka igen."
+      "cancelUnreachable": "Det gick inte att nå servern. Kontrollera anslutningen och tryck på {button} igen.",
+      "cancelUnreadable": "Något gick fel. Tryck på {button} igen."
     },
     "cancelledPage": {
       "title": "Din anmälan är avbokad",

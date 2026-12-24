@@ -212,8 +212,8 @@ declare const messages: {
       "keep": "Keep",
       "yesCancel": "Yes, cancel",
       "cancelling": "Cancelling…",
-      "cancelUnreachable": "Couldn't reach the server. Check your connection and press Cancel signup again.",
-      "cancelUnreadable": "Something went wrong. Press Cancel signup again."
+      "cancelUnreachable": "Couldn't reach the server. Check your connection and press {button} again.",
+      "cancelUnreadable": "Something went wrong. Press {button} again."
     },
     "cancelledPage": {
       "title": "Your spot was cancelled",

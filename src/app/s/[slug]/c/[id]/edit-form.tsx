@@ -33,7 +33,7 @@ interface EditFormProps {
    * the page once Cancel is pressed.
    */
   beforeCancel?: ReactNode;
-  /** A site's own words for the Cancel button. */
+  /** A site's own words for the Cancel button, wherever the form names it. */
   cancelLabel?: string | undefined;
 }
 
@@ -53,6 +53,8 @@ export default function EditForm({
   const tFields = useTranslations('participant.fields');
   const tErrors = useTranslations('participant.errors');
   const tSite = useSiteWords('participant');
+  // The Cancel button's words, which a message may tell the person to press.
+  const button = cancelLabel || t('cancel');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -80,7 +82,7 @@ export default function EditForm({
    * to press the button again, which does no harm if it did.
    */
   function refusalText(failure: { code?: string } | undefined, context: 'save' | 'cancel') {
-    if (!failure?.code) return t(`${context}Unreadable`);
+    if (!failure?.code) return t(`${context}Unreadable`, { button });
     return errorCopyText(participantErrorCopy(failure, context, tErrors, tSite));
   }
 
@@ -158,7 +160,7 @@ export default function EditForm({
     } catch {
       // As for a save: the cancel may have gone through, and cancelling a
       // cancelled spot succeeds.
-      setMessage({ kind: 'err', text: t('cancelUnreachable') });
+      setMessage({ kind: 'err', text: t('cancelUnreachable', { button }) });
       setConfirmingCancel(false);
       setSaving(false);
       return;
@@ -241,7 +243,7 @@ export default function EditForm({
               aria-describedby={beforeCancel ? 'before-cancel' : undefined}
               className="rounded-lg border border-surface-sunk px-4 py-2 text-sm font-medium text-danger transition disabled:opacity-50"
             >
-              {cancelLabel || t('cancel')}
+              {button}
             </button>
             {beforeCancel}
             <button
