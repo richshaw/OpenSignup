@@ -16,6 +16,8 @@ export interface SitePage {
   underTitle: (locale: CatalogLocale, embed: boolean) => ReactNode;
   bar: (commitmentId: string, locale: CatalogLocale) => SignupPageBar | null;
   onSlot: (slotId: string, locale: CatalogLocale, embed: boolean) => ReactNode;
+  /** Whether the site needs an email on this slot, on top of the signup's own setting. */
+  needsEmail: (slotId: string) => boolean;
   messages: readonly Namespace[];
 }
 
@@ -55,6 +57,7 @@ async function withData<Data>(
     underTitle: (locale, embed) => orNull(site.underTitle?.(data, locale, embed)),
     bar: (commitmentId, locale) => site.bar?.(data, commitmentId, locale) ?? null,
     onSlot: (slotId, locale, embed) => orNull(site.onSlot?.(data, slotId, locale, embed)),
+    needsEmail: (slotId) => site.needsEmail?.(data, slotId) === true,
     messages: site.messages ?? [],
   };
 }
