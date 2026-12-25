@@ -14,10 +14,6 @@ export const workspaceMembers = pgTable(
       .references(() => organizers.id, { onDelete: 'cascade' }),
     role: text('role').notNull(), // owner | admin | editor | viewer
     status: text('status').notNull().default('active'), // active | invited | removed
-    // invited_by_id and joined_at were never read (joined_at only got its
-    // default). They're out of this schema but still in the database: the build
-    // serving during a deploy selects them, so the migration that drops them
-    // comes a release later.
   },
   (t) => ({
     uniqueMember: uniqueIndex('workspace_members_unique').on(t.workspaceId, t.organizerId),
