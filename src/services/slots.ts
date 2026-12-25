@@ -328,9 +328,10 @@ function capacityBelowTaken(
 /**
  * Change several slots of one signup in one go, by `updateSlot`'s rules: each
  * row's values are checked against the fields and merged into that slot's
- * (`mergeSlotValues`), a capacity can't go below the places already taken, and slot_at comes
- * from the reminder anchor. All or nothing: the first row refused comes back
- * with its index in `field` (`slots.3.capacity`), and nothing is written.
+ * (`mergeSlotValues`), a capacity can't go below the places already taken, and
+ * slot_at comes from the reminder anchor. All or nothing: the first row refused
+ * comes back with its index in `field` (`slots.3.capacity`), and nothing is
+ * written.
  * Returns the slots in the order given.
  */
 export async function updateSlotsBulk(
