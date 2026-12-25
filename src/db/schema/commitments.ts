@@ -49,10 +49,6 @@ export const commitments = pgTable(
      * (`src/lib/commitment-name.ts`), which falls back to the participant's.
      */
     name: text('name'),
-    // notes_visibility (only ever its default, 'public') and payment_id (never
-    // written) are out of this schema but still in the database: the build
-    // serving during a deploy selects them, so the migration that drops them
-    // comes a release later. notes_visibility's default fills it until then.
     // Grandfathered: pre-existing exception to the no-speculative-schema rule (see CLAUDE.md).
     customFieldValues: jsonb('custom_field_values').notNull().default({}),
     /** HMAC hash of the edit-token the participant uses to edit/cancel. */
