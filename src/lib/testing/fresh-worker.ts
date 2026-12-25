@@ -7,8 +7,9 @@ import { vi } from 'vitest';
  * jsdom and Testing Library again for each, which took longer than running
  * many of them. So the unit tests share workers (`isolate: false` in
  * vitest.config.ts), and `vitest.setup.ts` calls `startFresh` before each file
- * loads. The packages stay loaded; everything of ours, and everything a test
- * can change by hand, goes back to how the worker started:
+ * loads; the database tests do the same (vitest.db.config.ts and
+ * vitest.db.setup.ts). The packages stay loaded; everything of ours, and
+ * everything a test can change by hand, goes back to how the worker started:
  *
  * - our own modules, which load again with this file's mocks, or none. Vitest
  *   keeps them otherwise, so a file could get a module an earlier one mocked;
