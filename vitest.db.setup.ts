@@ -1,4 +1,15 @@
 import { vi } from 'vitest';
+import { startFresh } from '@/lib/testing/fresh-worker';
+
+// Files share a worker (`isolate: false` in vitest.db.config.ts), so before
+// each one loads, put back what the file before it left changed. The app keeps
+// its connections and the like on globalThis, which `startFresh` leaves alone:
+// each file opens its own, as in a worker of its own.
+startFresh();
+await globalThis.__signup_pg__?.end({ timeout: 5 });
+for (const name of Object.keys(globalThis)) {
+  if (name.startsWith('__signup_')) Reflect.deleteProperty(globalThis, name);
+}
 
 // The database tests test OpenSignup, so they run with none of a site's own
 // answers (src/site/), whatever the copy they run in has filled in: a rule
