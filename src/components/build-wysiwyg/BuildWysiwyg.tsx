@@ -171,8 +171,10 @@ function BuildSheet({
   const t = useTranslations('organizer.build.sheet');
   const { lang } = useSignupLanguage();
   const router = useRouter();
+  const { flushPendingSaves: earlierSaves } = useBuildBridge();
   const {
     state,
+    counted,
     slotMoved,
     capacityRefusal,
     updateSignupMeta,
@@ -190,10 +192,14 @@ function BuildSheet({
     setCapacity,
     moveRow,
     flushPendingSaves,
-  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, signupMeta, {
-    earlierSaves: useBuildBridge().flushPendingSaves,
-    refresh: router.refresh,
-  });
+  } = useBuildState(
+    signupId,
+    initialFields,
+    initialSlots,
+    initialSettings,
+    signupMeta,
+    earlierSaves,
+  );
 
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
@@ -225,6 +231,8 @@ function BuildSheet({
   // The group whose header change the server refused; its rows are back
   // under their saved value, so this is that value's key.
   const [failedRenameKey, setFailedRenameKey] = useState<string | null>(null);
+
+  const taken = counted?.taken ?? committedBySlot;
 
   const groupField = state.groupByFieldRef
     ? (state.fields.find((f) => f.ref === state.groupByFieldRef) ?? null)
@@ -449,8 +457,8 @@ function BuildSheet({
                 group={g}
                 groupField={groupField}
                 fields={state.fields}
-                takenBySlot={committedBySlot}
-                heldBySlot={heldBySlot}
+                takenBySlot={taken}
+                heldBySlot={counted?.held ?? heldBySlot}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
                 capacityRefusal={capacityRefusal}
@@ -493,9 +501,9 @@ function BuildSheet({
                   // The people who held it go with it, and the Responses
                   // tab's count is the layout's, so it loads again to stop
                   // counting them; this tab's state stays as it is (#1312).
-                  const taken = (committedBySlot[rowId] ?? 0) > 0;
+                  const wasTaken = (taken[rowId] ?? 0) > 0;
                   void deleteRow(rowId).then((deleted) => {
-                    if (deleted && taken) router.refresh();
+                    if (deleted && wasTaken) router.refresh();
                   });
                 }}
                 onAddSlot={handleAddSlot}

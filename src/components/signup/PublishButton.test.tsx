@@ -34,7 +34,7 @@ const wrapper = englishMessages(BUILD_TAB_NAMESPACES);
 const render = (ui: ReactElement) => renderUi(ui, { wrapper });
 
 vi.mock('@/components/share/ShareQrCode', () => ({ ShareQrCode: () => null }));
-const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const router = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => router,
   usePathname: () => '/app/signups/sig_1/build',

@@ -1,4 +1,4 @@
-import { startTransition, useReducer, useRef, useEffect, useState } from 'react';
+import { useReducer, useRef, useEffect, useState } from 'react';
 import { toFieldRef } from '@/schemas/slot-field-basics';
 import type { SlotFieldDefinition, SlotFieldConfig } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
@@ -7,6 +7,7 @@ import type { ServiceError } from '@/lib/errors';
 import { resolveAnchorRef } from '@/lib/reminder-fields';
 import { slotInstantOf } from '@/lib/slot-instant';
 import { usePageLeave } from '@/hooks/usePageLeave';
+import type { BuildTabReading } from '@/services/build-tab';
 
 // ---------------------------------------------------------------------------
 // State types
@@ -96,7 +97,7 @@ export type BuildState = {
   saveStatus: SaveStatus;
 };
 
-/** What a load of the page says of the signup: everything the tab shows but how its saves go. */
+/** What a reading says of the signup: everything the tab shows but how its saves go. */
 type Reading = Omit<BuildState, 'saveStatus'>;
 
 // ---------------------------------------------------------------------------
@@ -316,7 +317,7 @@ function takenFromRefusal(details: SaveError['details']): number | undefined {
     : undefined;
 }
 
-/** The page's props as the tab shows them. */
+/** A reading, from the page's props or fetched since, as the tab shows it. */
 function readingFrom(
   fields: SlotFieldDefinition[],
   slots: BuildSlot[],
@@ -402,24 +403,18 @@ function asErr(e: unknown): SaveError {
  */
 const shownReadings = new WeakSet<BuildSlot[]>();
 
-/** A count of changes no tab has made, for the reading a tab opened on when it's an old one. */
-const OLD_READING = -1;
-
-/** How a tab that opens on an old reading gets a fresh one. */
-type Rereading = {
-  /** Resolves once the saves an earlier Build tab sent as it went have settled. */
-  earlierSaves: () => Promise<unknown>;
-  /** Has the page read again, which brings the hook new props. */
-  refresh: () => void;
-};
-
+/**
+ * `earlierSaves` resolves once the saves an earlier Build tab sent as it went
+ * have settled, which a tab that opens on an old reading waits for before it
+ * fetches a fresh one. Without it, it fetches none.
+ */
 export function useBuildState(
   signupId: string,
   initialFields: SlotFieldDefinition[],
   initialSlots: BuildSlot[],
   initialSettings: SignupSettings,
   initialMeta: { title: string; description: string } = { title: '', description: '' },
-  rereading?: Rereading,
+  earlierSaves?: () => Promise<unknown>,
 ) {
   const [state, dispatch] = useReducer(buildReducer, undefined, () => ({
     ...readingFrom(initialFields, initialSlots, initialSettings, initialMeta),
@@ -493,19 +488,23 @@ export function useBuildState(
   // The field refs of each row's values changed here and not saved yet, which
   // are all a save of the row sends.
   const [changedRefs] = useState(() => new Map<string, Set<string>>());
+  // What the server said to each row's last values save, if it refused it,
+  // for a save it had taken the changes from (see saveRowValues).
+  const [refusedValues] = useState(() => new Map<string, unknown>());
   // How many changes have been made here, saved yet or not, which tells a
   // fresh reading that has all of them from one read before the last.
   const changesRef = useRef(0);
-  // The last fresh reading to come: how many changes had been made when it was
-  // asked for. Then the last one dealt with, and whether the tab is owed one it
-  // hasn't asked for yet.
-  const [reread, setReread] = useState<{ changes: number } | null>(null);
-  const handledRereadRef = useRef(reread);
-  const rereadOwedRef = useRef(false);
+  // Whether the tab is owed a fresh reading: it opened on an old one, or the
+  // last to come was read before a change made here.
+  const readingOwedRef = useRef(false);
   const openedRef = useRef(false);
-  // Each slot's values as the page loaded them, which `slotMoved` compares
-  // the saved ones with. A slot nothing has been saved for since has the same
-  // object in both.
+  // The spots taken as a fresh reading counted them, and the page's slots it
+  // was laid over: newer slots from the page come with newer counts.
+  const [counted, setCounted] = useState<
+    ({ over: BuildSlot[] } & Pick<BuildTabReading, 'taken' | 'held'>) | null
+  >(null);
+  // Each slot's values as the page or a fresh reading had them, which
+  // `slotMoved` compares the saved ones with.
   const [loadedValues] = useState(() => new Map(savedValues));
 
   useEffect(() => {
@@ -682,20 +681,39 @@ export function useBuildState(
   // Fresh readings
   // ---------------------------------------------------------------------------
 
-  /** Shows the page's props, if they're a new reading, as if the tab had opened on them. */
-  function showReading() {
-    if (shownReadings.has(initialSlots)) return;
-    const reading = readingFrom(initialFields, initialSlots, initialSettings, initialMeta);
+  /**
+   * Fetches the reading the tab is owed, if it's owed one, and shows it as if
+   * the tab had opened on it. One that can't be fetched leaves the tab as it
+   * is, which is why it isn't `router.refresh()`: with no connection that
+   * leaves the page for the browser's error page.
+   */
+  async function readAgain(): Promise<void> {
+    // Not with an edit waiting or a save in flight, which the server may read
+    // without. The render their end brings asks again.
+    if (!readingOwedRef.current || timersRef.current.size + inFlightRef.current.size > 0) return;
+    readingOwedRef.current = false;
+    const changes = changesRef.current;
+    let fresh: BuildTabReading;
+    let reading: Reading;
+    try {
+      fresh = await sendForData('GET', `/api/signups/${signupId}/build`);
+      reading = readingFrom(fresh.fields, fresh.slots, fresh.settings, fresh);
+    } catch {
+      return;
+    }
+    // Anything changed here since it was asked for may not be in it.
+    if (changes !== changesRef.current) {
+      readingOwedRef.current = true;
+      return readAgain();
+    }
     for (const row of reading.rows) {
-      // A slot saved here since the tab opened may have moved, which its
-      // editor goes on saying (`slotMoved`).
-      if (loadedValues.get(row.id) === savedValues.get(row.id)) {
-        loadedValues.set(row.id, row.values);
-      }
+      // A slot moved here since the tab opened goes on saying so.
+      if (!slotMoved(row.id)) loadedValues.set(row.id, row.values);
       rememberSaved(row);
     }
-    settingsRef.current = initialSettings;
-    lastCommittedTitleRef.current = initialMeta.title;
+    settingsRef.current = fresh.settings;
+    lastCommittedTitleRef.current = fresh.title;
+    setCounted({ over: initialSlots, taken: fresh.taken, held: fresh.held });
     apply({ type: 'SHOW_READING', reading });
   }
 
@@ -705,28 +723,14 @@ export function useBuildState(
     if (!openedRef.current) {
       openedRef.current = true;
       if (shownReadings.has(initialSlots)) {
-        void rereading?.earlierSaves().then(() => setReread({ changes: OLD_READING }));
+        void earlierSaves?.().then(() => {
+          readingOwedRef.current = true;
+          return readAgain();
+        });
       }
     }
-    if (reread !== handledRereadRef.current) {
-      handledRereadRef.current = reread;
-      // Anything changed here since it was asked for may not be in it, so it
-      // isn't shown, and another is asked for.
-      if (reread?.changes === changesRef.current) showReading();
-      else rereadOwedRef.current = true;
-    }
     shownReadings.add(initialSlots);
-    // Not with an edit waiting or a save in flight, which the server may read
-    // without.
-    if (!rereadOwedRef.current || timersRef.current.size + inFlightRef.current.size > 0) return;
-    rereadOwedRef.current = false;
-    const changes = changesRef.current;
-    // In one transition, so `reread` changes in the render that brings the
-    // new props, and not before.
-    startTransition(() => {
-      rereading?.refresh();
-      setReread({ changes });
-    });
+    void readAgain();
   });
 
   // ---------------------------------------------------------------------------
@@ -995,8 +999,9 @@ export function useBuildState(
    * so a value the tab holds an old copy of is never written back over a
    * newer one (#1509). Each save waits its turn (`afterRowSaves`) and then
    * reads the row afresh, so the newest values are always the last to land.
-   * Sends nothing for a slot deleted in the meantime, or when an earlier save
-   * took the change with it.
+   * Sends nothing for a slot deleted in the meantime, or when the save before
+   * it took the change with it, and then it ends as that one did: "Saved"
+   * would cover up its refusal.
    *
    * Values the server refuses go back to the last that saved, so one bad
    * value can't block every later save of the row or stay on screen as if it
@@ -1011,7 +1016,10 @@ export function useBuildState(
       const refs = changedRefs.get(rowId) ?? new Set();
       // A deleted field's value has left the row, and has nothing to send.
       const sent = Object.fromEntries(Object.entries(values()).filter(([ref]) => refs.has(ref)));
-      if (Object.keys(sent).length === 0) return;
+      if (Object.keys(sent).length === 0) {
+        if (refusedValues.has(rowId)) throw refusedValues.get(rowId);
+        return;
+      }
       try {
         await send(
           'PATCH',
@@ -1020,6 +1028,10 @@ export function useBuildState(
           { keepalive: true },
         );
         savedValues.set(rowId, { ...savedValues.get(rowId), ...sent });
+        refusedValues.delete(rowId);
+      } catch (e) {
+        refusedValues.set(rowId, e);
+        throw e;
       } finally {
         for (const [ref, value] of Object.entries(sent)) {
           if (values()[ref] !== value || timersRef.current.has(`${rowId}:${ref}`)) continue;
@@ -1076,8 +1088,8 @@ export function useBuildState(
     const rows = stateRef.current.rows.filter((r) => rowIds.includes(r.id));
     for (const r of rows) showEdit(r.id, fieldRef, value);
     markSaving();
-    const saves = rows.map((r) => saveRowValues(r.id));
-    void track(Promise.all(saves));
+    // Each tracked by itself: one refusal doesn't end the wait for the rest.
+    const saves = rows.map((r) => track(saveRowValues(r.id)));
     const results = await Promise.allSettled(saves);
     const refused = results.find((result) => result.status === 'rejected');
     if (refused) {
@@ -1319,21 +1331,22 @@ export function useBuildState(
     );
 
   /**
-   * Whether a save has moved the slot since the page loaded, so the people
-   * holding it are to be emailed: reminders are on, and the instant the
-   * server builds `slot_at` from (`slotInstantOf`) differs between the
-   * values the page loaded and the ones the server last accepted, and is
+   * Whether a save here has moved the slot since the page or a fresh reading
+   * loaded it, so the people holding it are to be emailed: reminders are on,
+   * and the instant the server builds `slot_at` from (`slotInstantOf`) differs
+   * between the values loaded and the ones the server last accepted, and is
    * still ahead. The worker emails nobody for a slot moved back to where it
    * was, or into the past (src/jobs/notify-rules.ts). Read from what has
    * saved, not from what is typed, so it never runs ahead of the server;
    * every save that changes it dispatches its "Saved", which renders it.
    */
   const slotMoved = (rowId: string): boolean => {
-    const dateRef = state.reminderFieldRef;
+    // Not `state`, which is an old render's by the time `readAgain` asks.
+    const { reminderFieldRef: dateRef, fields: shown } = stateRef.current;
     const loaded = loadedValues.get(rowId);
     const saved = savedValues.get(rowId);
     if (!dateRef || !loaded || !saved) return false;
-    const fields = anchorFields(state.fields);
+    const fields = anchorFields(shown);
     const now = slotInstantOf(dateRef, fields, saved);
     return (
       now !== null &&
@@ -1351,6 +1364,8 @@ export function useBuildState(
 
   return {
     state: unanswered.reduce(buildReducer, state),
+    /** The spots taken from a fresh reading, or null while the page's are the newest. */
+    counted: counted?.over === initialSlots ? counted : null,
     slotMoved,
     capacityRefusal,
     addField,

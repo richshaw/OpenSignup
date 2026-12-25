@@ -16,7 +16,7 @@ import { BuildWysiwyg } from './BuildWysiwyg';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn() }),
   usePathname: () => '/app/signups/sig_t/build',
 }));
 

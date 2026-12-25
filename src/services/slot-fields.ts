@@ -756,9 +756,8 @@ function isDateOrTime(fieldType: string): boolean {
  * A stored value as a field retyped from `fromType` to `toType` keeps it. A
  * number going to Text or a List becomes its `String(n)`, and so does an
  * amount, without its currency: the Build tab keeps the value it had on
- * screen, so any other text here would be undone by the slot's next save.
- * Anything else is kept as it is, for the new type
- * to accept or refuse: turning text into a number would mean guessing what
+ * screen, so with any other text here it would show one the slot doesn't have.
+ * Anything else is kept as it is, for the new type to accept or refuse: turning text into a number would mean guessing what
  * "2 dozen" or "1,5" was meant to be.
  */
 function convertedValue(fromType: string, toType: string, value: unknown): unknown {

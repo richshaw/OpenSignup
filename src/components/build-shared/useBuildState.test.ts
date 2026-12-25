@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { use, useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getTestTranslator } from '@/i18n/testing/translator';
@@ -8,6 +7,7 @@ import { buildReducer, useBuildState } from './useBuildState';
 import type { BuildState, BuildField, BuildRow, BuildSlot } from './useBuildState';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
+import type { BuildTabReading } from '@/services/build-tab';
 
 /** The Build tab's rail words a refusal with these, here in English. */
 const english = {
@@ -3463,6 +3463,48 @@ describe("useBuildState a slot's saves, one at a time", () => {
     ]);
   });
 
+  it('keeps a refusal showing when the save behind it has nothing left to send', async () => {
+    vi.useFakeTimers();
+    const server = stubSlowServer();
+    const { result } = render();
+
+    act(() => result.current.editCell('r1', 'what', 'Sort'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    act(() => {
+      result.current.editCell('r1', 'date', '2027-05-01');
+      result.current.editCell('r1', 'time', 'Bad');
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    await act(async () => {
+      server.answer(
+        jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
+      );
+    });
+    await settle();
+    // Two requests for three edits: the second took the third's, and was refused.
+    expect(sentValues(server.fetchMock)).toHaveLength(2);
+    expect(result.current.state.saveStatus).toEqual({ kind: 'error', code: 'invalid_input' });
+
+    // The next save that goes through is "Saved" again.
+    act(() => result.current.editCell('r1', 'date', '2027-05-01'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await act(async () => {
+      server.answer(jsonResponse({ data: {} }));
+    });
+    await settle();
+    expect(result.current.state.saveStatus.kind).toBe('saved');
+  });
+
   it('sends a waiting edit at once as the page goes away, even behind one in flight', async () => {
     vi.useFakeTimers();
     const server = stubSlowServer();
@@ -3911,51 +3953,58 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     config: { fieldType: 'number' },
   });
 
-  type Page = {
-    fields: SlotFieldDefinition[];
-    slots: BuildSlot[];
-    settings: SignupSettings;
-    meta: { title: string; description: string };
-  };
-
-  const page = (chairCount: number, over: Partial<Page> = {}): Page => ({
+  const page = (chairCount: number, over: Partial<BuildTabReading> = {}): BuildTabReading => ({
+    title: 'Potluck',
+    description: '',
     fields: [what, chairs],
     slots: [
       { id: 'r1', capacity: 1, sortOrder: 0, values: { what: 'Juice', chairs: chairCount } },
       { id: 'r2', capacity: 1, sortOrder: 1, values: { what: 'Bread', chairs: 5 } },
     ],
     settings: defaultSettings,
-    meta: { title: 'Potluck', description: '' },
+    taken: {},
+    held: {},
     ...over,
   });
 
-  /**
-   * Opens a tab on `first`. Each `refresh` it asks for stays out until
-   * `arrive` hands over the page's new props, in one transition with whatever
-   * else was set beside it, as the client router does. While one is out, act
-   * must be async: React's sync act loses track of the wait.
-   */
-  function openTab(first: Page, earlierSaves: () => Promise<unknown> = async () => true) {
-    const asked: ((p: Page) => void)[] = [];
-    const view = renderHook(() => {
-      const [shown, setShown] = useState<Page | Promise<Page>>(first);
-      const p = shown instanceof Promise ? use(shown) : shown;
-      return useBuildState('sig_test', p.fields, p.slots, p.settings, p.meta, {
-        earlierSaves,
-        refresh: () => setShown(new Promise<Page>((resolve) => asked.push(resolve))),
-      });
-    });
+  /** Requests sent, each left out until its `answer` is called, readings apart from saves. */
+  function stubServer() {
+    const readings: ((res: Response | Error) => void)[] = [];
+    const saves: { body: unknown; answer: (res: Response) => void }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string, init: RequestInit) =>
+          new Promise<Response>((resolve, reject) => {
+            if (url === '/api/signups/sig_test/build') {
+              readings.push((res) => (res instanceof Error ? reject(res) : resolve(res)));
+            } else {
+              saves.push({ body: JSON.parse(String(init.body)), answer: resolve });
+            }
+          }),
+      ),
+    );
     return {
-      ...view,
-      asked,
-      arrive: (p: Page) => act(async () => asked.at(-1)!(p)),
+      readings,
+      saves,
+      /** Answers the newest reading asked for. */
+      arrive: (p: BuildTabReading) => act(async () => readings.at(-1)!(jsonResponse({ data: p }))),
+      save: () => act(async () => saves.at(-1)!.answer(jsonResponse({ data: {} }))),
     };
   }
 
-  /** The same, once a tab has shown `first` and closed: what Back does. */
-  async function comeBack(first: Page, earlierSaves?: () => Promise<unknown>) {
-    openTab(first).unmount();
-    const tab = openTab(first, earlierSaves);
+  function openTab(p: BuildTabReading, earlierSaves: () => Promise<unknown> = async () => true) {
+    return renderHook(
+      (shown: BuildTabReading) =>
+        useBuildState('sig_test', shown.fields, shown.slots, shown.settings, shown, earlierSaves),
+      { initialProps: p },
+    );
+  }
+
+  /** The same, once a tab has shown `p` and closed: what Back does. */
+  async function comeBack(p: BuildTabReading, earlierSaves?: () => Promise<unknown>) {
+    openTab(p).unmount();
+    const tab = openTab(p, earlierSaves);
     await act(async () => {});
     return tab;
   }
@@ -3963,19 +4012,32 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
   const chairsShown = (tab: ReturnType<typeof openTab>) =>
     tab.result.current.state.rows.find((r) => r.id === 'r1')?.values['chairs'];
 
+  /** Changes a cell of r1 and waits until its save has gone. Needs fake timers. */
+  async function edit(tab: ReturnType<typeof openTab>, ref: string, value: string) {
+    await act(async () => tab.result.current.editCell('r1', ref, value));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+  }
+
   it('asks for no reading the first time, when the page has just been read', async () => {
-    const tab = openTab(page(22));
+    const server = stubServer();
+    openTab(page(22));
     await act(async () => {});
-    expect(tab.asked).toHaveLength(0);
+    expect(server.readings).toHaveLength(0);
   });
 
   it('asks for a fresh one and shows it: columns, slots, order, Spots, title and settings', async () => {
+    const server = stubServer();
     const tab = await comeBack(page(22));
-    expect(tab.asked).toHaveLength(1);
+    expect(server.readings).toHaveLength(1);
     expect(chairsShown(tab)).toBe('22');
+    expect(tab.result.current.counted).toBeNull();
 
-    await tab.arrive(
+    await server.arrive(
       page(0, {
+        title: 'Summer potluck',
+        description: 'In the park',
         fields: [
           { ...chairs, sortOrder: 0 },
           { ...what, sortOrder: 1, label: 'Bring' },
@@ -3985,10 +4047,11 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
           { id: 'r1', capacity: 4, sortOrder: 1, values: { what: 'Juice', chairs: 100 } },
         ],
         settings: { ...defaultSettings, groupByFieldRefs: ['what'] },
-        meta: { title: 'Summer potluck', description: 'In the park' },
+        taken: { r1: 2 },
+        held: { r1: 1 },
       }),
     );
-    const { state } = tab.result.current;
+    const { state, counted } = tab.result.current;
     expect(state.fields.map((f) => f.name)).toEqual(['Chairs', 'Bring']);
     expect(state.rows.map((r) => [r.id, r.capacity])).toEqual([
       ['r3', 1],
@@ -3997,81 +4060,157 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     expect(chairsShown(tab)).toBe('100');
     expect(state.groupByFieldRef).toBe('what');
     expect([state.title, state.description]).toEqual(['Summer potluck', 'In the park']);
+    expect(counted).toMatchObject({ taken: { r1: 2 }, held: { r1: 1 } });
     // One reading is enough.
-    expect(tab.asked).toHaveLength(1);
+    expect(server.readings).toHaveLength(1);
+  });
+
+  it('leaves the counts to the page once the page has been read again since', async () => {
+    const server = stubServer();
+    const old = page(22);
+    const tab = await comeBack(old);
+    await server.arrive(page(100, { taken: { r1: 2 } }));
+    expect(tab.result.current.counted).not.toBeNull();
+    tab.rerender(page(100));
+    expect(tab.result.current.counted).toBeNull();
   });
 
   it('waits for the saves the last tab sent as it went', async () => {
+    const server = stubServer();
     let settle: () => void = () => {};
-    const tab = await comeBack(page(22), () => new Promise<void>((resolve) => (settle = resolve)));
-    expect(tab.asked).toHaveLength(0);
+    await comeBack(page(22), () => new Promise<void>((resolve) => (settle = resolve)));
+    expect(server.readings).toHaveLength(0);
     await act(async () => settle());
-    expect(tab.asked).toHaveLength(1);
+    expect(server.readings).toHaveLength(1);
+  });
+
+  it.each([
+    ['the connection is gone', new TypeError('Failed to fetch')],
+    [
+      'the server refuses it',
+      jsonResponse({ error: { code: 'unauthorized', message: 'no' } }, { status: 401 }),
+    ],
+    ['the answer is no reading', new Response('<html></html>')],
+  ])('stays as it is, and quiet, when %s', async (_why, answer) => {
+    const server = stubServer();
+    const tab = await comeBack(page(22));
+    await act(async () => server.readings[0]!(answer));
+    expect(chairsShown(tab)).toBe('22');
+    expect(tab.result.current.state.saveStatus.kind).toBe('idle');
+    tab.rerender(page(22));
+    expect(server.readings).toHaveLength(1);
   });
 
   it('keeps an edit made while the reading was on its way, and asks again once it has saved', async () => {
-    let answer: (res: Response) => void = () => {};
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
-    );
+    const server = stubServer();
     const tab = await comeBack(page(22));
     vi.useFakeTimers();
     await act(async () => tab.result.current.editCell('r1', 'chairs', '100'));
 
     // Read before the edit: not shown, and no other asked for while it waits
     // or its save is in flight.
-    await tab.arrive(page(30));
+    await server.arrive(page(30));
     expect(chairsShown(tab)).toBe('100');
     await act(async () => {
       await vi.advanceTimersByTimeAsync(900);
     });
     expect(chairsShown(tab)).toBe('100');
-    expect(tab.asked).toHaveLength(1);
+    expect(server.readings).toHaveLength(1);
 
-    await act(async () => answer(jsonResponse({ data: {} })));
-    expect(tab.asked).toHaveLength(2);
-    await tab.arrive(
+    await server.save();
+    expect(server.readings).toHaveLength(2);
+    await server.arrive(
       page(100, { slots: [{ ...page(100).slots[0]!, capacity: 6 }, page(100).slots[1]!] }),
     );
     expect(chairsShown(tab)).toBe('100');
     expect(tab.result.current.state.rows[0]?.capacity).toBe(6);
   });
 
-  it('keeps an edit whose save was in flight when the reading came', async () => {
-    let answer: (res: Response) => void = () => {};
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
-    );
+  it('keeps an edit saved, start to end, while the reading was on its way, and asks again', async () => {
+    const server = stubServer();
     const tab = await comeBack(page(22));
     vi.useFakeTimers();
-    await act(async () => tab.result.current.editCell('r1', 'chairs', '100'));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(900);
-    });
-    await tab.arrive(page(22));
+    await edit(tab, 'chairs', '100');
+    await server.save();
+    await server.arrive(page(22));
     expect(chairsShown(tab)).toBe('100');
-    await act(async () => answer(jsonResponse({ data: {} })));
-    expect(tab.asked).toHaveLength(2);
+    expect(server.readings).toHaveLength(2);
   });
 
   it('puts a refused value back to the one the fresh reading had', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
-        ),
-    );
+    const server = stubServer();
     const tab = await comeBack(page(22));
-    await tab.arrive(page(100));
+    await server.arrive(page(100));
     vi.useFakeTimers();
-    await act(async () => tab.result.current.editCell('r1', 'chairs', '-'));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(900);
-    });
+    await edit(tab, 'chairs', '-');
+    await act(async () =>
+      server.saves[0]!.answer(
+        jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
+      ),
+    );
     expect(chairsShown(tab)).toBe('100');
+  });
+
+  describe('and a slot moved', () => {
+    const when = makeApiField({
+      id: 'f-when',
+      ref: 'when',
+      label: 'When',
+      fieldType: 'date',
+      config: { fieldType: 'date' },
+    });
+    const dated = (day: string, whatValue = 'Juice') =>
+      page(0, {
+        fields: [what, when],
+        slots: [{ id: 'r1', capacity: 1, sortOrder: 0, values: { what: whatValue, when: day } }],
+        settings: { ...defaultSettings, reminderFromFieldRef: 'when' },
+      });
+
+    it('on an earlier visit is not said to be moved now, though another cell was changed', async () => {
+      const server = stubServer();
+      const tab = await comeBack(dated('2040-05-01'));
+      vi.useFakeTimers();
+      await edit(tab, 'what', 'Lemonade');
+      await server.arrive(dated('2040-05-02'));
+      await server.save();
+      await server.arrive(dated('2040-05-02', 'Lemonade'));
+      expect(tab.result.current.state.rows[0]?.values['when']).toBe('2040-05-02');
+      expect(tab.result.current.slotMoved('r1')).toBe(false);
+    });
+
+    it('here goes on saying so once the reading is in', async () => {
+      const server = stubServer();
+      const tab = await comeBack(dated('2040-05-01'));
+      vi.useFakeTimers();
+      await edit(tab, 'when', '2040-05-03');
+      await server.save();
+      await server.arrive(dated('2040-05-01'));
+      await server.arrive(dated('2040-05-03'));
+      expect(tab.result.current.state.rows[0]?.values['when']).toBe('2040-05-03');
+      expect(tab.result.current.slotMoved('r1')).toBe(true);
+    });
+  });
+
+  it("is not read in the middle of a group's rename, one of whose slots was refused", async () => {
+    const server = stubServer();
+    const tab = await comeBack(page(22));
+    let renamed: Promise<boolean> = Promise.resolve(true);
+    await act(async () => {
+      renamed = tab.result.current.renameGroup('what', ['r1', 'r2'], 'Cups');
+    });
+    await act(async () =>
+      server.saves[0]!.answer(
+        jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
+      ),
+    );
+    await server.arrive(page(22));
+    // The other slot's save is still out: no reading yet, which might miss it.
+    expect(server.readings).toHaveLength(1);
+    expect(tab.result.current.state.rows.map((r) => r.values['what'])).toEqual(['Juice', 'Cups']);
+    await act(async () => {
+      server.saves[1]!.answer(jsonResponse({ data: {} }));
+      expect(await renamed).toBe(false);
+    });
+    expect(server.readings).toHaveLength(2);
   });
 });

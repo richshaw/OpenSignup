@@ -115,7 +115,7 @@ test.describe('coming back to the Build tab', () => {
       const held = new Promise<void>((resolve) => {
         letItCome = resolve;
       });
-      await page.route(/\/build\?_rsc=/, async (route) => {
+      await page.route('**/api/signups/*/build', async (route) => {
         const response = await route.fetch();
         await held;
         await route.fulfill({ response });
@@ -131,6 +131,33 @@ test.describe('coming back to the Build tab', () => {
       await expect(whatBox(page)).toHaveValue('Lemonade');
     });
   }
+
+  test('by Back with no connection, the tab is still there, and saves once the connection is back', async ({
+    page,
+    context,
+  }) => {
+    const { id } = await createChairs(page);
+    await page.goto(`/app/signups/${id}/build`);
+    await openSlot(page);
+    await save(page, chairsBox(page), '100');
+    await goToResponses(page);
+
+    await context.setOffline(true);
+    const reading = page.waitForEvent('requestfailed', (r) => r.url().endsWith(`/${id}/build`));
+    await page.goBack();
+    await openSlot(page);
+    await reading;
+    await whatBox(page).press('End');
+    await whatBox(page).pressSequentially(' box');
+    await expect(whatBox(page)).toHaveValue('Juice box');
+    await expect(whatBox(page)).toBeFocused();
+    // As any save with no connection says.
+    await expect(page.getByText('Save failed.').first()).toBeVisible();
+
+    await context.setOffline(false);
+    await save(page, whatBox(page), 'Lemonade');
+    expect(await savedValues(page, id)).toEqual({ what: 'Lemonade', chairs: 100 });
+  });
 
   test('by Back, shows columns, slots, their order, Spots and the title as they are now', async ({
     page,
