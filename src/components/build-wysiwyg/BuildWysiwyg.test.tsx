@@ -107,9 +107,13 @@ describe('BuildWysiwyg — spots taken', () => {
 });
 
 describe('BuildWysiwyg — deleting a slot people hold', () => {
+  // The tests above open the tab on one list of slots over and over, which it
+  // takes for a page shown before, and has read again.
+  beforeEach(() => {
+    router.refresh.mockClear();
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
-    router.refresh.mockClear();
   });
 
   const what = {

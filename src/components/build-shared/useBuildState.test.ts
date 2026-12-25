@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { use, useState } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getTestTranslator } from '@/i18n/testing/translator';
@@ -1015,7 +1016,7 @@ describe('useBuildState duplicateRow', () => {
     expect(body.capacity).toBe(3);
   });
 
-  it('sends an amount as a number, and leaves an empty one out', async () => {
+  it('sends an amount as a number, and an empty one as empty, which the server stores as none', async () => {
     const price = makeApiField({
       id: 'f3',
       ref: 'price',
@@ -1028,12 +1029,13 @@ describe('useBuildState duplicateRow', () => {
     expect((await duplicateBody({ price: 12.5 }, fields)).values).toEqual({ price: 12.5 });
     expect((await duplicateBody({ name: 'Jane', price: null }, fields)).values).toEqual({
       name: 'Jane',
+      price: '',
     });
   });
 
-  it('leaves an empty Number cell out of the body', async () => {
+  it('sends an empty Number cell as empty, not as 0', async () => {
     const body = await duplicateBody({ name: 'Jane', qty: null });
-    expect(body.values).toEqual({ name: 'Jane' });
+    expect(body.values).toEqual({ name: 'Jane', qty: '' });
   });
 
   it('is a no-op when the source row is missing', async () => {
@@ -2151,7 +2153,7 @@ describe('useBuildState renameGroup', () => {
     return renderHook(() => useBuildState('sig_test', [dateField], slots, defaultSettings));
   }
 
-  it('saves every row in the group straight away, once each', async () => {
+  it('saves the new heading on every row in the group straight away, once each', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
     vi.stubGlobal('fetch', fetchMock);
 
@@ -2172,7 +2174,7 @@ describe('useBuildState renameGroup', () => {
     expect(calls.map(([url]) => url)).toEqual(['/api/slots/r1', '/api/slots/r2']);
     expect(calls.map(([, init]) => init.method)).toEqual(['PATCH', 'PATCH']);
     expect(JSON.parse(String(calls[0]?.[1].body))).toEqual({
-      values: { date: '2026-11-21', item: 'Cups' },
+      values: { date: '2026-11-21' },
     });
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
@@ -2236,10 +2238,7 @@ describe('useBuildState renameGroup', () => {
     const bodies = (fetchMock.mock.calls as [string, RequestInit][]).map(
       ([, init]) => JSON.parse(String(init.body)) as { values: Record<string, unknown> },
     );
-    expect(bodies.map((b) => b.values)).toEqual([
-      { table: 'abc', item: 'Cups' },
-      { table: 'abc', item: 'Plates' },
-    ]);
+    expect(bodies.map((b) => b.values)).toEqual([{ table: 'abc' }, { table: 'abc' }]);
     expect(saved).toBe(false);
     expect(result.current.state.rows.map((r) => r.values['table'])).toEqual(['3', '3']);
     expect(result.current.state.saveStatus.kind).toBe('error');
@@ -2316,9 +2315,7 @@ describe('useBuildState editCell when the server refuses a value', () => {
     });
 
     const last = fetchMock.mock.calls.at(-1) as [string, RequestInit];
-    expect(JSON.parse(String(last[1].body))).toEqual({
-      values: { item: 'Fruit', note: 'Bring napkins' },
-    });
+    expect(JSON.parse(String(last[1].body))).toEqual({ values: { note: 'Bring napkins' } });
     expect(result.current.state.rows[0]?.values).toEqual({ item: 'Fruit', note: 'Bring napkins' });
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
@@ -3401,22 +3398,18 @@ describe("useBuildState a slot's saves, one at a time", () => {
       server.answer(jsonResponse({ data: {} }));
     });
     await settle();
-    const all = { what: 'Sort donations', date: '2027-05-01', time: '09:00' };
-    expect(sentValues(server.fetchMock)).toEqual([
+    const both = [
       ['/api/slots/r1', { values: { what: 'Sort donations' } }],
-      ['/api/slots/r1', { values: all }],
-    ]);
+      ['/api/slots/r1', { values: { date: '2027-05-01', time: '09:00' } }],
+    ];
+    expect(sentValues(server.fetchMock)).toEqual(both);
 
     await act(async () => {
       server.answer(jsonResponse({ data: {} }));
     });
     await settle();
-    // The third save sends the same newest values, last.
-    expect(sentValues(server.fetchMock).at(-1)).toEqual(['/api/slots/r1', { values: all }]);
-    await act(async () => {
-      server.answer(jsonResponse({ data: {} }));
-    });
-    await settle();
+    // The second took the third's change with it, so the third has none to send.
+    expect(sentValues(server.fetchMock)).toEqual(both);
     expect(result.current.state.saveStatus.kind).toBe('saved');
   });
 
@@ -3466,7 +3459,7 @@ describe("useBuildState a slot's saves, one at a time", () => {
     expect(result.current.state.rows[0]!.values['what']).toBe('');
     expect(sentValues(server.fetchMock)).toEqual([
       ['/api/slots/r1', { values: { what: 'Bad' } }],
-      ['/api/slots/r1', { values: { what: '', date: '2027-05-01' } }],
+      ['/api/slots/r1', { values: { date: '2027-05-01' } }],
     ]);
   });
 
@@ -3685,9 +3678,7 @@ describe("useBuildState a slot's saves, one at a time", () => {
       server.answer(jsonResponse({ data: {} }));
     });
     await settle();
-    expect(sentBodies(server.fetchMock)[2]).toEqual({
-      values: { what: 'Sort', date: '2027-05-01' },
-    });
+    expect(sentBodies(server.fetchMock)[2]).toEqual({ values: { date: '2027-05-01' } });
   });
 
   it('sends a Spots save waiting behind one in flight as the page goes away', async () => {
@@ -3765,7 +3756,7 @@ describe("useBuildState a slot's saves, one at a time", () => {
     await settle();
     expect(sentValues(server.fetchMock).at(-1)).toEqual([
       '/api/slots/r1',
-      { values: { what: 'Sort', date: '2027-05-01' } },
+      { values: { date: '2027-05-01' } },
     ]);
     await act(async () => {
       server.answer(jsonResponse({ data: {} }));
@@ -3853,5 +3844,234 @@ describe("useBuildState slot writes behind a field's type change", () => {
 
   it('sends text for a field just changed from Number to Text', async () => {
     expect(await sentAfterTypeChange(numberField, textField)).toEqual({ values: { qty: '12' } });
+  });
+});
+
+describe('useBuildState saves only what changed in a slot', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const fields = [
+    makeApiField({ id: 'f-what', ref: 'what', label: 'What' }),
+    makeApiField({
+      id: 'f-chairs',
+      ref: 'chairs',
+      label: 'Chairs',
+      fieldType: 'number',
+      sortOrder: 1,
+      config: { fieldType: 'number' },
+    }),
+  ];
+
+  async function bodyAfterEdit(ref: string, value: string) {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ data: {} }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { result } = renderHook(() =>
+      useBuildState(
+        'sig_test',
+        fields,
+        [{ id: 'r1', capacity: 1, sortOrder: 0, values: { what: 'Juice', chairs: 22 } }],
+        defaultSettings,
+      ),
+    );
+    act(() => result.current.editCell('r1', ref, value));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    return JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body)) as unknown;
+  }
+
+  it('sends the cell that changed and no other', async () => {
+    expect(await bodyAfterEdit('what', 'Lemonade')).toEqual({ values: { what: 'Lemonade' } });
+  });
+
+  it('sends a cleared cell as empty, Text or Number, so the server clears it', async () => {
+    expect(await bodyAfterEdit('what', '')).toEqual({ values: { what: '' } });
+    expect(await bodyAfterEdit('chairs', '')).toEqual({ values: { chairs: '' } });
+  });
+});
+
+describe('useBuildState opened on a reading a tab has shown before', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  const what = makeApiField({ id: 'f-what', ref: 'what', label: 'What' });
+  const chairs = makeApiField({
+    id: 'f-chairs',
+    ref: 'chairs',
+    label: 'Chairs',
+    fieldType: 'number',
+    sortOrder: 1,
+    config: { fieldType: 'number' },
+  });
+
+  type Page = {
+    fields: SlotFieldDefinition[];
+    slots: BuildSlot[];
+    settings: SignupSettings;
+    meta: { title: string; description: string };
+  };
+
+  const page = (chairCount: number, over: Partial<Page> = {}): Page => ({
+    fields: [what, chairs],
+    slots: [
+      { id: 'r1', capacity: 1, sortOrder: 0, values: { what: 'Juice', chairs: chairCount } },
+      { id: 'r2', capacity: 1, sortOrder: 1, values: { what: 'Bread', chairs: 5 } },
+    ],
+    settings: defaultSettings,
+    meta: { title: 'Potluck', description: '' },
+    ...over,
+  });
+
+  /**
+   * Opens a tab on `first`. Each `refresh` it asks for stays out until
+   * `arrive` hands over the page's new props, in one transition with whatever
+   * else was set beside it, as the client router does. While one is out, act
+   * must be async: React's sync act loses track of the wait.
+   */
+  function openTab(first: Page, earlierSaves: () => Promise<unknown> = async () => true) {
+    const asked: ((p: Page) => void)[] = [];
+    const view = renderHook(() => {
+      const [shown, setShown] = useState<Page | Promise<Page>>(first);
+      const p = shown instanceof Promise ? use(shown) : shown;
+      return useBuildState('sig_test', p.fields, p.slots, p.settings, p.meta, {
+        earlierSaves,
+        refresh: () => setShown(new Promise<Page>((resolve) => asked.push(resolve))),
+      });
+    });
+    return {
+      ...view,
+      asked,
+      arrive: (p: Page) => act(async () => asked.at(-1)!(p)),
+    };
+  }
+
+  /** The same, once a tab has shown `first` and closed: what Back does. */
+  async function comeBack(first: Page, earlierSaves?: () => Promise<unknown>) {
+    openTab(first).unmount();
+    const tab = openTab(first, earlierSaves);
+    await act(async () => {});
+    return tab;
+  }
+
+  const chairsShown = (tab: ReturnType<typeof openTab>) =>
+    tab.result.current.state.rows.find((r) => r.id === 'r1')?.values['chairs'];
+
+  it('asks for no reading the first time, when the page has just been read', async () => {
+    const tab = openTab(page(22));
+    await act(async () => {});
+    expect(tab.asked).toHaveLength(0);
+  });
+
+  it('asks for a fresh one and shows it: columns, slots, order, Spots, title and settings', async () => {
+    const tab = await comeBack(page(22));
+    expect(tab.asked).toHaveLength(1);
+    expect(chairsShown(tab)).toBe('22');
+
+    await tab.arrive(
+      page(0, {
+        fields: [
+          { ...chairs, sortOrder: 0 },
+          { ...what, sortOrder: 1, label: 'Bring' },
+        ],
+        slots: [
+          { id: 'r3', capacity: 1, sortOrder: 0, values: { what: 'Cups' } },
+          { id: 'r1', capacity: 4, sortOrder: 1, values: { what: 'Juice', chairs: 100 } },
+        ],
+        settings: { ...defaultSettings, groupByFieldRefs: ['what'] },
+        meta: { title: 'Summer potluck', description: 'In the park' },
+      }),
+    );
+    const { state } = tab.result.current;
+    expect(state.fields.map((f) => f.name)).toEqual(['Chairs', 'Bring']);
+    expect(state.rows.map((r) => [r.id, r.capacity])).toEqual([
+      ['r3', 1],
+      ['r1', 4],
+    ]);
+    expect(chairsShown(tab)).toBe('100');
+    expect(state.groupByFieldRef).toBe('what');
+    expect([state.title, state.description]).toEqual(['Summer potluck', 'In the park']);
+    // One reading is enough.
+    expect(tab.asked).toHaveLength(1);
+  });
+
+  it('waits for the saves the last tab sent as it went', async () => {
+    let settle: () => void = () => {};
+    const tab = await comeBack(page(22), () => new Promise<void>((resolve) => (settle = resolve)));
+    expect(tab.asked).toHaveLength(0);
+    await act(async () => settle());
+    expect(tab.asked).toHaveLength(1);
+  });
+
+  it('keeps an edit made while the reading was on its way, and asks again once it has saved', async () => {
+    let answer: (res: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    const tab = await comeBack(page(22));
+    vi.useFakeTimers();
+    await act(async () => tab.result.current.editCell('r1', 'chairs', '100'));
+
+    // Read before the edit: not shown, and no other asked for while it waits
+    // or its save is in flight.
+    await tab.arrive(page(30));
+    expect(chairsShown(tab)).toBe('100');
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    expect(chairsShown(tab)).toBe('100');
+    expect(tab.asked).toHaveLength(1);
+
+    await act(async () => answer(jsonResponse({ data: {} })));
+    expect(tab.asked).toHaveLength(2);
+    await tab.arrive(
+      page(100, { slots: [{ ...page(100).slots[0]!, capacity: 6 }, page(100).slots[1]!] }),
+    );
+    expect(chairsShown(tab)).toBe('100');
+    expect(tab.result.current.state.rows[0]?.capacity).toBe(6);
+  });
+
+  it('keeps an edit whose save was in flight when the reading came', async () => {
+    let answer: (res: Response) => void = () => {};
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))),
+    );
+    const tab = await comeBack(page(22));
+    vi.useFakeTimers();
+    await act(async () => tab.result.current.editCell('r1', 'chairs', '100'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    await tab.arrive(page(22));
+    expect(chairsShown(tab)).toBe('100');
+    await act(async () => answer(jsonResponse({ data: {} })));
+    expect(tab.asked).toHaveLength(2);
+  });
+
+  it('puts a refused value back to the one the fresh reading had', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 }),
+        ),
+    );
+    const tab = await comeBack(page(22));
+    await tab.arrive(page(100));
+    vi.useFakeTimers();
+    await act(async () => tab.result.current.editCell('r1', 'chairs', '-'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    expect(chairsShown(tab)).toBe('100');
   });
 });

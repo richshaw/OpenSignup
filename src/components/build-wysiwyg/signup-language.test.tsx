@@ -14,7 +14,7 @@ import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 import { SignupLanguage, useSignupLanguage } from './signup-language';
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/app/signups/sig_t/build',
 }));
 

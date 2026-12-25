@@ -1,4 +1,4 @@
-import { useReducer, useRef, useEffect, useState } from 'react';
+import { startTransition, useReducer, useRef, useEffect, useState } from 'react';
 import { toFieldRef } from '@/schemas/slot-field-basics';
 import type { SlotFieldDefinition, SlotFieldConfig } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
@@ -96,11 +96,15 @@ export type BuildState = {
   saveStatus: SaveStatus;
 };
 
+/** What a load of the page says of the signup: everything the tab shows but how its saves go. */
+type Reading = Omit<BuildState, 'saveStatus'>;
+
 // ---------------------------------------------------------------------------
 // Actions
 // ---------------------------------------------------------------------------
 
 type BuildAction =
+  | { type: 'SHOW_READING'; reading: Reading }
   | { type: 'SET_FIELDS'; fields: BuildField[] }
   | { type: 'SET_ROWS'; rows: BuildRow[] }
   | { type: 'SET_GROUP_BY'; ref: string | null }
@@ -123,6 +127,9 @@ type BuildAction =
 
 export function buildReducer(state: BuildState, action: BuildAction): BuildState {
   switch (action.type) {
+    case 'SHOW_READING':
+      return { ...state, ...action.reading };
+
     case 'SET_FIELDS':
       return { ...state, fields: action.fields };
 
@@ -241,10 +248,11 @@ function toBuildRow(slot: BuildSlot): BuildRow {
 
 /**
  * `values` as the API takes them: a Number or Money field's value as a number,
- * left out when it's empty; every other value as it is. The grid holds every
- * value as a string, and the server refuses `"12"` for either. A value there
- * that isn't a number goes as the string it is, so the server refuses
- * the save: leaving it out would blank the field and still say "Saved".
+ * and every other value as it is. The grid holds every value as a string, and
+ * the server refuses `"12"` for either. An empty one goes as it is too, which
+ * is how a save clears a cell. A value there that isn't a number goes as the
+ * string it is, so the server refuses the save: leaving it out would keep the
+ * old value and still say "Saved".
  */
 function toTypedValues(
   fields: BuildField[],
@@ -256,7 +264,7 @@ function toTypedValues(
     if (type === 'number' || type === 'money') {
       const str = value === null || value === undefined ? '' : String(value);
       const n = Number(str);
-      if (str !== '') typed[ref] = Number.isFinite(n) ? n : str;
+      typed[ref] = str !== '' && Number.isFinite(n) ? n : str;
     } else {
       typed[ref] = value;
     }
@@ -306,6 +314,23 @@ function takenFromRefusal(details: SaveError['details']): number | undefined {
   return details?.reason === 'capacity_below_taken' && typeof details.taken === 'number'
     ? details.taken
     : undefined;
+}
+
+/** The page's props as the tab shows them. */
+function readingFrom(
+  fields: SlotFieldDefinition[],
+  slots: BuildSlot[],
+  settings: SignupSettings,
+  meta: { title: string; description: string },
+): Reading {
+  return {
+    title: meta.title,
+    description: meta.description,
+    fields: toBuildFields(fields),
+    rows: slots.map(toBuildRow),
+    groupByFieldRef: settings.groupByFieldRefs[0] ?? null,
+    reminderFieldRef: reminderFieldFrom(settings),
+  };
 }
 
 /** What the reminder-anchor rules need of each field. */
@@ -368,20 +393,36 @@ function asErr(e: unknown): SaveError {
 // Hook
 // ---------------------------------------------------------------------------
 
+/**
+ * Every reading of a signup a Build tab has shown since the page was loaded,
+ * each known by its list of slots. The client router keeps the page it drew,
+ * and on Back, and for the tab's own link after Publish, draws it again
+ * without asking the server: a tab that opens on a reading in here is showing
+ * an old one (#1509).
+ */
+const shownReadings = new WeakSet<BuildSlot[]>();
+
+/** A count of changes no tab has made, for the reading a tab opened on when it's an old one. */
+const OLD_READING = -1;
+
+/** How a tab that opens on an old reading gets a fresh one. */
+type Rereading = {
+  /** Resolves once the saves an earlier Build tab sent as it went have settled. */
+  earlierSaves: () => Promise<unknown>;
+  /** Has the page read again, which brings the hook new props. */
+  refresh: () => void;
+};
+
 export function useBuildState(
   signupId: string,
   initialFields: SlotFieldDefinition[],
   initialSlots: BuildSlot[],
   initialSettings: SignupSettings,
   initialMeta: { title: string; description: string } = { title: '', description: '' },
+  rereading?: Rereading,
 ) {
   const [state, dispatch] = useReducer(buildReducer, undefined, () => ({
-    title: initialMeta.title,
-    description: initialMeta.description,
-    fields: toBuildFields(initialFields),
-    rows: initialSlots.map(toBuildRow),
-    groupByFieldRef: initialSettings.groupByFieldRefs[0] ?? null,
-    reminderFieldRef: reminderFieldFrom(initialSettings),
+    ...readingFrom(initialFields, initialSlots, initialSettings, initialMeta),
     saveStatus: IDLE,
   }));
 
@@ -449,11 +490,23 @@ export function useBuildState(
     setCapacityRefusals((current) =>
       current[rowId] === taken ? current : { ...current, [rowId]: taken },
     );
+  // The field refs of each row's values changed here and not saved yet, which
+  // are all a save of the row sends.
+  const [changedRefs] = useState(() => new Map<string, Set<string>>());
+  // How many changes have been made here, saved yet or not, which tells a
+  // fresh reading that has all of them from one read before the last.
+  const changesRef = useRef(0);
+  // The last fresh reading to come: how many changes had been made when it was
+  // asked for. Then the last one dealt with, and whether the tab is owed one it
+  // hasn't asked for yet.
+  const [reread, setReread] = useState<{ changes: number } | null>(null);
+  const handledRereadRef = useRef(reread);
+  const rereadOwedRef = useRef(false);
+  const openedRef = useRef(false);
   // Each slot's values as the page loaded them, which `slotMoved` compares
-  // the saved ones with.
-  const [loadedValues] = useState(
-    () => new Map(initialSlots.map((s) => [s.id, toStringValues(s.values)])),
-  );
+  // the saved ones with. A slot nothing has been saved for since has the same
+  // object in both.
+  const [loadedValues] = useState(() => new Map(savedValues));
 
   useEffect(() => {
     return () => {
@@ -526,6 +579,7 @@ export function useBuildState(
   }
 
   function markSaving() {
+    changesRef.current += 1;
     // Cancel any pending "saved → idle" timer so a stale fire-and-forget
     // doesn't demote an in-flight save back to idle.
     clearSavedTimer();
@@ -623,6 +677,57 @@ export function useBuildState(
       markError(failure);
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // Fresh readings
+  // ---------------------------------------------------------------------------
+
+  /** Shows the page's props, if they're a new reading, as if the tab had opened on them. */
+  function showReading() {
+    if (shownReadings.has(initialSlots)) return;
+    const reading = readingFrom(initialFields, initialSlots, initialSettings, initialMeta);
+    for (const row of reading.rows) {
+      // A slot saved here since the tab opened may have moved, which its
+      // editor goes on saying (`slotMoved`).
+      if (loadedValues.get(row.id) === savedValues.get(row.id)) {
+        loadedValues.set(row.id, row.values);
+      }
+      rememberSaved(row);
+    }
+    settingsRef.current = initialSettings;
+    lastCommittedTitleRef.current = initialMeta.title;
+    apply({ type: 'SHOW_READING', reading });
+  }
+
+  // Runs after every render: the status an edit or a save leaves is what
+  // brings the render that asks for a reading put off until then.
+  useEffect(() => {
+    if (!openedRef.current) {
+      openedRef.current = true;
+      if (shownReadings.has(initialSlots)) {
+        void rereading?.earlierSaves().then(() => setReread({ changes: OLD_READING }));
+      }
+    }
+    if (reread !== handledRereadRef.current) {
+      handledRereadRef.current = reread;
+      // Anything changed here since it was asked for may not be in it, so it
+      // isn't shown, and another is asked for.
+      if (reread?.changes === changesRef.current) showReading();
+      else rereadOwedRef.current = true;
+    }
+    shownReadings.add(initialSlots);
+    // Not with an edit waiting or a save in flight, which the server may read
+    // without.
+    if (!rereadOwedRef.current || timersRef.current.size + inFlightRef.current.size > 0) return;
+    rereadOwedRef.current = false;
+    const changes = changesRef.current;
+    // In one transition, so `reread` changes in the render that brings the
+    // new props, and not before.
+    startTransition(() => {
+      rereading?.refresh();
+      setReread({ changes });
+    });
+  });
 
   // ---------------------------------------------------------------------------
   // Field mutations
@@ -823,7 +928,10 @@ export function useBuildState(
       reordered ?? edited,
       (rows) => apply({ type: 'SET_ROWS', rows }),
       async () => {
-        if (group) await saveRowValues(row.id);
+        if (group) {
+          noteChanged(row.id, group.fieldRef);
+          await saveRowValues(row.id);
+        }
         if (!reordered) return;
         // A list another tab changed since is refused as `slot_ids_mismatch`.
         await send('PUT', `${slotsUrl}/order`, { slotIds: reordered.map((r) => r.id) });
@@ -868,51 +976,61 @@ export function useBuildState(
     return run;
   }
 
+  /** Notes that a slot's value for `fieldRef` has changed here, for its next save to send. */
+  function noteChanged(rowId: string, fieldRef: string) {
+    const refs = changedRefs.get(rowId);
+    if (refs) refs.add(fieldRef);
+    else changedRefs.set(rowId, new Set([fieldRef]));
+  }
+
+  /** Shows a slot's new value at once, and notes it for the slot's next save. */
+  function showEdit(rowId: string, fieldRef: string, value: string) {
+    noteChanged(rowId, fieldRef);
+    apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId, fieldRef, value });
+  }
+
   /**
-   * PATCHes every value the slot holds when the request goes, so the slot
-   * ends up as the row shows it. The server replaces a slot's values with
-   * what it's sent, so each save waits its turn (`afterRowSaves`) and then
-   * reads the row afresh, and the newest values are always the last to land.
-   * `onRefused` gets the row that was sent when the server refuses it. Sends
-   * nothing for a slot deleted in the meantime.
+   * PATCHes the slot's values that were changed here and haven't saved, as
+   * they are when the request goes. The server merges them into the slot's,
+   * so a value the tab holds an old copy of is never written back over a
+   * newer one (#1509). Each save waits its turn (`afterRowSaves`) and then
+   * reads the row afresh, so the newest values are always the last to land.
+   * Sends nothing for a slot deleted in the meantime, or when an earlier save
+   * took the change with it.
+   *
+   * Values the server refuses go back to the last that saved, so one bad
+   * value can't block every later save of the row or stay on screen as if it
+   * had saved. A cell the organizer has edited again since, whether typed or
+   * still waiting to save, keeps the newer value.
    */
-  function saveRowValues(rowId: string, onRefused?: (sent: BuildRow) => void): Promise<void> {
+  function saveRowValues(rowId: string): Promise<void> {
     return afterRowSaves(rowId, async () => {
       const waiting = afterFieldSaves();
       if (waiting) await waiting;
-      const row = stateRef.current.rows.find((r) => r.id === rowId);
-      if (!row) return;
+      const values = () => stateRef.current.rows.find((r) => r.id === rowId)?.values ?? {};
+      const refs = changedRefs.get(rowId) ?? new Set();
+      // A deleted field's value has left the row, and has nothing to send.
+      const sent = Object.fromEntries(Object.entries(values()).filter(([ref]) => refs.has(ref)));
+      if (Object.keys(sent).length === 0) return;
       try {
         await send(
           'PATCH',
           `/api/slots/${rowId}`,
-          { values: toTypedValues(stateRef.current.fields, row.values) },
+          { values: toTypedValues(stateRef.current.fields, sent) },
           { keepalive: true },
         );
-      } catch (e) {
-        onRefused?.(row);
-        throw e;
+        savedValues.set(rowId, { ...savedValues.get(rowId), ...sent });
+      } finally {
+        for (const [ref, value] of Object.entries(sent)) {
+          if (values()[ref] !== value || timersRef.current.has(`${rowId}:${ref}`)) continue;
+          refs.delete(ref);
+          const saved = savedValues.get(rowId)?.[ref] ?? '';
+          if (saved !== value) {
+            apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId, fieldRef: ref, value: saved });
+          }
+        }
       }
-      savedValues.set(rowId, { ...row.values });
     });
-  }
-
-  /**
-   * Puts the cells of `sent`, a row the server refused, back to their last
-   * saved values, so one bad value can't block every later save of the row
-   * or stay on screen as if it had saved. A cell the organizer has edited
-   * again since, whether typed or still waiting to save, keeps the newer value.
-   */
-  function rollBackRefused(sent: BuildRow) {
-    const current = stateRef.current.rows.find((r) => r.id === sent.id);
-    if (!current) return;
-    const saved = savedValues.get(sent.id) ?? {};
-    for (const [ref, value] of Object.entries(sent.values)) {
-      const savedValue = saved[ref] ?? '';
-      if (value === savedValue || current.values[ref] !== value) continue;
-      if (timersRef.current.has(`${sent.id}:${ref}`)) continue;
-      apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId: sent.id, fieldRef: ref, value: savedValue });
-    }
   }
 
   /**
@@ -933,14 +1051,14 @@ export function useBuildState(
   }
 
   const editCell = (rowId: string, fieldRef: string, value: string): void => {
-    apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId, fieldRef, value });
+    showEdit(rowId, fieldRef, value);
     flushTimer(`${rowId}:${fieldRef}`, async () => {
       if (!stateRef.current.rows.some((r) => r.id === rowId)) {
         // Deleted while the edit waited: nothing left to save.
         markSaved();
         return;
       }
-      await withSave(() => saveRowValues(rowId, rollBackRefused));
+      await withSave(() => saveRowValues(rowId));
     });
   };
 
@@ -956,25 +1074,14 @@ export function useBuildState(
     value: string,
   ): Promise<boolean> => {
     const rows = stateRef.current.rows.filter((r) => rowIds.includes(r.id));
-    for (const r of rows) apply({ type: 'OPTIMISTIC_EDIT_CELL', rowId: r.id, fieldRef, value });
+    for (const r of rows) showEdit(r.id, fieldRef, value);
     markSaving();
     const saves = rows.map((r) => saveRowValues(r.id));
     void track(Promise.all(saves));
     const results = await Promise.allSettled(saves);
-    let failure: SaveError | null = null;
-    for (const [i, result] of results.entries()) {
-      const row = rows[i];
-      if (result.status === 'fulfilled' || !row) continue;
-      failure ??= asErr(result.reason);
-      apply({
-        type: 'OPTIMISTIC_EDIT_CELL',
-        rowId: row.id,
-        fieldRef,
-        value: row.values[fieldRef] ?? '',
-      });
-    }
-    if (failure) {
-      markError(failure);
+    const refused = results.find((result) => result.status === 'rejected');
+    if (refused) {
+      markError(asErr(refused.reason));
       return false;
     }
     markSaved();
@@ -1066,8 +1173,8 @@ export function useBuildState(
   // cleanup above never runs then: send what's waiting as the page goes away.
   // Every slot save it sends, or that was already waiting behind one in
   // flight, goes now: a save still waiting once the page has gone is never
-  // sent, and the browser dropping the one in flight would roll back the row
-  // it would send.
+  // sent, and the browser dropping the one in flight would roll back the
+  // values it would send.
   usePageLeave(() => {
     leavingRef.current = true;
     void flushPendingSaves();
