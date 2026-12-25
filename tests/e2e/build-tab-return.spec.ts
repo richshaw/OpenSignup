@@ -50,13 +50,39 @@ test.describe('coming back to the Build tab', () => {
   const whatBox = (page: Page) => page.getByLabel('What value');
   const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
 
-  /** Fills `box` and waits for the save to be answered. */
-  async function save(page: Page, box: Locator, value: string) {
+  /** Fills `box`, a heading's with Enter after it, and waits for the save to be answered. */
+  async function save(page: Page, box: Locator, value: string, { commit = false } = {}) {
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'PATCH' && r.url().includes('/api/slots/'),
     );
     await box.fill(value);
+    if (commit) await box.press('Enter');
     expect((await saved).ok()).toBe(true);
+  }
+
+  /** Holds back what the tab reads as it's opened again, until the function returned is called. */
+  async function holdReadings(page: Page) {
+    let letThemCome = () => {};
+    const held = new Promise<void>((resolve) => {
+      letThemCome = resolve;
+    });
+    await page.route('**/api/signups/*/build', async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    });
+    return () => letThemCome();
+  }
+
+  /** Settles once `count` readings from now have come, and the tab has had time to show the last. */
+  async function readingsCame(page: Page, count: number) {
+    let left = count;
+    await page.waitForResponse(
+      (r) => /\/api\/signups\/[^/]+\/build$/.test(r.url()) && --left === 0,
+    );
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
   }
 
   async function goToResponses(page: Page) {
@@ -111,15 +137,7 @@ test.describe('coming back to the Build tab', () => {
       await goToResponses(page);
 
       // The reading waits until the edit has been made and saved.
-      let letItCome = () => {};
-      const held = new Promise<void>((resolve) => {
-        letItCome = resolve;
-      });
-      await page.route('**/api/signups/*/build', async (route) => {
-        const response = await route.fetch();
-        await held;
-        await route.fulfill({ response });
-      });
+      const letItCome = await holdReadings(page);
       await back(page);
       await openSlot(page);
       await save(page, whatBox(page), 'Lemonade');
@@ -131,6 +149,87 @@ test.describe('coming back to the Build tab', () => {
       await expect(whatBox(page)).toHaveValue('Lemonade');
     });
   }
+
+  // Groups are drawn by their value, so a reading that moves a slot to another
+  // one takes down the box in use and puts up a new one without the focus.
+  // Such a reading waits until the box is left.
+  test.describe('in a grouped signup, where the reading moves the slot to another group', () => {
+    const heading = (page: Page, name: string) =>
+      page.getByRole('button', { name: `Group header — ${name}`, exact: true });
+
+    async function groupBy(page: Page, id: string, ref: string) {
+      const grouped = await page.request.patch(`/api/signups/${id}`, {
+        data: { settings: { groupByFieldRefs: [ref] } },
+      });
+      expect(grouped.ok(), await grouped.text()).toBe(true);
+    }
+
+    test('a heading being typed is kept, and saved', async ({ page }) => {
+      const { id } = await createChairs(page);
+      await groupBy(page, id, 'what');
+      await page.goto(`/app/signups/${id}/build`);
+      await heading(page, 'Juice').click();
+      await save(page, page.getByRole('textbox', { name: 'Group header — Juice' }), 'Drinks', {
+        commit: true,
+      });
+      await goToResponses(page);
+
+      const letItCome = await holdReadings(page);
+      await page.goBack();
+      await heading(page, 'Juice').click();
+      const box = page.getByRole('textbox', { name: 'Group header — Juice' });
+      await box.fill('Cold');
+      const came = readingsCame(page, 1);
+      letItCome();
+      await came;
+      await expect(box).toBeFocused();
+      const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      await page.keyboard.type(' drinks');
+      await page.keyboard.press('Enter');
+      expect((await saved).ok()).toBe(true);
+      await expect(heading(page, 'Cold drinks')).toBeVisible();
+      expect(await savedValues(page, id)).toEqual({ what: 'Cold drinks', chairs: 22 });
+    });
+
+    test('a value being typed is kept, and the slot moves once its box is left', async ({
+      page,
+    }) => {
+      const { id, slotId } = await createChairs(page);
+      await groupBy(page, id, 'date');
+      const dated = await page.request.patch(`/api/slots/${slotId}`, {
+        data: { values: { date: '2040-05-01' } },
+      });
+      expect(dated.ok(), await dated.text()).toBe(true);
+      await page.goto(`/app/signups/${id}/build`);
+      await openSlot(page);
+      await save(page, page.getByLabel('Date value'), '2040-05-02');
+      await goToResponses(page);
+
+      const letItCome = await holdReadings(page);
+      await page.goBack();
+      await openSlot(page);
+      await save(page, whatBox(page), 'Juice box');
+      // Asked for before that edit, so the tab asks for a second reading,
+      // which moves the slot while the box still has focus.
+      const came = readingsCame(page, 2);
+      letItCome();
+      await came;
+      await expect(whatBox(page)).toBeFocused();
+      const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
+      await page.keyboard.type(' two');
+      expect((await saved).ok()).toBe(true);
+      expect(await savedValues(page, id)).toEqual({
+        what: 'Juice box two',
+        chairs: 22,
+        date: '2040-05-02',
+      });
+
+      await expect(page.getByLabel('Date value')).toHaveValue('2040-05-01');
+      await whatBox(page).blur();
+      await expect(page.getByLabel('Date value')).toHaveValue('2040-05-02');
+      await expect(whatBox(page)).toHaveValue('Juice box two');
+    });
+  });
 
   test('by Back with no connection, the tab is still there, and saves once the connection is back', async ({
     page,

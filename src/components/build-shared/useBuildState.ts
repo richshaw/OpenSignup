@@ -334,6 +334,15 @@ function readingFrom(
   };
 }
 
+/** Which boxes the tab has and where: its columns, its slots, and the group each slot is in. */
+function layoutOf({ fields, rows, groupByFieldRef }: Reading): string {
+  return JSON.stringify([
+    fields,
+    groupByFieldRef,
+    rows.map((r) => [r.id, groupByFieldRef && r.values[groupByFieldRef]]),
+  ]);
+}
+
 /** What the reminder-anchor rules need of each field. */
 function anchorFields(fields: BuildField[]) {
   return fields.map((f) => ({ ref: f.ref, fieldType: f.config.fieldType, sortOrder: f.sortOrder }));
@@ -705,6 +714,24 @@ export function useBuildState(
     if (changes !== changesRef.current) {
       readingOwedRef.current = true;
       return readAgain();
+    }
+    // A slot that changes groups gets a new editor, and its group a heading of
+    // its own, so showing a reading that moves one would take down the box in
+    // use with what's being typed: a heading's text is no change until it's
+    // entered. Such a reading is dropped, and asked for again once focus moves.
+    if (
+      document.activeElement?.matches('input, select, textarea') &&
+      layoutOf(reading) !== layoutOf(stateRef.current)
+    ) {
+      document.addEventListener(
+        'focusout',
+        () => {
+          readingOwedRef.current = true;
+          void readAgain();
+        },
+        { once: true },
+      );
+      return;
     }
     for (const row of reading.rows) {
       // A slot moved here since the tab opened goes on saying so.

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { saveErrorMessage } from './save-error-message';
@@ -4135,6 +4135,52 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     await server.arrive(page(22));
     expect(chairsShown(tab)).toBe('100');
     expect(server.readings).toHaveLength(2);
+  });
+
+  describe('with a box in use', () => {
+    let box: HTMLInputElement;
+    beforeEach(() => {
+      box = document.body.appendChild(document.createElement('input'));
+      box.focus();
+    });
+    afterEach(() => box.remove());
+
+    const byWhat = (heading: string, chairCount: number) =>
+      page(chairCount, {
+        slots: [
+          {
+            id: 'r1',
+            capacity: 1,
+            sortOrder: 0,
+            values: { what: heading, chairs: chairCount },
+          },
+        ],
+        settings: { ...defaultSettings, groupByFieldRefs: ['what'] },
+      });
+
+    it('shows new values at once, which leave the box where it is', async () => {
+      const server = stubServer();
+      const tab = await comeBack(byWhat('Juice', 22));
+      await server.arrive(byWhat('Juice', 100));
+      expect(chairsShown(tab)).toBe('100');
+    });
+
+    it('waits until the box is left to move a slot to another group, and reads again', async () => {
+      const server = stubServer();
+      const tab = await comeBack(byWhat('Juice', 22));
+      await server.arrive(byWhat('Drinks', 100));
+      const what = () => tab.result.current.state.rows[0]?.values['what'];
+      expect(what()).toBe('Juice');
+      // Another render asks for none while the box is still in use.
+      tab.rerender(byWhat('Juice', 22));
+      expect(server.readings).toHaveLength(1);
+
+      await act(async () => box.blur());
+      expect(server.readings).toHaveLength(2);
+      await server.arrive(byWhat('Cold drinks', 100));
+      expect(what()).toBe('Cold drinks');
+      expect(chairsShown(tab)).toBe('100');
+    });
   });
 
   it('puts a refused value back to the one the fresh reading had', async () => {
