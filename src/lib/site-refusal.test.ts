@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { siteRefusal, type SiteWords } from './site-refusal';
+import { isSiteReason, siteRefusal, type SiteWords } from './site-refusal';
 import { SITE_REFUSAL, standInSiteWords } from './testing/site-words';
 
 describe('siteRefusal', () => {
@@ -39,5 +39,26 @@ describe('siteRefusal', () => {
     });
     siteRefusal(spy, { reason: 'site.members_only' });
     expect(asked).toEqual([{ club: 'Chess', seats: 3 }, {}]);
+  });
+});
+
+describe('isSiteReason', () => {
+  it("is true only for `site.` and a name of letters, digits and underscores", () => {
+    for (const reason of ['site.members_only', 'site.closedToday2', 'site._x']) {
+      expect(isSiteReason(reason)).toBe(true);
+    }
+    for (const reason of [
+      'site.',
+      'site.a.b',
+      'site.a-b',
+      'site.has space',
+      'site.members_only\n',
+      'capacity_full',
+      ['site.x'],
+      7,
+      undefined,
+    ]) {
+      expect(isSiteReason(reason)).toBe(false);
+    }
   });
 });

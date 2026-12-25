@@ -31,6 +31,7 @@ import { chooseAnchorRef } from '@/lib/reminder-fields';
 import type { RunAgainEntryPoint } from '@/lib/run-again';
 import { defaultTemplate, type SignupTemplate } from '@/lib/signup-templates';
 import { storedSignupLocale } from '@/lib/signup-locale-setting';
+import { isSiteReason } from '@/lib/site-refusal';
 import { slugBase, toSlug } from '@/lib/slug';
 import {
   type SlotFieldDefinition,
@@ -664,7 +665,7 @@ function publishRefusal(error: ServiceError): Record<string, unknown> | null {
     return { code: error.code, reason: 'not_draft', status: error.received };
   }
   const reason = error.details?.reason;
-  if (reason?.startsWith('site.')) return { code: error.code, reason };
+  if (isSiteReason(reason)) return { code: error.code, reason };
   return null;
 }
 
