@@ -657,8 +657,9 @@ export function useBuildState(
         config: patch.config,
       });
       const updated = toBuildFields([saved])[0]!;
-      dispatch({ type: 'REPLACE_FIELD', field: updated });
-      mirrorFieldChange(stateRef.current.fields.map((f) => (f.id === updated.id ? updated : f)));
+      // A slot's save waiting on this one reads the field's type from stateRef.
+      apply({ type: 'REPLACE_FIELD', field: updated });
+      mirrorFieldChange(stateRef.current.fields);
     });
     const saves = fieldSavesRef.current;
     saves.add(save);
