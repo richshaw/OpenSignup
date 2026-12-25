@@ -205,7 +205,9 @@ once the slot has gone 10 minutes without another `slot.rescheduled`. Its
 `slotAt` is the time it told them. What a participant was last told is the
 newest of their confirmation, reminders and change emails; a confirmation
 names no time, so its time is the `from` of the first `slot.rescheduled` after
-it. Reminders off or an opt-out stops change emails too.
+it. Reminders off or an opt-out stops change emails too. Someone whose reminder
+is due when the move settles gets that alone, saying the time changed, so a move
+into the day before a slot records `reminder.sent` and no `slot.change_sent`.
 
 `reminder.refused` and `slot.change_refused` record an email the mail server
 refused for good for this address: an SMTP 5xx to RCPT TO whose enhanced
@@ -497,7 +499,9 @@ WHERE name = 'reminders.send'
 The window is on `completed_on`, which pg-boss sets when a job finally fails, so it counts when sends failed rather than when they were queued. Count commitments, not jobs. The queue does not deduplicate sends: while a
 commitment's reminder keeps failing, the dispatch scan enqueues a new job for
 it every 10 minutes, and each of those fails on its own, so a two-hour mail
-outage leaves about a dozen failed jobs for one commitment. A commitment
+outage leaves about a dozen failed jobs for one commitment, or twice that if the
+reminder is telling them their slot moved, since the scan for moved slots queues
+it too. A commitment
 counted here may still have had its reminder on a later attempt; its
 `reminder.sent` row says so.
 

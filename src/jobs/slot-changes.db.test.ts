@@ -24,7 +24,21 @@ import { addField } from '@/services/slot-fields';
 import { addSlot, updateSlot, updateSlotsBulk } from '@/services/slots';
 import { commitmentFinalAt, joinCommitmentTables, slotMovedSinceToldQuery } from './notify-rules';
 import { sendReminderJob } from './reminders';
-import { dueOnSlotsQuery, selectDueSlotChanges, sendSlotChangeJob } from './slot-changes';
+import { QUEUES } from './queue-names';
+import {
+  dispatchSlotChanges,
+  dueOnSlotsQuery,
+  selectDueSlotChanges,
+  sendSlotChangeJob,
+} from './slot-changes';
+
+// The scan's jobs go to this fake, so a test can read what was queued.
+const boss = vi.hoisted(() => ({
+  send: vi.fn<(queue: string, data: { commitmentId: string }, options?: object) => Promise<string>>(
+    async () => 'job',
+  ),
+}));
+vi.mock('./queue', () => ({ getBoss: async () => boss }));
 
 interface Fixture {
   db: Db;
@@ -77,6 +91,12 @@ function dayFromNow(days: number): string {
   return new Date(Date.now() + days * 24 * 3600_000).toISOString().slice(0, 10);
 }
 
+/** The day and time `hours` from now, to the minute, as a date and a time field store them. */
+function hoursFromNow(hours: number): { day: string; start: string } {
+  const at = new Date(Date.now() + hours * 3600_000).toISOString();
+  return { day: at.slice(0, 10), start: at.slice(11, 16) };
+}
+
 interface Scenario {
   signupId: string;
   slotId: string;
@@ -84,8 +104,9 @@ interface Scenario {
 }
 
 /**
- * An open signup with a date field, one slot dated 20 days out, and `people`
- * participants holding it, each committed a week ago.
+ * An open signup with a date field and a time field, one slot dated 20 days
+ * out with no time, and `people` participants holding it, each committed a
+ * week ago.
  */
 async function makeScenario(
   fx: Fixture,
@@ -113,6 +134,13 @@ async function makeScenario(
             fieldType: 'date',
             sortOrder: 0,
             config: { fieldType: 'date' },
+          },
+          {
+            ref: 'start',
+            label: 'Start',
+            fieldType: 'time',
+            sortOrder: 1,
+            config: { fieldType: 'time' },
           },
         ],
         slots: [],
@@ -148,8 +176,9 @@ async function makeScenario(
   return { signupId, slotId: slot.value.id, commitmentIds };
 }
 
-async function moveSlot(fx: Fixture, slotId: string, day: string) {
-  const moved = await updateSlot(fx.db, fx.actor, slotId, { values: { day } });
+async function moveSlot(fx: Fixture, slotId: string, to: string | { day: string; start: string }) {
+  const values = typeof to === 'string' ? { day: to } : to;
+  const moved = await updateSlot(fx.db, fx.actor, slotId, { values });
   if (!moved.ok) throw new Error(`updateSlot failed: ${moved.error.message}`);
   return moved.value;
 }
@@ -662,6 +691,112 @@ describe('slot-change emails (db)', () => {
       }
       // The reminder told them the new time, so no change email follows.
       expect(await dueIds()).not.toContain(s.commitmentIds[0]);
+    });
+  });
+
+  // Both emails come due the moment such a move settles, and either would say
+  // the time changed. Only the reminder goes out.
+  describe('a slot moved into the reminder lead time', () => {
+    async function movedIntoLead(title: string, opts: { people?: number } = {}) {
+      const s = await makeScenario(fx, title, opts);
+      await moveSlot(fx, s.slotId, hoursFromNow(20));
+      await ageMoves(fx.db, s.signupId, 11);
+      return s;
+    }
+
+    /** Someone who signed up too close to the slot's time now to be reminded. */
+    async function signedUpAnHourAgo(commitmentId: string) {
+      await fx.db
+        .update(commitments)
+        .set({ createdAt: sql`now() - make_interval(hours => 1)` })
+        .where(eq(commitments.id, commitmentId));
+    }
+
+    /** The subjects `run` sends, by a mail server that takes a moment over each. */
+    async function subjectsSentBy(run: () => Promise<unknown>): Promise<string[]> {
+      const send = vi.spyOn(getEmailTransport(), 'send').mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return { id: 'test', transport: 'console' };
+      });
+      try {
+        await run();
+        return send.mock.calls.map(([mail]) => mail.subject);
+      } finally {
+        send.mockRestore();
+      }
+    }
+
+    const change = (commitmentId: string) => sendSlotChangeJob({ commitmentId });
+    const remind = (commitmentId: string) => sendReminderJob({ commitmentId });
+
+    it.each<[string, (id: string) => Promise<unknown>]>([
+      ['run together', (id) => Promise.all([change(id), remind(id)])],
+      ['run change job first', (id) => change(id).then(() => remind(id))],
+      ['run reminder job first', (id) => remind(id).then(() => change(id))],
+    ])('sends one email, saying the time changed, with both jobs %s', async (order, run) => {
+      const s = await movedIntoLead(`Both due, ${order}`);
+      const [commitmentId] = s.commitmentIds as [string];
+      expect(await subjectsSentBy(() => run(commitmentId))).toEqual([
+        expect.stringMatching(/^Time changed: /),
+      ]);
+      expect(await dueIds()).not.toContain(commitmentId);
+      expect(await changeSentRows(fx.db, commitmentId)).toEqual([]);
+    });
+
+    it('sends one email for a second move inside the day, after the reminder went out', async () => {
+      const s = await movedIntoLead('Reminded, then moved again');
+      const [commitmentId] = s.commitmentIds as [string];
+      await remind(commitmentId);
+      // The reminder went out a while ago, and the slot moved since.
+      await fx.db
+        .update(activity)
+        .set({ occurredAt: sql`${activity.occurredAt} - make_interval(hours => 1)` })
+        .where(and(eq(activity.signupId, s.signupId), eq(activity.eventType, 'reminder.sent')));
+      await moveSlot(fx, s.slotId, hoursFromNow(10));
+      await ageMoves(fx.db, s.signupId, 11);
+
+      expect(
+        await subjectsSentBy(() => Promise.all([change(commitmentId), remind(commitmentId)])),
+      ).toEqual([expect.stringMatching(/^Time changed: /)]);
+    });
+
+    it('sends the change email, and no reminder, to someone who signed up too late for one', async () => {
+      const s = await movedIntoLead('Late sign-up, moved into the day');
+      const [commitmentId] = s.commitmentIds as [string];
+      await signedUpAnHourAgo(commitmentId);
+
+      expect(
+        await subjectsSentBy(() => Promise.all([change(commitmentId), remind(commitmentId)])),
+      ).toEqual([expect.stringMatching(/^Time changed: /)]);
+      expect(await changeSentRows(fx.db, commitmentId)).toHaveLength(1);
+    });
+
+    it('queues whichever email each person is due, without waiting for the reminder scan', async () => {
+      const soon = await movedIntoLead('Queued by the change scan', { people: 2 });
+      const [reminded, late] = soon.commitmentIds as [string, string];
+      await signedUpAnHourAgo(late);
+      const later = await dueScenario('Moved to more than a day ahead');
+
+      boss.send.mockClear();
+      await dispatchSlotChanges();
+      const queued = boss.send.mock.calls
+        .filter(([, { commitmentId }]) =>
+          [...soon.commitmentIds, ...later.commitmentIds].includes(commitmentId),
+        )
+        .map(([queue, { commitmentId }]) => [commitmentId, queue]);
+      expect(Object.fromEntries(queued)).toEqual({
+        [reminded]: QUEUES.reminderSend,
+        [late]: QUEUES.slotChangeSend,
+        [later.commitmentIds[0]!]: QUEUES.slotChangeSend,
+      });
+      expect(queued).toHaveLength(3);
+      // The queue is shared: this goes ahead of the ordinary reminders in it, and
+      // though the scan runs every 2 minutes until it is sent, one job in 10.
+      expect(boss.send).toHaveBeenCalledWith(
+        QUEUES.reminderSend,
+        { commitmentId: reminded },
+        { priority: 1, singletonKey: reminded, singletonSeconds: 600 },
+      );
     });
   });
 });

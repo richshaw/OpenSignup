@@ -472,7 +472,7 @@ The services that change signups take an organizer's `Actor`, and the policy lay
 
 ### Each email goes once only if one worker runs
 
-The only thing that stops a second email is the send job checking for its `sent` row before it sends. That check isn't a lock. It works because an instance runs exactly one worker, which runs one job at a time. Two worker processes could both find no row and both send. pg-boss also retries a job that throws, and a job still running after 15 minutes, so:
+The only thing that stops a second email is the send job checking for its `sent` row before it sends. That check isn't a lock. It works because an instance runs exactly one worker, which runs each queue's jobs one at a time. Jobs of two different queues do run side by side, so if two of yours could email the same person the same news, have one of them not send while the other is due. Two worker processes could both find no row and both send. pg-boss also retries a job that throws, and a job still running after 15 minutes, so:
 
 - Check the record first.
 - Record right after sending, before anything else that can throw.
