@@ -1,4 +1,4 @@
-import { afterEach } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 import { startFresh } from '@/lib/testing/fresh-worker';
 
 // Files share workers (`isolate: false` in vitest.config.ts), so before each
@@ -13,4 +13,11 @@ if (typeof document !== 'undefined') {
   afterEach(() => {
     cleanup();
   });
+  // A dialog sets a timer as it closes, to put the focus back. Let the last
+  // one run while there is a page: a worker is stopped straight after its last
+  // file with one, and a timer that fires in between fails the whole run. The
+  // setTimeout is the one from before the tests, as a file can leave fake
+  // timers on.
+  const { setTimeout: wait } = globalThis;
+  afterAll(() => new Promise<void>((resolve) => void wait(resolve, 0)));
 }
