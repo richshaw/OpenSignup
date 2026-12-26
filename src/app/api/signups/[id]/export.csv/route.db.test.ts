@@ -9,9 +9,10 @@ import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
 import { csvSeparator } from '@/lib/responses-csv';
-import type { Actor } from '@/lib/policy';
+import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { commitToSlot, removeCommitment } from '@/services/commitments';
 import { createSignup, publishSignup } from '@/services/signups';
+import type { SiteResponses } from '@/services/site-rules';
 import { addSlot } from '@/services/slots';
 import { GET } from './route';
 
@@ -37,6 +38,14 @@ vi.mock('@/auth/session', async () => {
 vi.mock('@/i18n/server', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/i18n/server')>()),
   getServerTranslator: (await import('@/i18n/testing/translator')).getTestServerTranslator,
+}));
+
+// What a site adds to the file: nothing unless a test sets some.
+const site = vi.hoisted(() => ({ responses: null as SiteResponses<string> | null }));
+vi.mock('@/site/responses', () => ({
+  get responses() {
+    return site.responses;
+  },
 }));
 
 interface Fixture {
@@ -155,6 +164,7 @@ describe('GET /api/signups/[id]/export.csv (db)', () => {
   });
 
   afterEach(async () => {
+    site.responses = null;
     if (fx) await storeLanguage(null);
   });
 
@@ -243,5 +253,82 @@ describe('GET /api/signups/[id]/export.csv (db)', () => {
     const [header, , sam] = (await res.text()).replace(/^\uFEFF/, '').split('\n');
     expect(header).toBe('Day,What,Name,Email,Status,Spots,Notes,Signed up');
     expect(sam?.split(',')[4]).toBe('removed');
+  });
+
+  describe('a site’s own columns', () => {
+    const waivers: SiteResponses<string> = {
+      load: async (_db, { canWrite }) => (canWrite ? 'may change' : 'may look'),
+      // The tab's alone: the file keeps OpenSignup's words.
+      status: () => 'waiver missing',
+      columns: () => [{ header: 'On the tab', cell: () => 'on the tab' }],
+      csvColumns: (data, locale) => [
+        { header: `Waiver (${locale})`, value: (c) => `=${c.participantName}` },
+        { header: 'Access', value: () => data },
+      ],
+    };
+
+    async function setRole(role: WorkspaceRole) {
+      await fx.db
+        .update(workspaceMembers)
+        .set({ role })
+        .where(eq(workspaceMembers.workspaceId, fx.workspaceId));
+    }
+
+    afterEach(() => setRole('owner'));
+
+    it.each([
+      ['owner', 'may change'],
+      ['viewer', 'may look'],
+    ] as const)('go last in the file an %s downloads', async (role, access) => {
+      await setRole(role);
+      site.responses = waivers;
+      const lines = (await (await download()).text()).replace(/^\uFEFF/, '').split('\n');
+      expect(lines).toHaveLength(3);
+      expect(lines[0]).toBe('Day,What,Name,Email,Status,Spots,Notes,Signed up,Waiver (en),Access');
+      expect(lines[1]).toMatch(new RegExp(`,confirmed,1,,[^,]+Z,'=Pat Example,${access}$`));
+      expect(lines[2]).toMatch(
+        new RegExp(`,removed,2,Bringing cups,[^,]+Z,'=Sam Example,${access}$`),
+      );
+    });
+
+    it('are given the signup with its fields and slots, and every sign-up', async () => {
+      const load = vi.fn<SiteResponses<string>['load']>(async () => 'loaded');
+      site.responses = { ...waivers, load };
+      await download();
+      expect(load).toHaveBeenCalledTimes(1);
+      const [, { signup, commitments }] = load.mock.calls[0]!;
+      expect(signup.id).toBe(fx.signupId);
+      expect(signup.fields.map((f) => f.ref)).toEqual(['day', 'what']);
+      expect(signup.slots).toHaveLength(1);
+      expect(commitments.map((c) => [c.participantName, c.status])).toEqual([
+        ['Pat Example', 'confirmed'],
+        ['Sam Example', 'cancelled'],
+      ]);
+    });
+
+    it('aren’t asked for when load answers null', async () => {
+      const before = await (await download()).text();
+      const csvColumns = vi.fn(() => []);
+      site.responses = { load: async () => null, csvColumns };
+      expect(await (await download()).text()).toBe(before);
+      expect(csvColumns).not.toHaveBeenCalled();
+    });
+
+    it('aren’t loaded for someone who may not see the signup', async () => {
+      const load = vi.fn<SiteResponses<string>['load']>(async () => 'loaded');
+      site.responses = { ...waivers, load };
+      const member = eq(workspaceMembers.workspaceId, fx.workspaceId);
+      await fx.db.update(workspaceMembers).set({ status: 'removed' }).where(member);
+      try {
+        const res = await GET(
+          new NextRequest(`http://localhost/api/signups/${fx.signupId}/export.csv`),
+          { params: Promise.resolve({ id: fx.signupId }) },
+        );
+        expect(res.status).toBe(403);
+        expect(load).not.toHaveBeenCalled();
+      } finally {
+        await fx.db.update(workspaceMembers).set({ status: 'active' }).where(member);
+      }
+    });
   });
 });

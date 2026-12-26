@@ -166,7 +166,7 @@ describe('field tools', () => {
     const text = JSON.stringify(r.structuredContent);
     expect(text).toContain('invalid_input');
     expect(text).toContain(
-      'add_field takes signupId, ref, label, fieldType, choices and beforeFieldId.',
+      'add_field takes signupId, ref, label, fieldType, choices, currency and beforeFieldId.',
     );
     expect(text).not.toContain('no sortOrder');
     expect(fields.addField).not.toHaveBeenCalled();
@@ -349,6 +349,24 @@ describe('slot tools', () => {
     });
     expect(slots.updateSlot).toHaveBeenCalledWith(ctx.db, ctx.actor, 'slot_1', { capacity: 4 });
     expect((r.structuredContent as { slot: { capacity: number } }).slot.capacity).toBe(4);
+  });
+
+  it('update_slot and update_slots say what a field left out of values means, and how to clear one', async () => {
+    for (const tool of [updateSlotTool, updateSlotsTool]) {
+      expect(tool.description).toMatch(/left out of .*values keeps the value/);
+      expect(tool.description).toContain('null clears one');
+      expect(tool.description).not.toContain('include every field');
+    }
+    slots.updateSlot.mockResolvedValueOnce(ok({ ...slot, values: {} }));
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({
+      name: 'update_slot',
+      arguments: { slotId: 'slot_1', values: { what: null } },
+    });
+    expect(r.isError, JSON.stringify(r.structuredContent)).toBeFalsy();
+    expect(slots.updateSlot).toHaveBeenCalledWith(ctx.db, ctx.actor, 'slot_1', {
+      values: { what: null },
+    });
   });
 
   it('update_slot refuses a sortOrder and points at reorder_slots', async () => {

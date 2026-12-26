@@ -14,13 +14,18 @@ import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participan
  * `participantErrorCopy` asks first. The error carries the existing commitment's id, but the copy
  * never offers a link to it: anyone who knows an email address could then take
  * over that person's sign-up. The confirmation email is the safe way back to
- * it.
+ * it. A place that is only held (`details.reason` `held`) has had no email, so
+ * the copy points to the browser that made it, which remembers it.
  *
  * `'change'` is the edit page. There a `conflict` means the sign-up is no
  * longer active (a cancelled one reloads the page instead, see
  * `wasCancelled`), and a `forbidden` that the link no longer opens it; the
  * page loaded with that link, so neither is likely. Either way nothing on the
  * page can change it now, and reloading shows why.
+ *
+ * Two conflicts are about a held sign-up (src/services/held-commitments.ts):
+ * `held` on the edit page is a new quantity or a move, which has to wait, and
+ * `would_be_held` a move to a slot where it would start held.
  *
  * Null for any other error.
  */
@@ -29,6 +34,15 @@ export function conflictMessage(
   context: ErrorPage,
   t: Translator<'participant.errors'>,
 ): ParticipantErrorCopy | null {
+  const reason = error?.code === 'conflict' ? error.details?.reason : undefined;
+  if (reason === 'held') {
+    return context === 'join'
+      ? { message: t('held.message'), suggestion: t('held.suggestion') }
+      : { message: t('held.change') };
+  }
+  if (reason === 'would_be_held') {
+    return { message: t('wouldBeHeld.message'), suggestion: t('wouldBeHeld.suggestion') };
+  }
   if (context === 'join') {
     return error?.code === 'conflict'
       ? { message: t('conflict.message'), suggestion: t('conflict.suggestion') }

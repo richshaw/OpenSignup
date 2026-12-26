@@ -1,11 +1,12 @@
 import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/session';
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
-import { loadCommittedBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
+import { loadSpotsBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/SignupLoadError';
 import { toSignupViewProps } from '@/app/s/[slug]/public-signup';
 import SignupView from '@/app/s/[slug]/signup-view';
+import { loadSitePage } from '@/app/s/[slug]/site-page';
 
 type PageParams = { params: Promise<{ id: string }> };
 
@@ -47,7 +48,7 @@ export default async function SignupPreviewPage({ params }: PageParams) {
     return <PreviewLoadError error={result.error} email={session.email} locale={organizerLocale} />;
   }
   const sig = result.value;
-  const filled = await loadCommittedBySlotForOrganizer(actor, id);
+  const filled = await loadSpotsBySlotForOrganizer(actor, id);
   if (!filled.ok) {
     return <PreviewLoadError error={filled.error} email={session.email} locale={organizerLocale} />;
   }
@@ -63,13 +64,17 @@ export default async function SignupPreviewPage({ params }: PageParams) {
   // inside an organizer page that's in the organizer's. The Preview banner
   // over it is the organizer's.
   const locale = localeOfSignup(sig.settings.locale);
+  // A site's own lines, as participants will see them. The organizer has no
+  // sign-ups of their own here to tell it of.
+  const site = await loadSitePage(sig);
   return (
     <main lang={locale} className="flex min-h-[100svh] flex-col py-8">
       <SignupView
-        {...toSignupViewProps(sig, filled.value)}
+        {...toSignupViewProps(sig, filled.value.taken, filled.value.held)}
         locale={locale}
         mode="preview"
         organizerLocale={organizerLocale}
+        site={site}
       />
     </main>
   );

@@ -63,10 +63,10 @@ app:
   up button, and the sheet's title), `participant.signupView.editFor` (the
   row's Edit link), `participant.dialog.close` (the sheet's close button),
   `participant.slot.signedUp` and `participant.slot.leftOf` (the count beside
-  a row; `leftOf` also shows on the sheet), `participant.dialog.copied` and
+  a row; `leftOf` also shows on the sheet), `participant.saveSpot.copied` and
   `participant.editForm.confirmCancel`;
-- handed to another app: `participant.dialog.shareText` (the text a share
-  sheet gets) and `participant.dialog.calendarDescription` (the calendar
+- handed to another app: `participant.saveSpot.shareText` (the text a share
+  sheet gets) and `participant.saveSpot.calendarDescription` (the calendar
   file's description);
 - `common.footer`: the footer under participant pages is still English, so
   its translation shows nowhere yet.

@@ -6,7 +6,7 @@ import { ServiceException, serviceError } from '@/lib/errors';
 import { ok } from '@/lib/result';
 
 const getSignupForOrganizer = vi.fn();
-const committedBySlot = vi.fn();
+const spotsBySlot = vi.fn();
 /** The language stored on the signed-in organizer's account. */
 const organizer = vi.hoisted(() => ({ locale: null as string | null }));
 
@@ -31,7 +31,7 @@ vi.mock('@/services/signups', () => ({
   getPublicSignup: vi.fn(),
 }));
 vi.mock('@/services/commitments', () => ({
-  committedBySlot: (...args: unknown[]) => committedBySlot(...args),
+  spotsBySlot: (...args: unknown[]) => spotsBySlot(...args),
 }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: vi.fn() }));
 // Unit tests have no server environment; the instance sets no language.
@@ -61,7 +61,7 @@ const signup = {
 };
 
 type ViewProps = {
-  slots: { id: string; committed: number }[];
+  slots: { id: string; committed: number; held?: number }[];
   locale: string;
   organizerLocale: string;
 };
@@ -73,20 +73,20 @@ describe('organizer preview page', () => {
     organizer.locale = null;
     getSignupForOrganizer.mockReset();
     getSignupForOrganizer.mockResolvedValue(ok(signup));
-    committedBySlot.mockReset();
-    committedBySlot.mockResolvedValue({ slot_a: 1, slot_b: 1 });
+    spotsBySlot.mockReset();
+    spotsBySlot.mockResolvedValue({ taken: { slot_a: 1, slot_b: 1 }, held: { slot_b: 1 } });
   });
 
-  it('asks for the sign-up counts and shows them, as the public page does', async () => {
+  it('asks for the spots taken and held, and shows them, as the public page does', async () => {
     const page = (await SignupPreviewPage({
       params: Promise.resolve({ id: 'sig_1' }),
     })) as ReactElement<{ children: ReactElement<ViewProps> }>;
 
-    expect(committedBySlot).toHaveBeenCalledWith({}, signup);
-    const committed = page.props.children.props.slots.map((s) => [s.id, s.committed]);
-    expect(committed).toEqual([
-      ['slot_a', 1],
-      ['slot_b', 1],
+    expect(spotsBySlot).toHaveBeenCalledWith({}, signup);
+    const spots = page.props.children.props.slots.map((s) => [s.id, s.committed, s.held]);
+    expect(spots).toEqual([
+      ['slot_a', 1, undefined],
+      ['slot_b', 1, 1],
     ]);
   });
 
@@ -145,7 +145,7 @@ describe('organizer preview page', () => {
     expect(page.props.error.code).toBe('not_found');
     expect(page.props.email).toBe('pat@example.com');
     expect(page.props.locale).toBe('en');
-    expect(committedBySlot).not.toHaveBeenCalled();
+    expect(spotsBySlot).not.toHaveBeenCalled();
   });
 
   it('titles the tab "Signup not found" when the signup cannot be loaded', async () => {

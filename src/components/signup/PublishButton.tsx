@@ -233,7 +233,6 @@ export function PublishButton({
       triggerRef={trigger}
       onClose={closeCheck}
       onFix={fix}
-      onSecondary={closeCheck}
       closeLabel={text.closeSheet}
     />
   );

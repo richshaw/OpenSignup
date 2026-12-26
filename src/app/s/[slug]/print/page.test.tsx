@@ -17,6 +17,7 @@ const request = vi.hoisted(() => ({
   row: null as Record<string, unknown> | null,
   slots: null as Record<string, unknown>[] | null,
   committedBySlot: {} as Record<string, number>,
+  heldBySlot: {} as Record<string, number>,
   actor: { kind: 'anonymous' } as Record<string, unknown>,
 }));
 // English from the catalog; any other language answers each key with where
@@ -60,6 +61,7 @@ vi.mock('@/services/signups.cached', () => ({
       fields: FIELDS,
       slots: request.slots ?? SLOTS,
       committedBySlot: request.committedBySlot,
+      heldBySlot: request.heldBySlot,
     });
   },
 }));
@@ -118,6 +120,7 @@ afterEach(() => {
   request.row = null;
   request.slots = null;
   request.committedBySlot = {};
+  request.heldBySlot = {};
   request.actor = { kind: 'anonymous' };
   vi.mocked(findDraftForOrganizer).mockReset();
 });
@@ -153,6 +156,21 @@ describe('the printed sheet of an open signup', () => {
     request.committedBySlot = { slot_2: 1 };
     await renderPage();
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent(/Bake bread\s*Full$/);
+  });
+
+  it('says Held, and that it may open again, once every spot is taken and one is only held', async () => {
+    storeSignup({});
+    request.committedBySlot = { slot_1: 1, slot_2: 1 };
+    request.heldBySlot = { slot_1: 1, slot_2: 1 };
+    await renderPage();
+    const rows = screen
+      .getAllByRole('listitem')
+      .slice(0, 2)
+      .map((row) => [...row.querySelectorAll('p')].map((line) => line.textContent));
+    expect(rows).toEqual([
+      ['Saturday', 'Set up tables', '3 of 4 spots left'],
+      ['Saturday', 'Bake bread', 'It may open again.', 'Held'],
+    ]);
   });
 
   it('groups the slots as the signup’s page does', async () => {

@@ -28,6 +28,8 @@ type WysiwygGroupProps = {
   fields: BuildField[];
   /** Spots taken per slot id; a slot with none is absent. */
   takenBySlot: Record<string, number>;
+  /** How many of those are only held; a slot with none is absent. */
+  heldBySlot: Record<string, number>;
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** Whether a save has moved a slot, so its people are to be emailed (`slotMoved`). */
@@ -65,6 +67,7 @@ export function WysiwygGroup({
   groupField,
   fields,
   takenBySlot,
+  heldBySlot,
   remindersOn,
   slotMoved,
   capacityRefusal,
@@ -116,6 +119,7 @@ export function WysiwygGroup({
             key={row.id}
             row={row}
             taken={takenBySlot[row.id] ?? 0}
+            held={heldBySlot[row.id] ?? 0}
             remindersOn={remindersOn}
             moved={slotMoved(row.id)}
             refusedTaken={capacityRefusal(row.id)}
@@ -176,7 +180,7 @@ function GroupHeader({ group, groupField, onRenameGroup, onAddEnumOption }: Grou
   const t = useTranslations('organizer.build');
   const { lang, locale } = useSignupLanguage();
   const { fieldType } = groupField.config;
-  const display = prettyHeader(t, group.rawValue, fieldType, locale, groupField.name);
+  const display = prettyHeader(t, group.rawValue, groupField.config, locale, groupField.name);
   const placeholder = emptyHeaderCopy(t, fieldType, locale, groupField.name);
   const ariaLabel = t('group.header', { heading: display });
   const rename = (next: string) => onRenameGroup(group.key, next);

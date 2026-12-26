@@ -18,6 +18,8 @@ type WysiwygSlotProps = {
    * them (`committedBySlot`). A snapshot from when the page loaded.
    */
   taken: number;
+  /** How many of `taken` are only held. */
+  held: number;
   /** Whether the signup sends reminders, and so emails about a moved slot. */
   remindersOn: boolean;
   /** A save has moved the slot since the page loaded, so its people are to be emailed. */
@@ -66,6 +68,7 @@ type WysiwygSlotProps = {
 export function WysiwygSlot({
   row,
   taken,
+  held,
   remindersOn,
   moved,
   refusedTaken,
@@ -101,7 +104,7 @@ export function WysiwygSlot({
   // "2026-09-30 · 18:30".
   const display = (f: BuildField): string =>
     renderFieldValue(
-      { ref: f.ref, label: f.name, fieldType: f.config.fieldType },
+      { ref: f.ref, label: f.name, fieldType: f.config.fieldType, config: f.config },
       row.values[f.ref],
       locale,
     ) ?? '';
@@ -145,6 +148,7 @@ export function WysiwygSlot({
           focusOnOpen={focusOnOpen}
           onFocused={onFocused}
           taken={taken}
+          held={held}
           remindersOn={remindersOn}
           moved={moved}
           {...(refusedTaken !== undefined ? { refusedTaken } : {})}
@@ -174,6 +178,8 @@ export function WysiwygSlot({
     <div
       data-testid={`wysiwyg-slot-${row.id}`}
       {...dragTargetProps}
+      // Tells `watchUse` a drag is under way.
+      data-dragging={isDragging || undefined}
       onMouseEnter={() => setInteractive(true)}
       onMouseLeave={() => setInteractive(false)}
       onFocus={() => setInteractive(true)}

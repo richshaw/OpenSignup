@@ -138,6 +138,16 @@ export function messagesFor(
 }
 
 /**
+ * Whether English has any message under `namespace`, which may be one the
+ * types don't know: a site's own section (src/messages/extensions/), which
+ * OpenSignup's catalog leaves out.
+ */
+export function hasMessagesUnder(namespace: string): boolean {
+  const section = sectionAt(CATALOGS.en, namespace.split('.'));
+  return isSection(section) && Object.keys(section).length > 0;
+}
+
+/**
  * `a` and `b` together, section by section, for namespaces that sit side by
  * side (`participant.fields` and `participant.slot` share `participant`). A
  * message in both, or a message where the other has a section, is `b`'s.

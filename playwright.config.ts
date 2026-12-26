@@ -1,3 +1,4 @@
+import { availableParallelism } from 'node:os';
 import { defineConfig, devices } from '@playwright/test';
 import { UNSHIPPED_LOCALES } from './tests/e2e/helpers/unshipped-locales';
 
@@ -11,6 +12,15 @@ const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:3000';
 const utf8Downloads = {
   launchOptions: { env: { ...process.env, LC_CTYPE: 'C.UTF-8' } as Record<string, string> },
 };
+
+/**
+ * An address for each worker, as if each were a visitor of its own. The
+ * per-IP rate limits (10 sign-ups a minute, say) then count one worker's
+ * requests, not every worker's together, which would refuse some of them at
+ * random. A spec that needs a limit to itself sets an address of its own.
+ * Playwright numbers workers in TEST_PARALLEL_INDEX, from 0.
+ */
+const WORKER_IP = `10.0.0.${Number(process.env.TEST_PARALLEL_INDEX ?? 0) + 1}`;
 
 /**
  * `pnpm translation:screenshots` sets TRANSLATION_SCREENSHOTS=1, and these
@@ -27,12 +37,17 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // One core short of all of them, for the server the tests share, but never
+  // fewer than two: a worker spends much of its time waiting on a page.
+  workers: process.env.CI ? Math.max(2, availableParallelism() - 1) : undefined,
   reporter: 'html',
   globalSetup: './tests/e2e/global-setup.ts',
   use: {
     baseURL,
-    trace: 'retain-on-failure',
+    extraHTTPHeaders: { 'x-forwarded-for': WORKER_IP },
+    // Recording every test, to keep the few that fail, costs CI about a fifth
+    // of the run. There a failed test runs again, and that run is recorded.
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
   webServer: {

@@ -11,12 +11,15 @@ export type MagicComposeErrorCode =
   | 'timeout'
   | 'aborted';
 
+/**
+ * Carries none of the provider's response, which can hold internal hostnames
+ * and account details: the client logs it for operators instead, so it can
+ * never reach an organizer's reply.
+ */
 export interface MagicComposeError {
   code: MagicComposeErrorCode;
   message: string;
   status?: number;
-  /** First ~500 chars of the upstream response body, for debugging. */
-  upstreamBody?: string;
   /** Seconds to wait before retrying, parsed from upstream `Retry-After`. */
   retryAfterSeconds?: number;
 }
@@ -90,7 +93,6 @@ export function defaultLlmClient(): LlmClient {
               code: 'rate_limited',
               message: 'LLM provider rate limited the request',
               status,
-              upstreamBody,
               ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
             });
           }
@@ -99,14 +101,12 @@ export function defaultLlmClient(): LlmClient {
               code: 'upstream',
               message: `LLM provider rejected the request (HTTP ${status}); verify LLM_API_KEY`,
               status,
-              upstreamBody,
             });
           }
           return err({
             code: 'upstream',
             message: `LLM provider returned HTTP ${status}`,
             status,
-            upstreamBody,
           });
         }
 
@@ -120,7 +120,6 @@ export function defaultLlmClient(): LlmClient {
           return err({
             code: 'invalid_json',
             message: 'LLM response was not JSON',
-            upstreamBody: sample,
           });
         }
 
@@ -134,7 +133,6 @@ export function defaultLlmClient(): LlmClient {
           return err({
             code: 'schema_mismatch',
             message: 'LLM response did not contain choices[0].message.content',
-            upstreamBody: truncated,
           });
         }
 
@@ -146,7 +144,6 @@ export function defaultLlmClient(): LlmClient {
           return err({
             code: 'invalid_json',
             message: 'LLM message content was not valid JSON',
-            upstreamBody: content.slice(0, 500),
           });
         }
 

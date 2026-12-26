@@ -76,7 +76,6 @@ const TRANSLATED_FILES = [
   'src/components/magic-compose/AiDraftWarnings.tsx',
   'src/app/(organizer)/app/(chrome)/settings/page.tsx',
   'src/app/(organizer)/app/(chrome)/settings/connected-apps/page.tsx',
-  'src/app/(organizer)/app/(chrome)/settings/connected-apps/disconnect-button.tsx',
   'src/app/(organizer)/app/(chrome)/signups/[id]/layout.tsx',
   'src/components/signup/SignupHeader.tsx',
   'src/components/signup/HeaderParts.tsx',

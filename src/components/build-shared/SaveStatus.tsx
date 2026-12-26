@@ -2,6 +2,7 @@
 
 import { AlertCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { useSiteWords } from '@/lib/use-site-words';
 import { SavedNotice } from '@/components/ui/save-notice';
 import { Spinner } from '@/components/ui/spinner';
 import { saveErrorMessage } from './save-error-message';
@@ -15,6 +16,7 @@ export function SaveStatus({ status }: SaveStatusProps) {
   const build = useTranslations('organizer.build');
   const errors = useTranslations('organizer.errors');
   const saveNotice = useTranslations('organizer.saveNotice');
+  const site = useSiteWords('organizer');
   if (status.kind === 'idle') return null;
 
   if (status.kind === 'saving') {
@@ -31,7 +33,7 @@ export function SaveStatus({ status }: SaveStatusProps) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-danger" role="status">
       <AlertCircle size={12} />
-      {saveErrorMessage(status, { build, errors })}
+      {saveErrorMessage(status, { build, errors, site })}
     </span>
   );
 }

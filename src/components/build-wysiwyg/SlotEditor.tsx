@@ -10,9 +10,11 @@ import {
 } from '../build-shared/fieldTypes';
 import { InlineNote } from '@/components/ui/inline-note';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
+import { buildLines } from '@/site/build-lines';
 import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
+import { SiteCellLine } from './site-lines';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type SlotEditorProps = {
@@ -29,6 +31,12 @@ type SlotEditorProps = {
   onFocused?: () => void;
   /** Spots taken on this slot when the page loaded (`committedBySlot`). */
   taken: number;
+  /**
+   * How many of `taken` were only held: nobody emails the people holding those
+   * about a new date or time until their site confirms them (`notifiableRules`
+   * in src/jobs/notify-rules.ts). Deleting the slot takes them all the same.
+   */
+  held?: number;
   /**
    * Whether the people holding this slot are emailed when its date or time
    * changes: the signup sends reminders. The change email follows the same
@@ -106,6 +114,7 @@ export function SlotEditor({
   focusOnOpen = false,
   onFocused,
   taken,
+  held = 0,
   remindersOn,
   moved = false,
   refusedTaken,
@@ -161,7 +170,17 @@ export function SlotEditor({
 
   const spotsHelpId = useId();
   // The wait the worker keeps before it emails (src/jobs/notify-rules.ts).
-  const movedNote = t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  const emailed = taken - held;
+  // Nobody is emailed about a move when every spot is only held.
+  const willEmailMove = remindersOn && moved && emailed > 0;
+  const movedNote =
+    held > 0
+      ? t('editor.movedHeld', { emailed, minutes: SLOT_CHANGE_SETTLE_MINUTES })
+      : t('editor.moved', { taken, minutes: SLOT_CHANGE_SETTLE_MINUTES });
+  const signedUpNote =
+    held > 0 && remindersOn
+      ? t('editor.signedUpHeld', { taken, emailed })
+      : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' });
   // Spots below the spots taken: the server's count once it has refused the
   // number, else, while one is typed, the count the page loaded. The save is
   // still sent, since people may have signed up or cancelled since.
@@ -256,11 +275,7 @@ export function SlotEditor({
         </InlineNote>
       ) : (
         taken > 0 && (
-          <InlineNote className="mb-2.5">
-            {remindersOn && moved
-              ? movedNote
-              : t('editor.signedUp', { taken, reminders: remindersOn ? 'on' : 'off' })}
-          </InlineNote>
+          <InlineNote className="mb-2.5">{willEmailMove ? movedNote : signedUpNote}</InlineNote>
         )
       )}
       {/* A note's new text isn't announced, so the Spots warning and the
@@ -268,7 +283,7 @@ export function SlotEditor({
           itself stays a note rather than a live region read out whole on
           every change. */}
       <span role="status" className="sr-only">
-        {needsNote ?? (taken > 0 && remindersOn && moved ? movedNote : '')}
+        {needsNote ?? (willEmailMove ? movedNote : '')}
       </span>
       <div ref={gridRef} className={FIELD_GRID}>
         {fields.map((f) => {
@@ -284,7 +299,7 @@ export function SlotEditor({
           // each on its own.
           const control = fieldValueControl(f.config);
           const Cell = control.kind === 'enum' || control.kind === 'time' ? 'div' : 'label';
-          return (
+          const cell = (
             <Cell
               key={f.id}
               data-field-ref={f.ref}
@@ -326,6 +341,16 @@ export function SlotEditor({
                 />
               )}
             </Cell>
+          );
+          // Beside the cell, not in it: a cell that's a label would pass a click
+          // on the line, or on a link in it, on to the cell's box.
+          return buildLines ? (
+            <div key={f.id} className="flex flex-col gap-1">
+              {cell}
+              <SiteCellLine field={f} value={row.values[f.ref] ?? ''} />
+            </div>
+          ) : (
+            cell
           );
         })}
         <label className="col-span-full flex flex-col gap-1 text-[11px] text-ink-muted">

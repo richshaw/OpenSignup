@@ -63,6 +63,16 @@ export const CONCURRENT_INDEXES: ConcurrentIndex[] = [
       ON "activity" (("payload"->>'slotId'), "occurred_at")
       WHERE "event_type" = 'slot.rescheduled'`,
   },
+  {
+    name: 'activity_confirmed_lookup',
+    // When a held sign-up was confirmed: `commitmentFinalAt` in
+    // src/jobs/notify-rules.ts, which the reminder scan asks of every sign-up
+    // in the lead time. Without it the planner reads every confirming on the
+    // instance (`activity_by_event`). Empty on a site that holds no sign-ups.
+    create: `CREATE INDEX CONCURRENTLY IF NOT EXISTS "activity_confirmed_lookup"
+      ON "activity" (("payload"->>'commitmentId'))
+      WHERE "event_type" = 'commitment.confirmed'`,
+  },
 ];
 
 /**

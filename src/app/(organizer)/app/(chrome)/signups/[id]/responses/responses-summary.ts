@@ -8,11 +8,12 @@ import {
 } from '@/services/commitments';
 
 /**
- * The line above the Responses table: "5 sign-ups · 1 cancelled · 1 removed",
- * in the translator's language. `count` is the tab's badge, the active
- * sign-ups; `rest` is what dropped out, as the table's status pills name it.
- * The old half of a move isn't counted, since the new one already is, and a
- * part that would read 0 is left out.
+ * The line above the Responses table: "5 sign-ups · 1 held · 1 cancelled ·
+ * 1 removed", in the translator's language. `count` is the tab's badge, the
+ * sign-ups that are active and final; `rest` is what isn't final yet, then what
+ * dropped out, as the table's status pills name them. The old half of a move
+ * isn't counted, since the new one already is, and a part that would read 0 is
+ * left out.
  */
 export function summarizeResponses(
   commitments: readonly { id: string; status: CommitmentStatus }[],
@@ -20,9 +21,15 @@ export function summarizeResponses(
   t: Translator<'organizer.responses'>,
 ): { count: string; rest: string[] } {
   let active = 0;
+  let held = 0;
   let cancelled = 0;
   let removed = 0;
+  let released = 0;
   for (const c of commitments) {
+    if (c.status === 'tentative') {
+      held++;
+      continue;
+    }
     if (ACTIVE_COMMITMENT_STATUSES.includes(c.status)) {
       active++;
       continue;
@@ -31,10 +38,13 @@ export function summarizeResponses(
     const shown = shownCommitmentStatus(c, ended);
     if (shown === 'cancelled') cancelled++;
     else if (shown === 'removed') removed++;
+    else if (shown === 'released') released++;
   }
   const rest: string[] = [];
+  if (held > 0) rest.push(t('summary.held', { count: held }));
   if (cancelled > 0) rest.push(t('summary.cancelled', { count: cancelled }));
   if (removed > 0) rest.push(t('summary.removed', { count: removed }));
+  if (released > 0) rest.push(t('summary.released', { count: released }));
   return { count: t('summary.signUps', { count: active }), rest };
 }
 

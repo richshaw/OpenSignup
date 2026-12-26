@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { siteRefusalLine } from '@/app/(organizer)/app/(chrome)/signups/[id]/site-refusal-line';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import type { SignupStatus } from '@/schemas/signups';
 import { HeaderAnnouncer } from './HeaderAnnouncer';
@@ -73,6 +74,28 @@ describe('Reopen signup in a computer’s header', () => {
     const form = container.querySelector('form');
     expect(form?.compareDocumentPosition(refusal)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(reopenButton()).toBeEnabled();
+  });
+
+  it('shows a site’s own refusal with its text under its title, and its link after', async () => {
+    const error = siteRefusalLine({
+      title: 'Add a venue first',
+      body: '2 slots have no venue.',
+      link: { href: '/app/venues', label: 'Add a venue' },
+      dismiss: null,
+    });
+    render(<Header action={async () => ({ error })} />);
+    await press(reopenButton());
+
+    const refusal = await screen.findByRole('alert');
+    expect(Array.from(refusal.children, (line) => line.textContent)).toEqual([
+      'Add a venue first',
+      '2 slots have no venue.',
+      'Add a venue',
+    ]);
+    expect(within(refusal).getByRole('link', { name: 'Add a venue' })).toHaveAttribute(
+      'href',
+      '/app/venues',
+    );
   });
 
   it('gives focus back to the button after a refusal', async () => {

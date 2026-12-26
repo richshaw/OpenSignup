@@ -9,8 +9,10 @@ import type { CommitmentStatus } from '@/db/schema/commitments';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
+import type { Actor, WorkspaceRole } from '@/lib/policy';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
 import type { CommitmentEnding } from '@/services/commitments';
+import type { SiteResponses } from '@/services/site-rules';
 
 // Unit tests have no server environment. The instance sets no language.
 // English comes from the catalog; any other language answers with the key it
@@ -46,10 +48,18 @@ const stored = vi.hoisted(() => ({
   moreFields: [] as { ref: string; label: string; fieldType: string }[],
   /** Values the Fruit and water slot holds, beyond What. */
   moreValues: {} as Record<string, string>,
+  /** The organizer's role in the signup's workspace. */
+  role: 'owner' as WorkspaceRole,
 }));
 vi.mock('@/auth/session', () => ({
   requireOrganizerSession: async () => ({ locale: stored.organizerLocale }),
-  toActor: () => ({ kind: 'anonymous' }),
+  toActor: (): Actor => ({
+    kind: 'organizer',
+    id: 'org_1',
+    email: 'olive@example.com',
+    workspaceIds: ['ws_1'],
+    workspaceRoles: { ws_1: stored.role },
+  }),
 }));
 vi.mock('@/services/signups.cached', () => ({
   loadResponsesForOrganizer: async () => ({
@@ -75,6 +85,22 @@ vi.mock('@/services/signups.cached', () => ({
       ended: stored.ended,
     },
   }),
+}));
+// What a site adds: nothing unless a test sets some, whatever the copy of
+// OpenSignup this runs in has filled in. Reaching for the database without it
+// fails the test.
+const site = vi.hoisted(() => ({ responses: null as SiteResponses<string> | null }));
+vi.mock('@/site/responses', () => ({
+  get responses() {
+    return site.responses;
+  },
+}));
+const DB = vi.hoisted(() => ({ name: 'a database handle' }));
+vi.mock('@/db/client', () => ({
+  getDb: () => {
+    if (!site.responses) throw new Error('the tab asked for the database itself');
+    return DB;
+  },
 }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
 vi.mock('../actions', () => ({ removeCommitmentAction: vi.fn() }));
@@ -151,6 +177,8 @@ afterEach(() => {
   stored.signupLocale = undefined;
   stored.moreFields = [];
   stored.moreValues = {};
+  stored.role = 'owner';
+  site.responses = null;
 });
 
 /** What the tab should say, by part, in the language under test. */
@@ -449,5 +477,170 @@ describe('Responses tab: nobody signed up', () => {
       ).toBeInTheDocument();
       cleanup();
     }
+  });
+});
+
+describe('Responses tab: what a site adds', () => {
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent);
+  const row = (name: string) => within(screen.getByRole('row', { name: new RegExp(name) }));
+
+  /**
+   * A training course's own answers: who has sent in a waiver. Pat has, Sam
+   * hasn't, and it says nothing about Kim. Only someone who may change the
+   * signup is offered to chase Sam's.
+   */
+  const waivers: SiteResponses<string> = {
+    load: async (_db, { canWrite }) => (canWrite ? 'may change' : 'may look'),
+    above: (_data, locale) => <p>1 waiver missing ({locale})</p>,
+    columns: (_data, locale) => [
+      {
+        header: `Waiver (${locale})`,
+        cell: (c) => (c.id === 'com_pat' ? <b>Sent in</b> : c.id === 'com_sam' ? 0 : null),
+      },
+      { header: 'Badge', cell: (c) => c.id === 'com_kim' && 'B-12' },
+    ],
+    status: (_data, c, locale) =>
+      c.id === 'com_sam' ? (
+        <a href="/app/waivers">Waiver missing ({locale})</a>
+      ) : c.id === 'com_ann' ? (
+        'no waiver'
+      ) : null,
+    action: (data, c, locale) => {
+      if (c.id === 'com_sam' && data === 'may change') return <button>Chase ({locale})</button>;
+      if (c.id === 'com_ann') return <a href="/app/waivers/ann">Why</a>;
+      // Not null: the site has an answer, which is no action at all.
+      return c.id === 'com_kim' ? <></> : null;
+    },
+  };
+
+  it.each(['owner', 'viewer'] as const)(
+    'shows its summary, columns, statuses and actions to an %s',
+    async (role) => {
+      stored.role = role;
+      stored.commitments = SIGN_UPS.map((c) => ({ ...c, notes: 'A note' }));
+      site.responses = waivers;
+      await renderTab();
+
+      const summary = screen.getByText('1 waiver missing (en)');
+      expect(summary.compareDocumentPosition(screen.getByRole('table'))).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(headers()).toEqual([
+        'Name',
+        'Email',
+        'Slot',
+        'Spots',
+        'Notes',
+        'Waiver (en)',
+        'Badge',
+        'Status',
+        'Actions',
+      ]);
+
+      // Named by what it holds alone: the heading a phone shows over it is
+      // hidden from screen readers, which hear the column's.
+      const pat = row('Pat Example');
+      expect(pat.getAllByRole('cell')[5]).toHaveAccessibleName('Sent in');
+      expect(pat.getByText('Waiver (en)')).toHaveAttribute('aria-hidden', 'true');
+      // Nothing to say is an empty cell, which a phone leaves out. 0 is something.
+      expect(pat.getAllByRole('cell')[6]).toBeEmptyDOMElement();
+      expect(row('Kim Example').getAllByRole('cell')[5]).toBeEmptyDOMElement();
+      expect(row('Kim Example').getAllByRole('cell')[6]).toHaveAccessibleName('B-12');
+      expect(row('Sam Example').getAllByRole('cell')[5]).toHaveAccessibleName('0');
+
+      // Its status in place of ours, or ours where it has none.
+      expect(row('Sam Example').getByRole('link', { name: 'Waiver missing (en)' })).toBeVisible();
+      expect(row('Sam Example').queryByText('confirmed')).not.toBeInTheDocument();
+      expect(row('Ann Example').getByRole('cell', { name: 'no waiver' })).toBeInTheDocument();
+      expect(row('Pat Example').getByRole('cell', { name: 'confirmed' })).toBeInTheDocument();
+      expect(row('Bo Example').getByRole('cell', { name: 'cancelled' })).toBeInTheDocument();
+
+      // Its action in place of Remove, on a cancelled row too, or ours.
+      expect(pat.getByRole('button', { name: /^Remove Pat/ })).toBeInTheDocument();
+      expect(row('Ann Example').getByRole('link', { name: 'Why' })).toBeInTheDocument();
+      expect(row('Kim Example').getAllByRole('cell')[8]).toBeEmptyDOMElement();
+      expect(row('Bo Example').getAllByRole('cell')[8]).toBeEmptyDOMElement();
+      const chase = row('Sam Example').queryByRole('button', { name: 'Chase (en)' });
+      const remove = row('Sam Example').queryByRole('button', { name: /^Remove Sam/ });
+      if (role === 'owner') {
+        expect(chase).toBeInTheDocument();
+        expect(remove).not.toBeInTheDocument();
+      } else {
+        expect(chase).not.toBeInTheDocument();
+        expect(remove).toBeInTheDocument();
+      }
+    },
+  );
+
+  it.each([
+    ['owner', true],
+    ['editor', true],
+    ['viewer', false],
+  ] as const)(
+    'loads once, given the signup, the sign-ups and what an %s may do',
+    async (role, canWrite) => {
+      stored.role = role;
+      stored.commitments = SIGN_UPS;
+      const load = vi.fn<SiteResponses<string>['load']>(async () => 'loaded');
+      site.responses = { ...waivers, load };
+      await renderTab();
+      expect(load).toHaveBeenCalledTimes(1);
+      const [db, opening] = load.mock.calls[0]!;
+      expect(db).toBe(DB);
+      expect(opening.canWrite).toBe(canWrite);
+      expect(opening.signup).toMatchObject({ id: 'sig_1', workspaceId: 'ws_1' });
+      expect(opening.signup.slots.map((s) => s.id)).toEqual(['slot_fruit', 'slot_blank']);
+      expect(opening.commitments.map((c) => c.id)).toEqual(SIGN_UPS.map((c) => c.id));
+    },
+  );
+
+  it.each(TEST_LOCALES)('is told the organizer’s language, %s', async (other) => {
+    ship('organizer', ['en', other]);
+    stored.organizerLocale = other;
+    stored.commitments = SIGN_UPS;
+    site.responses = waivers;
+    await renderTab();
+    expect(screen.getByText(`1 waiver missing (${other})`)).toBeInTheDocument();
+    expect(headers()).toContain(`Waiver (${other})`);
+    expect(screen.getByRole('link', { name: `Waiver missing (${other})` })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Chase (${other})` })).toBeInTheDocument();
+  });
+
+  it('shows its summary while nobody has signed up too', async () => {
+    site.responses = waivers;
+    await renderTab();
+    const summary = screen.getByText('1 waiver missing (en)');
+    const empty = screen.getByText(/^Nobody has signed up yet/);
+    expect(summary.compareDocumentPosition(empty)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('is the tab as it was when load answers null, and asks nothing more', async () => {
+    stored.commitments = SIGN_UPS;
+    const { container: before } = await renderTab();
+    const html = before.innerHTML;
+    cleanup();
+    const rest = vi.fn(() => {
+      throw new Error('asked without anything loaded');
+    });
+    site.responses = {
+      load: async () => null,
+      above: rest,
+      columns: rest,
+      status: rest,
+      action: rest,
+    };
+    const { container: after } = await renderTab();
+    expect(after.innerHTML).toBe(html);
+    expect(rest).not.toHaveBeenCalled();
+  });
+
+  it('needs only load', async () => {
+    stored.commitments = SIGN_UPS;
+    const { container: before } = await renderTab();
+    const html = before.innerHTML;
+    cleanup();
+    site.responses = { load: async () => 'loaded' };
+    const { container: after } = await renderTab();
+    expect(after.innerHTML).toBe(html);
   });
 });

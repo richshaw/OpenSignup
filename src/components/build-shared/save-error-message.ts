@@ -1,5 +1,6 @@
 import type { Translator } from '@/i18n/translator';
 import { MIN_DATE_YEAR } from '@/lib/reminder-fields';
+import { siteRefusal, type SiteWords } from '@/lib/site-refusal';
 import { TITLE_MIN_LENGTH } from '@/lib/signup-limits';
 import type { SaveError } from './useBuildState';
 
@@ -11,6 +12,8 @@ import type { SaveError } from './useBuildState';
 export type RefusalTranslators = {
   build: Translator<'organizer.build'>;
   errors: Translator<'organizer.errors'>;
+  /** The site's words for its own refusals (`useSiteWords('organizer')`). */
+  site?: SiteWords;
 };
 
 /**
@@ -29,9 +32,17 @@ export type RefusalTranslators = {
  * tab: its Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
  * only API callers and the AI connector's `delete_slot` are refused with it,
  * and it gets its code's line like any reason the tab doesn't word.
+ *
+ * A refusal by a site's own rule (`site.<name>`) reads as the site's words
+ * for it, or as the line for `internal` when it has none.
  */
-export function saveErrorMessage(error: SaveError, { build, errors }: RefusalTranslators): string {
+export function saveErrorMessage(
+  error: SaveError,
+  { build, errors, site }: RefusalTranslators,
+): string {
   const details = error.details ?? {};
+  const bySite = siteRefusal(site, details);
+  if (bySite) return bySite.line ?? errors('code.internal');
   switch (details.reason) {
     case 'title_too_short':
       return errors('titleTooShort', { min: TITLE_MIN_LENGTH });

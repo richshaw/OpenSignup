@@ -28,7 +28,8 @@ function coerceValue(
       const s = String(raw).trim();
       return s.length === 0 ? undefined : s.slice(0, TEXT_DEFAULT_MAX_LENGTH);
     }
-    case 'number': {
+    case 'number':
+    case 'money': {
       // The finite check stays here: the services' rule takes Infinity.
       const n = typeof raw === 'number' ? raw : Number(raw);
       return Number.isFinite(n) ? n : undefined;
@@ -49,7 +50,7 @@ export interface DroppedSummary {
   coercionFailures: Array<{
     slot: number;
     ref: string;
-    reason: 'date' | 'time' | 'enum' | 'number' | 'text';
+    reason: SlotFieldInput['fieldType'];
   }>;
   /** Enum fields that arrived with no usable choices; demoted to free text. */
   emptyEnumFields: string[];
@@ -122,7 +123,7 @@ export function magicComposeToTemplate(
       fieldType = 'text';
       choices = undefined;
     }
-    const config = configFor(fieldType, choices);
+    const config = configFor(fieldType, choices, f.currency);
     fields.push({
       ref: f.ref,
       label: f.label,

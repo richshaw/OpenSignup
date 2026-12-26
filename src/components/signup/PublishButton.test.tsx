@@ -12,7 +12,12 @@ import {
 import { BuildWysiwyg } from '@/components/build-wysiwyg/BuildWysiwyg';
 import { shareText } from '@/components/share/share-text';
 import { getTestTranslator } from '@/i18n/testing/translator';
-import { publishCheckCopy, publishCheckTarget, type PublishCheck } from '@/lib/publish-check';
+import {
+  publishCheckCopy,
+  publishCheckTarget,
+  sitePublishAnswer,
+  type PublishCheck,
+} from '@/lib/publish-check';
 import { BuildBridge, useRegisterBuildTab } from './BuildBridge';
 import { HeaderAnnouncer } from './HeaderAnnouncer';
 import { signupHeaderText } from './header-text';
@@ -62,6 +67,17 @@ const answer = (check: PublishCheck) => ({
   copy: publishCheckCopy(check, getTestTranslator('organizer.signup.check')),
   target: publishCheckTarget(check),
 });
+
+/** What the action answers when the site's own rule refused, in the site's words. */
+const bySite = sitePublishAnswer(
+  {
+    title: 'Add a venue first',
+    body: '2 slots have no venue.',
+    link: { href: '/app/venues', label: 'Add a venue' },
+    dismiss: 'Later',
+  },
+  getTestTranslator('organizer.signup.check'),
+);
 
 /** A window this wide; jsdom has no matchMedia of its own. */
 function windowWidth(width: number) {
@@ -439,6 +455,28 @@ describe('the check on a computer', () => {
   });
 });
 
+describe('a refusal by the site’s own rule', () => {
+  it.each([
+    ['desktop', 1280],
+    ['phone', 390],
+  ] as const)('shows in the check’s panel on a %s, its fix a link', async (where, width) => {
+    windowWidth(width);
+    render(<Header action={async () => bySite} />);
+    const publish = publishIn(where);
+    await press(publish);
+
+    const panel = await screen.findByRole('dialog', { name: 'Add a venue first' });
+    expect(panel).toHaveAccessibleDescription('2 slots have no venue.');
+    const link = within(panel).getByRole('link', { name: 'Add a venue' });
+    expect(link).toHaveAttribute('href', '/app/venues');
+    await waitFor(() => expect(link).toHaveFocus());
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Later' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(publish).toHaveFocus());
+  });
+});
+
 describe('the check on a phone', () => {
   beforeEach(() => windowWidth(390));
 
@@ -521,8 +559,9 @@ describe('Done after the check’s fix', () => {
         groupByFieldRefs: [],
       }}
       committedBySlot={{}}
+      heldBySlot={{}}
       locale="en"
-      fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1' }}
+      fieldDefaults={{ name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' }}
     />
   );
   const what = () => screen.getByRole('textbox', { name: 'What value' });

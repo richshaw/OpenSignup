@@ -14,8 +14,8 @@ import {
 import { toFieldRef } from './slot-field-basics';
 
 describe('FIELD_TYPES', () => {
-  it('lists the five primitive field types', () => {
-    expect([...FIELD_TYPES]).toEqual(['text', 'date', 'time', 'number', 'enum']);
+  it('lists the field types, in the order they are offered', () => {
+    expect([...FIELD_TYPES]).toEqual(['text', 'date', 'time', 'number', 'money', 'enum']);
   });
 });
 
@@ -50,6 +50,17 @@ describe('SlotFieldConfigSchema', () => {
       unit: 'lbs',
       target: 50,
     });
+  });
+
+  it('accepts money config with a currency it knows, and nothing else', () => {
+    expect(SlotFieldConfigSchema.parse({ fieldType: 'money', currency: 'EUR' })).toEqual({
+      fieldType: 'money',
+      currency: 'EUR',
+    });
+    for (const currency of [undefined, '', 'eur', 'XYZ', '$']) {
+      const parsed = SlotFieldConfigSchema.safeParse({ fieldType: 'money', currency });
+      expect(parsed.success, String(currency)).toBe(false);
+    }
   });
 
   it('accepts enum config with choices', () => {
@@ -292,6 +303,7 @@ describe('configFor', () => {
       { fieldType: 'date' },
       { fieldType: 'time' },
       { fieldType: 'number' },
+      { fieldType: 'money', currency: 'USD' },
       { fieldType: 'enum', choices: ['Option 1'] },
     ]);
     for (const config of configs) {
