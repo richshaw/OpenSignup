@@ -12,7 +12,7 @@ import {
 import { BuildBridge, useBuildBridge } from '@/components/signup/BuildBridge';
 import { BuildWysiwyg } from './BuildWysiwyg';
 import type { SignupSettings } from '@/schemas/signups';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 
@@ -80,11 +80,11 @@ describe('BuildWysiwyg — responsive sheet layout', () => {
         sortOrder: i,
         config: { fieldType: 'text' as const, maxLength: 200 },
       }));
-    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} />);
+    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} initialSlots={[]} />);
     expect(findSheet(four.container)!.className).toMatch(/md:max-w-\[720px\]/);
     four.unmount();
 
-    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} />);
+    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} initialSlots={[]} />);
     expect(findSheet(six.container)!.className).toMatch(/md:max-w-\[960px\]/);
   });
 });
@@ -700,10 +700,15 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     sortOrder: 1,
     config: { fieldType: 'text' as const, maxLength: 200 },
   };
-  const slots = [
-    { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
-    { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
-  ];
+  // A list of its own for each test: the tab opens one it has shown before as
+  // it left it.
+  let slots: ComponentProps<typeof BuildWysiwyg>['initialSlots'];
+  beforeEach(() => {
+    slots = [
+      { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
+      { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
+    ];
+  });
 
   // What Publish and share does when the bridge hands it the focus back.
   const handBack = vi.fn();
