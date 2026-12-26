@@ -21,8 +21,10 @@ const english = {
 // ---------------------------------------------------------------------------
 
 /**
- * The hook on a page of its own: it knows a page by its list of slots, and
- * opens one it has shown before as the tab that showed it left it.
+ * The hook on a page and a signup of its own. It knows a page by its list of
+ * slots, and opens one it has shown before as the tab that showed it left it.
+ * It knows a signup by its id, and reads one left mid-save again, which the
+ * test before may have done: `Object` makes the id a key like no other.
  */
 function useBuildState(
   signupId: string,
@@ -31,8 +33,8 @@ function useBuildState(
   settings: SignupSettings,
   meta = { title: '', description: '' },
 ) {
-  const [ownSlots] = useState(() => [...slots]);
-  return useTheHook(signupId, fields, ownSlots, settings, meta, async () => true);
+  const [own] = useState(() => ({ id: Object(signupId) as string, slots: [...slots] }));
+  return useTheHook(own.id, fields, own.slots, settings, meta);
 }
 
 const makeField = (overrides: Partial<BuildField> = {}): BuildField => ({
@@ -3957,7 +3959,11 @@ describe('useBuildState opened on a page a tab has shown before', () => {
   /** The tab's element, with a box in it, as its component sets it. */
   let sheet: HTMLDivElement;
   let box: HTMLInputElement;
+  /** Another signup for each test, since the hook remembers one left mid-save. */
+  let signupId = '';
+  let signups = 0;
   beforeEach(() => {
+    signupId = `sig_${++signups}`;
     sheet = document.body.appendChild(document.createElement('div'));
     box = sheet.appendChild(document.createElement('input'));
   });
@@ -4000,7 +4006,7 @@ describe('useBuildState opened on a page a tab has shown before', () => {
       vi.fn(
         (url: string, init: RequestInit) =>
           new Promise<Response>((resolve, reject) => {
-            if (url === '/api/signups/sig_test/build') {
+            if (url === `/api/signups/${signupId}/build`) {
               readings.push((res) => (res instanceof Error ? reject(res) : resolve(res)));
             } else {
               saves.push({ body: JSON.parse(String(init.body)), answer: resolve });
@@ -4017,10 +4023,10 @@ describe('useBuildState opened on a page a tab has shown before', () => {
     };
   }
 
-  function openTab(p: BuildTabReading, earlierSaves: () => Promise<unknown> = async () => true) {
+  function openTab(p: BuildTabReading) {
     const tab = renderHook(
       (shown: BuildTabReading) =>
-        useTheHook('sig_test', shown.fields, shown.slots, shown.settings, shown, earlierSaves),
+        useTheHook(signupId, shown.fields, shown.slots, shown.settings, shown),
       { initialProps: p },
     );
     tab.result.current.sheetRef.current = sheet;
@@ -4028,9 +4034,9 @@ describe('useBuildState opened on a page a tab has shown before', () => {
   }
 
   /** The same, once a tab has shown `p` and closed: what Back does. */
-  async function comeBack(p: BuildTabReading, earlierSaves?: () => Promise<unknown>) {
+  async function comeBack(p: BuildTabReading) {
     openTab(p).unmount();
-    const tab = openTab(p, earlierSaves);
+    const tab = openTab(p);
     await act(async () => {});
     return tab;
   }
@@ -4051,6 +4057,14 @@ describe('useBuildState opened on a page a tab has shown before', () => {
 
   it('asks for no reading the first time, when the page has just been read', async () => {
     const server = stubServer();
+    openTab(page(22));
+    await act(async () => {});
+    expect(server.readings).toHaveLength(0);
+  });
+
+  it('asks for none on a page just read, when the last tab left nothing to save', async () => {
+    const server = stubServer();
+    openTab(page(22)).unmount();
     openTab(page(22));
     await act(async () => {});
     expect(server.readings).toHaveLength(0);
@@ -4135,13 +4149,81 @@ describe('useBuildState opened on a page a tab has shown before', () => {
     expect(tab.result.current.counted).toBeNull();
   });
 
-  it('waits for the saves the last tab sent as it went', async () => {
-    const server = stubServer();
-    let settle: () => void = () => {};
-    await comeBack(page(22), () => new Promise<void>((resolve) => (settle = resolve)));
-    expect(server.readings).toHaveLength(0);
-    await act(async () => settle());
-    expect(server.readings).toHaveLength(1);
+  describe('after one was left with a save on its way', () => {
+    /** Opens a tab on `p`, changes a cell and leaves, the save sent as it goes. */
+    async function leaveMidSave(p: BuildTabReading, ref = 'chairs', value = '100') {
+      const tab = openTab(p);
+      await act(async () => tab.result.current.editCell('r1', ref, value));
+      tab.unmount();
+    }
+
+    it('shows the change, and asks for a reading once the save has settled', async () => {
+      const server = stubServer();
+      const old = page(22);
+      await leaveMidSave(old);
+      const tab = openTab(old);
+      await act(async () => {});
+      expect(chairsShown(tab)).toBe('100');
+      expect(server.readings).toHaveLength(0);
+      await server.save();
+      expect(server.readings).toHaveLength(1);
+    });
+
+    it('waits for it through a tab opened and left meanwhile', async () => {
+      const server = stubServer();
+      const old = page(22);
+      await leaveMidSave(old);
+      openTab(old).unmount();
+      openTab(old);
+      await act(async () => {});
+      expect(server.readings).toHaveLength(0);
+      await server.save();
+      expect(server.readings).toHaveLength(1);
+    });
+
+    it("waits for the saves of every tab before it, not only the last one's", async () => {
+      const server = stubServer();
+      const old = page(22);
+      await leaveMidSave(old);
+      await leaveMidSave(old, 'what', 'Lemonade');
+      openTab(old);
+      await server.save();
+      expect(server.readings).toHaveLength(0);
+      await act(async () => server.saves[0]!.answer(jsonResponse({ data: {} })));
+      expect(server.readings).toHaveLength(1);
+    });
+
+    it('waits for it on another page of the signup, last shown before the change', async () => {
+      const server = stubServer();
+      const older = page(22);
+      openTab(older).unmount();
+      await leaveMidSave(page(22));
+      const tab = openTab(older);
+      await act(async () => {});
+      expect(server.readings).toHaveLength(0);
+      await server.save();
+      await server.arrive(page(100));
+      expect(chairsShown(tab)).toBe('100');
+    });
+
+    it('reads again even a page just read, which the server may have read before the save', async () => {
+      const server = stubServer();
+      await leaveMidSave(page(22));
+      await server.save();
+      const tab = openTab(page(22));
+      await act(async () => {});
+      await server.arrive(page(100));
+      expect(chairsShown(tab)).toBe('100');
+    });
+  });
+
+  it('opens with the last title saved when the one before it was left with none', async () => {
+    stubServer();
+    const old = page(22);
+    const first = openTab(old);
+    await act(async () => first.result.current.updateSignupMeta({ title: '' }));
+    first.unmount();
+    expect(openTab(old).result.current.state.title).toBe('Potluck');
   });
 
   it.each([

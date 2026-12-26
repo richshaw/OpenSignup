@@ -18,10 +18,8 @@ test.describe('coming back to the Build tab', () => {
 
   /** A draft with a slot that has Juice for `what` and 22 for its Number field, Chairs. */
   async function createChairs(page: Page) {
-    const draft = await createDraft(page.request, {
-      title: `Coming back ${Date.now()}`,
-      values: { what: 'Juice' },
-    });
+    const title = `Coming back ${Date.now()}`;
+    const draft = await createDraft(page.request, { title, values: { what: 'Juice' } });
     const field = await page.request.post(`/api/signups/${draft.id}/fields`, {
       data: {
         ref: 'chairs',
@@ -35,7 +33,7 @@ test.describe('coming back to the Build tab', () => {
       data: { values: { what: 'Juice', chairs: 22 } },
     });
     expect(filled.ok(), await filled.text()).toBe(true);
-    return { ...draft, chairsId: ((await field.json()).data as { id: string }).id };
+    return { ...draft, title, chairsId: ((await field.json()).data as { id: string }).id };
   }
 
   /** The values of a slot on the server, the signup's first if it isn't named. */
@@ -46,8 +44,8 @@ test.describe('coming back to the Build tab', () => {
     return slots.find((s) => !slotId || s.id === slotId)?.values;
   }
 
-  const openSlot = (page: Page) =>
-    page.getByRole('button', { name: /^Edit slot — Juice,/ }).click();
+  const slot = (page: Page) => page.getByRole('button', { name: /^Edit slot — Juice,/ });
+  const openSlot = (page: Page) => slot(page).click();
   const chairsBox = (page: Page) => page.getByLabel('Chairs value');
   const whatBox = (page: Page) => page.getByLabel('What value');
   const tab = (page: Page, name: RegExp) => page.getByRole('tab', { name });
@@ -144,6 +142,82 @@ test.describe('coming back to the Build tab', () => {
       await expect(whatBox(page)).toHaveValue('Lemonade');
     });
   }
+
+  test.describe('with a save still on its way', () => {
+    /** The link to Your signups in the header, there on a phone too. */
+    async function goToYourSignups(page: Page) {
+      await page.getByRole('banner').getByRole('link').first().click();
+      await onYourSignups(page);
+    }
+    const onYourSignups = (page: Page) =>
+      expect(page.getByRole('heading', { name: 'Your signups' })).toBeVisible();
+
+    /** Out of the Build tab and back. The first two draw it from the router's memory. */
+    const waysBack: { by: string; go: (page: Page, title: string) => Promise<unknown> }[] = [
+      {
+        by: 'Back to Your signups, then Forward',
+        go: async (page) => {
+          await page.goBack();
+          await onYourSignups(page);
+          await page.goForward();
+        },
+      },
+      {
+        by: 'the link to Your signups, then Back',
+        go: async (page) => {
+          await goToYourSignups(page);
+          await page.goBack();
+        },
+      },
+      {
+        by: "the link to Your signups, then the signup's own",
+        go: async (page, title) => {
+          await goToYourSignups(page);
+          await page.getByRole('link', { name: title }).click();
+        },
+      },
+      {
+        by: "Responses, then the tab's link",
+        go: async (page) => {
+          await goToResponses(page);
+          await tab(page, /^Build/).click();
+        },
+      },
+    ];
+
+    for (const { by, go } of waysBack) {
+      test(`by ${by}, what was changed is shown once it has saved`, async ({ page }) => {
+        const { id, title } = await createChairs(page);
+        await page.goto('/app');
+        await page.getByRole('link', { name: title }).click();
+
+        let letItGo = () => {};
+        const held = new Promise<void>((resolve) => {
+          letItGo = resolve;
+        });
+        await page.route('**/api/slots/*', async (route) => {
+          await held;
+          await route.continue();
+        });
+        await openSlot(page);
+        await chairsBox(page).fill('100');
+        await go(page, title);
+        await expect(slot(page)).toBeVisible();
+        // Changed elsewhere too, so that the title says when the reading shows.
+        const renamed = await page.request.patch(`/api/signups/${id}`, {
+          data: { title: 'Named elsewhere' },
+        });
+        expect(renamed.ok(), await renamed.text()).toBe(true);
+
+        letItGo();
+        await expect(page.getByRole('button', { name: 'Signup title' })).toHaveText(
+          'Named elsewhere',
+        );
+        await expect(slot(page)).toContainText('100');
+        expect(await savedValues(page, id)).toEqual({ what: 'Juice', chairs: 100 });
+      });
+    }
+  });
 
   test.describe('by Back, before the tab has read again', () => {
     const heading = (page: Page, name: string) =>

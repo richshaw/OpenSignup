@@ -412,17 +412,22 @@ const lastShown = new WeakMap<
 >();
 
 /**
- * `earlierSaves` resolves once the saves an earlier Build tab sent as it went
- * have settled, which a tab drawn from the router's memory waits for before it
- * asks what the server has now.
+ * For each signup whose Build tab was left with saves on their way, what
+ * settles once those have. The next tab waits for it before it asks what the
+ * server has now, whichever way the organizer comes back. It's kept out here,
+ * by signup, because the signup's layout goes when they leave the signup, and
+ * because they can come back to another page of it than the one they left. By
+ * the tab's own link that's a page just read, maybe before such a save reached
+ * the server, so a signup in here is always read again.
  */
+const leftSaving = new Map<string, Promise<unknown>>();
+
 export function useBuildState(
   signupId: string,
   initialFields: SlotFieldDefinition[],
   initialSlots: BuildSlot[],
   initialSettings: SignupSettings,
   initialMeta: { title: string; description: string },
-  earlierSaves: () => Promise<unknown>,
 ) {
   // What the last tab showed of this same page, if there was one. Only the
   // first render reads it.
@@ -687,9 +692,13 @@ export function useBuildState(
   // Fresh readings
   // ---------------------------------------------------------------------------
 
+  /** Whether no edit is waiting to save and no save is on its way. */
+  const nothingToSave = () => timersRef.current.size + inFlightRef.current.size === 0;
+
   /**
    * Takes in what the server has now, for a tab drawn from the router's memory,
-   * which lacks anything changed elsewhere since. One rule says when: **a
+   * which lacks anything changed elsewhere since, and for one opened after
+   * saves were left on their way (`leftSaving`). One rule says when: **a
    * reading is asked for, and shown, only while the tab is at rest.** That is
    * while no edit is waiting to save, no save is on its way, and the organizer
    * isn't in the middle of anything on the tab (`watchUse` lists every way they
@@ -705,8 +714,8 @@ export function useBuildState(
    */
   async function catchUp(gone: AbortSignal): Promise<void> {
     const inUse = watchUse(sheetRef, gone);
-    const atRest = () => timersRef.current.size + inFlightRef.current.size === 0 && !inUse();
-    await earlierSaves();
+    const atRest = () => nothingToSave() && !inUse();
+    await leftSaving.get(signupId);
     while (!gone.aborted) {
       if (atRest()) {
         const changes = changesRef.current;
@@ -738,14 +747,17 @@ export function useBuildState(
     }
   }
 
-  // Once, as the tab opens. Through a ref, since each render makes these
+  // Once, as the tab opens, and as it goes, when every edit still waiting out
+  // its debounce is sent. Through a ref, since each render makes these
   // functions anew and they work from refs whichever it was.
   const openRef = useRef(() => {
     const gone = new AbortController();
-    if (before) void catchUp(gone.signal);
+    if (before || leftSaving.has(signupId)) void catchUp(gone.signal);
     return () => {
       gone.abort();
       clearSavedTimer();
+      if (nothingToSave()) return;
+      leftSaving.set(signupId, Promise.all([leftSaving.get(signupId), flushPendingSaves()]));
     };
   });
   useEffect(() => openRef.current(), []);
@@ -1155,22 +1167,6 @@ export function useBuildState(
     );
   };
 
-  // Flush all pending saves on unmount — call each pending saveFn immediately,
-  // then cancel the timer and drop it, so it doesn't double-fire, even when a
-  // flushPendingSaves after unmount (Publish on another tab) sends what's left.
-  // Capture timersRef.current in a variable so the cleanup uses the same Map
-  // reference that was set at effect-run time (avoids the exhaustive-deps warning).
-  useEffect(() => {
-    const timers = timersRef.current;
-    return () => {
-      for (const [, { timeoutId, saveFn }] of timers) {
-        clearTimeout(timeoutId);
-        void saveFn();
-      }
-      timers.clear();
-    };
-  }, []);
-
   /**
    * Sends every edit still waiting out its debounce now, and resolves once no
    * save is waiting or in flight, including one a save sets off as it ends
@@ -1198,12 +1194,12 @@ export function useBuildState(
     }
   };
 
-  // A reload, a closed tab or leaving the site doesn't unmount React, so the
-  // cleanup above never runs then: send what's waiting as the page goes away.
-  // Every slot save it sends, or that was already waiting behind one in
-  // flight, goes now: a save still waiting once the page has gone is never
-  // sent, and the browser dropping the one in flight would roll back the
-  // values it would send.
+  // A reload, a closed tab or leaving the site doesn't unmount React, so what
+  // `openRef` does as the tab goes never happens then: send what's waiting as
+  // the page goes away. Every slot save it sends, or that was already waiting
+  // behind one in flight, goes now: a save still waiting once the page has gone
+  // is never sent, and the browser dropping the one in flight would roll back
+  // the values it would send.
   usePageLeave(() => {
     leavingRef.current = true;
     void flushPendingSaves();
@@ -1260,7 +1256,9 @@ export function useBuildState(
         }
       }
       if (Object.keys(revert).length > 0) {
-        dispatch({ type: 'OPTIMISTIC_UPDATE_META', patch: revert });
+        // On stateRef too: when it's the tab's going that sends this, there's
+        // no render to catch it up, and the next tab opens as this one ended.
+        apply({ type: 'OPTIMISTIC_UPDATE_META', patch: revert });
       }
       if (Object.keys(body).length === 0) {
         if (titleTooShort) markError(TITLE_TOO_SHORT);

@@ -4,11 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import {
-  useBuildBridge,
-  useRegisterBuildTab,
-  useReportSlotCount,
-} from '@/components/signup/BuildBridge';
+import { useRegisterBuildTab, useReportSlotCount } from '@/components/signup/BuildBridge';
 import {
   useBuildState,
   type BuildField,
@@ -171,7 +167,6 @@ function BuildSheet({
   const t = useTranslations('organizer.build.sheet');
   const { lang } = useSignupLanguage();
   const router = useRouter();
-  const { flushPendingSaves: earlierSaves } = useBuildBridge();
   const {
     state,
     counted,
@@ -193,14 +188,7 @@ function BuildSheet({
     setCapacity,
     moveRow,
     flushPendingSaves,
-  } = useBuildState(
-    signupId,
-    initialFields,
-    initialSlots,
-    initialSettings,
-    signupMeta,
-    earlierSaves,
-  );
+  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, signupMeta);
 
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
