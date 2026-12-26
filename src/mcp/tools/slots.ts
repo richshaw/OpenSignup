@@ -68,7 +68,7 @@ export const updateSlotTool = defineTool({
   scope: 'signups:write',
   title: 'Update slot',
   description:
-    "Change a slot's values, capacity (a number, or null for unlimited) or status (open or closed). Pass only what changes. If you pass values, they replace all of the slot's values, so include every field. To change the order slots are shown in, call reorder_slots.",
+    "Change a slot's values, capacity (a number, or null for unlimited) or status (open or closed). Pass only what changes, in values too: a field left out of values keeps the value it has, and null clears one. To change the order slots are shown in, call reorder_slots.",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: SlotUpdateSchema,
   handler: async (ctx, input) => {
@@ -87,7 +87,7 @@ export const updateSlotsTool = defineTool({
   name: 'update_slots',
   scope: 'signups:write',
   title: 'Update slots',
-  description: `Change several slots of one signup in one call (up to ${MAX_SLOT_UPDATE_ROWS}), by the same rules as update_slot. Each row has a slotId and what changes for that slot: values, capacity (a number, or null for unlimited) or status (open or closed). If a row passes values, they replace all of that slot's values, so include every field. Each slot can appear once. If any row is refused, nothing changes, and the error's field names the row (slots.3.capacity). The result lists the slots in the order given. Filling in a field on every slot after add_field is one call.`,
+  description: `Change several slots of one signup in one call (up to ${MAX_SLOT_UPDATE_ROWS}), by the same rules as update_slot. Each row has a slotId and what changes for that slot: values, capacity (a number, or null for unlimited) or status (open or closed). A field left out of a row's values keeps the value that slot has, and null clears one. Each slot can appear once. If any row is refused, nothing changes, and the error's field names the row (slots.3.capacity). The result lists the slots in the order given. Filling in a field on every slot after add_field is one call.`,
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: z.object({
     signupId: z.string(),

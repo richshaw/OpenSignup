@@ -58,15 +58,19 @@ export function toSignupViewSignup(
  * (`hasTime`) depends on which time field pairs with the reminder date field,
  * and the view's own fields carry neither the reminder ref nor sort orders.
  * A slot inside the signup's lockout before it starts (`slotInLockout`) is
- * shown closed, since the service refuses a sign-up for it.
+ * shown closed, since the service refuses a sign-up for it. `held` is there
+ * only on a slot with spots held (`heldBySlot`), so a signup on a site that
+ * holds none is the same as ever, in the public API too.
  */
 export function toSignupViewSlots(
   signup: SourceSignup,
   committedBySlot?: Record<string, number>,
   now: number = Date.now(),
+  heldBySlot?: Record<string, number>,
 ): SignupViewSlot[] {
   return signup.slots.map((slot) => {
     const values = (slot.values as Record<string, unknown>) ?? {};
+    const held = heldBySlot?.[slot.id] ?? 0;
     return {
       id: slot.id,
       ref: slot.ref,
@@ -80,20 +84,23 @@ export function toSignupViewSlots(
         ? 'closed'
         : (slot.status as SlotStatus),
       committed: committedBySlot?.[slot.id] ?? 0,
+      ...(held > 0 ? { held } : {}),
     };
   });
 }
 
 /**
  * Everything the signup's view needs from a signup as a service loads it,
- * with the sign-up counts per slot; the live page and the organizer's
- * preview both pass them, so a preview of a live signup shows the spots
- * left, and the printed sheet (`./print`) lists the same groups. A field
- * definition already fits `SignupViewField`, so the fields go as they are.
+ * with the spots taken per slot, and how many of them are only held
+ * (`spotsBySlot`); the live page and the organizer's preview both pass them,
+ * so a preview of a live signup shows the spots left, and the printed sheet
+ * (`./print`) lists the same groups. A field definition already fits
+ * `SignupViewField`, so the fields go as they are.
  */
 export function toSignupViewProps(
   signup: SourceSignup & Parameters<typeof toSignupViewSignup>[0] & { slug: string },
   committedBySlot?: Record<string, number>,
+  heldBySlot?: Record<string, number>,
 ): {
   signup: SignupViewSignup;
   fields: SignupViewField[];
@@ -105,7 +112,7 @@ export function toSignupViewProps(
     signup: toSignupViewSignup(signup),
     fields: signup.fields,
     groupByRef: signup.settings.groupByFieldRefs?.[0] ?? null,
-    slots: toSignupViewSlots(signup, committedBySlot),
+    slots: toSignupViewSlots(signup, committedBySlot, undefined, heldBySlot),
     slug: signup.slug,
   };
 }
@@ -133,6 +140,7 @@ export function toPublicSignup(
     opensAt: Date | null;
     closesAt: Date | null;
     committedBySlot: Record<string, number>;
+    heldBySlot: Record<string, number>;
   },
   locale: CatalogLocale,
   now: number = Date.now(),
@@ -160,7 +168,7 @@ export function toPublicSignup(
       fieldType,
       config,
     })),
-    slots: toSignupViewSlots(signup, signup.committedBySlot, now),
+    slots: toSignupViewSlots(signup, signup.committedBySlot, now, signup.heldBySlot),
     committedBySlot: signup.committedBySlot,
   };
 }

@@ -5,9 +5,11 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import { BUILD_TAB_NAMESPACES } from '@/components/build-wysiwyg/client-namespaces';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { messagesFor } from '@/i18n/translator';
+import type { BuildTab as SiteBuildTab, BuildTabOpening } from '@/services/site-rules';
 
 // Unit tests have no server environment. The instance sets no language
 // unless a test sets one. Text comes from the catalog in English, and as a
@@ -24,10 +26,12 @@ const stored = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   status: 'draft',
   organizerLocale: null as string | null,
+  role: 'owner',
+  fields: [] as unknown[],
 }));
 vi.mock('@/auth/session', () => ({
   requireOrganizerSession: async () => ({ locale: stored.organizerLocale }),
-  toActor: () => ({ kind: 'anonymous' }),
+  toActor: () => ({ kind: 'organizer', id: 'org_1', workspaceRoles: { ws_1: stored.role } }),
 }));
 vi.mock('@/services/signups.cached', () => ({
   loadSignupForOrganizer: async () => ({
@@ -39,13 +43,26 @@ vi.mock('@/services/signups.cached', () => ({
       description: '',
       status: stored.status,
       settings: stored.settings,
-      fields: [],
+      fields: stored.fields,
       slots: [],
     },
   }),
-  loadCommittedBySlotForOrganizer: async () => ({ ok: true, value: {} }),
+  loadSpotsBySlotForOrganizer: async () => ({ ok: true, value: { taken: {}, held: {} } }),
 }));
+// A site with words for its own refusals gives its pages those too
+// (src/i18n/site-words.test.ts). These tests are of a site with none.
+vi.mock('@/messages/extensions/en.json', () => ({ default: {} }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: async () => {} }));
+// A site's own lines on the tab: none, unless a test fills them in.
+const site = vi.hoisted(() => ({ tab: null as SiteBuildTab | null, db: {} }));
+vi.mock('@/site/build-tab', () => ({
+  get buildTab() {
+    return site.tab;
+  },
+}));
+vi.mock('@/db/client', () => ({ getDb: () => site.db }));
+const logged = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock('@/lib/log', () => ({ log: logged }));
 const builder = vi.hoisted(() => ({
   props: undefined as Record<string, unknown> | undefined,
   messages: undefined as { locale: string; messages: unknown } | undefined,
@@ -94,6 +111,10 @@ afterEach(() => {
   stored.settings = {};
   stored.status = 'draft';
   stored.organizerLocale = null;
+  stored.role = 'owner';
+  stored.fields = [];
+  site.tab = null;
+  logged.error.mockClear();
   instance.defaultLocale = undefined;
   builder.props = undefined;
   builder.messages = undefined;
@@ -103,7 +124,7 @@ describe('Build tab: the signup’s language', () => {
   it('hands down English, and English defaults, for an English signup', async () => {
     expect(await handedDown()).toEqual({
       locale: 'en',
-      fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
+      fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' },
     });
   });
 
@@ -115,6 +136,7 @@ describe('Build tab: the signup’s language', () => {
       fieldDefaults: {
         name: `participant.defaults.untitledField in ${OTHER_LOCALE}`,
         firstChoice: `participant.defaults.firstChoice in ${OTHER_LOCALE}`,
+        currency: STARTING_CURRENCY[OTHER_LOCALE],
       },
     });
   });
@@ -204,5 +226,65 @@ describe('Build tab: a draft made from a site’s example', () => {
     const t = (key: string) => `organizer.starter.notice.${key} in ${OTHER_LOCALE}`;
     expect(container).toHaveTextContent(`${t('title')}${t('body')} ${t('dismiss')}`);
     expect(screen.getByRole('link', { name: t('dismiss') })).toBeInTheDocument();
+  });
+});
+
+describe('Build tab: a site’s own lines', () => {
+  const room = {
+    id: 'fld_1',
+    ref: 'room',
+    label: 'Room',
+    fieldType: 'text',
+    sortOrder: 0,
+    config: { fieldType: 'text', maxLength: 200 },
+  };
+
+  it('hands nothing down when a site has none', async () => {
+    await open();
+    expect(builder.props).not.toHaveProperty('siteLines');
+  });
+
+  it.each([
+    ['owner', true],
+    ['viewer', false],
+  ])('reads them for the %s looking, in their language', async (role, canWrite) => {
+    ship('organizer', ['en', OTHER_LOCALE]);
+    stored.organizerLocale = OTHER_LOCALE;
+    stored.role = role;
+    stored.fields = [room];
+    const load = vi.fn(async (_db: unknown, _opening: BuildTabOpening) => ({ rooms: ['Oak'] }));
+    site.tab = { load };
+    await open();
+    expect(load).toHaveBeenCalledTimes(1);
+    const [db, opening] = load.mock.calls[0]!;
+    expect(db).toBe(site.db);
+    expect(opening).toMatchObject({
+      signup: { id: 'sig_1', workspaceId: 'ws_1' },
+      fields: [room],
+      canWrite,
+      locale: OTHER_LOCALE,
+    });
+    expect(builder.props?.siteLines).toEqual({ data: { rooms: ['Oak'] }, canWrite });
+  });
+
+  it('sends the browser the catalog sections they name, beside the tab’s own', async () => {
+    // Stands in for a section of the site's own, which OpenSignup has none of.
+    site.tab = { load: async () => null, messages: ['organizer.newSignup'] };
+    await open();
+    expect(builder.messages?.messages).toEqual(
+      messagesFor('en', [...BUILD_TAB_NAMESPACES, 'organizer.newSignup']),
+    );
+  });
+
+  it('shows the tab without them when reading them fails', async () => {
+    const err = new Error('no such table');
+    site.tab = { load: () => Promise.reject(err) };
+    await open();
+    expect(builder.props).toBeDefined();
+    expect(builder.props).not.toHaveProperty('siteLines');
+    expect(logged.error).toHaveBeenCalledWith(
+      { err, signupId: 'sig_1' },
+      expect.stringContaining('failed to load'),
+    );
   });
 });

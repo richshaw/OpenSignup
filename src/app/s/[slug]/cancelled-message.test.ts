@@ -40,6 +40,19 @@ describe('cancelledPage', () => {
     expect(CANCELLED_PAGE[state]).toEqual({ title: 'Your spot was cancelled', body });
   });
 
+  // Nobody cancelled it: the site held it, and let it go.
+  it('says a held spot is no longer held, with the same line about the slot', () => {
+    const t = getTestTranslator('participant.cancelledPage');
+    const released = cancelledPage(t, { released: true });
+    for (const state of ['open', 'full', 'slotClosed', 'signupClosed'] as const) {
+      expect(released[state]).toEqual({
+        title: "We're no longer holding this spot",
+        body: CANCELLED_PAGE[state].body,
+      });
+    }
+    expect(cancelledPage(t, { released: false })).toEqual(CANCELLED_PAGE);
+  });
+
   // One person's place is a "spot", as in the help pages. "Sign-up" beside
   // "the signup" (the page) read as one word spelt two ways.
   it.each(Object.entries(CANCELLED_PAGE))('%s never calls it a sign-up', (_, copy) => {
@@ -97,6 +110,14 @@ describe('cancelledPage', () => {
         title: `participant.cancelledPage.moved.title in ${OTHER_LOCALE}`,
         body: `participant.cancelledPage.moved.body in ${OTHER_LOCALE}`,
       },
+    });
+  });
+
+  it('takes the released title from the catalog too', () => {
+    const other = getStandInTranslator(OTHER_LOCALE, 'participant.cancelledPage');
+    expect(cancelledPage(other, { released: true }).full).toEqual({
+      title: `participant.cancelledPage.released in ${OTHER_LOCALE}`,
+      body: `participant.cancelledPage.full in ${OTHER_LOCALE}`,
     });
   });
 

@@ -10,6 +10,7 @@ import Provider, {
 import type { JWK } from 'jose';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
+import { escapeHtml } from '@/lib/escape-html';
 import { log } from '@/lib/log';
 import {
   OAUTH_COOKIES,
@@ -258,13 +259,6 @@ function toClientMetadata(c: StaticClient): ClientMetadata {
     redirect_uris: c.redirect_uris,
     application_type: c.application_type ?? 'native',
   };
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  );
 }
 
 /** Where the home page link's tags sit while the sentence around them is escaped. */

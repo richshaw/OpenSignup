@@ -19,8 +19,30 @@ const ENGLISH = {
     welcome: 'Welcome',
     maybe: 'Maybe',
     unused: 'Nobody reads this',
+    extensions: {
+      errors: {
+        members_only: 'Only {club} members can sign up here.',
+        nested: { deeper: 'No refusal reads this' },
+      },
+      banner: { hello: 'Nobody reads this either' },
+    },
   },
-  organizer: { status: { open: 'Open', closed: 'Closed', draft: 'Draft' } },
+  organizer: {
+    status: { open: 'Open', closed: 'Closed', draft: 'Draft' },
+    extensions: {
+      errors: { kept_by_club: 'The club keeps this signup.' },
+      publish: {
+        no_venue: {
+          title: 'Add a venue first',
+          body: 'A slot has no venue.',
+          action: 'Add a venue',
+          dismiss: 'Later',
+          footnote: 'Nothing shows this',
+        },
+        loose: 'Nor this',
+      },
+    },
+  },
 } satisfies Catalog;
 
 const FIXTURES = {
@@ -134,6 +156,21 @@ describe('findUsedKeys', () => {
     expect(found.used).toContain('participant.welcome');
   });
 
+  it("counts a site's words for its own refusals, which no call names", () => {
+    expect(found.used).toContain('participant.extensions.errors.members_only');
+    expect(found.used).toContain('organizer.extensions.errors.kept_by_club');
+    // Only what a refusal can reach.
+    expect(found.used).not.toContain('participant.extensions.errors.nested.deeper');
+    expect(found.used).not.toContain('participant.extensions.banner.hello');
+  });
+
+  it("counts a site's words for a refused publish, but only those a screen shows", () => {
+    const section = 'organizer.extensions.publish';
+    expect([...found.used].filter((key) => key.startsWith(section)).sort()).toEqual(
+      ['action', 'body', 'dismiss', 'title'].map((word) => `${section}.no_venue.${word}`),
+    );
+  });
+
   it('types translators against the English it is given, not src/messages/en.d.json.ts', () => {
     // As when a key has left en.json and the declaration on disk, where the
     // footer has more keys than this, hasn't been rewritten yet.
@@ -143,7 +180,8 @@ describe('findUsedKeys', () => {
       used: new Set(['common.footer.help']),
       unresolved: [],
     });
-  });
+    // Runs the compiler again, as beforeAll does.
+  }, 120_000);
 
   it('sees an optional call, t?.(…)', () => {
     expect(found.used).toContain('participant.maybe');

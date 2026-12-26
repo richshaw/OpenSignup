@@ -14,6 +14,7 @@ import { workspaces } from '@/db/schema/workspaces';
 import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
+import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import {
   addField,
   deleteField,
@@ -1035,6 +1036,29 @@ describe('slot-fields service (db)', () => {
       });
       expect(r.ok, JSON.stringify(r)).toBe(true);
       expect(await storedQty(slotIds)).toEqual(['2', '3.5']);
+    });
+
+    it('keeps amounts when a Money field changes currency or type, and refuses one that no longer fits', async () => {
+      const { fieldId, slotIds } = await numberFieldWithSlots('Number to money', [22, 7.5, null]);
+      const retype = (config: SlotFieldConfig) =>
+        updateField(fx.db, fx.actor, fieldId, { fieldType: config.fieldType, config });
+
+      expect((await retype({ fieldType: 'money', currency: 'USD' })).ok).toBe(true);
+      expect((await retype({ fieldType: 'money', currency: 'EUR' })).ok).toBe(true);
+      expect(await storedQty(slotIds)).toEqual([22, 7.5, null]);
+
+      // Yen have no decimals, so 7.5 of them can't be written.
+      const yen = await retype({ fieldType: 'money', currency: 'JPY' });
+      expect(yen).toMatchObject({
+        ok: false,
+        error: {
+          code: 'conflict',
+          details: { reason: 'invalidates_slot_values', slotIds: [slotIds[1]], count: 1 },
+        },
+      });
+
+      expect((await retype({ fieldType: 'text', maxLength: 200 })).ok).toBe(true);
+      expect(await storedQty(slotIds)).toEqual(['22', '7.5', null]);
     });
 
     it('sends as many statements converting 50 numbers to text as converting 5', async () => {

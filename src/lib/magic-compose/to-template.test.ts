@@ -39,6 +39,26 @@ describe('magicComposeToTemplate', () => {
     expect(template.id).toBe('mcp');
   });
 
+  it('gives a money field its currency, US dollars when it has none, and its amounts as numbers', () => {
+    const { template, dropped } = parseFull({
+      title: 'Bake sale',
+      fields: [
+        { ref: 'price', label: 'Price', fieldType: 'money', currency: 'EUR' },
+        { ref: 'deposit', label: 'Deposit', fieldType: 'money' },
+      ],
+      slots: [
+        { values: { price: '12.50', deposit: 5 } },
+        { values: { price: '€12', deposit: 5.001 } },
+      ],
+    });
+    expect(template.fields.map((f) => f.config)).toEqual([
+      { fieldType: 'money', currency: 'EUR' },
+      { fieldType: 'money', currency: 'USD' },
+    ]);
+    expect(template.slots.map((s) => s.values)).toEqual([{ price: 12.5, deposit: 5 }, {}]);
+    expect(dropped.coercionFailures.map((f) => f.reason)).toEqual(['money', 'money']);
+  });
+
   it('fills config deterministically per fieldType', () => {
     const t = parse({
       title: 'My signup',

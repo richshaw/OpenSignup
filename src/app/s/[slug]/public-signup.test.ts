@@ -52,6 +52,7 @@ const ROW = {
     },
   ],
   committedBySlot: { slot_1: 2 },
+  heldBySlot: {},
 };
 
 describe('toPublicSignup', () => {
@@ -97,6 +98,14 @@ describe('toPublicSignup', () => {
       slotAt: '2030-04-06T12:00:00.000Z',
       endAt: null,
     });
+  });
+
+  // Only a site that holds sign-ups has any, so every other site's answer is
+  // the same as ever.
+  it('says how many of a slot’s spots are only held, where any are', () => {
+    const [slot] = toPublicSignup({ ...ROW, heldBySlot: { slot_1: 1 } }, 'en').slots;
+    expect(slot).toMatchObject({ committed: 2, held: 1 });
+    expect(pub.slots[0]).not.toHaveProperty('held');
   });
 
   it('sends each field without its id or sort order', () => {

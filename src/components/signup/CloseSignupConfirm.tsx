@@ -7,10 +7,11 @@ import {
   StatusActionButtonForm,
   StatusActionRefusal,
   useStatusActionPending,
+  type StatusRefusal,
 } from './StatusActionForm';
 
 /** `closeQuestionAction`, bound to the signup. */
-export type CloseQuestionAction = () => Promise<{ question: string } | { error: string }>;
+export type CloseQuestionAction = () => Promise<{ question: string } | StatusRefusal>;
 
 /**
  * Close signup's question, and a function to ask it again from the spots

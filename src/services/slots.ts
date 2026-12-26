@@ -11,7 +11,7 @@ import {
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import { parseInputSafe } from '@/lib/parse';
-import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
+import { requireOrganizer, requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { err, ok, type Result } from '@/lib/result';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { toSlug } from '@/lib/slug';
@@ -36,6 +36,7 @@ import {
   withLockedSignup,
   withSignupWriteLock,
 } from './locks';
+import { withChangeRule } from './change-rule';
 import { committedBySlot, isActiveCommitment, placesTaken } from './commitments';
 import {
   asksForNothing,
@@ -256,6 +257,36 @@ export async function reorderSlots(
 }
 
 /**
+ * Whether a slot update has nothing in it to change. `values` that name no
+ * field change nothing, since the fields left out keep what they have.
+ */
+function changesNothing({ values, ...rest }: SlotUpdateInput): boolean {
+  return asksForNothing(rest) && asksForNothing(values ?? {});
+}
+
+/**
+ * A slot's `stored` values with `changed` on top, as an update means them: a
+ * field it leaves out keeps the value it has, and a blank one (null, or text
+ * with nothing but spaces) clears it. So a caller that holds an old copy of
+ * the slot, as a Build tab open since before someone else's change does,
+ * can't write back what it didn't mean to change. Only `changed` is checked
+ * against the fields; `stored` is the locked row's.
+ */
+function mergeSlotValues(
+  fields: SlotFieldDefinition[],
+  stored: Record<string, unknown>,
+  changed: Record<string, unknown>,
+): Result<Record<string, unknown>, ServiceError> {
+  const valid = validateSlotValues(fields, changed);
+  if (!valid.ok) return valid;
+  const merged = { ...stored, ...valid.value };
+  for (const [ref, value] of Object.entries(changed)) {
+    if (isBlankSlotValue(value)) delete merged[ref];
+  }
+  return ok(merged);
+}
+
+/**
  * The refusal for an update that asks for nothing, from `updateSlot` and from
  * each row of `updateSlotsBulk`, which names the row in `field`. With no
  * `field` the key is left out, not set to undefined.
@@ -296,10 +327,11 @@ function capacityBelowTaken(
 
 /**
  * Change several slots of one signup in one go, by `updateSlot`'s rules: each
- * row's values are checked against the fields and replace all of that slot's
- * values, a capacity can't go below the places already taken, and slot_at comes
- * from the reminder anchor. All or nothing: the first row refused comes back
- * with its index in `field` (`slots.3.capacity`), and nothing is written.
+ * row's values are checked against the fields and merged into that slot's
+ * (`mergeSlotValues`), a capacity can't go below the places already taken, and
+ * slot_at comes from the reminder anchor. All or nothing: the first row refused
+ * comes back with its index in `field` (`slots.3.capacity`), and nothing is
+ * written.
  * Returns the slots in the order given.
  */
 export async function updateSlotsBulk(
@@ -317,7 +349,7 @@ export async function updateSlotsBulk(
     // A row with only a slot id is refused, as `updateSlot` refuses an
     // update that asks for nothing.
     const { slotId: _slotId, ...change } = row;
-    if (asksForNothing(change)) return err(nothingToUpdate(`slots.${i}`));
+    if (changesNothing(change)) return err(nothingToUpdate(`slots.${i}`));
     if (seen.has(row.slotId)) {
       return err(
         serviceError('invalid_input', 'each slot can be changed only once per call', {
@@ -366,7 +398,7 @@ export async function updateSlotsBulk(
       }
       const after = { ...before };
       if (row.values !== undefined) {
-        const valid = validateSlotValues(fields, row.values);
+        const valid = mergeSlotValues(fields, before.values, row.values);
         if (!valid.ok) {
           const e = valid.error;
           return err({ ...e, field: `slots.${i}.values${e.field ? `.${e.field}` : ''}` });
@@ -445,6 +477,10 @@ export async function updateSlotsBulk(
   });
 }
 
+/**
+ * Change a slot. Only what the input names changes, down to the single value:
+ * `values` is merged into the slot's (`mergeSlotValues`).
+ */
 export async function updateSlot(
   db: Db,
   actor: Actor,
@@ -458,7 +494,7 @@ export async function updateSlot(
   // reads a body that is not JSON as `{}`, and MCP `update_slot` can send the
   // slot id alone: answering either as saved would bump updatedAt and record
   // a slot.updated with nothing changed.
-  if (asksForNothing(data)) return err(nothingToUpdate());
+  if (changesNothing(data)) return err(nothingToUpdate());
 
   const existing = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
   const slotRow = existing[0];
@@ -490,7 +526,7 @@ export async function updateSlot(
     let nextValues: Record<string, unknown> | undefined;
     if (data.values !== undefined) {
       const fields = await listFieldsForSignup(tx, signupRow);
-      const valid = validateSlotValues(fields, data.values);
+      const valid = mergeSlotValues(fields, locked.values, data.values);
       if (!valid.ok) return valid;
       nextValues = valid.value;
       nextSlotAt = extractSlotAt(signupRow.settings, fields, nextValues);
@@ -545,8 +581,9 @@ export async function deleteSlot(
   const slotRow = existing[0];
   if (!slotRow) return err(serviceError('not_found', 'slot not found'));
   requireWorkspaceWrite(actor, slotRow.workspaceId);
+  requireOrganizer(actor); // for its type: the guard above refuses anyone else
 
-  return db.transaction(async (tx) => {
+  return withChangeRule(db, async (tx, askSite) => {
     // Lock the slot before counting, on the row `commitToSlot` locks. Counting
     // outside the transaction left a window where someone could take the last
     // place after the count came back empty, and lose it without the organizer
@@ -599,6 +636,13 @@ export async function deleteSlot(
         ),
       );
     }
+
+    await askSite?.(tx, {
+      kind: 'delete_slot',
+      slotId,
+      signupId: locked.signupId,
+      organizer: actor,
+    });
 
     // The commitments go with the slot: their foreign key cascades on delete.
     await tx.delete(slots).where(eq(slots.id, slotId));

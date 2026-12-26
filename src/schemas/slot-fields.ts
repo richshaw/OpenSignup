@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CURRENCIES } from '@/lib/currencies';
 import { boundedArray, SortOrderSchema, withoutNul } from './common';
 import { MAX_REORDER_IDS } from './slots';
 import {
@@ -56,6 +57,13 @@ const NumberConfigSchema = z.object({
   target: z.number().optional(),
 });
 
+export const CurrencySchema = z.enum(CURRENCIES);
+
+const MoneyConfigSchema = z.object({
+  fieldType: z.literal('money'),
+  currency: CurrencySchema,
+});
+
 const EnumConfigSchema = z.object({
   fieldType: z.literal('enum'),
   // Unique once trimmed: the picker keys its options by value, and a second
@@ -80,6 +88,7 @@ export const SlotFieldConfigSchema = z.discriminatedUnion('fieldType', [
   DateConfigSchema,
   TimeConfigSchema,
   NumberConfigSchema,
+  MoneyConfigSchema,
   EnumConfigSchema,
 ]);
 export type SlotFieldConfig = z.infer<typeof SlotFieldConfigSchema>;

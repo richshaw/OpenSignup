@@ -80,8 +80,9 @@ type TimeRangeSelectProps = {
  * time". The end waits for a start, and lists the times after it round the
  * clock, so an end after midnight is the next morning's (`parseTimeValue`),
  * those times under their own heading.
- * Clearing the start clears the end; a start moved onto the end, or past an
- * end on the same day, drops the end (`endAfterMove`).
+ * Clearing the start clears the end; a start moved onto the end, past an end
+ * on the same day, or into the day before an end after midnight, drops the
+ * end (`endAfterMove`).
  */
 export function TimeRangeSelect({
   value,
@@ -157,12 +158,15 @@ export function TimeRangeSelect({
  * The end a range keeps when its start moves to `next`. A start moved onto the
  * end, or at or past an end on the same day, drops it: keeping it would turn a
  * morning shift into one that runs overnight, unasked. An end already after
- * midnight (earlier than its start) stays, since a later start is still before it.
+ * midnight (earlier than its start) stays while the start moves within the
+ * night, later in the evening or on past midnight before it; a start moved into
+ * the day between that end and the old start drops it, since keeping it would
+ * stretch a 22:00–02:00 shift moved to 03:00 into 23 hours.
  */
 function endAfterMove(start: string, end: string, next: string): string | null {
   if (!end || end === next) return null;
-  const sameDay = end > start;
-  return sameDay && next >= end ? null : end;
+  if (end > start) return next >= end ? null : end;
+  return next > end && next < start ? null : end;
 }
 
 type TimeListProps = ComponentProps<typeof TimeSelect> & {

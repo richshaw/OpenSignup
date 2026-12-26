@@ -4,8 +4,10 @@ import { signups } from '@/db/schema/signups';
 import { slotFields, type SlotField as FieldRow } from '@/db/schema/slot-fields';
 import { slots } from '@/db/schema/slots';
 import { activityActor, recordActivity } from '@/lib/activity';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
+import { MAX_AMOUNT, currencyDecimals, isAmount } from '@/lib/money';
 import { parseInputSafe } from '@/lib/parse';
 import type { Actor } from '@/lib/policy';
 import {
@@ -407,17 +409,17 @@ export async function updateField(
     const stale = configMismatch(data, current.fieldType);
     if (stale) return err(stale);
 
-    // A value equal to the field's own counts as not sent. The builder's
-    // Fields dialog sends the label, type and config with every save, a rename
-    // included, so whether they were sent says nothing about whether they
-    // changed. The value check, the re-anchor, the slot_at rebuild, the write
-    // and the log below all go by `sent`. Compared with the row read under the
-    // lock: a save that got in first may have changed it.
+    // A value equal to the field's own counts as not sent. A client can send
+    // the label, type and config with every save, a rename included, so whether
+    // they were sent says nothing about whether they changed. The value check,
+    // the re-anchor, the slot_at rebuild, the write and the log below all go by
+    // `sent`. Compared with the row read under the lock: a save that got in
+    // first may have changed it.
     const sent = withoutUnchanged(data, current);
     // Nothing is left when every value sent is one the field already has, as
-    // when the dialog is opened and saved without an edit. That is still a
-    // save, so it succeeds, but Drizzle refuses an empty update and there is
-    // no change to log.
+    // when a client saves a field back unedited. That is still a save, so it
+    // succeeds, but Drizzle refuses an empty update and there is no change to
+    // log.
     if (asksForNothing(sent)) return ok(rowToDefinition(current));
 
     // Only a new type or config can make a stored value invalid. A rename or a
@@ -476,7 +478,7 @@ export async function updateField(
       .returning();
     if (!row) throw new Error('field update returned nothing');
 
-    // A Number field that became Text or a List keeps its values, as text.
+    // A Number or Money field that became Text or a List keeps its values, as text.
     // Only the slots that held a number are written, so a type change that
     // converts nothing touches no slot row. The write takes those slots' row
     // locks, and so waits for anyone part-way through signing up for one; a
@@ -510,10 +512,10 @@ export async function updateField(
     // read only the type and order of date and time fields
     // (src/lib/reminder-fields.ts), never a label, so a change that moves
     // neither, or a field that is not one of those before or after, is safe.
-    // Asked of `sent`, so a type, config or position sent unchanged (every
-    // builder rename) moves nothing. A changed config for a date or time field
-    // rebuilds too: neither has options today, and one that arrives may well
-    // move the instant.
+    // Asked of `sent`, so a type, config or position sent unchanged (along
+    // with a rename, say) moves nothing. A changed config for a date or time
+    // field rebuilds too: neither has options today, and one that arrives may
+    // well move the instant.
     const feedsSlotAt = isDateOrTime(current.fieldType) || isDateOrTime(row.fieldType);
     const mayMoveSlotAt =
       sent.fieldType !== undefined || sent.sortOrder !== undefined || sent.config !== undefined;
@@ -752,13 +754,16 @@ function isDateOrTime(fieldType: string): boolean {
 
 /**
  * A stored value as a field retyped from `fromType` to `toType` keeps it. A
- * number going to Text or a List becomes its `String(n)`, which loses nothing
- * and reads back the same. Anything else is kept as it is, for the new type
- * to accept or refuse: turning text into a number would mean guessing what
- * "2 dozen" or "1,5" was meant to be.
+ * number going to Text or a List becomes its `String(n)`, and so does an
+ * amount, without its currency: the Build tab keeps the value it had on
+ * screen, so with any other text here it would show one the slot doesn't have.
+ * Anything else is kept as it is, for the new type to accept or refuse:
+ * turning text into a number would mean guessing what "2 dozen" or "1,5" was
+ * meant to be.
  */
 function convertedValue(fromType: string, toType: string, value: unknown): unknown {
-  if (fromType === 'number' && (toType === 'text' || toType === 'enum')) {
+  const isNumber = fromType === 'number' || fromType === 'money';
+  if (isNumber && (toType === 'text' || toType === 'enum')) {
     if (typeof value === 'number' && Number.isFinite(value)) return String(value);
   }
   return value;
@@ -862,6 +867,23 @@ function validateOneValue(field: FieldRule, value: unknown): Result<void, Servic
           serviceError('invalid_input', `"${field.ref}" must be a number`, {
             field: field.ref,
           }),
+        );
+      }
+      return ok(undefined);
+    }
+    case 'money': {
+      const currency =
+        field.config.fieldType === 'money' ? field.config.currency : STARTING_CURRENCY.en;
+      if (!isAmount(value, currency)) {
+        return err(
+          serviceError(
+            'invalid_input',
+            `"${field.ref}" must be an amount in ${currency} as a number from 0 to ${MAX_AMOUNT}, with at most ${currencyDecimals(currency)} decimals`,
+            {
+              field: field.ref,
+              received: value,
+            },
+          ),
         );
       }
       return ok(undefined);

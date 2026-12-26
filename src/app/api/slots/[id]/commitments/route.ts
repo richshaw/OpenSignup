@@ -2,7 +2,8 @@ import { after, type NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
 import { rememberNewCommitment } from '@/lib/returning-participant';
-import { commitmentLinks } from '@/lib/links';
+import { heldNextPath } from '@/lib/held-next';
+import { commitmentLinks, link } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
 import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
 import { normalizeEmail } from '@/schemas/common';
@@ -30,13 +31,24 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     const result = await commitToSlot(db, slotId, body);
     if (!result.ok) return fail(result.error);
 
-    const { signupSlug, slotAt, repeated, ...responseValue } = result.value;
+    const { signupSlug, slotAt, repeated, held, ...responseValue } = result.value;
     const { editUrl, links } = commitmentLinks(
       signupSlug,
       responseValue.commitment.id,
       responseValue.editToken,
     );
-    const response = ok({ ...responseValue, editUrl }, { links });
+    // Where a held sign-up goes on, on a site with a page of its own for it.
+    const next = held
+      ? heldNextPath({
+          slug: signupSlug,
+          commitmentId: responseValue.commitment.id,
+          editToken: responseValue.editToken,
+        })
+      : null;
+    const response = ok(
+      { ...responseValue, ...(held ? { held } : {}), editUrl },
+      { links: next ? { ...links, next: link(next) } : links },
+    );
     // Remembered until a week after the slot, so someone who signs up far
     // ahead, perhaps without an email, can still find their way back.
     rememberNewCommitment(response, req, {
@@ -51,7 +63,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     // repeat of a sign-up already made sends nothing: the first one's
     // confirmation went, or the participant gave no email. Its response is
     // the first one's again, cookie and all, since that is what never arrived.
-    if (!repeated) {
+    // Nor does one the site's rule holds: it isn't final yet, and the site
+    // sends the confirmation once it is (src/services/held-commitments.ts).
+    if (!repeated && !held) {
       after(() =>
         notifyCommitmentCreated(db, responseValue.commitment.id, responseValue.editToken),
       );

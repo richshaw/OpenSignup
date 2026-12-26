@@ -5,11 +5,18 @@ import { FormError } from '@/components/ui/form-error';
 import type { PublishCheckAnswer } from '@/lib/publish-check';
 
 /**
+ * Why Publish, Close signup or Reopen signup was refused: a line of text, or
+ * for a reopen the site's own rule refused, lines and a link the server built
+ * (`siteRefusalLine`).
+ */
+export type StatusRefusal = { error: ReactNode };
+
+/**
  * What Publish, Close signup or Reopen signup answers: why it was refused,
  * that it published (which opens the share panel), what Publish's check
  * found (which opens its panel), or nothing.
  */
-type StatusActionState = { error: string } | { published: true } | PublishCheckAnswer | null;
+type StatusActionState = StatusRefusal | { published: true } | PublishCheckAnswer | null;
 /** Publish, Close signup or Reopen signup, none of which reads a form. */
 export type StatusAction = () => Promise<StatusActionState>;
 /**
@@ -17,7 +24,7 @@ export type StatusAction = () => Promise<StatusActionState>;
  * takes no form, and answers null once the status has changed or why it
  * hasn't. What `useAnnouncedStatusChange` takes; Publish is none of these.
  */
-export type StatusChangeAction = () => Promise<{ error: string } | null>;
+export type StatusChangeAction = () => Promise<StatusRefusal | null>;
 
 // What useActionState returns: the answer (or null), the form action, pending.
 const StatusActionContext = createContext<

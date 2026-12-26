@@ -147,6 +147,10 @@ export async function withLockedSignup<T>(
  * callers changes the signup's key, so the weaker lock is enough: it still
  * conflicts with itself and lets the key-share through.
  *
+ * `deleteSignup` takes it, and the slots' locks after it, only on a site with
+ * a say in what happens to sign-ups (`src/site/sign-up-changes.ts`), so nobody
+ * signs up between the site's answer and the delete.
+ *
  * Lock order: signup row first, then slot rows (`lockSlotsForSignup` and
  * `lockSlot` below). A single-slot edit (`updateSlot`) takes this lock before
  * its slot, so it validates, and works out slot_at, from the fields and the
@@ -155,7 +159,8 @@ export async function withLockedSignup<T>(
  * `updateOwnCommitment`, and `deleteSlot`) never take it afterwards.
  * Commitment rows (`lockCommitment` below) come after the slot's (see
  * `updateOwnCommitment`); a service that locks only a commitment
- * (`cancelOwnCommitment`, `removeCommitment`) takes neither lock after it.
+ * (`cancelOwnCommitment`, `removeCommitment`, `confirmHeldCommitment`,
+ * `releaseHeldCommitment`) takes neither lock after it.
  * A participant row, locked when the signup limits one person's spots, comes
  * last of all: slot then participant when signing up; slot, commitment,
  * participant when raising a quantity; old commitment, new slot, participant

@@ -6,7 +6,12 @@ import { printedSpots } from './spots';
 const tSlot = getTestTranslator('participant.slot');
 const tView = getTestTranslator('participant.signupView');
 
-function spots(slot: { status?: SlotStatus; capacity: number | null; committed: number }) {
+function spots(slot: {
+  status?: SlotStatus;
+  capacity: number | null;
+  committed: number;
+  held?: number;
+}) {
   return printedSpots({ status: 'open', ...slot }, tSlot, tView);
 }
 
@@ -25,6 +30,11 @@ describe('printedSpots', () => {
     expect(spots({ capacity: 4, committed: 4 })).toBe('Full');
     // More than fit, as a slot shrunk under its sign-ups has.
     expect(spots({ capacity: 2, committed: 3 })).toBe('Full');
+  });
+
+  it('says Held while one of the spots is only held, and counts it as taken before then', () => {
+    expect(spots({ capacity: 2, committed: 2, held: 1 })).toBe('Held');
+    expect(spots({ capacity: 3, committed: 2, held: 1 })).toBe('1 of 3 spots left');
   });
 
   it('says how many signed up for a slot with no limit, and nothing before anyone has', () => {

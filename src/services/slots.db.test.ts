@@ -23,6 +23,7 @@ import {
   listSlotsForSignup,
   reorderSlots,
   updateSlot,
+  updateSlotsBulk,
 } from '@/services/slots';
 import { writeOrder } from '@/services/reorder-ids';
 import { settle, untilServiceBlockedOn, whileSigningUp } from '@/services/testing/locks';
@@ -317,7 +318,7 @@ describe('updateSlot refuses an update that asks for nothing (db)', () => {
     const [before] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
     const actsBefore = await fx.db.select().from(activity).where(eq(activity.signupId, signupId));
 
-    for (const input of [{}, { capacity: undefined }]) {
+    for (const input of [{}, { capacity: undefined }, { values: {} }]) {
       const r = await updateSlot(fx.db, fx.actor, slotId, input);
       expect(r.ok, JSON.stringify(r)).toBe(false);
       if (r.ok) return;
@@ -1302,6 +1303,96 @@ describe('adding slots in one insert (db)', () => {
       Array.from({ length: 200 }, (_, i) => (i % 2 === 0 ? 'Same' : `Slot ${i}`)),
     );
     expect(new Set(rows.map((r) => r.ref)).size).toBe(200);
+  });
+});
+
+describe('an update merges the values it names (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupWorkspace();
+  });
+
+  afterAll(async () => {
+    await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
+  });
+
+  const START = { note: '22', day: '2026-05-01', day2: '2026-05-02' };
+
+  /** A dated signup with a slot for each of `values`, reminders on `day`. */
+  async function withSlots(title: string, ...values: Record<string, unknown>[]) {
+    const { signupId } = await makeDatedSignup(fx, title);
+    const added = await addSlotsBulk(fx.db, fx.actor, signupId, {
+      rows: values.map((v) => ({ values: v })),
+    });
+    if (!added.ok) throw new Error(added.error.message);
+    return { signupId, slotIds: added.value.map((s) => s.id) };
+  }
+
+  const stored = async (slotId: string) => {
+    const [row] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+    return row!;
+  };
+
+  it('updateSlot leaves the values it does not name alone, and the slot where it was', async () => {
+    const { slotIds } = await withSlots('Merge one', START);
+    const slotAt = (await stored(slotIds[0]!)).slotAt;
+    const r = await updateSlot(fx.db, fx.actor, slotIds[0]!, { values: { note: '100' } });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    const row = await stored(slotIds[0]!);
+    expect(row.values).toEqual({ ...START, note: '100' });
+    expect(slotAt).not.toBeNull();
+    expect(row.slotAt).toEqual(slotAt);
+  });
+
+  it('updateSlot clears a value given as null or as empty text, and only that one', async () => {
+    for (const blank of [null, '']) {
+      const { slotIds } = await withSlots('Merge clear', START);
+      const r = await updateSlot(fx.db, fx.actor, slotIds[0]!, { values: { day: blank } });
+      expect(r.ok, JSON.stringify(r)).toBe(true);
+      const row = await stored(slotIds[0]!);
+      expect(row.values).toEqual({ note: '22', day2: '2026-05-02' });
+      expect(row.slotAt).toBeNull();
+    }
+  });
+
+  it('two updates of different values at once both land', async () => {
+    const { slotIds } = await withSlots('Merge race', START);
+    const results = await Promise.all([
+      updateSlot(fx.db, fx.actor, slotIds[0]!, { values: { note: '100' } }),
+      updateSlot(fx.db, fx.actor, slotIds[0]!, { values: { day2: '2026-05-09' } }),
+    ]);
+    expect(results.every((r) => r.ok)).toBe(true);
+    expect((await stored(slotIds[0]!)).values).toEqual({
+      note: '100',
+      day: '2026-05-01',
+      day2: '2026-05-09',
+    });
+  });
+
+  it('updateSlotsBulk merges each row into its own slot', async () => {
+    const { signupId, slotIds } = await withSlots('Merge bulk', START, START);
+    const r = await updateSlotsBulk(fx.db, fx.actor, signupId, {
+      slots: [
+        { slotId: slotIds[0], values: { note: '100' } },
+        { slotId: slotIds[1], values: { day2: null } },
+      ],
+    });
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect((await stored(slotIds[0]!)).values).toEqual({ ...START, note: '100' });
+    expect((await stored(slotIds[1]!)).values).toEqual({ note: '22', day: '2026-05-01' });
+  });
+
+  it('updateSlotsBulk refuses a row whose values name no field, and writes nothing', async () => {
+    const { signupId, slotIds } = await withSlots('Merge nothing', START, START);
+    const r = await updateSlotsBulk(fx.db, fx.actor, signupId, {
+      slots: [
+        { slotId: slotIds[0], values: { note: '100' } },
+        { slotId: slotIds[1], values: {} },
+      ],
+    });
+    expect(r).toMatchObject({ ok: false, error: { code: 'invalid_input', field: 'slots.1' } });
+    expect((await stored(slotIds[0]!)).values).toEqual(START);
   });
 });
 

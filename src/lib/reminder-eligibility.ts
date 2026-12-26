@@ -13,15 +13,17 @@ import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
  */
 
 /**
- * How long a commitment must exist before its reminder could go out: no
+ * How long a sign-up must have been final before its reminder could go out: no
  * reminder lands within an hour of its own confirmation.
  */
 const REMINDER_SETTLE_HOURS = 1;
 
 /**
- * How far ahead of its slot a commitment must be made to get a reminder: the
+ * How far ahead of its slot a sign-up must become final to get a reminder: the
  * lead time plus the settle hour, so everyone who gets one gets it the day
- * before, at least an hour after their confirmation.
+ * before, at least an hour after their confirmation. A sign-up is final when
+ * it's made, or, if a site held it, when the site confirmed it
+ * (src/services/held-commitments.ts), which can be days later.
  *
  * Someone who signs up closer to their slot gets none. Their confirmation
  * already has the slot's details and the link to change or cancel, and a
@@ -32,8 +34,9 @@ const REMINDER_SETTLE_HOURS = 1;
  * (`REMINDER_LEAD_HOURS`), a late sign-up is one made less than
  * `REMINDER_CUTOFF_HOURS` before the slot, too late for a reminder the day before.
  *
- * The dispatcher applies this as `created_at < slot_at - interval`, against
- * the slot's current time, so a late sign-up whose slot the organizer moves
+ * The dispatcher applies this as `final_at < slot_at - interval`
+ * (`commitmentFinalAt` in src/jobs/notify-rules.ts), against the slot's
+ * current time, so a late sign-up whose slot the organizer moves
  * later gets the reminder for the new time.
  */
 export const REMINDER_CUTOFF_HOURS = REMINDER_LEAD_HOURS + REMINDER_SETTLE_HOURS;
@@ -51,7 +54,7 @@ export const SLOT_CHANGE_SETTLE_MINUTES = 10;
 const MS_PER_HOUR = 3_600_000;
 
 /**
- * Whether a reminder will actually be sent for a commitment created now.
+ * Whether a reminder will actually be sent for a sign-up that is final now.
  *
  * Deliberately not the dispatcher's full predicate: signup status and
  * `slot_at <= now() + lead` are either true at commit time or can only
@@ -63,8 +66,8 @@ const MS_PER_HOUR = 3_600_000;
 export function willSendReminder(input: {
   sendReminders: boolean;
   slotAt: Date | null | undefined;
-  /** Commitment creation time; defaults to now. */
-  createdAt?: Date;
+  /** When the sign-up became final (`commitmentFinalAt`); defaults to now. */
+  finalAt?: Date;
   /** Participant-level opt-out; a set timestamp means no reminder. */
   remindersOptedOutAt?: Date | null;
 }): boolean {
@@ -72,6 +75,6 @@ export function willSendReminder(input: {
   if (input.remindersOptedOutAt) return false;
   const { slotAt } = input;
   if (!slotAt || Number.isNaN(slotAt.getTime())) return false;
-  const createdAt = input.createdAt ?? new Date();
-  return slotAt.getTime() > createdAt.getTime() + REMINDER_CUTOFF_HOURS * MS_PER_HOUR;
+  const finalAt = input.finalAt ?? new Date();
+  return slotAt.getTime() > finalAt.getTime() + REMINDER_CUTOFF_HOURS * MS_PER_HOUR;
 }

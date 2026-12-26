@@ -15,6 +15,7 @@ import { log } from '@/lib/log';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { commitToSlot } from '@/services/commitments';
+import { confirmHeldCommitment } from '@/services/held-commitments';
 import { createSignup, publishSignup, updateSignup } from '@/services/signups';
 import { deleteField, listFieldsForSignup, updateField } from '@/services/slot-fields';
 import { addSlot, updateSlot } from '@/services/slots';
@@ -410,6 +411,25 @@ describe('selectDueReminders (db)', () => {
       .set({ status: 'cancelled', cancelledAt: new Date() })
       .where(eq(commitments.id, commitmentId));
     expect(await dueIds()).not.toContain(commitmentId);
+  });
+
+  it('does not remind someone whose sign-up is held, until it is confirmed', async () => {
+    const { signupId, commitmentId } = await makeScenario(fx, 'Held', { slotInHours: 20 });
+    await fx.db
+      .update(commitments)
+      .set({ status: 'tentative' })
+      .where(eq(commitments.id, commitmentId));
+    expect(await dueIds()).not.toContain(commitmentId);
+    await expectNoSend(commitmentId, 'commitment not confirmed');
+
+    expect(await confirmHeldCommitment(fx.db, commitmentId)).toMatchObject({ ok: true });
+    // Confirmed 20 hours before the slot: too late for one, however long ago
+    // the sign-up was made.
+    expect(await dueIds()).not.toContain(commitmentId);
+    await expectNoSend(commitmentId, 'confirmed within a day of the slot');
+    // Confirmed 6 hours ago, 26 hours before the slot.
+    await ageActivity(fx.db, signupId, 6 * 60);
+    expect(await dueIds()).toContain(commitmentId);
   });
 
   it('still reminds participants after the organizer closes the signup', async () => {
