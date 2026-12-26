@@ -1592,51 +1592,13 @@ export async function committedBySlot(
 }
 
 /**
- * A slot and its signup in one read, with what `whyNotTakingPlaces` asks. A
- * join rather than `readLiveSignup`, so it checks deleted_at itself.
- */
-async function readSlotAndSignup(db: Db, slotId: string) {
-  const [row] = await db
-    .select({
-      signupId: slots.signupId,
-      values: slots.values,
-      capacity: slots.capacity,
-      status: slots.status,
-      slotAt: slots.slotAt,
-      signup: {
-        workspaceId: signups.workspaceId,
-        status: signups.status,
-        closesAt: signups.closesAt,
-        settings: signups.settings,
-      },
-    })
-    .from(slots)
-    .innerJoin(signups, and(eq(signups.id, slots.signupId), isNull(signups.deletedAt)))
-    .where(eq(slots.id, slotId))
-    .limit(1);
-  return row;
-}
-
-type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
-
-/**
- * A slot's values in a line, read in `locale`, for the edit pages to say which
- * slot a commitment is (or was) for: what `editLimitsForCommitment` and
- * `cancelledCommitmentState` both give as `slotName`.
- */
-async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Promise<string> {
-  const fields = await listFieldsForSignup(db, {
-    id: row.signupId,
-    workspaceId: row.signup.workspaceId,
-  });
-  return summarizeSlotValues(fields, row.values, locale);
-}
-
-/**
- * The whole rows of a commitment's slot and signup, for what a site adds to its
- * edit page (`editPageExtrasFor`), or undefined once either is gone. Guard-free,
- * like `editLimitsForCommitment`: call it only with a commitment that
- * `getOwnCommitment` has already verified against its edit token.
+ * The whole rows of a commitment's slot and signup in one read, or undefined
+ * once either is gone: for the edit pages (`editLimitsForCommitment`,
+ * `cancelledCommitmentState`) and what a site adds to its edit page
+ * (`editPageExtrasFor`). A join rather than `readLiveSignup`, so it checks
+ * deleted_at itself. Guard-free, like `editLimitsForCommitment`: call it only
+ * with a commitment that `getOwnCommitment` has already verified against its
+ * edit token.
  */
 export async function getSlotAndSignupRows(db: Db, commitment: { slotId: string }) {
   const [row] = await db
@@ -1646,6 +1608,21 @@ export async function getSlotAndSignupRows(db: Db, commitment: { slotId: string 
     .where(eq(slots.id, commitment.slotId))
     .limit(1);
   return row;
+}
+
+type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof getSlotAndSignupRows>>>;
+
+/**
+ * A slot's values in a line, read in `locale`, for the edit pages to say which
+ * slot a commitment is (or was) for: what `editLimitsForCommitment` and
+ * `cancelledCommitmentState` both give as `slotName`.
+ */
+async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Promise<string> {
+  const fields = await listFieldsForSignup(db, {
+    id: row.signup.id,
+    workspaceId: row.signup.workspaceId,
+  });
+  return summarizeSlotValues(fields, row.slot.values, locale);
 }
 
 /**
@@ -1674,11 +1651,11 @@ export async function editLimitsForCommitment(
   commitment: { id: string; slotId: string; participantId: string },
   locale: CatalogLocale,
 ): Promise<{ maxQuantity: number | null; closed: boolean; slotName: string }> {
-  const row = await readSlotAndSignup(db, commitment.slotId);
+  const row = await getSlotAndSignupRows(db, commitment);
   if (!row) return { maxQuantity: null, closed: false, slotName: '' };
   const slotName = await slotNameOf(db, row, locale);
 
-  if (whyNotTakingPlaces(row.signup, row)) {
+  if (whyNotTakingPlaces(row.signup, row.slot)) {
     // Read here rather than taken from the caller, whose copy may be older.
     const [own] = await db
       .select({ quantity: commitments.quantity })
@@ -1689,16 +1666,16 @@ export async function editLimitsForCommitment(
   }
 
   const slotMax =
-    row.capacity === null
+    row.slot.capacity === null
       ? null
-      : spotsLeft(row.capacity, await placesTaken(db, commitment.slotId, commitment.id));
+      : spotsLeft(row.slot.capacity, await placesTaken(db, commitment.slotId, commitment.id));
   // The signup's limit on one person's spots, less what their other sign-ups
   // hold: the same count `updateOwnCommitment` checks an increase against.
   const limit = spotsPerParticipantLimit(row.signup.settings);
   if (limit === null) return { maxQuantity: slotMax, closed: false, slotName };
   const personMax = spotsLeft(
     limit,
-    await spotsHeldBy(db, commitment.participantId, row.signupId, commitment.id),
+    await spotsHeldBy(db, commitment.participantId, row.signup.id, commitment.id),
   );
   return {
     maxQuantity: slotMax === null ? personMax : Math.min(slotMax, personMax),
@@ -1774,7 +1751,7 @@ export async function cancelledCommitmentState(
   // Only an active commitment can be removed, so after any moves only the
   // last one can have been.
   const removed = ended?.ending === 'removed';
-  const row = await readSlotAndSignup(db, slotId);
+  const row = await getSlotAndSignupRows(db, { slotId });
   const name = row ? await slotNameOf(db, row, locale) : '';
   if (removed) return { movedTo: null, removed: true, slotName: name };
   return {
@@ -1804,12 +1781,12 @@ async function slotStateAfterCancel(
 ): Promise<CancelledSlotState> {
   // Its signup was deleted since the edit link was checked.
   if (!row) return 'signupClosed';
-  if (whyNotTakingPlaces(row.signup, row)) {
+  if (whyNotTakingPlaces(row.signup, row.slot)) {
     // A slot closed in a signup that is shut too reads as the signup closed,
     // which says more.
     return signupShutReason(row.signup) ? 'signupClosed' : 'slotClosed';
   }
-  if (row.capacity === null) return 'open';
+  if (row.slot.capacity === null) return 'open';
   // What `commitToSlot` checks a sign-up against.
-  return spotsLeft(row.capacity, await placesTaken(db, slotId)) === 0 ? 'full' : 'open';
+  return spotsLeft(row.slot.capacity, await placesTaken(db, slotId)) === 0 ? 'full' : 'open';
 }
