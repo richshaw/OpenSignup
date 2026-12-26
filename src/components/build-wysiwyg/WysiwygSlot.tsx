@@ -178,6 +178,8 @@ export function WysiwygSlot({
     <div
       data-testid={`wysiwyg-slot-${row.id}`}
       {...dragTargetProps}
+      // Tells `watchUse` a drag is under way.
+      data-dragging={isDragging || undefined}
       onMouseEnter={() => setInteractive(true)}
       onMouseLeave={() => setInteractive(false)}
       onFocus={() => setInteractive(true)}

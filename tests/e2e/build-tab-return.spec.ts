@@ -5,9 +5,10 @@ import { createDraft } from './helpers/signups';
 /**
  * Coming back to the Build tab from another tab of the signup (#1509). Back,
  * and the tab's own link after Publish, draw the tab from the client router's
- * memory, with what the server sent when it was last read. The tab reads
- * again and shows that, and an edit made before the reading arrives saves
- * only what it changes, so nothing saved earlier is written over.
+ * memory. It opens as this window last showed it, then reads the signup again
+ * for what has changed elsewhere (what if that lands mid-action:
+ * build-tab-reading.spec.ts), and an edit saves only what it changes, so
+ * nothing saved earlier is written over.
  */
 test.describe('coming back to the Build tab', () => {
   test.use({ viewport: { width: 1280, height: 900 } });
@@ -37,11 +38,12 @@ test.describe('coming back to the Build tab', () => {
     return { ...draft, chairsId: ((await field.json()).data as { id: string }).id };
   }
 
-  /** The values of the signup's first slot, on the server. */
-  async function savedValues(page: Page, signupId: string) {
+  /** The values of a slot on the server, the signup's first if it isn't named. */
+  async function savedValues(page: Page, signupId: string, slotId?: string) {
     const res = await page.request.get(`/api/signups/${signupId}/slots`);
     expect(res.ok()).toBe(true);
-    return ((await res.json()).data as { values: Record<string, unknown> }[])[0]?.values;
+    const slots = (await res.json()).data as { id: string; values: Record<string, unknown> }[];
+    return slots.find((s) => !slotId || s.id === slotId)?.values;
   }
 
   const openSlot = (page: Page) =>
@@ -74,17 +76,6 @@ test.describe('coming back to the Build tab', () => {
     return () => letThemCome();
   }
 
-  /** Settles once `count` readings from now have come, and the tab has had time to show the last. */
-  async function readingsCame(page: Page, count: number) {
-    let left = count;
-    await page.waitForResponse(
-      (r) => /\/api\/signups\/[^/]+\/build$/.test(r.url()) && --left === 0,
-    );
-    await page.evaluate(
-      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-    );
-  }
-
   async function goToResponses(page: Page) {
     await tab(page, /^Responses/).click();
     await expect(page).toHaveURL(/\/responses$/);
@@ -108,7 +99,7 @@ test.describe('coming back to the Build tab', () => {
   ];
 
   for (const { by, first, back } of routes) {
-    test(`by ${by}, shows what was saved, and keeps it when the slot is changed again`, async ({
+    test(`by ${by}, shows what was saved, here and elsewhere, and keeps it when the slot is changed again`, async ({
       page,
     }) => {
       const { id } = await createChairs(page);
@@ -119,7 +110,11 @@ test.describe('coming back to the Build tab', () => {
       expect(await savedValues(page, id)).toEqual({ what: 'Juice', chairs: 100 });
 
       await goToResponses(page);
+      const title = 'Named elsewhere';
+      const renamed = await page.request.patch(`/api/signups/${id}`, { data: { title } });
+      expect(renamed.ok(), await renamed.text()).toBe(true);
       await back(page);
+      await expect(page.getByRole('button', { name: 'Signup title' })).toHaveText(title);
       await openSlot(page);
       await expect(chairsBox(page)).toHaveValue('100');
       await save(page, whatBox(page), 'Lemonade');
@@ -150,84 +145,51 @@ test.describe('coming back to the Build tab', () => {
     });
   }
 
-  // Groups are drawn by their value, so a reading that moves a slot to another
-  // one takes down the box in use and puts up a new one without the focus.
-  // Such a reading waits until the box is left.
-  test.describe('in a grouped signup, where the reading moves the slot to another group', () => {
+  test.describe('by Back, before the tab has read again', () => {
     const heading = (page: Page, name: string) =>
       page.getByRole('button', { name: `Group header — ${name}`, exact: true });
 
-    async function groupBy(page: Page, id: string, ref: string) {
-      const grouped = await page.request.patch(`/api/signups/${id}`, {
-        data: { settings: { groupByFieldRefs: [ref] } },
-      });
-      expect(grouped.ok(), await grouped.text()).toBe(true);
-    }
-
-    test('a heading being typed is kept, and saved', async ({ page }) => {
+    test('Duplicate copies what was saved', async ({ page }) => {
       const { id } = await createChairs(page);
-      await groupBy(page, id, 'what');
       await page.goto(`/app/signups/${id}/build`);
-      await heading(page, 'Juice').click();
-      await save(page, page.getByRole('textbox', { name: 'Group header — Juice' }), 'Drinks', {
-        commit: true,
-      });
+      await openSlot(page);
+      await save(page, chairsBox(page), '100');
       await goToResponses(page);
 
-      const letItCome = await holdReadings(page);
+      await holdReadings(page);
       await page.goBack();
-      await heading(page, 'Juice').click();
-      const box = page.getByRole('textbox', { name: 'Group header — Juice' });
-      await box.fill('Cold');
-      const came = readingsCame(page, 1);
-      letItCome();
-      await came;
-      await expect(box).toBeFocused();
-      const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
-      await page.keyboard.type(' drinks');
-      await page.keyboard.press('Enter');
-      expect((await saved).ok()).toBe(true);
-      await expect(heading(page, 'Cold drinks')).toBeVisible();
-      expect(await savedValues(page, id)).toEqual({ what: 'Cold drinks', chairs: 22 });
+      await openSlot(page);
+      const copied = page.waitForResponse((r) => r.url().endsWith('/slots/bulk'));
+      await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+      const [copy] = (await (await copied).json()).data as { values: unknown }[];
+      expect(copy?.values).toEqual({ what: 'Juice', chairs: 100 });
     });
 
-    test('a value being typed is kept, and the slot moves once its box is left', async ({
+    test("a slot moved to another group is there, and the old heading's new name isn't its", async ({
       page,
     }) => {
       const { id, slotId } = await createChairs(page);
-      await groupBy(page, id, 'date');
-      const dated = await page.request.patch(`/api/slots/${slotId}`, {
-        data: { values: { date: '2040-05-01' } },
+      const send = async (method: string, url: string, data: unknown) => {
+        const res = await page.request.fetch(url, { method, data });
+        expect(res.ok(), `${url}: ${await res.text()}`).toBe(true);
+      };
+      await send('POST', `/api/signups/${id}/slots`, {
+        values: { what: 'Bread', chairs: 22 },
+        capacity: 1,
       });
-      expect(dated.ok(), await dated.text()).toBe(true);
+      await send('PATCH', `/api/signups/${id}`, { settings: { groupByFieldRefs: ['chairs'] } });
       await page.goto(`/app/signups/${id}/build`);
       await openSlot(page);
-      await save(page, page.getByLabel('Date value'), '2040-05-02');
+      await save(page, chairsBox(page), '100');
       await goToResponses(page);
 
-      const letItCome = await holdReadings(page);
+      await holdReadings(page);
       await page.goBack();
-      await openSlot(page);
-      await save(page, whatBox(page), 'Juice box');
-      // Asked for before that edit, so the tab asks for a second reading,
-      // which moves the slot while the box still has focus.
-      const came = readingsCame(page, 2);
-      letItCome();
-      await came;
-      await expect(whatBox(page)).toBeFocused();
-      const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
-      await page.keyboard.type(' two');
-      expect((await saved).ok()).toBe(true);
-      expect(await savedValues(page, id)).toEqual({
-        what: 'Juice box two',
-        chairs: 22,
-        date: '2040-05-02',
-      });
-
-      await expect(page.getByLabel('Date value')).toHaveValue('2040-05-01');
-      await whatBox(page).blur();
-      await expect(page.getByLabel('Date value')).toHaveValue('2040-05-02');
-      await expect(whatBox(page)).toHaveValue('Juice box two');
+      await expect(heading(page, '100')).toBeVisible();
+      await heading(page, '22').click();
+      await save(page, page.getByLabel('Group header — 22'), '30', { commit: true });
+      await expect(heading(page, '30')).toBeVisible();
+      expect(await savedValues(page, id, slotId)).toEqual({ what: 'Juice', chairs: 100 });
     });
   });
 

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
+import { useState } from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { saveErrorMessage } from './save-error-message';
-import { buildReducer, useBuildState } from './useBuildState';
+import { buildReducer, useBuildState as useTheHook } from './useBuildState';
 import type { BuildState, BuildField, BuildRow, BuildSlot } from './useBuildState';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
@@ -18,6 +19,21 @@ const english = {
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
+
+/**
+ * The hook on a page of its own: it knows a page by its list of slots, and
+ * opens one it has shown before as the tab that showed it left it.
+ */
+function useBuildState(
+  signupId: string,
+  fields: SlotFieldDefinition[],
+  slots: BuildSlot[],
+  settings: SignupSettings,
+  meta = { title: '', description: '' },
+) {
+  const [ownSlots] = useState(() => [...slots]);
+  return useTheHook(signupId, fields, ownSlots, settings, meta, async () => true);
+}
 
 const makeField = (overrides: Partial<BuildField> = {}): BuildField => ({
   id: 'field-1',
@@ -3937,8 +3953,16 @@ describe('useBuildState saves only what changed in a slot', () => {
   });
 });
 
-describe('useBuildState opened on a reading a tab has shown before', () => {
+describe('useBuildState opened on a page a tab has shown before', () => {
+  /** The tab's element, with a box in it, as its component sets it. */
+  let sheet: HTMLDivElement;
+  let box: HTMLInputElement;
+  beforeEach(() => {
+    sheet = document.body.appendChild(document.createElement('div'));
+    box = sheet.appendChild(document.createElement('input'));
+  });
   afterEach(() => {
+    sheet.remove();
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
@@ -3994,11 +4018,13 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
   }
 
   function openTab(p: BuildTabReading, earlierSaves: () => Promise<unknown> = async () => true) {
-    return renderHook(
+    const tab = renderHook(
       (shown: BuildTabReading) =>
-        useBuildState('sig_test', shown.fields, shown.slots, shown.settings, shown, earlierSaves),
+        useTheHook('sig_test', shown.fields, shown.slots, shown.settings, shown, earlierSaves),
       { initialProps: p },
     );
+    tab.result.current.sheetRef.current = sheet;
+    return tab;
   }
 
   /** The same, once a tab has shown `p` and closed: what Back does. */
@@ -4011,6 +4037,9 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
 
   const chairsShown = (tab: ReturnType<typeof openTab>) =>
     tab.result.current.state.rows.find((r) => r.id === 'r1')?.values['chairs'];
+
+  /** Waits until a tab owed a reading has looked again. Needs fake timers. */
+  const lookAgain = () => act(() => vi.advanceTimersByTimeAsync(300));
 
   /** Changes a cell of r1 and waits until its save has gone. Needs fake timers. */
   async function edit(tab: ReturnType<typeof openTab>, ref: string, value: string) {
@@ -4063,6 +4092,37 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     expect(counted).toMatchObject({ taken: { r1: 2 }, held: { r1: 1 } });
     // One reading is enough.
     expect(server.readings).toHaveLength(1);
+  });
+
+  it('opens as the last tab left it, which nothing has to be read for', async () => {
+    const server = stubServer();
+    vi.useFakeTimers();
+    const old = page(22);
+    const first = openTab(old);
+    await edit(first, 'chairs', '100');
+    await server.save();
+    await act(async () => {
+      first.result.current.updateSignupMeta({ title: 'Summer potluck' });
+      first.result.current.setCapacity('r2', 4);
+      await vi.advanceTimersByTimeAsync(900);
+    });
+    first.unmount();
+
+    const tab = openTab(old);
+    expect(chairsShown(tab)).toBe('100');
+    const { state } = tab.result.current;
+    expect(state.title).toBe('Summer potluck');
+    expect(state.rows.map((r) => r.capacity)).toEqual([1, 4]);
+    expect(state.saveStatus.kind).toBe('idle');
+
+    // Nor does a value the server refuses go back to the page's old one.
+    await edit(tab, 'chairs', '-');
+    await act(async () =>
+      server.saves
+        .at(-1)!
+        .answer(jsonResponse({ error: { code: 'invalid_input', message: 'no' } }, { status: 400 })),
+    );
+    expect(chairsShown(tab)).toBe('100');
   });
 
   it('leaves the counts to the page once the page has been read again since', async () => {
@@ -4118,6 +4178,7 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     expect(server.readings).toHaveLength(1);
 
     await server.save();
+    await lookAgain();
     expect(server.readings).toHaveLength(2);
     await server.arrive(
       page(100, { slots: [{ ...page(100).slots[0]!, capacity: 6 }, page(100).slots[1]!] }),
@@ -4134,53 +4195,49 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     await server.save();
     await server.arrive(page(22));
     expect(chairsShown(tab)).toBe('100');
+    await lookAgain();
     expect(server.readings).toHaveLength(2);
   });
 
-  describe('with a box in use', () => {
-    let box: HTMLInputElement;
-    beforeEach(() => {
-      box = document.body.appendChild(document.createElement('input'));
-      box.focus();
-    });
-    afterEach(() => box.remove());
+  it('drops one that lands while the tab is in use, if only a value differs, and asks again after', async () => {
+    const server = stubServer();
+    const tab = await comeBack(page(22));
+    vi.useFakeTimers();
+    box.focus();
+    await server.arrive(page(30));
+    expect(chairsShown(tab)).toBe('22');
+    await lookAgain();
+    await lookAgain();
+    expect(server.readings).toHaveLength(1);
 
-    const byWhat = (heading: string, chairCount: number) =>
-      page(chairCount, {
-        slots: [
-          {
-            id: 'r1',
-            capacity: 1,
-            sortOrder: 0,
-            values: { what: heading, chairs: chairCount },
-          },
-        ],
-        settings: { ...defaultSettings, groupByFieldRefs: ['what'] },
-      });
+    box.blur();
+    await lookAgain();
+    expect(server.readings).toHaveLength(2);
+    await server.arrive(page(100));
+    expect(chairsShown(tab)).toBe('100');
+  });
 
-    it('shows new values at once, which leave the box where it is', async () => {
-      const server = stubServer();
-      const tab = await comeBack(byWhat('Juice', 22));
-      await server.arrive(byWhat('Juice', 100));
-      expect(chairsShown(tab)).toBe('100');
-    });
+  it('asks for none until the tab is at rest', async () => {
+    const server = stubServer();
+    vi.useFakeTimers();
+    box.focus();
+    await comeBack(page(22));
+    await lookAgain();
+    expect(server.readings).toHaveLength(0);
+    box.blur();
+    await lookAgain();
+    expect(server.readings).toHaveLength(1);
+  });
 
-    it('waits until the box is left to move a slot to another group, and reads again', async () => {
-      const server = stubServer();
-      const tab = await comeBack(byWhat('Juice', 22));
-      await server.arrive(byWhat('Drinks', 100));
-      const what = () => tab.result.current.state.rows[0]?.values['what'];
-      expect(what()).toBe('Juice');
-      // Another render asks for none while the box is still in use.
-      tab.rerender(byWhat('Juice', 22));
-      expect(server.readings).toHaveLength(1);
-
-      await act(async () => box.blur());
-      expect(server.readings).toHaveLength(2);
-      await server.arrive(byWhat('Cold drinks', 100));
-      expect(what()).toBe('Cold drinks');
-      expect(chairsShown(tab)).toBe('100');
-    });
+  it('asks for no more once the tab has gone', async () => {
+    const server = stubServer();
+    vi.useFakeTimers();
+    box.focus();
+    const tab = await comeBack(page(22));
+    tab.unmount();
+    box.blur();
+    await lookAgain();
+    expect(server.readings).toHaveLength(0);
   });
 
   it('puts a refused value back to the one the fresh reading had', async () => {
@@ -4219,6 +4276,7 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
       await edit(tab, 'what', 'Lemonade');
       await server.arrive(dated('2040-05-02'));
       await server.save();
+      await lookAgain();
       await server.arrive(dated('2040-05-02', 'Lemonade'));
       expect(tab.result.current.state.rows[0]?.values['when']).toBe('2040-05-02');
       expect(tab.result.current.slotMoved('r1')).toBe(false);
@@ -4231,6 +4289,7 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
       await edit(tab, 'when', '2040-05-03');
       await server.save();
       await server.arrive(dated('2040-05-01'));
+      await lookAgain();
       await server.arrive(dated('2040-05-03'));
       expect(tab.result.current.state.rows[0]?.values['when']).toBe('2040-05-03');
       expect(tab.result.current.slotMoved('r1')).toBe(true);
@@ -4240,6 +4299,7 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
   it("is not read in the middle of a group's rename, one of whose slots was refused", async () => {
     const server = stubServer();
     const tab = await comeBack(page(22));
+    vi.useFakeTimers();
     let renamed: Promise<boolean> = Promise.resolve(true);
     await act(async () => {
       renamed = tab.result.current.renameGroup('what', ['r1', 'r2'], 'Cups');
@@ -4251,12 +4311,14 @@ describe('useBuildState opened on a reading a tab has shown before', () => {
     );
     await server.arrive(page(22));
     // The other slot's save is still out: no reading yet, which might miss it.
+    await lookAgain();
     expect(server.readings).toHaveLength(1);
     expect(tab.result.current.state.rows.map((r) => r.values['what'])).toEqual(['Juice', 'Cups']);
     await act(async () => {
       server.saves[1]!.answer(jsonResponse({ data: {} }));
       expect(await renamed).toBe(false);
     });
+    await lookAgain();
     expect(server.readings).toHaveLength(2);
   });
 });

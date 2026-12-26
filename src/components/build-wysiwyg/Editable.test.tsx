@@ -57,23 +57,6 @@ describe('Editable', () => {
     expect(onChange).toHaveBeenCalledWith('world');
   });
 
-  it('writes nothing over a value that changed while it was open and nothing was typed', () => {
-    const { onChange, rerender } = renderEditable({ value: 'hello' });
-    fireEvent.click(screen.getByRole('button'));
-    rerender(
-      <Editable
-        value="new"
-        onChange={onChange}
-        placeholder="placeholder"
-        multiline={false}
-        ariaLabel="Editable"
-      />,
-    );
-    fireEvent.blur(screen.getByRole('textbox'));
-    expect(onChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Editable' }).textContent).toBe('new');
-  });
-
   it('commits on blur', () => {
     const { onChange } = renderEditable({ value: 'hello' });
     fireEvent.click(screen.getByRole('button'));

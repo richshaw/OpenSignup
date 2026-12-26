@@ -44,9 +44,6 @@ export function Editable({
 }: EditableProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  // The value the edit started from. One that changes from outside meanwhile
-  // isn't written over unless something was typed.
-  const startedFromRef = useRef(value);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const displayRef = useRef<HTMLSpanElement>(null);
   // Set when Enter or Escape ends the edit, so focus goes back to the value
@@ -74,14 +71,13 @@ export function Editable({
   // outside (e.g. a server refresh) since the last one.
   const startEditing = () => {
     setDraft(value);
-    startedFromRef.current = value;
     setEditing(true);
   };
 
   const commit = () => {
     if (settledRef.current) return;
     settledRef.current = true;
-    if (draft !== startedFromRef.current) onChange(draft);
+    if (draft !== value) onChange(draft);
     setEditing(false);
   };
 
