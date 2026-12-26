@@ -58,11 +58,12 @@ export async function readLiveSignup(db: Queryable, signupId: string) {
 }
 
 /**
- * Loads one signup for reading and judges access to it, for callers that then
- * read something hanging off the row (its slots, its fields, its activity
- * log, its CSV export). A soft-deleted signup is not found (`readLiveSignup`),
- * as it is to the organizer's list and the public page, so nothing reached
- * through this serves a deleted signup's participants.
+ * Loads one signup for reading and judges access to it, for callers that only
+ * need read access to the row (its slots, its fields, its activity log, its
+ * CSV export, or recording a link-copy/share event). A soft-deleted signup is
+ * not found (`readLiveSignup`), as it is to the organizer's list and the
+ * public page, so nothing reached through this serves a deleted signup's
+ * participants.
  */
 export async function getSignupRowForOrganizer(
   db: Db,
