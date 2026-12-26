@@ -4,7 +4,7 @@
 import type { Translator } from '@/i18n/translator';
 import { isErrorCode, type ErrorCode } from './error-codes';
 import type { ErrorReason, ServiceError } from './errors';
-import { siteRefusal, type SiteWords } from './site-refusal';
+import { isSiteReason, siteRefusal, type SiteWords } from './site-refusal';
 import { TITLE_MIN_LENGTH } from './signup-limits';
 
 /**
@@ -70,8 +70,8 @@ export function refusalFromQuery(
 ): string | null {
   if (!isErrorCode(error)) return null;
   const reason = site?.reason;
-  return siteRefusal(undefined, { reason })
-    ? refusalText(t, { code: error, details: { reason: reason as ErrorReason } }, own, site?.words)
+  return isSiteReason(reason)
+    ? refusalText(t, { code: error, details: { reason } }, own, site?.words)
     : refusalText(t, { code: error }, own);
 }
 
@@ -82,7 +82,7 @@ export function refusalFromQuery(
  */
 export function refusalQuery(error: Pick<ServiceError, 'code' | 'details'>): string {
   const reason = error.details?.reason;
-  return siteRefusal(undefined, { reason })
+  return isSiteReason(reason)
     ? `error=${error.code}&reason=${reason}`
     : `error=${error.code}`;
 }
