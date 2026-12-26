@@ -4,6 +4,7 @@ import { commitments } from '@/db/schema/commitments';
 import { recordActivity } from '@/lib/activity';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { err, ok, type Result } from '@/lib/result';
+import { cancelIfActive } from './commitments';
 import { inWorkspace, lockCommitment, readLiveSignup } from './locks';
 
 /**
@@ -97,16 +98,20 @@ async function endHold(
       );
     }
 
-    const now = new Date();
-    await tx
-      .update(commitments)
-      .set({ status: end, updatedAt: now, ...(end === 'cancelled' ? { cancelledAt: now } : {}) })
-      .where(
-        and(
-          eq(commitments.id, commitmentId),
-          inWorkspace(commitments.workspaceId, locked.workspaceId),
-        ),
-      );
+    if (end === 'cancelled') {
+      // The row is locked and tentative, so still active: this always matches.
+      await cancelIfActive(tx, commitmentId, locked.workspaceId);
+    } else {
+      await tx
+        .update(commitments)
+        .set({ status: 'confirmed', updatedAt: new Date() })
+        .where(
+          and(
+            eq(commitments.id, commitmentId),
+            inWorkspace(commitments.workspaceId, locked.workspaceId),
+          ),
+        );
+    }
     await recordActivity(tx, {
       signupId: locked.signupId,
       workspaceId: locked.workspaceId,
