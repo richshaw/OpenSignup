@@ -1236,14 +1236,20 @@ export async function updateOwnCommitment(
  * Cancels the commitment if it is still active, and returns it as the cancel
  * left it, or undefined when no active row matched (already cancelled, or
  * gone). The update takes the row's lock if the caller doesn't hold it yet.
- * A participant's move (`updateOwnCommitment`) and every cancel
- * (`cancelCommitmentLocked`) write through here, and each handles a row that
+ * A participant's move (`updateOwnCommitment`), every cancel
+ * (`cancelCommitmentLocked`) and a site's release of a held sign-up
+ * (`releaseHeldCommitment`) write through here, and each handles a row that
  * wasn't active its own way.
  */
-async function cancelIfActive(tx: Queryable, commitmentId: string, workspaceId: string | null) {
+export async function cancelIfActive(
+  tx: Queryable,
+  commitmentId: string,
+  workspaceId: string | null,
+) {
+  const now = new Date();
   const [cancelled] = await tx
     .update(commitments)
-    .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
+    .set({ status: 'cancelled', cancelledAt: now, updatedAt: now })
     .where(
       and(
         eq(commitments.id, commitmentId),
