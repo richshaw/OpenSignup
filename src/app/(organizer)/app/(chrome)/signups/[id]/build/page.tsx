@@ -15,7 +15,7 @@ import { STARTING_CURRENCY } from '@/lib/currencies';
 import { log } from '@/lib/log';
 import { signupTabPath } from '@/lib/organizer-paths';
 import { canWriteWorkspace } from '@/lib/policy';
-import { SignupSettingsSchema } from '@/schemas/signups';
+import { toBuildTab } from '@/services/build-tab';
 import type { BuildTabOpening } from '@/services/site-rules';
 import { buildTab } from '@/site/build-tab';
 
@@ -34,6 +34,7 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
   const filled = await loadSpotsBySlotForOrganizer(actor, id);
   if (!filled.ok) return null;
   const sig = result.value;
+  const reading = toBuildTab(sig, filled.value);
   // The Build tab's own words are the organizer's, in their language, and
   // reach its client components as messages. What it writes into the signup
   // for participants to read, and the order its groups sort in, are the
@@ -87,20 +88,12 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
       >
         <BuildWysiwyg
           signupId={id}
-          signupMeta={{
-            title: sig.title,
-            description: sig.description,
-          }}
-          initialFields={sig.fields}
-          initialSlots={sig.slots.map((s) => ({
-            id: s.id,
-            capacity: s.capacity,
-            sortOrder: s.sortOrder,
-            values: s.values,
-          }))}
-          initialSettings={SignupSettingsSchema.parse(sig.settings)}
-          committedBySlot={filled.value.taken}
-          heldBySlot={filled.value.held}
+          signupMeta={{ title: reading.title, description: reading.description }}
+          initialFields={reading.fields}
+          initialSlots={reading.slots}
+          initialSettings={reading.settings}
+          committedBySlot={reading.taken}
+          heldBySlot={reading.held}
           locale={locale}
           fieldDefaults={{
             name: t('untitledField'),

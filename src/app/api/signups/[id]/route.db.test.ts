@@ -8,7 +8,10 @@ import { signups } from '@/db/schema/signups';
 import { workspaces } from '@/db/schema/workspaces';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
-import { createSignup, updateSignup } from '@/services/signups';
+import { commitToSlot } from '@/services/commitments';
+import { addSlot } from '@/services/slots';
+import { createSignup, publishSignup, updateSignup } from '@/services/signups';
+import { GET as GET_BUILD } from './build/route';
 import { GET, PATCH } from './route';
 
 // The route reads the organizer from the session cookie. Tests hand it one
@@ -172,5 +175,75 @@ describe('GET /api/signups/[id] signed out (db)', () => {
         message: 'sign in required',
       });
     }
+  });
+});
+
+describe('GET /api/signups/[id]/build (db)', () => {
+  let fx: Fixture;
+
+  beforeAll(async () => {
+    fx = await setupFixture();
+  });
+
+  afterAll(async () => {
+    if (!fx) return; // setup failed: let its own error show
+    session.actor = fx.actor;
+    await fx.db.delete(workspaces).where(eq(workspaces.id, fx.workspaceId));
+    await fx.db.delete(organizers).where(eq(organizers.id, fx.organizerId));
+  });
+
+  function get(signupId: string) {
+    const req = new NextRequest(`http://localhost/api/signups/${signupId}/build`);
+    return GET_BUILD(req, { params: Promise.resolve({ id: signupId }) });
+  }
+
+  it('gives what the Build tab shows now, with settings left at their default filled in', async () => {
+    const id = await newSignup(fx, 'Read again');
+    const slot = await addSlot(fx.db, fx.actor, id, { values: { what: 'Juice' }, capacity: 3 });
+    if (!slot.ok) throw new Error(slot.error.message);
+    const published = await publishSignup(fx.db, fx.actor, id);
+    if (!published.ok) throw new Error(published.error.message);
+    const signedUp = await commitToSlot(fx.db, slot.value.id, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 2,
+    });
+    if (!signedUp.ok) throw new Error(signedUp.error.message);
+    // A row from before the setting was added.
+    await fx.db
+      .update(signups)
+      .set({ settings: { groupByFieldRefs: ['what'] } })
+      .where(eq(signups.id, id));
+
+    const res = await get(id);
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data).toMatchObject({
+      title: 'Read again',
+      settings: { groupByFieldRefs: ['what'], sendReminders: true },
+      taken: { [slot.value.id]: 2 },
+      held: {},
+    });
+    expect(data.fields.map((f: { ref: string }) => f.ref)).toContain('what');
+    expect(data.slots).toContainEqual({
+      id: slot.value.id,
+      capacity: 3,
+      sortOrder: slot.value.sortOrder,
+      values: { what: 'Juice' },
+    });
+  });
+
+  it('refuses an organizer of another workspace, and a visitor', async () => {
+    const id = await newSignup(fx, 'Someone else');
+    session.actor = {
+      kind: 'organizer',
+      id: makeId('org'),
+      email: 'robin@example.com',
+      workspaceIds: [],
+      workspaceRoles: {},
+    };
+    expect((await get(id)).status).toBe(403);
+    session.actor = { kind: 'anonymous' };
+    expect((await get(id)).status).toBe(401);
   });
 });
