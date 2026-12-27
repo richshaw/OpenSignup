@@ -21,4 +21,35 @@ describe('ipSubject', () => {
   it('charges requests without a readable IP to a shared bucket no real IP can share', () => {
     expect(isIP(ipSubject(null))).toBe(0);
   });
+
+  it('charges every address in an IPv6 /64 to the same subject', () => {
+    expect(ipSubject('2001:db8:1:2:aaaa:bbbb:cccc:dddd')).toBe('2001:db8:1:2::/64');
+    expect(ipSubject('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64');
+  });
+
+  it('charges different IPv6 /64s to different subjects', () => {
+    expect(ipSubject('2001:db8:1:3::1')).not.toBe(ipSubject('2001:db8:1:2::1'));
+    expect(ipSubject('2001:db8::1')).toBe('2001:db8:0:0::/64');
+  });
+
+  it('charges one IPv6 address the same however it is written', () => {
+    const subject = ipSubject('2001:db8::1');
+    expect(ipSubject('2001:0DB8:0000:0000:0000:0000:0000:0001')).toBe(subject);
+    expect(ipSubject('2001:db8:0:0::1')).toBe(subject);
+    expect(ipSubject('2001:db8::1%eth0')).toBe(subject);
+    expect(ipSubject('::1')).toBe(ipSubject('0:0:0:0:0:0:0:1'));
+  });
+
+  it('charges an IPv4 address written as IPv6 to the IPv4 address', () => {
+    expect(ipSubject('::ffff:203.0.113.5')).toBe('203.0.113.5');
+    expect(ipSubject('::ffff:cb00:7105')).toBe('203.0.113.5');
+  });
+
+  it('reads an IPv6 address that ends in a dotted IPv4 part', () => {
+    expect(ipSubject('64:ff9b::203.0.113.5')).toBe('64:ff9b:0:0::/64');
+  });
+
+  it('never charges an IPv6 network to the shared bucket', () => {
+    expect(ipSubject('::')).not.toBe(ipSubject(null));
+  });
 });

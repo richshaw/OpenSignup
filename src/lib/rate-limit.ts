@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { lt, sql } from 'drizzle-orm';
 import { rateLimits } from '@/db/schema/rate-limits';
 import type { Db } from '@/db/client';
@@ -16,9 +17,50 @@ export interface RateLimitPolicy {
  * or set to something that isn't a bare IP, such as one with a port) is
  * charged to one shared bucket rather than skipping the limit, so a missing
  * or odd header degrades to a shared cap, never to no cap at all.
+ *
+ * An IPv6 address is charged by its /64 network. One subscriber, home or
+ * phone, is usually given a whole /64 and can send from any address in it,
+ * so a limit per address would give them 2^64 fresh quotas. An IPv4 address
+ * written as IPv6 (`::ffff:203.0.113.5`) is charged as the IPv4 address it is.
  */
 export function ipSubject(ip: string | null): string {
-  return ip ?? 'unknown';
+  if (ip === null) return 'unknown';
+  if (isIP(ip) !== 6) return ip;
+  const groups = ipv6Groups(ip);
+  if (!groups) return ip;
+  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
+    const [high = 0, low = 0] = groups.slice(6);
+    return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  }
+  return `${groups
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(':')}::/64`;
+}
+
+/**
+ * The eight 16-bit groups of an IPv6 address that `isIP` accepted, or null if
+ * it can't be read: `::` filled in, a trailing dotted IPv4 part turned into
+ * two groups, and a zone (`%eth0`) dropped.
+ */
+function ipv6Groups(ip: string): number[] | null {
+  let address = ip.split('%')[0] ?? '';
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(address);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number) as [number, number, number, number];
+    address = `${address.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = address.split('::');
+  if (halves.length > 2) return null;
+  const toGroups = (part: string | undefined) =>
+    part ? part.split(':').map((group) => parseInt(group, 16)) : [];
+  const head = toGroups(halves[0]);
+  const tail = toGroups(halves[1]);
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  const groups = [...head, ...Array<number>(fill).fill(0), ...tail];
+  return groups.length === 8 && groups.every((group) => group >= 0 && group <= 0xffff)
+    ? groups
+    : null;
 }
 
 /**
