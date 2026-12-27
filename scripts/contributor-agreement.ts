@@ -104,10 +104,15 @@ export function commentAgrees(body: string): boolean {
   return body.split(/\r?\n/).some((line) => !line.trimStart().startsWith('>') && saysIt(line));
 }
 
-/** Whether a pull request's description has the box, ticked. */
+/** The text GitHub shows: comments left out, and one never closed runs to the end. */
+function shownPart(markdown: string): string {
+  const [start = '', ...afterOpenings] = markdown.split('<!--');
+  return start + afterOpenings.map((text) => text.split('-->').slice(1).join('-->')).join('');
+}
+
+/** Whether a pull request's description has the box, ticked, where people can see it. */
 export function boxTicked(body: string | null | undefined): boolean {
-  return (body ?? '')
-    .replace(/<!--[\s\S]*?-->/g, '')
+  return shownPart(body ?? '')
     .split(/\r?\n/)
     .some((line) => {
       const ticked = /^\s*[-*+]\s+\[[xX]\]\s+(.*)$/.exec(line);

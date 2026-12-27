@@ -73,6 +73,8 @@ describe('the words that agree', () => {
     expect(boxTicked(UNTICKED)).toBe(false);
     expect(boxTicked(`<!-- ${TICKED} -->`)).toBe(false);
     expect(boxTicked(`<!--\n${TICKED}\n-->`)).toBe(false);
+    expect(boxTicked(`<!-- never closed\n${TICKED}`)).toBe(false);
+    expect(boxTicked(`<!-- one --> <!-- two -->\n${TICKED}\n<!-- three -->`)).toBe(true);
     expect(boxTicked('- [x] I ran the tests')).toBe(false);
     expect(boxTicked(null)).toBe(false);
   });
