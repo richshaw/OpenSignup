@@ -3,13 +3,12 @@ import { and, eq } from 'drizzle-orm';
 import { getDb } from '@/db/client';
 import { rateLimits } from '@/db/schema/rate-limits';
 import { ServiceException } from './errors';
-import { RateLimits, chargeRateLimit, consumeRateLimit, consumeRateLimits } from './rate-limit';
+import { RateLimits, chargeRateLimit, consumeRateLimit } from './rate-limit';
 
 const TEST_BUCKETS = [
   RateLimits.magicLinkPerEmail.bucket,
   RateLimits.magicLinkPerIp.bucket,
   RateLimits.commitmentPerIp.bucket,
-  RateLimits.commitmentPerNetwork.bucket,
 ];
 
 async function clearBucket(bucket: string, subject: string) {
@@ -72,74 +71,6 @@ describe('consumeRateLimit (db)', () => {
       {
         serviceError: { code: 'rate_limited' },
       },
-    );
-  });
-});
-
-describe('consumeRateLimits (db)', () => {
-  afterEach(async () => {
-    const db = getDb();
-    for (const bucket of TEST_BUCKETS) {
-      await db.delete(rateLimits).where(eq(rateLimits.bucket, bucket));
-    }
-  });
-
-  const network = '2001:db8:5:6::/64';
-  const addresses = Array.from({ length: 11 }, (_, i) => `2001:db8:5:6:0:0:0:${i + 1}`);
-  const chargesFor = (address: string) => [
-    { policy: RateLimits.commitmentPerIp, subject: address },
-    { policy: RateLimits.commitmentPerNetwork, subject: network },
-  ];
-
-  async function counts() {
-    const rows = await getDb()
-      .select({ bucket: rateLimits.bucket, subject: rateLimits.subject, count: rateLimits.count })
-      .from(rateLimits)
-      .where(eq(rateLimits.subject, network));
-    return rows.map(({ bucket, count }) => [bucket, count]);
-  }
-
-  it('charges every limit it is given', async () => {
-    const db = getDb();
-    await consumeRateLimits(db, chargesFor(addresses[0] ?? ''));
-    await consumeRateLimits(db, chargesFor(addresses[1] ?? ''));
-    expect(await counts()).toEqual([[RateLimits.commitmentPerNetwork.bucket, 2]]);
-    const [own] = await db
-      .select({ count: rateLimits.count })
-      .from(rateLimits)
-      .where(
-        and(
-          eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
-          eq(rateLimits.subject, addresses[0] ?? ''),
-        ),
-      );
-    expect(own?.count).toBe(1);
-  });
-
-  it('refuses once any one is over, naming that one', async () => {
-    const db = getDb();
-    // Each address stays well under its own limit; together they pass the network's.
-    for (let i = 0; i < RateLimits.commitmentPerNetwork.max; i += 1) {
-      await consumeRateLimits(db, chargesFor(addresses[i % addresses.length] ?? ''));
-    }
-    const refused = await consumeRateLimits(db, chargesFor(addresses[0] ?? '')).catch(
-      (err: unknown) => err,
-    );
-    expect(refused).toBeInstanceOf(ServiceException);
-    expect((refused as ServiceException).serviceError.details?.bucket).toBe(
-      RateLimits.commitmentPerNetwork.bucket,
-    );
-  });
-
-  it('names the per-address limit when that is the one over', async () => {
-    const db = getDb();
-    const address = addresses[0] ?? '';
-    for (let i = 0; i < RateLimits.commitmentPerIp.max; i += 1) {
-      await consumeRateLimits(db, chargesFor(address));
-    }
-    const refused = await consumeRateLimits(db, chargesFor(address)).catch((err: unknown) => err);
-    expect((refused as ServiceException).serviceError.details?.bucket).toBe(
-      RateLimits.commitmentPerIp.bucket,
     );
   });
 });

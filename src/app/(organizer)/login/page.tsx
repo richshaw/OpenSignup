@@ -12,7 +12,7 @@ import { FormError } from '@/components/ui/form-error';
 import { getDb } from '@/db/client';
 import { signInLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
-import { RateLimits, chargeRateLimit, ipSubject } from '@/lib/rate-limit';
+import { RateLimits, chargeRateLimit, ipCharges } from '@/lib/rate-limit';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { withSiteName } from '@/lib/tab-title';
 import { EmailSchema } from '@/schemas/common';
@@ -79,15 +79,14 @@ export default async function LoginPage({
     if (!email.success) return { ok: false, reason: 'no_email' };
     const db = getDb();
     // IP first so one client cannot burn a victim's per-email allowance.
-    if (
-      (await chargeRateLimit(
-        db,
-        RateLimits.loginCodePerIp,
-        ipSubject(await getCurrentRequestIp()),
-      )) !== null ||
-      (await chargeRateLimit(db, RateLimits.loginCodePerEmail, email.data)) !== null
-    ) {
-      return { ok: false, reason: 'rate_limited' };
+    const charges = [
+      ...ipCharges(RateLimits.loginCodePerIp, await getCurrentRequestIp()),
+      [RateLimits.loginCodePerEmail, email.data] as const,
+    ];
+    for (const [policy, subject] of charges) {
+      if ((await chargeRateLimit(db, policy, subject)) !== null) {
+        return { ok: false, reason: 'rate_limited' };
+      }
     }
     const result = await redeemLoginCode(db, { email: email.data, code });
     if (!result.ok) return { ok: false, reason: codeRefusal(result.error) };

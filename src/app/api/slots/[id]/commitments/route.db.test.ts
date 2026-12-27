@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
 import { workspaceMembers } from '@/db/schema/members';
@@ -12,8 +12,8 @@ import type { ErrorReason } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
-import { RateLimits, addressSubject, ipSubject } from '@/lib/rate-limit';
-import { freshTestIp } from '@/lib/testing/fresh-ip';
+import { RateLimits, ipCharges, ipSubject } from '@/lib/rate-limit';
+import { clearIpRateLimits, freshTestIp } from '@/lib/testing/fresh-ip';
 import { parseReturningCommits } from '@/lib/returning-participant';
 import { confirmHeldCommitment } from '@/services/held-commitments';
 import type { HeldNext, NewSignUpRule } from '@/services/site-rules';
@@ -47,13 +47,6 @@ vi.mock('@/site/held-next', () => ({
 }));
 
 const DAY = 24 * 60 * 60;
-
-/** The limits a sign-up charges to its IP: per address, and per IPv6 /64. */
-const SIGN_UP_IP_BUCKETS = [
-  RateLimits.commitmentPerIp.bucket,
-  RateLimits.commitmentPerNetwork.bucket,
-];
-const subjectsOf = (ip: string) => [addressSubject(ip), ipSubject(ip)];
 
 describe('POST /api/slots/[id]/commitments (db)', () => {
   const db = getDb();
@@ -128,48 +121,33 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   afterAll(async () => {
     await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     await db.delete(organizers).where(eq(organizers.id, organizerId));
-    await db
-      .delete(rateLimits)
-      .where(
-        and(
-          inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
-          inArray(rateLimits.subject, subjectsOf(ip)),
-        ),
-      );
+    await clearIpRateLimits(db, RateLimits.commitmentPerIp, [ip]);
   });
 
-  it('charges a sign-up to its address and to its IPv6 /64', async () => {
+  it('charges a sign-up to its address, and to its /64 once the address is within its limit', async () => {
     const network = freshTestIp().replace(/::1$/, '');
     const [first, second] = [`${network}::a`, `${network}::b`];
     const slotId = await newSlot(null);
     try {
       await signUp(slotId, {}, first);
       await signUp(slotId, {}, second);
-      const rows = await db
-        .select({ bucket: rateLimits.bucket, subject: rateLimits.subject, count: rateLimits.count })
-        .from(rateLimits)
-        .where(
-          and(
-            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
-            inArray(rateLimits.subject, [...subjectsOf(first), ...subjectsOf(second)]),
-          ),
-        );
-      expect(rows.map(({ bucket, subject, count }) => [bucket, subject, count]).sort()).toEqual(
-        [
-          [RateLimits.commitmentPerIp.bucket, addressSubject(first), 1],
-          [RateLimits.commitmentPerIp.bucket, addressSubject(second), 1],
-          [RateLimits.commitmentPerNetwork.bucket, ipSubject(first), 2],
-        ].sort(),
-      );
+      const counts = new Map<string, number>();
+      for (const from of [first, second]) {
+        for (const [policy, subject] of ipCharges(RateLimits.commitmentPerIp, from)) {
+          const [row] = await db
+            .select({ count: rateLimits.count })
+            .from(rateLimits)
+            .where(and(eq(rateLimits.bucket, policy.bucket), eq(rateLimits.subject, subject)));
+          counts.set(`${policy.bucket} ${subject}`, row?.count ?? 0);
+        }
+      }
+      expect(Object.fromEntries(counts)).toEqual({
+        [`commit.ip ${ipSubject(first)}`]: 1,
+        [`commit.ip ${ipSubject(second)}`]: 1,
+        [`commit.ip.net ${network}::/64`]: 2,
+      });
     } finally {
-      await db
-        .delete(rateLimits)
-        .where(
-          and(
-            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
-            inArray(rateLimits.subject, [...subjectsOf(first), ...subjectsOf(second)]),
-          ),
-        );
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [first, second]);
     }
   });
 
@@ -268,14 +246,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     });
 
     afterAll(async () => {
-      await db
-        .delete(rateLimits)
-        .where(
-          and(
-            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
-            inArray(rateLimits.subject, subjectsOf(heldIp)),
-          ),
-        );
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [heldIp]);
     });
 
     it('is there for as long as it is held, and on no other sign-up', async () => {
@@ -326,15 +297,13 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     const email = `pat-${randomBytes(4).toString('hex')}@localhost`;
 
     afterAll(async () => {
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [refusedIp]);
       await db
         .delete(rateLimits)
         .where(
           and(
-            inArray(rateLimits.bucket, [
-              ...SIGN_UP_IP_BUCKETS,
-              RateLimits.commitmentPerEmail.bucket,
-            ]),
-            inArray(rateLimits.subject, [...subjectsOf(refusedIp), email]),
+            eq(rateLimits.bucket, RateLimits.commitmentPerEmail.bucket),
+            eq(rateLimits.subject, email),
           ),
         );
     });

@@ -18,42 +18,57 @@ export interface RateLimitPolicy {
  * charged to one shared bucket rather than skipping the limit, so a missing
  * or odd header degrades to a shared cap, never to no cap at all.
  *
- * An IPv6 address is charged by its /64 network. One subscriber, home or
- * phone, is usually given a whole /64 and can send from any address in it,
- * so a limit per address would give them 2^64 fresh quotas. A /64 is then
- * treated as an IPv4 address behind NAT already is: everyone on one network
- * shares its quota. An IPv4 address carried in IPv6 is charged as itself.
+ * Each address is written one way, so the same IPv6 address spelled
+ * differently (`2001:DB8::1`, `2001:db8:0:0::1`) is one subject, and an IPv4
+ * address carried in IPv6, mapped (`::ffff:203.0.113.5`) or through NAT64's
+ * well-known prefix (`64:ff9b::203.0.113.5`), is charged as itself.
  */
 export function ipSubject(ip: string | null): string {
   const address = readIp(ip);
-  if (typeof address === 'string') return address;
-  return `${address
-    .slice(0, 4)
-    .map((group) => group.toString(16))
-    .join(':')}::/64`;
+  return typeof address === 'string' ? address : address.map((g) => g.toString(16)).join(':');
 }
 
 /**
- * The subject for a per-IP limit sized for one address: each IPv6 address is
- * charged by itself, written one way, so the same address spelled differently
- * is still one subject. For callers that share a /64 and whose requests other
- * limits already bound: hosted assistants on the MCP and OAuth endpoints
- * (per-organizer and per-origin limits), mail providers' one-click
- * unsubscribes (each needs its own token), and the sign-up request, which
- * charges `ipSubject` as well.
+ * How many times a per-IP limit the /64 an IPv6 address is in may spend in
+ * all (`ipCharges`). People on one network, a school's or a venue's Wi-Fi,
+ * share a /64, so it is several addresses' worth.
  */
-export function addressSubject(ip: string | null): string {
+const IPV6_NETWORK_SHARE = 4;
+
+/**
+ * The charges a per-IP limit makes for a request from `ip`, to be made in
+ * order, stopping at the first that is over. The first is the address itself
+ * (`ipSubject`). For an IPv6 address the second is its /64, under the same
+ * bucket name with `.net` added and `IPV6_NETWORK_SHARE` times the limit: one
+ * subscriber, home or phone, is usually given a whole /64 and can send from
+ * any address in it, so without it each address would be a fresh quota.
+ * Since the /64 is charged only after the address is within its limit, one
+ * device sending too much spends no more of its network's quota than its own.
+ */
+export function ipCharges(policy: RateLimitPolicy, ip: string | null): [RateLimitPolicy, string][] {
   const address = readIp(ip);
-  if (typeof address === 'string') return address;
-  return address.map((group) => group.toString(16)).join(':');
+  const charges: [RateLimitPolicy, string][] = [[policy, ipSubject(ip)]];
+  if (typeof address !== 'string') {
+    const network = `${address
+      .slice(0, 4)
+      .map((group) => group.toString(16))
+      .join(':')}::/64`;
+    charges.push([
+      {
+        bucket: `${policy.bucket}.net`,
+        max: policy.max * IPV6_NETWORK_SHARE,
+        windowSeconds: policy.windowSeconds,
+      },
+      network,
+    ]);
+  }
+  return charges;
 }
 
 /**
- * `ip` as a string when it is charged as written (an IPv4 address, or the
- * shared bucket when there is none), else the eight 16-bit groups of an IPv6
- * address. An IPv6 address that only carries an IPv4 one, mapped
- * (`::ffff:203.0.113.5`) or through NAT64's well-known prefix
- * (`64:ff9b::203.0.113.5`), is that IPv4 address.
+ * `ip` as a string when it is charged as written (an IPv4 address, IPv4
+ * carried in IPv6, or the shared bucket when there is none), else the eight
+ * 16-bit groups of an IPv6 address.
  */
 function readIp(ip: string | null): string | number[] {
   if (ip === null) return 'unknown';
@@ -61,8 +76,9 @@ function readIp(ip: string | null): string | number[] {
   const groups = ipv6Groups(ip);
   if (!groups) return ip;
   const [g0, g1, g2, g3, g4, g5, high = 0, low = 0] = groups;
-  const mapped = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff;
-  const nat64 = g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0;
+  const zeroes = g2 === 0 && g3 === 0 && g4 === 0;
+  const mapped = g0 === 0 && g1 === 0 && zeroes && g5 === 0xffff;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && zeroes && g5 === 0;
   if (mapped || nat64) return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
   return groups;
 }
@@ -112,57 +128,31 @@ export async function chargeRateLimit(
    */
   cost = 1,
 ): Promise<number | null> {
-  return (await charge(db, [{ policy, subject }], cost))?.retryAfter ?? null;
-}
-
-/** One limit a request is charged to, and who it is charged as. */
-export interface RateLimitCharge {
-  policy: RateLimitPolicy;
-  subject: string;
-}
-
-/**
- * Charges every limit in `charges`, in one statement, and returns the one
- * over its limit that resets last, or null while all are within. Every limit
- * is charged, whether or not another is over. No two charges may name the
- * same bucket and subject.
- */
-async function charge(
-  db: Db,
-  charges: readonly RateLimitCharge[],
-  cost: number,
-): Promise<{ retryAfter: number; bucket: string } | null> {
   const now = new Date();
-  const windowStartOf = ({ windowSeconds }: RateLimitPolicy) =>
-    new Date(Math.floor(now.getTime() / (windowSeconds * 1000)) * (windowSeconds * 1000));
+  const windowStart = new Date(
+    Math.floor(now.getTime() / (policy.windowSeconds * 1000)) * (policy.windowSeconds * 1000),
+  );
 
-  const bumped = await db
+  const [bumped] = await db
     .insert(rateLimits)
-    .values(
-      charges.map(({ policy, subject }) => ({
-        bucket: policy.bucket,
-        subject,
-        windowStart: windowStartOf(policy),
-        count: cost,
-      })),
-    )
+    .values({
+      bucket: policy.bucket,
+      subject,
+      windowStart,
+      count: cost,
+    })
     .onConflictDoUpdate({
       target: [rateLimits.bucket, rateLimits.subject, rateLimits.windowStart],
       set: { count: sql`${rateLimits.count} + ${cost}` },
     })
-    .returning({ bucket: rateLimits.bucket, subject: rateLimits.subject, count: rateLimits.count });
+    .returning({ count: rateLimits.count });
 
-  let over: { retryAfter: number; bucket: string } | null = null;
-  for (const { policy, subject } of charges) {
-    const row = bumped.find((each) => each.bucket === policy.bucket && each.subject === subject);
-    if (!row) throw new ServiceException(serviceError('internal', 'rate limit check failed'));
-    if (row.count <= policy.max) continue;
-    const retryAfter = Math.ceil(
-      (windowStartOf(policy).getTime() + policy.windowSeconds * 1000 - now.getTime()) / 1000,
-    );
-    if (!over || retryAfter > over.retryAfter) over = { retryAfter, bucket: policy.bucket };
+  if (!bumped) {
+    throw new ServiceException(serviceError('internal', 'rate limit check failed'));
   }
-  return over;
+
+  if (bumped.count <= policy.max) return null;
+  return Math.ceil((windowStart.getTime() + policy.windowSeconds * 1000 - now.getTime()) / 1000);
 }
 
 /**
@@ -190,23 +180,12 @@ export async function consumeRateLimit(
   policy: RateLimitPolicy,
   subject: string,
 ): Promise<void> {
-  await consumeRateLimits(db, [{ policy, subject }]);
-}
-
-/**
- * `consumeRateLimit` for several limits, charged in one statement, throwing
- * when any is over. Every one is charged, whether or not another is over.
- */
-export async function consumeRateLimits(
-  db: Db,
-  charges: readonly RateLimitCharge[],
-): Promise<void> {
-  const over = await charge(db, charges, 1);
-  if (!over) return;
+  const retryAfter = await chargeRateLimit(db, policy, subject);
+  if (retryAfter === null) return;
   throw new ServiceException(
     serviceError('rate_limited', 'too many requests', {
-      details: { retryAfterSeconds: over.retryAfter, bucket: over.bucket },
-      suggestion: `wait ${over.retryAfter}s and retry`,
+      details: { retryAfterSeconds: retryAfter, bucket: policy.bucket },
+      suggestion: `wait ${retryAfter}s and retry`,
     }),
   );
 }
@@ -231,12 +210,6 @@ export const RateLimits = {
     windowSeconds: LOGIN_CODE_MAX_AGE_MS / 1000,
   },
   commitmentPerIp: { bucket: 'commit.ip', max: 10, windowSeconds: 60 },
-  // The same sign-ups per IPv6 /64, charged as well as the one above (which
-  // charges each address by itself). People on one network, a school's or a
-  // venue's Wi-Fi, share a /64 and may all sign up in the same minute, so
-  // this is three times the per-address limit; what it stops is one client
-  // filling a signup's slots from address after address in its own /64.
-  commitmentPerNetwork: { bucket: 'commit.net', max: 30, windowSeconds: 60 },
   // Per-address, mirroring magicLinkPerEmail. A commit now sends a confirmation
   // to an address nobody has verified, so without this one IP can put a
   // stranger's address on every slot of a signup and turn each into an

@@ -7,7 +7,7 @@ import { log } from '@/lib/log';
 import {
   RateLimits,
   chargeRateLimit,
-  addressSubject,
+  ipSubject,
   tooManyRequestsJson,
   type RateLimitPolicy,
 } from '@/lib/rate-limit';
@@ -35,7 +35,7 @@ export async function handleOAuthRequest(
   const providerPath = opts.path;
 
   const policy = policyFor(path);
-  const retryAfter = await chargeRateLimit(getDb(), policy, addressSubject(ip));
+  const retryAfter = await chargeRateLimit(getDb(), policy, ipSubject(ip));
   if (retryAfter !== null) {
     log.warn({ path, ip, bucket: policy.bucket }, 'oauth: rate-limited');
     return rateLimited(request, retryAfter);

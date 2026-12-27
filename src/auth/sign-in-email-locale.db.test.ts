@@ -94,8 +94,8 @@ import type { EmailMessage } from '@/email/transport';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
-import { RateLimits, ipSubject, chargeRateLimit } from '@/lib/rate-limit';
-import { freshTestIp } from '@/lib/testing/fresh-ip';
+import { RateLimits, chargeRateLimit } from '@/lib/rate-limit';
+import { clearIpRateLimits, freshTestIp } from '@/lib/testing/fresh-ip';
 import { signIn } from './config';
 import { MagicLinkRateLimited } from './magic-link-rate-limit';
 import { signInEmailLocale } from './sign-in-email-locale';
@@ -148,14 +148,7 @@ afterAll(async () => {
         inArray(rateLimits.subject, addresses),
       ),
     );
-  await db
-    .delete(rateLimits)
-    .where(
-      and(
-        eq(rateLimits.bucket, RateLimits.magicLinkPerIp.bucket),
-        inArray(rateLimits.subject, ips.map(ipSubject)),
-      ),
-    );
+  await clearIpRateLimits(db, RateLimits.magicLinkPerIp, ips);
 });
 
 describe('signInEmailLocale', () => {
