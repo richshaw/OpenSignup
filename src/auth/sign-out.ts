@@ -18,9 +18,10 @@ export async function signOutOrganizer(redirectTo: string): Promise<void> {
 }
 
 /**
- * Switch organizers: plain `/login` would bounce a signed-in organizer
- * straight back to `/app`, so this one is signed out first and the next
- * sign-in returns to `callbackUrl`, which the caller supplies already safe.
+ * Let someone sign in as a different organizer and come back to `callbackUrl`.
+ * It signs the current one out first, because `/login` sends anyone still
+ * signed in straight on to the app. `callbackUrl` isn't checked, so pass one
+ * that is safe (see `loginUrl`). Call it from a server action.
  */
 export async function switchOrganizer(callbackUrl: string): Promise<void> {
   await signOutOrganizer(loginUrl(callbackUrl));

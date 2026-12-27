@@ -231,12 +231,12 @@ export async function reorderSlots(
   // the signup really has.
   return withSignupWriteLock(db, actor, signupId, async (tx, locked) => {
     const current = await lockSlotsForSignup(tx, signupId, locked.workspaceId);
-    const bad = everyIdOnceError(
+    const mismatch = everyIdOnceError(
       slotIds,
       current.map((s) => s.id),
       'slot',
     );
-    if (bad) return err(bad);
+    if (mismatch) return err(mismatch);
 
     await writeOrder(tx, slots, signupId, slotIds);
 
@@ -287,39 +287,37 @@ function mergeSlotValues(
 }
 
 /**
- * The refusal for an update that asks for nothing, from `updateSlot` and from
- * each row of `updateSlotsBulk`, which names the row in `field`. With no
- * `field` the key is left out, not set to undefined.
+ * The refusal for an update with nothing in it to change (`changesNothing`).
+ * `row` is its index in a bulk call, left out for a single slot.
  */
-function nothingToUpdate(field?: string): ServiceError {
+function nothingToUpdate(row?: number): ServiceError {
   return serviceError('invalid_input', 'nothing to update', {
-    ...(field !== undefined ? { field } : {}),
+    ...(row !== undefined ? { field: `slots.${row}` } : {}),
     suggestion: 'pass values, capacity or status',
   });
 }
 
 /**
- * The refusal for a capacity below the places already taken, from `updateSlot`
- * and from `updateSlotsBulk`, which adds the row's `details.slotId`. The Build
- * tab reads `details.taken` from it. Each caller counts the places itself.
+ * The refusal for a capacity lower than the places already `taken`, which the
+ * Build tab reads from `details` to say how many that is. `bulkRow` says which
+ * row of a bulk call asked for it, left out for a single slot.
  */
 function capacityBelowTaken(
   capacity: number,
   taken: number,
-  field: string,
-  slotId?: string,
+  bulkRow?: { index: number; slotId: string },
 ): ServiceError {
   return serviceError(
     'conflict',
     `capacity (${capacity}) is less than active quantity (${taken})`,
     {
-      field,
+      field: bulkRow ? `slots.${bulkRow.index}.capacity` : 'capacity',
       received: capacity,
       suggestion: 'cancel some commitments before lowering capacity',
       details: {
         reason: 'capacity_below_taken',
         taken,
-        ...(slotId !== undefined ? { slotId } : {}),
+        ...(bulkRow ? { slotId: bulkRow.slotId } : {}),
       },
     },
   );
@@ -349,7 +347,7 @@ export async function updateSlotsBulk(
     // A row with only a slot id is refused, as `updateSlot` refuses an
     // update that asks for nothing.
     const { slotId: _slotId, ...change } = row;
-    if (changesNothing(change)) return err(nothingToUpdate(`slots.${i}`));
+    if (changesNothing(change)) return err(nothingToUpdate(i));
     if (seen.has(row.slotId)) {
       return err(
         serviceError('invalid_input', 'each slot can be changed only once per call', {
@@ -393,7 +391,7 @@ export async function updateSlotsBulk(
       if (row.capacity !== undefined && row.capacity !== null) {
         const usedQty = taken[row.slotId] ?? 0;
         if (usedQty > row.capacity) {
-          return err(capacityBelowTaken(row.capacity, usedQty, `slots.${i}.capacity`, row.slotId));
+          return err(capacityBelowTaken(row.capacity, usedQty, { index: i, slotId: row.slotId }));
         }
       }
       const after = { ...before };
@@ -490,10 +488,10 @@ export async function updateSlot(
   const input = parseInputSafe(SlotUpdateInputSchema, rawInput);
   if (!input.ok) return input;
   const data: SlotUpdateInput = input.value;
-  // An update has to ask for something, as in `updateField`. The PATCH route
-  // reads a body that is not JSON as `{}`, and MCP `update_slot` can send the
-  // slot id alone: answering either as saved would bump updatedAt and record
-  // a slot.updated with nothing changed.
+  // As in `updateField`: the PATCH route reads a body it can't parse as `{}`,
+  // and the AI connector's `update_slot` can be called with a slot id and
+  // nothing else. Let through, either would come back as a success, with a new
+  // `updatedAt` and an activity entry for a change nobody made.
   if (changesNothing(data)) return err(nothingToUpdate());
 
   const existing = await db.select().from(slots).where(eq(slots.id, slotId)).limit(1);
@@ -518,7 +516,7 @@ export async function updateSlot(
     if (data.capacity !== undefined && data.capacity !== null) {
       const usedQty = await placesTaken(tx, slotId);
       if (usedQty > data.capacity) {
-        return err(capacityBelowTaken(data.capacity, usedQty, 'capacity'));
+        return err(capacityBelowTaken(data.capacity, usedQty));
       }
     }
 

@@ -22,8 +22,8 @@ export const metadata: Metadata = pageMetadata({
 export default function PrivacyPage() {
   const operator = operatorLabel();
   const added = PRIVACY_ADDITIONS;
-  // Checking both dates here, before either is compared, refuses a mistyped
-  // instance date even when the page's own date is later.
+  // Check each date, not just the one shown, or a slip in the earlier of the
+  // two would go unnoticed. As YYYY-MM-DD, the later one is the greater string.
   formatDay(PAGE_UPDATED);
   if (added) formatDay(added.lastUpdated, 'lastUpdated in src/lib/privacy-additions.ts');
   const lastUpdated = added && added.lastUpdated > PAGE_UPDATED ? added.lastUpdated : PAGE_UPDATED;

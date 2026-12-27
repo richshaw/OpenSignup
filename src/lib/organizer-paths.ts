@@ -1,11 +1,11 @@
-/** The organizer's Your signups dashboard. */
+/** Your signups, the organizer's list and the first page after sign-in. */
 export const DASHBOARD_PATH = '/app';
 
-/** The organizer's Account Settings hub. */
+/** Account Settings: the organizer's own, not a signup's Settings tab. */
 export const ACCOUNT_SETTINGS_PATH = '/app/settings';
 
-/** The Connected apps page under Account Settings. */
-export const CONNECTED_APPS_PATH = `${ACCOUNT_SETTINGS_PATH}/connected-apps`;
+/** Connected apps, under account Settings: the AI assistants with access to the account. */
+export const CONNECTED_APPS_PATH = '/app/settings/connected-apps';
 
 /**
  * The New signup page. Every link to it is built from this, and so is the

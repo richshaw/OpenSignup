@@ -47,11 +47,10 @@ export type BuildSlot = {
 };
 
 /**
- * A refused save, as the server's `{ error }` envelope (see
- * `lib/api-response.ts`) gives it: the closed `ErrorCode`, and the `details`
- * whose `reason` names the case. The rail words it from these
- * (`saveErrorMessage`), so the envelope's English `message` and `suggestion`
- * are left behind, and so are `field` and `received`, which nothing reads.
+ * What the tab keeps of a refused save. `saveErrorMessage` words it in the
+ * organizer's language from the code and `details.reason`, so the server's
+ * `message` and `suggestion`, always English, are dropped, and so are `field`
+ * and `received`, which the tab has no use for.
  */
 export type SaveError = Pick<ServiceError, 'code' | 'details'>;
 
@@ -65,12 +64,10 @@ const SAVING: SaveStatus = { kind: 'saving' };
 const SAVED: SaveStatus = { kind: 'saved' };
 const IDLE: SaveStatus = { kind: 'idle' };
 
-/** What the rail needs of a refusal, and nothing else: `internal` when it names no code. */
-function toSaveError({ code, details }: Partial<SaveError>): SaveError {
-  return {
-    code: code ?? 'internal',
-    ...(details !== undefined ? { details } : {}),
-  };
+/** The two parts of `error` the tab keeps. One without a code counts as `internal`. */
+function toSaveError(error: Partial<SaveError>): SaveError {
+  const code = error.code ?? 'internal';
+  return error.details ? { code, details: error.details } : { code };
 }
 
 /** Best-effort parse of `{ error: { code, details, … } }` from a non-OK Response. */
@@ -222,7 +219,7 @@ const SAVED_CLEAR_MS = 3000;
 /** How long a tab owed a fresh reading waits before it looks again whether it's at rest. */
 const LOOK_AGAIN_MS = 300;
 const JSON_HEADERS = { 'Content-Type': 'application/json' } as const;
-/** A title the tab refuses before sending it, as the server would. */
+/** The server's own refusal of a short title, for the tab to give without asking it. */
 const TITLE_TOO_SHORT: SaveError = {
   code: 'invalid_input',
   details: { reason: 'title_too_short' },
@@ -1238,21 +1235,15 @@ export function useBuildState(
       const revert: { title?: string } = {};
       let titleTooShort = false;
       for (const key of touched) {
-        const raw = stateRef.current[key];
-        const trimmed = raw.trim();
-        if (key === 'title') {
-          if (trimmed.length < TITLE_MIN_LENGTH) {
-            // Server requires min(TITLE_MIN_LENGTH). Revert the optimistic
-            // value and surface the validation error so the user knows why
-            // their edit didn't stick — otherwise the title just snaps back
-            // with no explanation.
-            revert.title = lastCommittedTitleRef.current;
-            titleTooShort = true;
-            continue;
-          }
-          body['title'] = trimmed.slice(0, TITLE_MAX_LENGTH);
+        const text = stateRef.current[key].trim();
+        if (key === 'description') {
+          body[key] = text.slice(0, DESCRIPTION_MAX_LENGTH);
+        } else if (text.length >= TITLE_MIN_LENGTH) {
+          body[key] = text.slice(0, TITLE_MAX_LENGTH);
         } else {
-          body['description'] = trimmed.slice(0, DESCRIPTION_MAX_LENGTH);
+          // The server would refuse it, so show the last title it took, and why.
+          revert.title = lastCommittedTitleRef.current;
+          titleTooShort = true;
         }
       }
       if (Object.keys(revert).length > 0) {
