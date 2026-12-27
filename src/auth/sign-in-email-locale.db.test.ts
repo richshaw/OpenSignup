@@ -94,7 +94,8 @@ import type { EmailMessage } from '@/email/transport';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { makeId } from '@/lib/ids';
-import { RateLimits, chargeRateLimit } from '@/lib/rate-limit';
+import { RateLimits, ipSubject, chargeRateLimit } from '@/lib/rate-limit';
+import { freshTestIp } from '@/lib/testing/fresh-ip';
 import { signIn } from './config';
 import { MagicLinkRateLimited } from './magic-link-rate-limit';
 import { signInEmailLocale } from './sign-in-email-locale';
@@ -130,7 +131,7 @@ async function requestLink(email: string): Promise<EmailMessage | undefined> {
 
 beforeEach(() => {
   site.defaultLocale = undefined;
-  ip = `2001:db8::${Math.floor(Math.random() * 0xffff).toString(16)}`;
+  ip = freshTestIp();
   ips.push(ip);
   lookup.mockClear();
 });
@@ -152,7 +153,7 @@ afterAll(async () => {
     .where(
       and(
         eq(rateLimits.bucket, RateLimits.magicLinkPerIp.bucket),
-        inArray(rateLimits.subject, ips),
+        inArray(rateLimits.subject, ips.map(ipSubject)),
       ),
     );
 });

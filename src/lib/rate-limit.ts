@@ -20,22 +20,51 @@ export interface RateLimitPolicy {
  *
  * An IPv6 address is charged by its /64 network. One subscriber, home or
  * phone, is usually given a whole /64 and can send from any address in it,
- * so a limit per address would give them 2^64 fresh quotas. An IPv4 address
- * written as IPv6 (`::ffff:203.0.113.5`) is charged as the IPv4 address it is.
+ * so a limit per address would give them 2^64 fresh quotas. A /64 is then
+ * treated as an IPv4 address behind NAT already is: everyone on one network
+ * shares its quota. An IPv4 address carried in IPv6 is charged as itself.
  */
 export function ipSubject(ip: string | null): string {
+  const address = readIp(ip);
+  if (typeof address === 'string') return address;
+  return `${address
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(':')}::/64`;
+}
+
+/**
+ * The subject for a per-IP limit whose callers are machines rather than
+ * people: the MCP endpoint and the OAuth endpoints, which hosted assistants
+ * reach from a pool of egress addresses that may share one /64. Each IPv6
+ * address is charged by itself, as before, but written one way, so the same
+ * address spelled differently is still one subject. Their buckets are sized
+ * for one address, and each request past them needs a token or a client the
+ * organizer approved, which the per-organizer and per-origin limits meter.
+ */
+export function addressSubject(ip: string | null): string {
+  const address = readIp(ip);
+  if (typeof address === 'string') return address;
+  return address.map((group) => group.toString(16)).join(':');
+}
+
+/**
+ * `ip` as a string when it is charged as written (an IPv4 address, or the
+ * shared bucket when there is none), else the eight 16-bit groups of an IPv6
+ * address. An IPv6 address that only carries an IPv4 one, mapped
+ * (`::ffff:203.0.113.5`) or through NAT64's well-known prefix
+ * (`64:ff9b::203.0.113.5`), is that IPv4 address.
+ */
+function readIp(ip: string | null): string | number[] {
   if (ip === null) return 'unknown';
   if (isIP(ip) !== 6) return ip;
   const groups = ipv6Groups(ip);
   if (!groups) return ip;
-  if (groups.slice(0, 5).every((group) => group === 0) && groups[5] === 0xffff) {
-    const [high = 0, low = 0] = groups.slice(6);
-    return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
-  }
-  return `${groups
-    .slice(0, 4)
-    .map((group) => group.toString(16))
-    .join(':')}::/64`;
+  const [g0, g1, g2, g3, g4, g5, high = 0, low = 0] = groups;
+  const mapped = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0;
+  if (mapped || nat64) return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  return groups;
 }
 
 /**

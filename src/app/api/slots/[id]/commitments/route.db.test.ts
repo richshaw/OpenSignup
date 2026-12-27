@@ -12,7 +12,8 @@ import type { ErrorReason } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
-import { RateLimits } from '@/lib/rate-limit';
+import { RateLimits, ipSubject } from '@/lib/rate-limit';
+import { freshTestIp } from '@/lib/testing/fresh-ip';
 import { parseReturningCommits } from '@/lib/returning-participant';
 import { confirmHeldCommitment } from '@/services/held-commitments';
 import type { HeldNext, NewSignUpRule } from '@/services/site-rules';
@@ -53,7 +54,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   const workspaceId = makeId('ws');
   // A fresh documentation address each run keeps reruns clear of the per-IP
   // limit; afterAll deletes its row, since rate_limits has no tie to the workspace.
-  const ip = `2001:db8::${Math.floor(Math.random() * 0xffff).toString(16)}`;
+  const ip = freshTestIp();
   const wsSlug = `cp-${workspaceId.slice(-8).toLowerCase()}`;
   const actor: Actor = {
     kind: 'organizer',
@@ -123,7 +124,10 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     await db
       .delete(rateLimits)
       .where(
-        and(eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket), eq(rateLimits.subject, ip)),
+        and(
+          eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
+          eq(rateLimits.subject, ipSubject(ip)),
+        ),
       );
   });
 
@@ -210,7 +214,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   describe("the link to the site's own page for a held sign-up", () => {
     // Its own address, so these stay clear of the per-IP limit the tests above
     // spend.
-    const heldIp = `2001:db8::2:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+    const heldIp = freshTestIp();
 
     beforeEach(() => {
       site.rule = async () => ({ kind: 'hold' });
@@ -227,7 +231,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
         .where(
           and(
             eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
-            eq(rateLimits.subject, heldIp),
+            eq(rateLimits.subject, ipSubject(heldIp)),
           ),
         );
     });
@@ -276,7 +280,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   describe('a refused sign-up', () => {
     // Its own address, so these stay clear of the per-IP limit the tests above
     // spend, and a fresh email each run for the per-address one.
-    const refusedIp = `2001:db8::1:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+    const refusedIp = freshTestIp();
     const email = `pat-${randomBytes(4).toString('hex')}@localhost`;
 
     afterAll(async () => {
@@ -288,7 +292,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
               RateLimits.commitmentPerIp.bucket,
               RateLimits.commitmentPerEmail.bucket,
             ]),
-            inArray(rateLimits.subject, [refusedIp, email]),
+            inArray(rateLimits.subject, [ipSubject(refusedIp), email]),
           ),
         );
     });

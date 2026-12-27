@@ -4,7 +4,7 @@ import { getDb } from '@/db/client';
 import {
   RateLimits,
   chargeRateLimit,
-  ipSubject,
+  addressSubject,
   tooManyRequestsJson,
   type RateLimitPolicy,
 } from '@/lib/rate-limit';
@@ -71,7 +71,10 @@ export async function POST(request: Request): Promise<Response> {
     return tooLarge();
   }
 
-  const ipLimited = await meter(RateLimits.mcpPerIp, ipSubject(extractClientIp(request.headers)));
+  const ipLimited = await meter(
+    RateLimits.mcpPerIp,
+    addressSubject(extractClientIp(request.headers)),
+  );
   if (ipLimited) return ipLimited;
 
   let raw: Buffer;
