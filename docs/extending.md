@@ -20,9 +20,15 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Offer example signups to start from                  | `src/lib/site-starters.ts`                                                                 |
 | Turn down a sign-up by a rule of your own            | `src/site/new-sign-up.ts` ([README](../src/site/README.md))                                |
 | Hold a sign-up until something else is checked       | The same file, then `src/services/held-commitments.ts` ([below](#holding-a-sign-up))       |
+| Take a held sign-up on to a page of your own         | `src/site/held-next.ts` ([README](../src/site/README.md#held-nextts))                      |
+| Let one person sign up twice for the same slot       | `src/site/another-sign-up.ts` ([README](../src/site/README.md#another-sign-upts))          |
+| Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
+| Say something of your own where people cancel        | `src/site/edit-page.tsx` ([below](#something-of-your-own-on-the-edit-page))                |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
+| Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
 | Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
+| Show what you know about each sign-up on Responses   | `src/site/responses.tsx` ([below](#something-of-your-own-on-responses))                    |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -466,7 +472,7 @@ The services that change signups take an organizer's `Actor`, and the policy lay
 
 ### Each email goes once only if one worker runs
 
-The only thing that stops a second email is the send job checking for its `sent` row before it sends. That check isn't a lock. It works because an instance runs exactly one worker, which runs one job at a time. Two worker processes could both find no row and both send. pg-boss also retries a job that throws, and a job still running after 15 minutes, so:
+The only thing that stops a second email is the send job checking for its `sent` row before it sends. That check isn't a lock. It works because an instance runs exactly one worker, which runs each queue's jobs one at a time. Jobs of two different queues do run side by side, so if two of yours could email the same person the same news, have one of them not send while the other is due. Two worker processes could both find no row and both send. pg-boss also retries a job that throws, and a job still running after 15 minutes, so:
 
 - Check the record first.
 - Record right after sending, before anything else that can throw.
@@ -590,7 +596,7 @@ The rules:
 - **Start every table's name with `site_`.** OpenSignup never does, so a table of its own never takes your name, and `pnpm db:push` leaves yours alone. `pnpm test src/db` fails if one of yours doesn't.
 - **Never change one of OpenSignup's tables from there,** by hand in a migration or by exporting it from `site-schema.ts`. Its next migration expects them as it left them.
 - **Use a `text` column with a `$type`, not a `pgEnum`.** `pnpm db:push` would offer to drop the enum, since it only knows to leave tables alone.
-- **Say what deleting does on every foreign key to one of OpenSignup's tables.** With `cascade`, your row goes with the row it refers to. With `restrict`, or with no `onDelete` at all, your row makes OpenSignup's delete fail, and the organizer gets a 500: one check-in would stop them deleting that slot. Use it only behind a rule of yours that refuses first.
+- **Say what deleting does on every foreign key to one of OpenSignup's tables.** With `cascade`, your row goes with the row it refers to. With `restrict`, or with no `onDelete` at all, your row makes OpenSignup's delete fail, and the organizer gets a 500: one check-in would stop them deleting that slot. Use it only behind a rule of yours that refuses first ([`src/site/sign-up-changes.ts`](#a-say-before-a-sign-up-changes)). And while a slot or a sign-up is locked, adding a row that refers to it waits for that lock, which can deadlock: [`src/site/README.md`](../src/site/README.md#what-is-locked-in-within) says which rows to keep a foreign key off.
 - **Not every delete removes a row.** A deleted signup is only marked (`signups.deletedAt`), and so is a cancelled sign-up (`commitments.status`), so your row stays and your queries have to check.
 - **Look before you upgrade.** OpenSignup's migrations run before yours. If a new version drops or changes a column one of your foreign keys refers to, its migration can fail on that key. Deploy a migration of yours that lets go of the column first, then the new version.
 
@@ -609,7 +615,7 @@ export const newSignUp: NewSignUpRule | null = async (_tx, { participant }) =>
     : { kind: 'refuse', reason: 'site.members_only', message: 'only club members can sign up' };
 ```
 
-A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. It runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
+A refusal is a `409` with `details.reason` `site.members_only`, and the sign-up sheet says `participant.extensions.errors.members_only` from your catalog, or its general line when you have none. If your rule needs an email address, as this one does, `needsEmail` makes the sheet ask for one before anyone is turned down ([below](#lines-of-your-own-where-people-sign-up)). The rule runs inside the sign-up's transaction, with the slot's row locked, so it reads what it needs through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) gives the rules, what the rule is told, how screens word a refusal, how to budget the statements it adds, and how to test it.
 
 ### Holding a sign-up
 
@@ -626,7 +632,72 @@ await releaseHeldCommitment(db, commitmentId); // cancelled: someone else can ta
 
 Check what comes back, as here: the person may have cancelled first, and then nothing was confirmed. `notifyCommitmentCreated` is in `@/email/notify`, and `editTokenFor` in `@/lib/token`.
 
+When the person has something to do first, such as accept a venue's waiver, give the path of your page for it in `src/site/held-next.ts`. The sign-up sheet then goes straight there, and the signup's page and the edit page link to it as "Finish" for as long as the spot is held:
+
+```ts
+export const heldNext: HeldNext | null = ({ slug, commitmentId, editToken }) =>
+  `/s/${slug}/waiver/${commitmentId}?token=${encodeURIComponent(editToken)}`;
+```
+
 **OpenSignup never ends a hold by itself,** so a site that holds sign-ups must also release them, or the spots stay taken. Both functions take your open transaction too, and neither checks who is asking: do that first. [The folder's README](../src/site/README.md#holding-a-sign-up) says what each answers, and what people can and can't do with a sign-up while it is held.
+
+### A say before a sign-up changes
+
+A site that keeps something beside each sign-up, such as a locker or a place on a course, needs to know when one is about to end. `src/site/sign-up-changes.ts` exports `null`. Replace it with one or both of these, and OpenSignup asks before someone cancels, takes more or fewer spots or moves to another slot, before an organizer removes them, and before an organizer deletes a slot or a signup:
+
+```ts
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import type { SignUpChanges } from '@/services/site-rules';
+import { courseHasBegun } from './course/calendar';
+
+export const signUpChanges: SignUpChanges | null = {
+  // Asked first, outside any transaction, so it may call another service.
+  before: async (_db, change) =>
+    change.kind === 'cancel' && (await courseHasBegun(change.commitment.slotId))
+      ? { kind: 'refuse', reason: 'site.course_begun', message: 'the course has already begun' }
+      : { kind: 'confirm' },
+  // Asked in the change's own transaction: what it writes is undone if the change fails.
+  within: async (tx, change) => {
+    if (change.kind === 'cancel' || change.kind === 'remove') {
+      await tx.delete(siteLockers).where(eq(siteLockers.commitmentId, change.commitment.id));
+    }
+    return { kind: 'confirm' };
+  },
+};
+```
+
+Either can refuse, which leaves everything as it was, and screens word the refusal from your catalog as they do for a new sign-up. **A change that `before` let through can still fail afterwards**, so what `before` does has to be safe to have done for nothing. **It can also go through on a sign-up that changed while `before` was answering**, and only `within` is told how it stands by then, so a refusal that has to hold belongs in `within`. [The folder's README](../src/site/README.md#sign-up-changests) says what each kind of change comes with, which rows are locked in `within` and how to avoid a deadlock there, and how to remove someone as part of a transaction of your own.
+
+### Something of your own on the edit page
+
+A refusal comes after someone has pressed the button. `src/site/edit-page.tsx`, `null` here, lets the page where people change or cancel their sign-up say what to expect first. This example, built and run in a copy of this repository first, goes with the lockers above:
+
+```tsx
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import { getServerTranslator } from '@/i18n/server';
+import type { EditPage } from '@/services/site-rules';
+
+export const editPage: EditPage | null = async (db, { commitment, locale }) => {
+  const t = getServerTranslator(locale, 'participant.extensions.locker');
+  if (commitment.status === 'cancelled') return { cancelled: t('freed') };
+  const [locker] = await db
+    .select()
+    .from(siteLockers)
+    .where(eq(siteLockers.commitmentId, commitment.id));
+  if (!locker) return null;
+  return {
+    beforeCancel: t('goes'),
+    cancelLabel: t('cancel'),
+    // One locker, one spot. `signUpChanges` refuses a new quantity as well.
+    lockQuantity: true,
+    below: <p className="text-sm">{t('yours', { number: String(locker.number) })}</p>,
+  };
+};
+```
+
+Its words are yours, under `participant.extensions.locker`: `yours` ("Your locker is number {number}."), `goes` ("If you cancel, your locker goes to someone else."), `cancel` ("Cancel and give up my locker") and `freed` ("If you had a locker, it's free for someone else now."). It can also put something above the form (`above`), which on a held sign-up takes the place of OpenSignup's own notice. If it throws, the error is logged and the page shows without any of it, so people can always cancel. **It only says things:** what refuses a change is still `signUpChanges`. [The folder's README](../src/site/README.md#edit-pagetsx) says what it is given and where each part shows.
 
 ### A setting of your own on a signup
 
@@ -859,6 +930,121 @@ export const publishRule: PublishRule | null = async (_tx, { signup }) =>
 ```
 
 Null lets it go ahead. A refusal is a `409` with `details.reason` `site.no_description`, and an AI assistant reads its `message`, so say there what to do. In the web app it opens the panel by Publish and share, in the words of `organizer.extensions.publish.no_description` in your catalog: `title`, `body`, and, when the refusal has an `href` to a page of yours that puts it right, `action` for the link. The rule runs with the signup and its slots locked, so it reads through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) has the rest.
+
+### Lines of your own on the Build tab
+
+A rule like that is easier to follow when the organizer hears about it while they build. Two files in `src/site/`, both `null` here, put lines of yours on the Build tab: one under each cell of the slot being edited, which changes as they type, and one at the end of a saved field's form. This example, built and run in a copy of this repository first, checks a field called Room against the rooms a club has, kept in a table of its own (`siteRooms`, with a `workspaceId` and a `name`; [how](#a-table-of-your-own)).
+
+1. **What the lines need**, read on the server each time the tab is shown. `src/site/build-tab.tsx`:
+
+   ```tsx
+   import { eq } from 'drizzle-orm';
+   import { siteRooms } from '@/db/site-schema';
+   import type { BuildTab } from '@/services/site-rules';
+
+   /** What the lines are given: the club's rooms. */
+   export type Rooms = { rooms: string[] };
+
+   export const buildTab: BuildTab<Rooms> | null = {
+     load: async (db, { signup }) => {
+       const rows = await db
+         .select({ name: siteRooms.name })
+         .from(siteRooms)
+         .where(eq(siteRooms.workspaceId, signup.workspaceId ?? ''));
+       return { rooms: rows.map((row) => row.name) };
+     },
+     messages: ['organizer.extensions.rooms'],
+   };
+   ```
+
+   `messages` names the section of your catalog that goes to the browser with it.
+
+2. **The lines**, client components, in `src/site/build-lines.tsx`. Their words are yours, under `organizer.extensions.rooms`: `unknown` ("“{room}” isn't one of the club's rooms.") and `list` ("The club's rooms: {rooms}."):
+
+   ```tsx
+   'use client';
+
+   import { useLocale, useTranslations } from 'next-intl';
+   import type { BuildLines } from '@/services/site-rules';
+   import type { Rooms } from './build-tab';
+
+   export const buildLines: BuildLines<Rooms> | null = {
+     CellLine: function RoomCheck({ field, value, data }) {
+       const t = useTranslations('organizer.extensions.rooms');
+       if (field.name !== 'Room' || value === '' || data.rooms.includes(value)) return null;
+       return t('unknown', { room: value });
+     },
+     FieldLine: function RoomList({ field, data }) {
+       const t = useTranslations('organizer.extensions.rooms');
+       const locale = useLocale();
+       if (field.name !== 'Room') return null;
+       return t('list', { rooms: new Intl.ListFormat(locale).format(data.rooms) });
+     },
+   };
+   ```
+
+A line only says something. The tab still saves whatever is typed, so to stop a signup opening with an unknown room, check for it in `src/site/publish-rule.ts` as well. The lines add to the tab's JavaScript, so give your number in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)). [The folder's README](../src/site/README.md) has the rest, including a control of your own in a field's form.
+
+### Lines of your own where people sign up
+
+A rule about who may sign up ([above](#a-rule-for-who-may-sign-up)) turns people away only once they've tried. Two more files in `src/site/`, both `null` here, let a site say so first. `src/site/signup-page.tsx` is server code: its `load` reads what the lines need, once each time a signup's page is made, and the rest put a line under the title, a line under a slot, or the site's own words on a held sign-up's bar, on the signup's page, the organizer's preview and the embed. `src/site/sheet-extras.tsx` is client code: a line above the sign-up sheet's buttons, which changes with the number of spots typed, and the button's own words. `load` runs for everyone who opens the page, signed in or not, so return nothing a stranger shouldn't see; if it throws, the page shows without the lines and people can still sign up, which is why the rule itself stays in `new-sign-up.ts`. `signup-page.tsx` can also say, in `needsEmail`, that a sign-up on a slot has to give an email address, for a rule that checks it: the sheet's box is then "Email" and has to be filled in, even where the organizer left the email optional. That changes the sheet alone, so the rule still refuses a blank one. [The folder's README](../src/site/README.md#signup-pagetsx-and-sheet-extrastsx) has the rules and an example. The sheet's part adds to the JavaScript of every page that has the sheet, the home page and its example signup included, and what `load` reads to the statements of the signup's page and its embed, so give your numbers in `budgets.instance.json` ([Budgets](../src/site/README.md#budgets)).
+
+### Something of your own on Responses
+
+What a site keeps about each sign-up is most use where the organizer already looks. `src/site/responses.tsx`, `null` here, adds to the table on a signup's Responses tab and to its CSV: something above the table, columns, a status or an action in place of OpenSignup's, and columns in the file. This example, built and run in a copy of this repository first, shows who has been checked in, from the table [above](#a-table-of-your-own):
+
+```tsx
+import { inArray } from 'drizzle-orm';
+import { StatusPill } from '@/components/status-pill';
+import { siteCheckIns } from '@/db/site-schema';
+import { getServerTranslator } from '@/i18n/server';
+import type { SiteResponses } from '@/services/site-rules';
+
+/** When each sign-up was checked in, by its id. */
+type CheckIns = Map<string, Date>;
+
+const words = 'organizer.extensions.checkIns';
+
+export const responses: SiteResponses<CheckIns> | null = {
+  load: async (db, { commitments }) => {
+    if (commitments.length === 0) return null;
+    const ids = commitments.map((c) => c.id);
+    const rows = await db
+      .select()
+      .from(siteCheckIns)
+      .where(inArray(siteCheckIns.commitmentId, ids));
+    return new Map(rows.map((row) => [row.commitmentId, row.checkedInAt]));
+  },
+  above: (checkIns, locale) => (
+    <p className="text-sm text-ink-muted">
+      {getServerTranslator(locale, words)('summary', { count: checkIns.size })}
+    </p>
+  ),
+  columns: (checkIns, locale) => [
+    {
+      header: getServerTranslator(locale, words)('time'),
+      cell: ({ id }) =>
+        checkIns
+          .get(id)
+          ?.toLocaleTimeString(locale, { timeStyle: 'short', timeZone: 'Europe/Stockholm' }),
+    },
+  ],
+  status: (checkIns, { id }, locale) =>
+    checkIns.has(id) ? (
+      <StatusPill status="confirmed" label={getServerTranslator(locale, words)('here')} />
+    ) : null,
+  // Nobody who came is taken off by mistake: no Remove on their row.
+  action: (checkIns, { id }) => (checkIns.has(id) ? <></> : null),
+  csvColumns: (checkIns, locale) => [
+    {
+      header: getServerTranslator(locale, words)('time'),
+      value: ({ id }) => checkIns.get(id)?.toISOString() ?? null,
+    },
+  ],
+};
+```
+
+Its words are yours, under `organizer.extensions.checkIns`: `summary` ("{count, plural, one {# person is} other {# people are}} here"), `time` ("Checked in") and `here` ("here"). `load` reads everything at once, and the rest is asked with what it returned. `load` is also told whether the organizer may change the signup (`canWrite`), for a site that offers an action of its own. [The folder's README](../src/site/README.md#responsestsx) says what each part is given and where it shows.
 
 ### A way into Run it again
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useSiteWords } from '@/lib/use-site-words';
@@ -22,8 +22,19 @@ interface EditFormProps {
    * the quantity field is left out; above 1 it is the field's `max`.
    */
   maxQuantity: number | null;
-  /** Only held, so its quantity can't change and the field is left out. */
-  held?: boolean;
+  /**
+   * Its quantity can't change, because it is only held or the site says so
+   * (src/site/edit-page.tsx), so the field is left out.
+   */
+  lockQuantity?: boolean;
+  /**
+   * A site's own line about cancelling, in an element with the id
+   * `before-cancel`, which describes the button and the question. It stays on
+   * the page once Cancel is pressed.
+   */
+  beforeCancel?: ReactNode;
+  /** A site's own words for the Cancel button, wherever the form names it. */
+  cancelLabel?: string | undefined;
 }
 
 export default function EditForm({
@@ -33,19 +44,24 @@ export default function EditForm({
   initialNotes,
   initialQuantity,
   maxQuantity,
-  held = false,
+  lockQuantity = false,
+  beforeCancel,
+  cancelLabel,
 }: EditFormProps) {
   const router = useRouter();
   const t = useTranslations('participant.editForm');
   const tFields = useTranslations('participant.fields');
   const tErrors = useTranslations('participant.errors');
   const tSite = useSiteWords('participant');
+  // The Cancel button's words, which a message may tell the person to press.
+  const button = cancelLabel || t('cancel');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   // Holding more than the slot now allows can't happen (capacity can't drop
   // below what is taken), but if it did, keep the field so it can be lowered.
-  const askQuantity = !held && (maxQuantity === null || maxQuantity > 1 || initialQuantity > 1);
+  const askQuantity =
+    !lockQuantity && (maxQuantity === null || maxQuantity > 1 || initialQuantity > 1);
   // After a capacity error, the server's limit is newer than the page's. Kept
   // here rather than re-read with router.refresh(), which would re-run the
   // page and log another edit-link visit for what was only a failed save.
@@ -66,7 +82,7 @@ export default function EditForm({
    * to press the button again, which does no harm if it did.
    */
   function refusalText(failure: { code?: string } | undefined, context: 'save' | 'cancel') {
-    if (!failure?.code) return t(`${context}Unreadable`);
+    if (!failure?.code) return t(`${context}Unreadable`, { button });
     return errorCopyText(participantErrorCopy(failure, context, tErrors, tSite));
   }
 
@@ -144,7 +160,7 @@ export default function EditForm({
     } catch {
       // As for a save: the cancel may have gone through, and cancelling a
       // cancelled spot succeeds.
-      setMessage({ kind: 'err', text: t('cancelUnreachable') });
+      setMessage({ kind: 'err', text: t('cancelUnreachable', { button }) });
       setConfirmingCancel(false);
       setSaving(false);
       return;
@@ -195,7 +211,8 @@ export default function EditForm({
           <div
             role="alertdialog"
             aria-label={t('confirmCancel')}
-            className="flex flex-1 flex-wrap items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm"
+            aria-describedby={beforeCancel ? 'before-cancel' : undefined}
+            className="flex w-full flex-wrap items-center gap-2 rounded-lg bg-danger/10 px-3 py-2 text-sm"
           >
             <span className="font-medium text-danger">{t('cancelQuestion')}</span>
             <div className="ml-auto flex gap-2">
@@ -223,20 +240,22 @@ export default function EditForm({
               type="button"
               onClick={() => setConfirmingCancel(true)}
               disabled={saving}
+              aria-describedby={beforeCancel ? 'before-cancel' : undefined}
               className="rounded-lg border border-surface-sunk px-4 py-2 text-sm font-medium text-danger transition disabled:opacity-50"
             >
-              {t('cancel')}
+              {button}
             </button>
-            <div className="flex-1" />
+            {beforeCancel}
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
+              className="ml-auto rounded-lg bg-brand px-5 py-2 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
             >
               {saving ? t('saving') : t('save')}
             </button>
           </>
         )}
+        {confirmingCancel && beforeCancel}
       </div>
     </form>
   );

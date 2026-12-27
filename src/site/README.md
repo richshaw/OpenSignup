@@ -1,22 +1,31 @@
 # A site's own answers
 
-A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or a signup can't open until something is set up. Or it needs a choice of its own on each signup, such as whether that rule applies to it. This folder is where it gives them, without editing OpenSignup's services or pages.
+A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup doesn't have: only people on a club's member list may sign up, say, or nobody may cancel once a course has begun, or a signup can't open until something is set up. Or it needs a choice of its own on each signup, such as whether that rule applies to it, or to show the organizer something it knows about each person who signed up. This folder is where it gives them, without editing OpenSignup's services or pages.
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
 | File                 | Asked                                                                                                        |
 | -------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
+| `another-sign-up.ts` | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
+| `sign-up-changes.ts` | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
+| `edit-page.tsx`      | When someone opens the page to change or cancel their sign-up: what the site adds there.                     |
 | `publish-rule.ts`    | Before a signup is published or reopened: once every check of the service's passed.                          |
+| `build-tab.tsx`      | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
+| `build-lines.tsx`    | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
 | `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
+| `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
 | `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
+| `held-next.ts`       | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
+| `signup-page.tsx`    | When a signup's page, preview or embed is shown: the site's lines, the sheet's data, slots needing an email. |
+| `sheet-extras.tsx`   | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
-3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` writes the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet.
-4. An error it throws undoes the change and is a 500, like any other.
+3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
+4. An error it throws undoes the change and is a 500, like any other. Four files differ, and their errors are logged: `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, `edit-page.tsx`, whose page then shows without anything of the site's, so people can always cancel, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -68,17 +77,17 @@ export const newSignUp: NewSignUpRule | null = async (_tx, { from }) =>
 
 A `conflict` has the status it has now in `details.status`. Neither function checks who is asking, because they act for your site, not for a person: check that first, and never pass one an id straight from a request. Call them from a job or a route of your own, never from the rule.
 
-Both take a database handle or an open transaction, so a row of yours can stand or fall with the sign-up:
+Both take a database handle or an open transaction, so a row of yours can stand or fall with the sign-up. Write yours after the call, never before it ([why](#what-is-locked-in-within)):
 
 ```ts
 await db.transaction(async (tx) => {
+  const confirmed = await confirmHeldCommitment(tx, commitmentId);
+  // Comes back as a result, so throw, or the row below says approved anyway.
+  if (!confirmed.ok) throw new ServiceException(confirmed.error);
   await tx
     .update(siteApprovals)
     .set({ approvedAt: new Date() })
     .where(eq(siteApprovals.commitmentId, commitmentId));
-  const confirmed = await confirmHeldCommitment(tx, commitmentId);
-  // Comes back as a result, so throw to undo the row above too.
-  if (!confirmed.ok) throw new ServiceException(confirmed.error);
 });
 await notifyCommitmentCreated(db, commitmentId, editTokenFor(commitmentId));
 ```
@@ -88,15 +97,206 @@ Neither sends an email. `notifyCommitmentCreated` (`@/email/notify`), as here, w
 While a sign-up is held:
 
 - Its spot counts as taken, and `POST /api/slots/[id]/commitments` answers with `held: true`. The rule isn't told the new commitment's id, so find held ones by their status, `tentative`, or by the `commitment.created` rows with `held: true`.
-- No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email.
-- The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too.
+- No confirmation, reminder or time-changed email goes out. Reminders start once it is confirmed. If its slot moved in the meantime and no confirmation has gone out since, so does the time-changed email. Someone confirmed less than about a day before their slot gets no reminder, just as someone who signs up that late gets none, so make sure they get a confirmation.
+- The person can change its name and notes, and cancel it, and an organizer can remove it. A new quantity or a move is refused, as a `conflict` with `details.reason` `held`. Signing up again for the same slot is a `conflict` with that reason too, even where [`another-sign-up.ts`](#another-sign-upts) would allow it.
 - A move can't start held, because it gives up the old spot at once and the new one might never become final. When the rule answers `hold` about one (`from` isn't null), it is refused with `details.reason` `would_be_held`, and the old sign-up stays.
 
 Everyone sees that it isn't final yet:
 
-- **The person** gets "We're holding your spot" on the sign-up sheet, with their link to copy, since no email went out. The signup's page shows a bar of its own for each held one, and the edit page a notice over its form, which leaves out how many spots. Once you release it, that link says "We're no longer holding this spot".
+- **The person** gets "We're holding your spot" on the sign-up sheet, with their link to copy, since no email went out. The signup's page shows a bar of its own for each held one, and the edit page a notice over its form, which leaves out how many spots. Once you release it, that link says "We're no longer holding this spot". With a page of yours in [`held-next.ts`](#held-nextts), the sheet goes there instead, and the bar and the notice link to it.
 - **Everyone else** sees "Held" and "It may open again." in place of "Full", on a slot with no spots left where at least one is only held.
 - **The organizer** sees the status "held" on Responses and in its CSV, and "released" once you let it go. Neither is in the count of sign-ups on the tab, and the summary line counts each apart ("5 sign-ups · 1 held"). A slot's editor on the Build tab doesn't promise the people held there an email about a new date or time.
+
+## `held-next.ts`
+
+When the person has something left to do before their sign-up is final (read a waiver, enter a member number), this takes them to the page where they do it. It is a plain function: given the signup's `slug`, the held commitment's `commitmentId` and its `editToken`, it returns the path of a page of yours.
+
+```ts
+import type { HeldNext } from '@/services/site-rules';
+
+/** The venue holds a spot until the person has accepted its waiver. */
+export const heldNext: HeldNext | null = ({ slug, commitmentId, editToken }) =>
+  `/s/${slug}/waiver/${commitmentId}?token=${encodeURIComponent(editToken)}`;
+```
+
+- **The sign-up sheet** goes there as soon as the sign-up is made, with its button busy until the page changes, in place of "We're holding your spot".
+- **The bar** on the signup's page links to it as "Finish", for each held sign-up the visitor has (unless your [`bar`](#signup-pagetsx-and-sheet-extrastsx) words it), and so does **the notice** on the edit page, until the sign-up is confirmed or let go.
+- **`POST /api/slots/[id]/commitments`** carries it as `_links.next`, beside `held: true`.
+
+It is called outside any transaction, each time one of those is made, so it reads nothing and returns the path at once, not a promise. The path starts with one `/`. Any other answer, or an error, is logged and ignored, so a mistake can't send people to another site: they then see what they would with no page of yours.
+
+**The path has the edit token in it,** and whoever has that can change or cancel the sign-up. Treat it like an edit link: never log it, and never send it to another site. OpenSignup's `Referrer-Policy` header (`next.config.mjs`) already keeps it out of what other sites are told when your page links to them.
+
+Your page checks the token itself, with `getOwnCommitment(db, commitmentId, token)` (`@/services/commitments`), and says something sensible for each status: the link may be opened after the sign-up is confirmed (`confirmed`) or gone (`cancelled`). Put it under `src/app/s/[slug]/`, as here, and it gets what a signup's pages share, such as staying out of search engines.
+
+Once the sign-up is final, show the sheet's own two buttons there, Add to calendar and Save your link, with `SaveSpot` (`@/components/save-spot`):
+
+```tsx
+<ClientMessages locale={locale} messages={messagesFor(locale, ['participant.saveSpot'])}>
+  <SaveSpot commitmentId={commitmentId} editUrl={editUrl} emailed={emailed} {...slot} />
+</ClientMessages>
+```
+
+`ClientMessages` is in `@/i18n/ClientMessages` and `messagesFor` in `@/i18n/translator`. `locale` is `localeOfSignup` of the `signupLocale` that `getOwnCommitment` gives, `editUrl` comes from `commitmentEditUrl` (`@/lib/links`), and the types of the props say what the rest are. With `emailed` false, its button copies the link, so show the link above it too, for a browser that won't copy.
+
+## `another-sign-up.ts`
+
+One person (one email) has one sign-up on a slot. A second is refused, and someone who wants more spots raises the quantity on the first. Where that can't work, because each sign-up is approved on its own, say, this rule lets them sign up again. It is given the transaction and what it needs to decide (`AnotherSignUp`): the signup and slot rows, and `existing`, the person's sign-ups on that slot, oldest first. It answers true or false:
+
+```ts
+import type { AnotherSignUpRule } from '@/services/site-rules';
+
+/** One more, never a third. */
+export const anotherSignUp: AnotherSignUpRule | null = async (_tx, { existing }) =>
+  existing.length < 2;
+```
+
+- **The request has to ask too.** `POST /api/slots/[id]/commitments` takes an optional `another: true`. Without it a second sign-up is refused as ever and the rule isn't asked, so sending the form twice by accident never makes two.
+- **False reads as no rule at all:** the same `409` `conflict` as any second sign-up, with no reason of its own.
+- **While one of theirs on the slot is held** ([above](#holding-a-sign-up)), another is refused with `details.reason` `held`, and the rule isn't asked.
+- **Yes isn't the last word.** The slot's capacity and the per-person limit count every sign-up they have, and `new-sign-up.ts` is asked after them, as for a first one.
+- **It isn't asked** about someone with no sign-up on the slot, about a move (moving onto a slot they already have is still refused), or about someone who gives no email, who is always someone new.
+
+No screen here offers another sign-up, so link to it yourself, from a page or an email of yours. A signup's page opens the form for one at `?slot=<slot id>&another=1`:
+
+```ts
+import { ANOTHER_SIGN_UP_PARAM, signUpForSlotPath } from '@/lib/participant-paths';
+
+const path = `${signUpForSlotPath(slug, slotId)}&${ANOTHER_SIGN_UP_PARAM}=1`;
+```
+
+In the browser they signed up in, that slot's row then has the form in place of **Edit**, with the name and email of their newest sign-up there, as long as the slot still takes sign-ups and that one isn't held. In any other browser it opens as it would for anyone, and they type the same email. Anyone can write that address by hand, so the rule is what decides.
+
+Each sign-up has its own link to change or cancel it, and its own emails. In the browser that made them, the row's **Edit** opens the newest, and that page links the others.
+
+## `sign-up-changes.ts`
+
+A site that keeps something beside a sign-up (a locker, a place on a course, a venue booked for the day) needs to know when that sign-up is about to end or change, and sometimes to say no. The value has two parts, and a site fills in either or both:
+
+```ts
+import { eq } from 'drizzle-orm';
+import { siteLockers } from '@/db/site-schema';
+import type { SignUpChanges } from '@/services/site-rules';
+import { venueIsBooked } from './venue/booking';
+
+export const signUpChanges: SignUpChanges | null = {
+  /** Ask the venue's own service, while nobody is waiting for a lock. */
+  before: async (_db, change) =>
+    change.kind === 'delete_signup' && (await venueIsBooked(change.signupId))
+      ? { kind: 'refuse', reason: 'site.venue_booked', message: 'cancel the venue booking first' }
+      : { kind: 'confirm' },
+  /** Free the person's locker, or leave it theirs if the cancellation fails. */
+  within: async (tx, change) => {
+    if (change.kind === 'cancel' || change.kind === 'remove') {
+      await tx.delete(siteLockers).where(eq(siteLockers.commitmentId, change.commitment.id));
+    }
+    return { kind: 'confirm' };
+  },
+};
+```
+
+|                    | `before(db, change)`                                 | `within(tx, change)`                                   |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------ |
+| Asked              | First, once, with no transaction open, no row locked | In the change's transaction, just before it is written |
+| May call a service | Yes                                                  | No                                                     |
+| What it writes     | Stays, whatever happens next                         | Stands or falls with the change                        |
+| When it refuses    | Nothing has been written yet                         | Everything is undone, its own rows too                 |
+
+Both are told what is about to happen (`SignUpChange`):
+
+| `kind`          | When                                            | With                                                      |
+| --------------- | ----------------------------------------------- | --------------------------------------------------------- |
+| `cancel`        | The person cancels, from their edit link        | `commitment`                                              |
+| `remove`        | An organizer removes them, on the Responses tab | `commitment`, `organizer`                                 |
+| `quantity`      | The person takes more or fewer spots            | `commitment`, and the new `quantity`                      |
+| `move`          | The person moves to another slot (the API only) | `commitment`, `toSlotId`, and the `quantity` it will have |
+| `delete_slot`   | An organizer deletes a slot, and its sign-ups   | `slotId`, `signupId`, `organizer`                         |
+| `delete_signup` | An organizer deletes a signup, and its sign-ups | `signupId`, `organizer`                                   |
+
+`commitment` is the sign-up as it stands before the change, whose `status` is `tentative` while it is [held](#holding-a-sign-up). `organizer` is who is asking, already checked. When a slot or a signup goes, look up its sign-ups yourself: none are listed, and there may be none.
+
+**A site is asked only about a change OpenSignup would make.** So not about a sign-up already cancelled, a signup already deleted, a quantity that stays the same, a slot with sign-ups that the organizer hasn't yet said to delete as well, or anything OpenSignup refuses itself. It isn't asked either when someone changes only their name or notes, when your own code ends a hold, or when an organizer edits a slot or a field, even one that moves the slot to another day.
+
+A refusal is `{ kind: 'refuse', … }`, as for [a new sign-up](#new-sign-upts): a `409` `conflict` with its `details.reason` and `details.values`, in [the site's words](#words-for-a-refusal) on the page where people change their sign-up, the Responses tab, the Build tab and the Settings tab. An AI assistant that deletes a slot or a signup reads the `message`, so say there what to do. OpenSignup doesn't record a refusal, except one an AI assistant gets: that is an `mcp.call_failed` row with the reason, which doesn't say what the change was to. Rows that `within` wrote go with the refusal, so a site that wants a record of one refuses in `before` and writes it there.
+
+### What can happen after `before` says yes
+
+Other people carry on while `before` waits for an answer, and OpenSignup checks everything again afterwards, by how things stand then. Nobody tells `before` how it ended, and it isn't asked again. So one of two things can happen instead of the change it said yes to:
+
+- **The change doesn't happen.** By then the last spot may have gone, or the sign-up may have been cancelled in another tab, and the change is refused or has nothing left to do. The database can fail too. So what `before` does has to be safe to have done for nothing. If it isn't, write down what was started in a table of your own, mark it finished in `within`, and let a job (`src/jobs/extensions/`) undo what was never finished.
+- **The change happens, but not as `before` was told about it.** By then a held sign-up may have become final, one that `before` was told takes 2 spots may take 5, and a slot that had no sign-ups may have one, which is deleted with it. `within` is told how the sign-up stands by then, and for a slot or a signup it can look again at who is on it. **So a refusal that has to hold belongs in `within`**, whether or not `before` makes it too. And when `before` booked something, write down what it booked in that table of yours, compare it in `within`, and refuse if it no longer fits, which leaves the booking for the same job to undo.
+
+When there is a `before`, OpenSignup first runs the change up to the point where it would ask, to know that it would go through, and undoes that. Once you have answered it starts again. So your rule in `new-sign-up.ts` is asked twice about one move.
+
+### What is locked in `within`
+
+| `kind`             | Locked                                                    | What can still happen meanwhile                                                                                                           |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `cancel`, `remove` | The sign-up                                               | People sign up for the slot, and other sign-ups on it change                                                                              |
+| `quantity`         | The slot, then the sign-up                                | Other sign-ups on the slot are cancelled, removed or moved away                                                                           |
+| `move`             | The sign-up, already cancelled in `tx`, then the new slot | People sign up for the old slot, move there or change a quantity on it, and other sign-ups on either are cancelled, removed or moved away |
+| `delete_slot`      | The slot, not its sign-ups                                | Those sign-ups are cancelled, removed or moved away. Nobody signs up for it, moves in or changes a quantity                               |
+| `delete_signup`    | The signup, then all its slots, not its sign-ups          | Its sign-ups are cancelled or removed. Nobody signs up, moves or changes a quantity                                                       |
+
+A signup with a limit on spots per person locks the person's row too, last, for a move or a raised quantity. And a change an organizer makes (`remove`, `delete_slot`, `delete_signup`) locks their own row in `organizers` at its very end, after `within`, when it records what it did.
+
+Two changes that lock the same rows in a different order stop each other, and the database fails one of them. To stay clear of that:
+
+- **For `delete_slot`, lock the slot's sign-ups before any row of your own**: select them from `commitments` by `slot_id`, ordered by `id`, `for update`. A cancel holds its sign-up and then waits for your row, and the delete would hold your row and then wait for that sign-up. Read under the lock, they are also sure to be the ones that go.
+- **For `delete_signup`, never lock its sign-ups.** Someone moving holds theirs and is waiting for a slot. Lock only your own rows, and expect a sign-up you read to be cancelled at the same moment: your `within` for that cancel takes the same row of yours, so have the second one see that it was already dealt with.
+- **Take your own rows after the sign-up**, and in one order everywhere. That goes for a transaction you open yourself too. To [end a hold](#holding-a-sign-up), call OpenSignup's function first, then lock or write your rows. To [remove someone](#removing-someone-in-a-transaction-of-your-own), lock the sign-up first (select it from `commitments` by `id`, `for update`), then your rows, then call `removeCommitment`, because it ends by locking the organizer's row. Taking your row before the sign-up, you would wait for the sign-up while a cancel, which holds the sign-up, waits for your row. Calling `removeCommitment` before your row, you would hold the organizer's row and wait for yours while the same organizer's `delete_signup`, whose `within` holds your row, waits for theirs.
+- **Lock no signup or slot once a sign-up is locked**, in `within` or in a transaction of your own that has ended a hold or removed someone. So change neither there, and sign nobody up. OpenSignup locks a slot before the sign-ups on it, so an organizer deleting that slot at the same moment would deadlock with you.
+- **A foreign key locks what it names.** Adding a row, or changing its foreign key, makes Postgres lock the row it refers to until the transaction ends, and wait for anyone who holds that row. So in `cancel` and `remove`, and in a transaction of your own that has ended a hold or removed someone, add no row that names a slot: an organizer deleting that slot holds it and waits for the sign-up you hold. In a `move`, add none that names the old slot, for the same reason. In `delete_signup`, add none that names a sign-up: someone moving holds theirs and waits for a slot the delete holds. Keep the id in a column with no foreign key, or let a job (`src/jobs/extensions/`) add the row afterwards. Changing the other columns of a row that is already there, or deleting it, locks nothing more. A foreign key to the signup itself is safe: OpenSignup locks a signup in a way that doesn't stop it.
+
+In a move, the sign-up at `commitment.id` ends and a new one begins, with an id of its own that `within` is too early to know. A row of yours that names a sign-up finds the new one later from the `commitment.swapped` activity row, whose payload is `{ from, to }`.
+
+### Removing someone in a transaction of your own
+
+`removeCommitment` (`@/services/commitments`) takes a database handle or an open transaction, so your code can take someone off along with a row of its own, when their waiver is turned down, say. Take the sign-up first, then your row, and call it last ([why](#what-is-locked-in-within)):
+
+```ts
+await db.transaction(async (tx) => {
+  // The sign-up first, then your row, then the removal.
+  await tx
+    .select({ id: commitments.id })
+    .from(commitments)
+    .where(eq(commitments.id, commitmentId))
+    .for('update');
+  await tx
+    .update(siteWaivers)
+    .set({ turnedDownAt: new Date() })
+    .where(eq(siteWaivers.commitmentId, commitmentId));
+  const removed = await removeCommitment(tx, actor, commitmentId, signupId);
+  // Comes back as a result, so throw, or the waiver says turned down without the removal.
+  if (!removed.ok) throw new ServiceException(removed.error);
+});
+```
+
+Only `within` is asked then, because rows are already locked. Whatever `before` would have done is yours to do before you open the transaction. The sign-up and the organizer's row stay locked until the transaction ends, so nothing comes after the removal in it. Before it, take only the sign-up and your own rows, and nothing that locks a signup or a slot.
+
+## `edit-page.tsx`
+
+The page an edit link opens, where people change or cancel their sign-up, can say something of yours first: what they give up by cancelling, say, or why they can't take more spots. It is a function, server code, that answers with any of these, or null for nothing:
+
+| Part           | Type      | What it does                                                                                                        |
+| -------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
+| `above`        | Content   | Shows above the form. For a [held](#holding-a-sign-up) sign-up, in place of "This spot is held for you"             |
+| `beforeCancel` | Content   | Shows as a line beside the Cancel button (under it on a phone), which stays while the page asks if they're sure     |
+| `cancelLabel`  | Text      | Replaces the Cancel button's words. The question after it ("Cancel this signup?") and its buttons stay OpenSignup's |
+| `lockQuantity` | `boolean` | True leaves out the box for how many spots, and the Closed notice, which says spots can be given back               |
+| `below`        | Content   | Shows under the form, such as a link                                                                                |
+| `cancelled`    | Content   | Shows on the page they see once the sign-up is cancelled, removed by an organizer, or no longer held                |
+
+It is given a database handle and what the page is about (`EditPageOpening`): the sign-up (`commitment`, with `participantName` and `participantEmail`), its `editToken`, its `slot` and `signup` rows, and the page's language (`locale`), which your words are in: `getServerTranslator(locale, 'participant.extensions.<yours>')`. [Something of your own on the edit page](../../docs/extending.md#something-of-your-own-on-the-edit-page) in `docs/extending.md` has an example.
+
+- **It is asked each time the page is shown**, once the edit token has been checked, for a sign-up that stands, one that is held (`status` `tentative`) and one that is `cancelled`. The page with the form shows every part but `cancelled`, and the cancelled page shows only that one. It isn't asked about a sign-up that moved to another slot, whose old link only leads to the new one, until the new one is cancelled too. It is then given the one the link was for, with the slot that one was on.
+- **`status` doesn't say who cancelled.** If your words depend on that, write it down in a table of yours when [`sign-up-changes.ts`](#sign-up-changests) is told of a `cancel` or a `remove`.
+- **Keep `cancelLabel` short, with no full stop.** The form also says it in a sentence: when a cancel gets no clear answer, it asks them to press the button again, by your words for it.
+- **`lockQuantity` only hides the box.** The API still takes a new quantity, so refuse it in [`sign-up-changes.ts`](#sign-up-changests) too (`quantity`). In the same way, what the page says about cancelling stops nobody: a refusal belongs there.
+- **Read everything in the function.** The page waits for it, so keep it quick. If it throws, the error is logged, unless it has the edit token in it, and the page shows without any of the parts. That can't be done for an error in a component among them, which takes the whole page down, and with it the way to cancel. So answer with finished content rather than a component that reads something itself.
+- **Leave a part out when there is nothing to show.** A component that shows nothing still counts as `above`, and takes the held notice away.
+- **The held notice goes with its "Finish" link** when there is an `above`. If you have a page in [`held-next.ts`](#held-nextts), link to it from your own words: `heldNextPath({ slug: signup.slug, commitmentId: commitment.id, editToken })` (`@/lib/held-next`) gives its path.
+- **The edit token lets whoever has it change or cancel the sign-up.** Use it in a link to a page of your own, never in one to another site, and never log it.
 
 ## `publish-rule.ts`
 
@@ -169,7 +369,25 @@ Screens word a refusal from the site's catalog, `src/messages/extensions/<langua
 
 The sign-up sheet and the page where people change their sign-up read `participant.extensions.errors.<name>`; organizer screens read `organizer.extensions.errors.<name>`. With no message for a reason, a screen shows its general line ("Something went wrong, so you're not signed up yet."). A page gives its forms these messages only when the site has some.
 
-Some organizer actions come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
+Some organizer actions, deleting a signup among them, come back to their page with the refusal in the address (`?error=conflict&reason=site.<name>`). Its `values` don't travel there, so words an organizer reads after such an action can't use any.
+
+## `build-tab.tsx` and `build-lines.tsx`
+
+Two kinds of line of your own on a signup's Build tab: `CellLine`, under each cell of the slot being edited, and `FieldLine`, at the end of a field's form in the Fields dialog. It takes two files, because one runs on the server and the other in the browser. Fill in both: with `buildTab` `null`, no line shows. [Lines of your own on the Build tab](../../docs/extending.md#lines-of-your-own-on-the-build-tab) in `docs/extending.md` has an example.
+
+**`build-tab.tsx`** has two parts:
+
+- **`load`** reads what the lines need. It is given a database handle and the signup, its fields, whether the organizer may change the signup (`canWrite`, false for a viewer) and the language their screens are in (`locale`). It is asked only once the organizer has been let in to the signup, but everything it returns goes to their browser, so return plain data, for this signup and its workspace only.
+- **`messages`** names the sections of your catalog the lines read with `useTranslations`, such as `['organizer.extensions.rooms']`. The browser gets no others.
+
+**`build-lines.tsx`** has the lines, as client components, either or both. Each gets the `field`, the `data` that `load` returned, and `canWrite`, and returns null when it has nothing to say.
+
+- **`CellLine`** also gets the `value` as typed so far, so it can change with each key. The tab saves by itself as the organizer types, whatever the line says. To stop a signup opening with a value you don't want, use [`publish-rule.ts`](#publish-rulets) as well. Keep it to words, or a link. A box or a button belongs in `FieldLine`.
+- **`FieldLine`** shows only for a field that is saved already, not in the form for a new one, and gets the field as the tab's list has it, not as it's being changed in the form. While a save of it is on its way, that is the field as last sent. It is below the form's own buttons, because Save there doesn't save anything of yours.
+- **A control in `FieldLine` saves through a route of your own**, which checks for itself, as [a card's](#settings-cardstsx) action does. Once it has saved, call `router.refresh()` (`useRouter` from `next/navigation`): that runs `load` again, and every line shows the new data. Nothing the organizer was halfway through typing is lost. Hide the control when `canWrite` is false, though the route still has to refuse a viewer.
+- **`load` isn't run again when the organizer adds, renames or removes a field.** Decide from the `field` a line is given, not from the fields `load` saw.
+- **A screen reader isn't told when a line changes.** If it should be, put `role="status"` on an element that is always there, and change the words in it.
+- **Import only types from `build-tab.tsx`**, or from any other server code. The lines are part of the tab's JavaScript, which has [a budget](#budgets).
 
 ## `settings-cards.tsx`
 
@@ -180,6 +398,100 @@ A server component, for what an organizer chooses for each signup. It gets the s
 - **The card saves apart from the tab's own form.** Saving one can put an unsaved change in the other back to what is stored, and the organizer isn't told. The tab's own Save can do this to a card, and a site can't prevent it. A card's save can do it to the tab's form if it ends in a redirect, even one back to the tab, so don't redirect, saved or refused: once it has saved, call `revalidatePath` for the tab.
 - **Say "Saved", or why it was refused, in the card**, from what the action returns (`useActionState`), not in the address: a refusal there would still show after the next save works. `refusalText(t, error)` (`src/lib/organizer-errors.ts`) words a refusal, with `t` from `getServerTranslator(locale, 'organizer.errors')`, and `FormError` shows it. For a `site.` reason, pass it [your own words](#words-for-a-refusal) too: `refusalText(t, error, {}, siteWords(locale, 'organizer'))`, with `siteWords` from `@/i18n/site-words`. An action gets `locale` from `localeOfOrganizer(session)` (`src/i18n/locale.ts`).
 - **Keep the choice in a table of the site's own** ([how](../../docs/extending.md#a-table-of-your-own)). A signup's `settings` drops any key OpenSignup doesn't know.
+
+## `responses.tsx`
+
+For something your site knows about each sign-up: whether a waiver has come in, a member number, who approved it. It adds to the table on a signup's Responses tab, and to the CSV downloaded there. All of it is server code. Only `load` has to be there, and the rest is optional:
+
+| Part         | Given                      | Adds                                                                                        |
+| ------------ | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `load`       | A database handle and more | Nothing itself: it reads what the rest needs, and returns it as `data`, or null for nothing |
+| `above`      | `data, locale`             | Something above the table, under the line that counts the sign-ups                          |
+| `columns`    | `data, locale`             | Columns between Notes and Status, each a `header` and a `cell(commitment)`                  |
+| `status`     | `data, commitment, locale` | What Status shows for a sign-up, or null for OpenSignup's own                               |
+| `action`     | `data, commitment, locale` | What Actions shows for a sign-up, or null for what OpenSignup shows                         |
+| `csvColumns` | `data, locale`             | Columns at the end of the CSV, each a `header` and a `value(commitment)`                    |
+
+- **`load(db, { signup, commitments, canWrite })`** runs once each time the tab is shown or the file is made, after the check that the organizer may see the signup. `signup` has its fields and slots. `commitments` are its sign-ups, cancelled ones too, each with its `id`, `slotId`, `status`, `quantity`, `notes`, `createdAt`, `participantName` and `participantEmail`. Read what you keep about them there, in one go: the rest can't wait for anything.
+- **When `load` returns null**, none of the rest is asked, and the tab and the file are as they were. Do that for a signup your site has nothing to say about.
+- **`canWrite` is false for a viewer.** They see the tab too, so keep it in `data` and don't offer them an action they'd be refused.
+- **`locale`** is the language the organizer's screens are in, which your words are in: `getServerTranslator(locale, 'organizer.extensions.<yours>')`.
+- **`status` can be more than words**, such as a link to what is missing. OpenSignup's own is a `StatusPill` (`@/components/status-pill`). The CSV keeps OpenSignup's words for it, so put yours in a column there.
+- **`action` takes the place of Remove.** It is asked for every row, cancelled ones too, where OpenSignup shows nothing. To show nothing in place of Remove, answer an empty fragment, `<></>`. That only hides the button: the REST API and the page's own action still remove people.
+- **What an action links or posts to checks for itself**, as [a card's](#settings-cardstsx) does: `requireOrganizerSession`, then `requireWorkspaceWrite` with the signup's workspace. Once it has saved, call `revalidatePath` for the tab.
+- **On a phone** each row is a card. A column of yours goes at the end of it, under its heading, and a cell that is null is left out, so answer null rather than a component that shows nothing. `status` is in the card's corner beside the name, so keep it short.
+- **`above` is asked while nobody has signed up too.** There is no table then, and it shows above the line that says so.
+- **CSV values are text, numbers or null.** Text is escaped as OpenSignup's own is, so a spreadsheet doesn't run it as a formula. A heading that is taken already gets " (2)" after it.
+- **An error in any of it fails the tab, or the download**, rather than leaving out what you add without saying so. If the tab can do without something, catch its error yourself.
+
+[Something of your own on Responses](../../docs/extending.md#something-of-your-own-on-responses) in `docs/extending.md` has an example.
+
+## `signup-page.tsx` and `sheet-extras.tsx`
+
+Lines of your own where people sign up, so they know a rule before it turns them down: "Members of the chess club sign up first" under the title, "Members only" under a slot, "We'll check your member number next" in the sign-up sheet. It takes two files, because one runs on the server and the other in the browser. Fill in `signup-page.tsx` alone for lines on the page, and both for lines in the sheet too: with `signupPage` `null`, nothing shows.
+
+**`signup-page.tsx`** is server code. Only `load` has to be there:
+
+| Part         | Given                         | Adds                                                                                                          |
+| ------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `load`       | A database handle and more    | Nothing itself: it reads what the rest needs, once each time the page is made, as `data`                      |
+| `underTitle` | `data, locale, embed`         | A line under the signup's title, or null                                                                      |
+| `bar`        | `data, commitmentId, locale`  | `{ text, link }` for a held sign-up's bar, in place of OpenSignup's words and of "Finish", or null for ours   |
+| `onSlot`     | `data, slotId, locale, embed` | A line under a slot's details, or null. On a slot shown as "Held", it takes the place of "It may open again." |
+| `needsEmail` | `data, slotId`                | Nothing itself: true makes the sheet ask for an email on this slot, whatever the signup's setting says        |
+| `messages`   |                               | The sections of your catalog read in the browser, such as `['participant.extensions.members']`                |
+
+- **`load(db, { signup, fields, slots, own, now })`** is given the signup's row, its fields and slots, and `own`, the visitor's sign-ups here (the ones their browser remembers, held ones included, each with its `id`, `slotId`, `status`, `quantity`, `participantName` and `participantEmail`). `own` is empty on the organizer's preview and in the embed.
+- **It runs for everyone who opens the page**, signed in or not, and what it returns goes to their browser with the sheet. Return plain data, and nothing a stranger shouldn't see: whether a slot is for members, not who the members are.
+- **An error in `load` is logged**, and the page shows without your lines. Anyone can still sign up then, so the rule that decides who may is [`new-sign-up.ts`](#new-sign-upts), never these lines.
+- **`needsEmail` is for a rule that can't do without an email address.** Where the organizer left the email optional, the sheet otherwise says "Email (optional)" until your rule turns the person down. Answer true for a slot, and its box is "Email" and has to be filled in: `needsEmail: (data, slotId) => data.membersOnly.includes(slotId)`. It can only add the need: false leaves the signup's own setting to decide. It changes the sheet alone, not what the server accepts, so the rule in [`new-sign-up.ts`](#new-sign-upts) still has to refuse a blank email itself: `load` can fail, and someone using the public API never sees the sheet.
+- **An error in `underTitle`, `bar`, `onSlot`, `needsEmail` or a component they return isn't caught.** The page is then a 500 and nobody can sign up, so do anything that can fail in `load`.
+- **`locale`** is the signup's language, which the page is in: `getServerTranslator(locale, 'participant.extensions.<yours>')`.
+- **They show** on the signup's page, the organizer's preview and the embed. Not on the printed sheet, in the public API or on the home page's example.
+- **`text` and the lines can be more than words**, such as a link. A `link` on the bar is a plain `<a>`, and "Edit or cancel" stays beside it.
+- **A link in a line has to open a new tab in the embed**, where `embed` is true: no other page of your site may show inside another website's frame. Spread `NEW_TAB` (`@/app/s/[slug]/new-tab`) on it there: `<a href="/membership" {...(embed ? NEW_TAB : {})}>`. It also tells a screen reader that the link does.
+- **The server doesn't know the visitor's time zone.** A line that shows a time of day needs a small client component of your own that formats it in the browser. If it reads its words with `useTranslations`, name their section in `messages`, as for the sheet's lines.
+
+**`sheet-extras.tsx`** has the sheet's parts, as client components, either or both. Each gets the `data` that `load` returned and the `slotId` the sheet is for:
+
+- **`Lines`** shows above the sheet's buttons, and also gets the `quantity` typed so far (1 until it's changed, or where the sheet doesn't ask), so it can change as the person types. Return null for nothing. A screen reader isn't told when it changes: put `role="status"` on an element that is always there, and change the words in it, if it should be.
+- **`ButtonLabel`** is the words of the sheet's sign-up button. It also gets ours as `children`: return them for a slot you have nothing to say about. While the sign-up is being sent, the button says ours ("Signing up…").
+- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the JavaScript of every page that has it, each with [a budget](#budgets).
+
+```tsx
+// src/site/signup-page.tsx
+import { getServerTranslator } from '@/i18n/server';
+import type { SignupPage } from '@/services/site-rules';
+import { membersOnlySlots } from './members/slots';
+
+/** What the lines are given: the slots kept for members. */
+export type Members = { membersOnly: string[] };
+
+export const signupPage: SignupPage<Members> | null = {
+  load: async (db, { signup }) => ({ membersOnly: await membersOnlySlots(db, signup.id) }),
+  onSlot: (data, slotId, locale) =>
+    data.membersOnly.includes(slotId)
+      ? getServerTranslator(locale, 'participant.extensions.members')('onlyMembers')
+      : null,
+  messages: ['participant.extensions.members'],
+};
+```
+
+```tsx
+// src/site/sheet-extras.tsx
+'use client';
+
+import { useTranslations } from 'next-intl';
+import type { SheetExtras } from '@/services/site-rules';
+import type { Members } from './signup-page';
+
+export const sheetExtras: SheetExtras<Members> | null = {
+  Lines: function MemberCheck({ data, slotId }) {
+    const t = useTranslations('participant.extensions.members');
+    return data.membersOnly.includes(slotId) ? t('checkNext') : null;
+  },
+};
+```
 
 ## `copied-signup.ts`
 
@@ -195,6 +507,12 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
 
+The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`.
+
+The sheet's lines in `sheet-extras.tsx` add to every page that has the sign-up sheet: a signup's page (`/s/[slug]`), its embed (`/s/[slug]/embed`), the organizer's preview (`/app/signups/[id]/preview`), and the home page in each language, for the example signup on it (`/`, `/sv` and `/de`). `pnpm budgets` names each one that is over, with what it weighs: give each its own line under `firstLoadJsKb`.
+
+What `load` in `signup-page.tsx` reads counts under `queries`, against `GET /s/[slug]`, `GET /s/[slug], signed in as its organizer` and `GET /s/[slug]/embed`.
+
 ## Tests
 
 OpenSignup's database tests (`pnpm test:db`) run with every file here `null`, whatever you have filled in: `vitest.db.setup.ts` mocks each one. A test that wants an answer fills the file in itself:
@@ -208,11 +526,11 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
-- `src/app/query-budget.db.test.ts`, which meets your sign-up rule, because the numbers it checks are yours.
+- `src/app/query-budget.db.test.ts`, which meets your sign-up rule and your `signup-page.tsx`, because the numbers it checks are yours.
 - The end-to-end tests (`pnpm test:e2e`), which run the app as built, and their seed (`tests/e2e/helpers/seed.ts`).
 
-Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests publish signups too, their own and the seed's, so the same goes for a publish rule.
+Both sign up made-up people at `example.test`, and the end-to-end tests at `example.com` too. A rule that turns those away fails them until it lets them through, under a setting of your own that is on only where the tests run. The end-to-end tests also cancel, remove, change and delete, so the same goes for `sign-up-changes.ts`, and they publish signups, their own and the seed's, so it goes for a publish rule too. They look for the Cancel button and the box for how many spots on the edit page, so the same goes for a `cancelLabel` or a `lockQuantity` in `edit-page.tsx`.

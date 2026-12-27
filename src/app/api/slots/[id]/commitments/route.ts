@@ -2,7 +2,8 @@ import { after, type NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
 import { rememberNewCommitment } from '@/lib/returning-participant';
-import { commitmentLinks } from '@/lib/links';
+import { heldNextPath } from '@/lib/held-next';
+import { commitmentLinks, link } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
 import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
 import { normalizeEmail } from '@/schemas/common';
@@ -36,7 +37,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       responseValue.commitment.id,
       responseValue.editToken,
     );
-    const response = ok({ ...responseValue, ...(held ? { held } : {}), editUrl }, { links });
+    // Where a held sign-up goes on, on a site with a page of its own for it.
+    const next = held
+      ? heldNextPath({
+          slug: signupSlug,
+          commitmentId: responseValue.commitment.id,
+          editToken: responseValue.editToken,
+        })
+      : null;
+    const response = ok(
+      { ...responseValue, ...(held ? { held } : {}), editUrl },
+      { links: next ? { ...links, next: link(next) } : links },
+    );
     // Remembered until a week after the slot, so someone who signs up far
     // ahead, perhaps without an email, can still find their way back.
     rememberNewCommitment(response, req, {

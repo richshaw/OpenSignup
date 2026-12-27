@@ -9,7 +9,9 @@ import { serviceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
 import { INSTANCE_NAME } from '@/lib/site-config';
 import { openGraphLocale } from '@/i18n/config';
+import { serializeReturningCommits } from '@/lib/returning-participant';
 import { formatSlotDate } from '@/lib/slot-label';
+import type { HeldNext, SignupPage } from '@/services/site-rules';
 import { findDraftForOrganizer } from '@/services/signups';
 
 // The signup at the slug as stored, or null for none, the instance's
@@ -21,6 +23,22 @@ const request = vi.hoisted(() => ({
   actor: { kind: 'anonymous' } as Record<string, unknown>,
   /** The language stored on the signed-in organizer's account. */
   organizerLocale: null as string | null,
+}));
+// The site's own page for a held sign-up and its own lines on this page, null
+// but where a test sets one.
+const site = vi.hoisted(() => ({
+  next: null as HeldNext | null,
+  page: null as SignupPage | null,
+}));
+vi.mock('@/site/signup-page', () => ({
+  get signupPage() {
+    return site.page;
+  },
+}));
+vi.mock('@/site/held-next', () => ({
+  get heldNext() {
+    return site.next;
+  },
 }));
 // English from the catalog; any other language answers each key with where
 // it was asked for ("participant.signupPage.title in sv"), so a test sees which
@@ -56,8 +74,17 @@ vi.mock('@/services/signups.cached', () => ({
   },
 }));
 
-// No returning-participant cookie, no sign-ups.
-vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
+// The returning-participant cookie, and the sign-ups it finds: none unless a
+// test remembers some.
+const remembered = vi.hoisted(() => ({
+  cookie: undefined as string | undefined,
+  signUps: [] as Record<string, unknown>[],
+}));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: () => (remembered.cookie === undefined ? undefined : { value: remembered.cookie }),
+  }),
+}));
 vi.mock('next/navigation', () => ({
   notFound: () => {
     throw new Error('NEXT_NOT_FOUND');
@@ -74,7 +101,17 @@ vi.mock('@/auth/session', () => ({
   toActor: () => request.actor,
 }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
-vi.mock('@/services/commitments', () => ({ getOwnCommitmentsForSignup: async () => [] }));
+vi.mock('@/services/commitments', () => ({
+  getOwnCommitmentsForSignup: async (
+    _db: unknown,
+    _signupId: string,
+    items: { commitmentId: string }[],
+  ) => remembered.signUps.filter((s) => items.some((i) => i.commitmentId === s.id)),
+}));
+vi.mock('@/lib/links', async (importOriginal) => {
+  const links = await importOriginal<typeof import('@/lib/links')>();
+  return { ...links, commitmentEditUrl: links.commitmentEditPath };
+});
 vi.mock('@/services/signups', () => ({ findDraftForOrganizer: vi.fn() }));
 // What the page asked to record of the visit.
 const tracked = vi.hoisted(() => vi.fn());
@@ -132,8 +169,13 @@ afterEach(() => {
   request.instanceDefault = undefined;
   request.actor = { kind: 'anonymous' };
   request.organizerLocale = null;
+  site.next = null;
+  site.page = null;
+  vi.unstubAllGlobals();
   vi.mocked(findDraftForOrganizer).mockReset();
   tracked.mockReset();
+  remembered.cookie = undefined;
+  remembered.signUps = [];
 });
 
 describe('the public signup page, in its signup’s language', () => {
@@ -416,5 +458,157 @@ describe('a signup link naming a slot, as an embedded signup’s Sign up sends',
     );
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('a held sign-up on a site with a page of its own for it (src/site/held-next.ts)', () => {
+  const waiver: HeldNext = ({ slug, commitmentId, editToken }) =>
+    `/s/${slug}/waiver/${commitmentId}?token=${editToken}`;
+
+  /** The visitor holds one sign-up here, with this status. */
+  function signedUp(status: string) {
+    storeSignup({});
+    remembered.signUps = [{ id: 'com_1', slotId: 'slot_1', status }];
+    remembered.cookie = serializeReturningCommits([
+      { commitmentId: 'com_1', token: 'tok-1', signupId: 'sig_1' },
+    ]);
+  }
+
+  /** Whether the page loads again when the browser restores it. */
+  function reloadsWhenRestored(persisted = true) {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted }));
+    return reload.mock.calls.length > 0;
+  }
+
+  it('is linked to that page from its bar', async () => {
+    site.next = waiver;
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Finish' })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/waiver/com_1?token=tok-1',
+    );
+  });
+
+  it('has no link when the site answers with an address elsewhere', async () => {
+    site.next = () => '//example.com/waiver';
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('is only held, with no link, on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByText(/holding your spot/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+  });
+
+  it('has no link once it is final, and the site isn’t asked for one', async () => {
+    const asked = vi.fn(waiver);
+    site.next = asked;
+    signedUp('confirmed');
+    await renderPage();
+    expect(screen.queryByRole('link', { name: 'Finish' })).toBeNull();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  // Back from the site's page: the sheet left from is still busy, and the bar
+  // knows nothing of what happened there. Someone just signed up had no bar.
+  it('loads the page again when the browser restores it, and only then', async () => {
+    site.next = waiver;
+    storeSignup({});
+    await renderPage();
+    expect(reloadsWhenRestored(false)).toBe(false);
+    expect(reloadsWhenRestored()).toBe(true);
+    cleanup();
+    expect(reloadsWhenRestored()).toBe(false);
+  });
+
+  it("does so for a link of the site's own on the bar, with no such page", async () => {
+    site.page = {
+      load: async () => null,
+      bar: () => ({ text: 'Read the waiver', link: { href: '/waiver', label: 'Read it' } }),
+    };
+    signedUp('tentative');
+    await renderPage();
+    expect(screen.getByRole('link', { name: 'Read it' })).toHaveAttribute('href', '/waiver');
+    expect(reloadsWhenRestored()).toBe(true);
+  });
+
+  it('leaves a restored page alone on a site with no such page', async () => {
+    signedUp('tentative');
+    await renderPage();
+    expect(reloadsWhenRestored()).toBe(false);
+  });
+});
+
+describe('a signup link asking for another sign-up on a slot', () => {
+  const visit = async (query: Record<string, string>) =>
+    render(
+      await PublicSignupPage({
+        params: Promise.resolve({ slug: 'snack-duty' }),
+        searchParams: Promise.resolve(query),
+      }),
+    );
+
+  /** Two sign-ups on the slot, the older one under another name and email. */
+  function rememberTwo() {
+    remembered.cookie = 'com_1.tok1.sig_1,com_2.tok2.sig_1';
+    remembered.signUps = [
+      { id: 'com_1', participantName: 'Sam Example', participantEmail: 'sam@example.com' },
+      { id: 'com_2', participantName: 'Pat Example', participantEmail: 'pat@example.com' },
+    ].map((s) => ({ ...s, slotId: 'slot_1' }));
+  }
+
+  it('opens the form as the person their newest sign-up there is under', async () => {
+    rememberTwo();
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1', name: 'Not Them', email: 'not-them@example.com' });
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(screen.getByLabelText('Your name')).toHaveValue('Pat Example');
+    expect(screen.getByLabelText('Email')).toHaveValue('pat@example.com');
+  });
+
+  it('opens it blank in a browser that knows no sign-up there', async () => {
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1', name: 'Not Them', email: 'not-them@example.com' });
+    await screen.findByRole('dialog', {}, { timeout: 5000 });
+    expect(screen.getByLabelText('Your name')).toHaveValue('');
+    expect(screen.getByLabelText('Email')).toHaveValue('');
+  });
+
+  it('keeps Edit, and says so, while their newest there is only held', async () => {
+    rememberTwo();
+    remembered.signUps[1]!.status = 'tentative';
+    storeSignup({});
+    await visit({ slot: 'slot_1', another: '1' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText("We're holding your spot")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=tok2',
+    );
+  });
+
+  it.each<Record<string, string>>([
+    {},
+    { slot: 'slot_1' },
+    { slot: 'slot_1', another: 'yes' },
+    { another: '1' },
+  ])('shows Edit for their newest at %o, as before', async (query) => {
+    rememberTwo();
+    storeSignup({});
+    await visit(query);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('link', { name: /^Edit your spot for/ })).toHaveAttribute(
+      'href',
+      '/s/snack-duty/c/com_2?token=tok2',
+    );
   });
 });

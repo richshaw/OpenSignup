@@ -458,7 +458,7 @@ describe('notifyCommitmentCreated (db)', () => {
         promised: willSendReminder({
           sendReminders: true,
           slotAt,
-          createdAt,
+          finalAt: createdAt,
           remindersOptedOutAt: row.remindersOptedOutAt,
         }),
         dispatched: due.some((d) => d.commitmentId === commitmentId),
@@ -466,7 +466,7 @@ describe('notifyCommitmentCreated (db)', () => {
     }
 
     it('does not promise one for a slot too soon after signing up', async () => {
-      // Sign up at 09:00 for a 09:40 slot. By the time the created_at guard
+      // Sign up at 09:00 for a 09:40 slot. By the time the dispatcher's guard
       // lets the scan reach it, the slot has already happened — so the receipt
       // must not say a reminder is coming.
       const { promised, dispatched } = await agreesWithDispatcher('Slot 40m out', 40, 1.5);
@@ -501,6 +501,69 @@ describe('notifyCommitmentCreated (db)', () => {
       });
       expect(promised).toBe(false);
       expect(dispatched).toBe(false);
+    });
+
+    /**
+     * A sign-up held four days ago and confirmed now, `hoursBeforeSlot` ahead
+     * of its slot, with the site sending the usual confirmation. Returns
+     * whether that receipt promises a reminder, and `dueAfter`, which lets
+     * time pass and says whether the scan would then pick the sign-up.
+     */
+    async function confirmHeld(title: string, hoursBeforeSlot: number) {
+      const { signupId, commitmentId, editToken } = await commitOnce(fx, title);
+      const slotOfCommitment = sql`${slots.id} = (SELECT ${commitments.slotId} FROM ${commitments} WHERE ${commitments.id} = ${commitmentId})`;
+      await fx.db
+        .update(commitments)
+        .set({ status: 'tentative', createdAt: new Date(Date.now() - 4 * 24 * 3_600_000) })
+        .where(eq(commitments.id, commitmentId));
+      await fx.db
+        .update(slots)
+        .set({ slotAt: new Date(Date.now() + hoursBeforeSlot * 3_600_000) })
+        .where(slotOfCommitment);
+      expect((await confirmHeldCommitment(fx.db, commitmentId)).ok).toBe(true);
+
+      const send = vi.spyOn(getEmailTransport(), 'send');
+      let promised: boolean;
+      try {
+        await notifyCommitmentCreated(fx.db, commitmentId, editToken);
+        expect(send).toHaveBeenCalledTimes(1);
+        promised = /reminder/i.test(send.mock.calls[0]?.[0].text ?? '');
+      } finally {
+        send.mockRestore();
+      }
+
+      const dueAfter = async (hours: number): Promise<boolean> => {
+        const passed = sql`make_interval(hours => ${hours})`;
+        await fx.db
+          .update(commitments)
+          .set({ createdAt: sql`${commitments.createdAt} - ${passed}` })
+          .where(eq(commitments.id, commitmentId));
+        await fx.db
+          .update(slots)
+          .set({ slotAt: sql`${slots.slotAt} - ${passed}` })
+          .where(slotOfCommitment);
+        await fx.db
+          .update(activity)
+          .set({ occurredAt: sql`${activity.occurredAt} - ${passed}` })
+          .where(eq(activity.signupId, signupId));
+        const due = await selectDueReminders(fx.db);
+        return due.some((d) => d.commitmentId === commitmentId);
+      };
+      return { promised, dueAfter };
+    }
+
+    it('promises none for a held sign-up confirmed the day itself, and sends none', async () => {
+      const { promised, dueAfter } = await confirmHeld('Held, confirmed 9h out', 9);
+      expect(promised).toBe(false);
+      expect(await dueAfter(0)).toBe(false);
+      expect(await dueAfter(8)).toBe(false);
+    });
+
+    it('promises one for a held sign-up confirmed 26 hours out, and sends it the day before', async () => {
+      const { promised, dueAfter } = await confirmHeld('Held, confirmed 26h out', 26);
+      expect(promised).toBe(true);
+      expect(await dueAfter(0)).toBe(false);
+      expect(await dueAfter(3)).toBe(true);
     });
   });
 });

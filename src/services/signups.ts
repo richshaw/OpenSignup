@@ -50,6 +50,7 @@ import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
 import { shownSignupStatus, signupShutReason } from '@/lib/signup-closing';
 import { publishRule } from '@/site/publish-rule';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
+import { withChangeRule } from './change-rule';
 import {
   committedBySlot,
   howCommitmentsEnded,
@@ -59,6 +60,7 @@ import {
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
+  lockSignupForWrite,
   lockSlotsForSignup,
   readLiveSignup,
   readOrganizersSignups,
@@ -767,10 +769,20 @@ export async function deleteSignup(
   // Policy check runs before the idempotency branch so a foreign-workspace
   // caller still gets ServiceException even if the row is already deleted.
   requireWorkspaceWrite(actor, row.workspaceId);
+  requireOrganizer(actor); // for its type: the guard above refuses anyone else
 
   if (row.deletedAt) return ok(row);
 
-  const updated = await db.transaction(async (tx) => {
+  return withChangeRule(db, async (tx, askSite) => {
+    // A site with a say in this looks at who has signed up, so nobody may sign
+    // up between its answer and the delete: the signup, then its slots, which
+    // `commitToSlot` waits for before it finds the signup deleted. No row to
+    // lock means another delete got in first, which the update below finds.
+    if (askSite && (await lockSignupForWrite(tx, signupId, row.workspaceId))) {
+      await lockSlotsForSignup(tx, signupId, row.workspaceId);
+      await askSite(tx, { kind: 'delete_signup', signupId, organizer: actor });
+    }
+
     const now = new Date();
     // Conditional update: another concurrent call may have already deleted.
     // Only the winner records the activity row, so the log stays single-write.
@@ -782,7 +794,7 @@ export async function deleteSignup(
     if (!next) {
       const [existing] = await tx.select().from(signups).where(eq(signups.id, signupId)).limit(1);
       if (!existing) throw new Error('signup vanished mid-delete');
-      return existing;
+      return ok(existing);
     }
 
     await recordActivity(tx, {
@@ -792,10 +804,8 @@ export async function deleteSignup(
       eventType: 'signup.deleted',
       payload: { status: row.status },
     });
-    return next;
+    return ok(next);
   });
-
-  return ok(updated);
 }
 
 /**

@@ -71,6 +71,7 @@
   "pnpm": {
     "overrides": {
       "shell-quote": "1.11.0",
+      "htmlparser2@8>domutils": "^4.1.0",
       "next>postcss": "^8.5.23",
       "@react-email/code-block>prismjs": "^1.30.0",
       "@esbuild-kit/core-utils>esbuild": "^0.25.0",

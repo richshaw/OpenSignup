@@ -2551,6 +2551,27 @@ describe('cancelledCommitmentState (db)', () => {
     expect(await cancelledCommitmentState(fx.db, first, 'en')).toEqual({ movedTo: second.id });
   });
 
+  // It follows 10 moves, then stops at the 11th sign-up in the chain, which
+  // was itself moved on: that reads as neither removed nor released, only
+  // as a cancel of the slot it held.
+  it('stops following a long chain of moves and reads where it stopped as a cancel', async () => {
+    const s = await signedUp('Moved many times');
+    let id = s.commitment.id;
+    let token = s.editToken;
+    for (let i = 1; i <= 11; i++) {
+      const next = await moved(id, token, i % 2 === 1 ? s.otherSlotId : s.slotId);
+      id = next.id;
+      token = editTokenFor(next.id);
+    }
+    expect(await cancelledCommitmentState(fx.db, s.commitment, 'en')).toEqual({
+      movedTo: null,
+      removed: false,
+      released: false,
+      slot: 'open',
+      slotName: '',
+    });
+  });
+
   it('says an organizer removed it', async () => {
     const s = await signedUp('Removed');
     expect((await removeCommitment(fx.db, fx.actor, s.commitment.id, s.signupId)).ok).toBe(true);

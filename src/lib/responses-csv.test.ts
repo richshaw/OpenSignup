@@ -304,6 +304,67 @@ describe('responsesCsv with the default separator', () => {
   });
 });
 
+describe('responsesCsv: a site’s own columns', () => {
+  const [pat] = base.commitments;
+  const people = [pat!, { ...pat!, id: 'com_2', participantName: 'Sam' }];
+
+  it('go last, a value for each sign-up', () => {
+    const csv = inEnglish({
+      ...base,
+      commitments: people,
+      siteColumns: [
+        { header: 'Badge', value: (c) => (c.id === 'com_1' ? 'B-12' : null) },
+        { header: 'Hours', value: (c) => (c.id === 'com_1' ? -1.5 : 0) },
+      ],
+    });
+    expect(rows(csv)).toEqual([
+      'Date,What,Name,Email,Status,Spots,Notes,Signed up,Badge,Hours',
+      '2026-11-14,Fruit and water,Pat,pat@example.com,confirmed,1,,2026-10-01T09:30:00.000Z,B-12,-1.5',
+      '2026-11-14,Fruit and water,Sam,pat@example.com,confirmed,1,,2026-10-01T09:30:00.000Z,,0',
+    ]);
+  });
+
+  it('are escaped as the rest are, headings too, so none runs as a formula', () => {
+    const [header, row] = rows(
+      inEnglish({
+        ...base,
+        siteColumns: [
+          { header: '=Badge', value: () => '=HYPERLINK("https://example.com")' },
+          { header: 'Course, level', value: () => '+1' },
+        ],
+      }),
+    );
+    expect(header?.endsWith(`,Signed up,'=Badge,"Course, level"`)).toBe(true);
+    expect(row?.endsWith(`,"'=HYPERLINK(""https://example.com"")",'+1`)).toBe(true);
+  });
+
+  it('are split as the rest are where a spreadsheet splits on semicolons', () => {
+    const csv = responsesCsv(
+      { ...base, siteColumns: [{ header: 'Badge', value: () => 'B;12' }] },
+      getTestTranslator('organizer.responses'),
+      ';',
+    );
+    const [header, row] = rows(csv);
+    expect(header?.endsWith(';Signed up;Badge')).toBe(true);
+    expect(row?.endsWith(';"B;12"')).toBe(true);
+  });
+
+  it('are the ones renamed when a heading is taken', () => {
+    const [header] = rows(
+      inEnglish({
+        ...base,
+        siteColumns: ['What', 'Status', 'Badge', 'Badge'].map((h) => ({
+          header: h,
+          value: () => null,
+        })),
+      }),
+    );
+    expect(header).toBe(
+      'Date,What,Name,Email,Status,Spots,Notes,Signed up,What (2),Status (2),Badge,Badge (2)',
+    );
+  });
+});
+
 describe('attachmentNamed', () => {
   it('names an ASCII file as before', () => {
     expect(attachmentNamed('snack-duty-responses.csv')).toBe(

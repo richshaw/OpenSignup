@@ -58,11 +58,12 @@ export async function readLiveSignup(db: Queryable, signupId: string) {
 }
 
 /**
- * Loads one signup for reading and judges access to it, for callers that then
- * read something hanging off the row (its slots, its fields, its activity
- * log, its CSV export). A soft-deleted signup is not found (`readLiveSignup`),
- * as it is to the organizer's list and the public page, so nothing reached
- * through this serves a deleted signup's participants.
+ * Loads one signup for reading and judges access to it, for callers that only
+ * need read access to the row (its slots, its fields, its activity log, its
+ * CSV export, or recording a link-copy/share event). A soft-deleted signup is
+ * not found (`readLiveSignup`), as it is to the organizer's list and the
+ * public page, so nothing reached through this serves a deleted signup's
+ * participants.
  */
 export async function getSignupRowForOrganizer(
   db: Db,
@@ -146,6 +147,10 @@ export async function withLockedSignup<T>(
  * waits for the slot, and Postgres fails one of the two (40P01). None of the
  * callers changes the signup's key, so the weaker lock is enough: it still
  * conflicts with itself and lets the key-share through.
+ *
+ * `deleteSignup` takes it, and the slots' locks after it, only on a site with
+ * a say in what happens to sign-ups (`src/site/sign-up-changes.ts`), so nobody
+ * signs up between the site's answer and the delete.
  *
  * Lock order: signup row first, then slot rows (`lockSlotsForSignup` and
  * `lockSlot` below). A single-slot edit (`updateSlot`) takes this lock before

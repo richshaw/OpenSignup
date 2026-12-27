@@ -1,17 +1,8 @@
 import { ZodError, type ZodIssueCode } from 'zod';
+import type { ErrorCode } from './error-codes';
 import { err, type Result } from './result';
 
-export type ErrorCode =
-  | 'not_found'
-  | 'conflict'
-  | 'capacity_full'
-  | 'closed'
-  | 'forbidden'
-  | 'unauthorized'
-  | 'invalid_input'
-  | 'rate_limited'
-  | 'already_consumed'
-  | 'internal';
+export { isErrorCode, type ErrorCode } from './error-codes';
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
   not_found: 404,
@@ -162,11 +153,6 @@ export interface ServiceError {
 
 export function httpStatusFor(code: ErrorCode): number {
   return HTTP_STATUS[code];
-}
-
-/** Whether `value` is an `ErrorCode`, as a code read back from an address must be before it's used. */
-export function isErrorCode(value: unknown): value is ErrorCode {
-  return typeof value === 'string' && Object.hasOwn(HTTP_STATUS, value);
 }
 
 export function serviceError(

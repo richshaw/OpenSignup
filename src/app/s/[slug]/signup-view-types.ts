@@ -3,10 +3,21 @@ import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SlotStatus } from '@/schemas/slots';
 
 export interface OwnCommitment {
+  /** The commitment's id, which a site's own bar for a held one is asked by. */
+  id?: string;
   slotId: string;
   editUrl: string;
   /** True while it is only held, waiting for the site to confirm it. */
   held?: boolean;
+  /** The site's own page where a held one goes on (`heldNextPath`), or null. */
+  next?: string | null;
+}
+
+/** Who a sign-up is under, for the sign-up form to start from. */
+export interface KnownAs {
+  name: string;
+  /** '' when they gave none. */
+  email: string;
 }
 
 export interface SignupViewSlot {

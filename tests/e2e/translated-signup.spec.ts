@@ -184,6 +184,7 @@ for (const locale of TEST_LOCALES) {
       );
       await goto(page, `/s/${slug}`);
       const dialog = say('participant.dialog');
+      const saveSpot = say('participant.saveSpot');
       const fields = say('participant.fields');
       await page
         .locator('li')
@@ -201,20 +202,20 @@ for (const locale of TEST_LOCALES) {
       expect(slotName).toContain(slots.many);
 
       const downloading = page.waitForEvent('download');
-      await sheet.getByRole('button', { name: dialog('addToCalendar') }).click();
+      await sheet.getByRole('button', { name: saveSpot('addToCalendar') }).click();
       const download = await downloading;
       // Named in the slot's own letters, as Chromium saves it.
       expect(download.suggestedFilename()).toBe(`${slug}-${slots.many}.ics`);
       const ics = await readFile((await download.path())!, 'utf8');
       // Unfolded (RFC 5545 §3.1).
       expect(ics.replace(/\r\n /g, '').split('\r\n')).toContain(
-        `DESCRIPTION:${dialog('calendarDescription', { url: editUrl })}`,
+        `DESCRIPTION:${saveSpot('calendarDescription', { url: editUrl })}`,
       );
 
-      await sheet.getByRole('button', { name: dialog('saveYourLink') }).click();
+      await sheet.getByRole('button', { name: saveSpot('saveYourLink') }).click();
       await expect
         .poll(() => page.evaluate(() => (window as unknown as { shared: ShareData[] }).shared))
-        .toEqual([{ title, text: dialog('shareText', { slot: slotName! }), url: editUrl }]);
+        .toEqual([{ title, text: saveSpot('shareText', { slot: slotName! }), url: editUrl }]);
     });
 
     test(`opens the sign-up sheet in ${language}, for a slot with a date and one without`, async ({

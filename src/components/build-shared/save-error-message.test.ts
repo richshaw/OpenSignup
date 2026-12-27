@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fromZodError, type ErrorCode } from '@/lib/errors';
-import { ERROR_CODES } from '@/lib/testing/error-codes';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { SIGNUP_INPUT_REASONS, SignupUpdateInputSchema } from '@/schemas/signups';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { everyIdOnceError } from '@/services/reorder-ids';

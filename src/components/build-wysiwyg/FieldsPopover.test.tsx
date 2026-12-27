@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent, waitFor } from '@testing-library/react';
 import { FieldsPopover } from './FieldsPopover';
-import type { BuildField } from '../build-shared/useBuildState';
+import type { BuildField, FieldPatch } from '../build-shared/useBuildState';
 import type { SlotFieldConfig } from '@/schemas/slot-fields';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
@@ -26,10 +26,7 @@ function makeField(overrides: Partial<BuildField> = {}): BuildField {
 /** A new field's defaults, as the Build tab page gives them for an English signup. */
 const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' } as const;
 
-type UpdateFieldFn = (
-  fieldId: string,
-  patch: { name?: string; config?: SlotFieldConfig },
-) => Promise<void>;
+type UpdateFieldFn = (fieldId: string, patch: FieldPatch) => void;
 
 type RenderProps = {
   fields?: BuildField[];
@@ -49,29 +46,36 @@ function renderPopover(overrides: RenderProps = {}) {
   const onOpenChange = overrides.onOpenChange ?? vi.fn<(open: boolean) => void>();
   const onAddField =
     overrides.onAddField ?? vi.fn<(name: string, config: SlotFieldConfig) => void>();
-  const onUpdateField = overrides.onUpdateField ?? vi.fn<UpdateFieldFn>(async () => {});
+  const onUpdateField = overrides.onUpdateField ?? vi.fn<UpdateFieldFn>();
   const onDeleteField = overrides.onDeleteField ?? vi.fn<(fieldId: string) => void>();
   const onMoveField = overrides.onMoveField ?? vi.fn<(fieldId: string, toIdx: number) => void>();
   const onGroupByChange = overrides.onGroupByChange ?? vi.fn<(ref: string | null) => void>();
   const onSetReminder = overrides.onSetReminder ?? vi.fn<(ref: string | null) => void>();
-  const utils = render(
+  const dialog = (
+    fields: BuildField[] = [makeField()],
+    reminderFieldRef = overrides.reminderFieldRef ?? null,
+  ) => (
     <FieldsPopover
       open={overrides.open ?? true}
       onOpenChange={onOpenChange}
-      fields={overrides.fields ?? [makeField()]}
+      fields={fields}
       fieldDefaults={DEFAULTS}
       groupByFieldRef={overrides.groupByFieldRef ?? null}
-      reminderFieldRef={overrides.reminderFieldRef ?? null}
+      reminderFieldRef={reminderFieldRef}
       onAddField={onAddField}
       onUpdateField={onUpdateField}
       onDeleteField={onDeleteField}
       onMoveField={onMoveField}
       onGroupByChange={onGroupByChange}
       onSetReminder={onSetReminder}
-    />,
+    />
   );
+  const utils = render(dialog(overrides.fields));
   return {
     ...utils,
+    /** The tab's fields change under the dialog, as a save is sent or answered. */
+    fieldsBecome: (fields: BuildField[], reminderFieldRef?: string | null) =>
+      utils.rerender(dialog(fields, reminderFieldRef)),
     onOpenChange,
     onAddField,
     onUpdateField,
@@ -174,6 +178,50 @@ describe('FieldsPopover', () => {
     expect((screen.getByLabelText('Field name') as HTMLInputElement).value).toBe('Subject');
   });
 
+  describe('the edit form', () => {
+    const price = makeField({
+      id: 'x',
+      name: 'Price',
+      ref: 'price',
+      config: { fieldType: 'money', currency: 'USD' },
+    });
+    const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    it('sends a rename as the new name alone', () => {
+      const { onUpdateField, onSetReminder } = renderPopover({ fields: [price] });
+      fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+      fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Ticket' } });
+      save();
+      expect(onUpdateField.mock.calls).toEqual([['x', { name: 'Ticket' }]]);
+      expect(Object.keys(onUpdateField.mock.calls[0]![1])).toEqual(['name']);
+      expect(onSetReminder).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when nothing was changed, and goes back to the list', () => {
+      const { onUpdateField, onSetReminder } = renderPopover({ fields: [price] });
+      fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+      save();
+      expect(screen.getByText('Fields · 1')).toBeTruthy();
+      expect(onUpdateField).not.toHaveBeenCalled();
+      expect(onSetReminder).not.toHaveBeenCalled();
+    });
+
+    it('shows the field as it is now, not as it was when the form opened', () => {
+      const { fieldsBecome } = renderPopover({ fields: [price] });
+      fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+      fieldsBecome([{ ...price, name: 'Cost', config: { fieldType: 'money', currency: 'EUR' } }]);
+      expect(screen.getByLabelText<HTMLInputElement>('Field name').value).toBe('Cost');
+      expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('EUR');
+    });
+
+    it('goes back to the list when its field has gone', () => {
+      const { fieldsBecome } = renderPopover({ fields: [price, makeField()] });
+      fireEvent.click(screen.getByRole('button', { name: 'Price' }));
+      fieldsBecome([makeField()]);
+      expect(screen.getByText('Fields · 1')).toBeTruthy();
+    });
+  });
+
   it('deleting a field via the row X calls onDeleteField', () => {
     const field = makeField({ id: 'x', name: 'Subject' });
     const { onDeleteField } = renderPopover({ fields: [field] });
@@ -224,7 +272,7 @@ describe('FieldsPopover', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
     expect(screen.getByText('New field')).toBeTruthy();
     const noopOpen = vi.fn<(open: boolean) => void>();
-    const noopUpdate = vi.fn<UpdateFieldFn>(async () => {});
+    const noopUpdate = vi.fn<UpdateFieldFn>();
     const noopDelete = vi.fn<(fieldId: string) => void>();
     const noopMove = vi.fn<(fieldId: string, toIdx: number) => void>();
     const noopGroupBy = vi.fn<(ref: string | null) => void>();
@@ -296,68 +344,66 @@ describe('FieldsPopover', () => {
       expect(screen.queryByLabelText(BELL)).toBeNull();
     });
 
-    it('ticking in the editor sets the reminder only after the field update has resolved', async () => {
-      let resolveUpdate!: () => void;
-      const onUpdateField = vi.fn<UpdateFieldFn>(
-        () =>
-          new Promise<void>((resolve) => {
-            resolveUpdate = resolve;
-          }),
-      );
-      const { onSetReminder } = renderPopover({
+    it('ticking in the editor sets the reminder, and saves no field', () => {
+      const { onUpdateField, onSetReminder } = renderPopover({
         fields: [what, dateField],
         reminderFieldRef: null,
-        onUpdateField,
       });
       fireEvent.click(screen.getByRole('button', { name: 'Date' }));
       fireEvent.click(screen.getByRole('checkbox', { name: CHECKBOX }));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-      expect(onUpdateField).toHaveBeenCalledWith('f-date', {
-        name: 'Date',
-        config: { fieldType: 'date' },
-      });
-      // The editor closes straight away; the settings PATCH waits for the field save.
+      expect(onSetReminder.mock.calls).toEqual([['date']]);
+      expect(onUpdateField).not.toHaveBeenCalled();
       expect(screen.getByText(/Fields · 2/)).toBeTruthy();
-      await Promise.resolve();
-      expect(onSetReminder).not.toHaveBeenCalled();
-
-      resolveUpdate();
-      await waitFor(() => expect(onSetReminder).toHaveBeenCalledWith('date'));
-      expect(onSetReminder).toHaveBeenCalledTimes(1);
     });
 
-    it('unticking the reminder field turns reminders off', async () => {
-      const onUpdateField = vi.fn<UpdateFieldFn>(() => Promise.resolve());
+    it('unticking the reminder field turns reminders off', () => {
       const { onSetReminder } = renderPopover({
         fields: [what, dateField],
         reminderFieldRef: 'date',
-        onUpdateField,
       });
       fireEvent.click(screen.getByRole('button', { name: 'Date' }));
       fireEvent.click(screen.getByRole('checkbox', { name: CHECKBOX }));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      await waitFor(() => expect(onSetReminder).toHaveBeenCalledWith(null));
+      expect(onSetReminder.mock.calls).toEqual([[null]]);
     });
 
-    it('saving the reminder field with the box left ticked does not re-send settings', async () => {
-      const onUpdateField = vi.fn<UpdateFieldFn>(() => Promise.resolve());
-      const { onSetReminder } = renderPopover({
+    // The tab sends the reminder after the field saves asked for before it.
+    it('sends the field first when a save changes both', () => {
+      const { onUpdateField, onSetReminder } = renderPopover({
         fields: [what, dateField],
-        reminderFieldRef: 'date',
-        onUpdateField,
+        reminderFieldRef: null,
       });
+      fireEvent.click(screen.getByRole('button', { name: 'What' }));
       fireEvent.click(screen.getByRole('button', { name: 'Date' }));
-      fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'When' } });
+      fireEvent.click(screen.getByRole('checkbox', { name: CHECKBOX }));
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-      expect(onUpdateField).toHaveBeenCalledWith('f-date', {
-        name: 'When',
-        config: { fieldType: 'date' },
-      });
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(onSetReminder).not.toHaveBeenCalled();
+      expect(onUpdateField.mock.calls).toEqual([['f-what', { config: { fieldType: 'date' } }]]);
+      expect(onSetReminder.mock.calls).toEqual([['what']]);
+      expect(onUpdateField.mock.invocationCallOrder[0]).toBeLessThan(
+        onSetReminder.mock.invocationCallOrder[0]!,
+      );
     });
+
+    it.each([
+      ['ticked', 'date', null],
+      ['unticked', null, 'date'],
+    ])(
+      'saving with the box left %s does not re-send settings, even once it has changed',
+      (_, reminderFieldRef, later) => {
+        const { onUpdateField, onSetReminder, fieldsBecome } = renderPopover({
+          fields: [what, dateField],
+          reminderFieldRef,
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Date' }));
+        fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'When' } });
+        fieldsBecome([what, dateField], later);
+        expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(later !== null);
+        fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+        expect(onUpdateField.mock.calls).toEqual([['f-date', { name: 'When' }]]);
+        expect(onSetReminder).not.toHaveBeenCalled();
+      },
+    );
 
     it('passes the blocking field\u2019s label into the editor', () => {
       renderPopover({ fields: [what, dateField, setupDay], reminderFieldRef: 'date' });

@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { cancelledPage } from '@/app/s/[slug]/cancelled-message';
+import { BEFORE_CANCEL } from '@/app/s/[slug]/c/[id]/before-cancel';
 import { gonePage } from '@/app/s/[slug]/gone-message';
 import { getTestTranslator } from '@/i18n/testing/translator';
 import { loginAsSeededOrganizer } from './helpers/auth';
@@ -40,9 +41,9 @@ async function freshSignup(page: Page, title: string, slotNames: string[]) {
 }
 
 /** Signs up on a slot through the API, as the sign-up dialog does. */
-async function signUp(page: Page, slotId: string) {
+async function signUp(page: Page, slotId: string, name = 'Pat Example') {
   const created = await page.request.post(`/api/slots/${slotId}/commitments`, {
-    data: { name: 'Pat Example', email: `pat+${Date.now()}@example.test`, quantity: 1 },
+    data: { name, email: `pat+${Date.now()}@example.test`, quantity: 1 },
   });
   expect(created.ok()).toBe(true);
   const { commitment, editToken, editUrl } = (await created.json()).data as {
@@ -56,6 +57,58 @@ async function signUp(page: Page, slotId: string) {
     editUrl,
   };
 }
+
+test.describe('several sign-ups on one slot from one browser', () => {
+  // An address of their own: sign-ups are limited per address, and these would
+  // use up what the other specs have.
+  test.use({ extraHTTPHeaders: { 'x-forwarded-for': '203.0.113.87' } });
+
+  test('each can be opened and cancelled, and a long name stays in the page', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const { slug, slotIds } = await freshSignup(page, 'Two from one phone', ['Morning tour']);
+    const longName = 'Robin'.repeat(16);
+    const older = await signUp(page, slotIds[0]!, longName);
+    const newer = await signUp(page, slotIds[0]!);
+
+    // The row opens the newest, whose page links the other.
+    await page.goto(`/s/${slug}`);
+    await page.getByRole('link', { name: /^Edit your spot for/ }).click();
+    await page.waitForURL(`**/c/${newer.id}?*`);
+    await expect(
+      page.getByText('This is number 2 of your 2 sign-ups for this slot.'),
+    ).toBeVisible();
+    const other = page.getByRole('link', { name: `Number 1: ${longName}, 1 spot` });
+    const box = (await other.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(320);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+
+    await other.click();
+    await page.waitForURL(`**/c/${older.id}?*`);
+    await expect(page.getByLabel('Your name')).toHaveValue(longName);
+    await page.getByRole('button', { name: 'Cancel signup' }).click();
+    await page.getByRole('button', { name: 'Yes, cancel' }).click();
+    await expect(page.getByRole('heading', { name: CANCELLED_PAGE.open.title })).toBeVisible();
+
+    await page.goto(newer.editUrl);
+    await expect(page.getByLabel('Your name')).toHaveValue('Pat Example');
+    await expect(page.getByText(/sign-ups for this slot/)).toHaveCount(0);
+  });
+
+  test('the address for another opens the form, which this site still refuses', async ({
+    page,
+  }) => {
+    const { slug, slotIds } = await freshSignup(page, 'Another spot', ['Morning tour']);
+    await signUp(page, slotIds[0]!);
+
+    await page.goto(`/s/${slug}?slot=${slotIds[0]}&another=1`);
+    const sheet = page.getByRole('dialog', { name: /^Sign up for/ });
+    await expect(sheet.getByLabel('Your name')).toHaveValue('Pat Example');
+    await expect(sheet.getByLabel('Email')).toHaveValue(/^pat\+/);
+    await sheet.getByRole('button', { name: 'Confirm' }).click();
+    await expect(sheet.getByRole('alert')).toContainText("You're already signed up for this slot.");
+    await expect(page).toHaveURL(`/s/${slug}`);
+  });
+});
 
 test.describe('token-gated commitment editing', () => {
   test('participant edits notes, cancels, then finds the link says so', async ({ page }) => {
@@ -106,6 +159,41 @@ test.describe('token-gated commitment editing', () => {
     expect(wrong?.status()).toBe(404);
     await expect(page.getByRole('heading', { name: GONE_PAGE.editLink.title })).toBeVisible();
     await expect(page.getByText(CANCELLED_PAGE.open.title)).toHaveCount(0);
+  });
+
+  // A site's own words (src/site/edit-page.tsx), which is null in the app these
+  // tests run, so they are put where the form puts them, in the same element.
+  test('a site’s long words by Cancel leave Save on their row, except on a phone', async ({
+    page,
+  }) => {
+    const mine = await signUp(page, seed.editSlotId);
+    await page.goto(mine.editUrl);
+    const cancel = page.getByRole('button', { name: 'Cancel signup' });
+    const save = page.getByRole('button', { name: 'Save' });
+    const line = page.locator(`#${BEFORE_CANCEL.id}`);
+    await cancel.evaluate((button, { id, className }) => {
+      button.firstChild!.nodeValue = 'Cancel signup and give up my place on the course';
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = className;
+      div.textContent = 'If you cancel, your place on the course goes to someone else.';
+      button.after(div);
+    }, BEFORE_CANCEL);
+
+    /** Whether the two stand side by side, with neither over the other. */
+    const shareRow = async (left: Locator, right: Locator) => {
+      const [a, b] = [(await left.boundingBox())!, (await right.boundingBox())!];
+      return a.x + a.width <= b.x && a.y < b.y + b.height && b.y < a.y + a.height;
+    };
+    for (const width of [640, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await shareRow(cancel, line)).toBe(true);
+      expect(await shareRow(line, save)).toBe(true);
+      expect((await line.boundingBox())!.width).toBeGreaterThan(100);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect(await shareRow(cancel, line)).toBe(false);
+    expect(await shareRow(line, save)).toBe(false);
   });
 
   // Cancelled in another tab while this one was open: the save is refused,

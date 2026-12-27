@@ -21,6 +21,10 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 30_000,
     fileParallelism: false,
+    // One worker for all the files, so what they import loads once rather than
+    // once a file, which took half the run. What one file changes is put back
+    // before the next (vitest.db.setup.ts).
+    isolate: false,
     // Bundled rather than loaded by Node, which cannot resolve its bare
     // `next/server` import, and so that a test's vi.mock('next/headers')
     // reaches it. Lets query-budget.db.test.ts count a real session read.

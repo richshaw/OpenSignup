@@ -7,7 +7,7 @@ import type { LabelledField } from '@/lib/slot-label';
 /**
  * The file an organizer downloads with the Responses tab's Download CSV: one
  * row per sign-up, one column per signup field headed by its label, then who
- * signed up and how it stands.
+ * signed up and how it stands, then any columns of a site's own.
  *
  * OpenSignup's own words, the response columns' names and each status, are in
  * the translator's language: the organizer's. What the organizer and their
@@ -28,21 +28,25 @@ import type { LabelledField } from '@/lib/slot-label';
  * included, stays as stored.
  */
 
-export interface ResponsesCsvInput {
+interface CsvCommitment {
+  id: string;
+  slotId: string;
+  participantName: string;
+  participantEmail: string | null;
+  status: CommitmentStatus;
+  quantity: number;
+  notes: string | null;
+  createdAt: Date;
+}
+
+export interface ResponsesCsvInput<C extends CsvCommitment = CsvCommitment> {
   fields: readonly LabelledField[];
   slots: readonly { id: string; values: unknown }[];
-  commitments: readonly {
-    id: string;
-    slotId: string;
-    participantName: string;
-    participantEmail: string | null;
-    status: CommitmentStatus;
-    quantity: number;
-    notes: string | null;
-    createdAt: Date;
-  }[];
+  commitments: readonly C[];
   /** `howCommitmentsEnded`: which cancelled ones were removed, moved or released. */
   ended: ReadonlyMap<string, CommitmentEnding>;
+  /** A site's own columns, after all the others (`src/site/responses.tsx`). */
+  siteColumns?: readonly { header: string; value: (commitment: C) => string | number | null }[];
 }
 
 /**
@@ -105,28 +109,34 @@ function csvEscape(value: unknown, separator: CsvSeparator): string {
 
 /**
  * Field labels can repeat, and can match a response column ("Name"), so a
- * repeat gets " (2)", " (3)"... The response columns keep their own names.
+ * repeat gets " (2)", " (3)"... The response columns keep their own names. A
+ * site's columns are named last, so adding one never renames another.
  */
-function headers(fields: readonly LabelledField[], columns: readonly string[]): string[] {
+function headers(
+  fields: readonly LabelledField[],
+  columns: readonly string[],
+  siteColumns: readonly { header: string }[],
+): string[] {
   const taken = new Set(columns);
-  const fieldHeaders = fields.map((f) => {
-    let header = f.label;
-    for (let n = 2; taken.has(header); n++) header = `${f.label} (${n})`;
+  const unique = (label: string) => {
+    let header = label;
+    for (let n = 2; taken.has(header); n++) header = `${label} (${n})`;
     taken.add(header);
     return header;
-  });
-  return [...fieldHeaders, ...columns];
+  };
+  const fieldHeaders = fields.map((f) => unique(f.label));
+  return [...fieldHeaders, ...columns, ...siteColumns.map((c) => unique(c.header))];
 }
 
-export function responsesCsv(
-  { fields, slots, commitments, ended }: ResponsesCsvInput,
+export function responsesCsv<C extends CsvCommitment>(
+  { fields, slots, commitments, ended, siteColumns = [] }: ResponsesCsvInput<C>,
   t: Translator<'organizer.responses'>,
   separator: CsvSeparator = ',',
 ): string {
   const valuesBySlot = new Map(
     slots.map((s) => [s.id, (s.values as Record<string, unknown> | null) ?? {}]),
   );
-  const lines: unknown[][] = [headers(fields, responseColumns(t))];
+  const lines: unknown[][] = [headers(fields, responseColumns(t), siteColumns)];
   for (const c of commitments) {
     const values = valuesBySlot.get(c.slotId) ?? {};
     lines.push([
@@ -137,6 +147,7 @@ export function responsesCsv(
       c.quantity,
       c.notes,
       c.createdAt.toISOString(),
+      ...siteColumns.map((column) => column.value(c)),
     ]);
   }
   return (

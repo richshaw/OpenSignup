@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import {
   act,
@@ -12,7 +12,7 @@ import {
 import { BuildBridge, useBuildBridge } from '@/components/signup/BuildBridge';
 import { BuildWysiwyg } from './BuildWysiwyg';
 import type { SignupSettings } from '@/schemas/signups';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 
@@ -80,11 +80,11 @@ describe('BuildWysiwyg — responsive sheet layout', () => {
         sortOrder: i,
         config: { fieldType: 'text' as const, maxLength: 200 },
       }));
-    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} />);
+    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} initialSlots={[]} />);
     expect(findSheet(four.container)!.className).toMatch(/md:max-w-\[720px\]/);
     four.unmount();
 
-    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} />);
+    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} initialSlots={[]} />);
     expect(findSheet(six.container)!.className).toMatch(/md:max-w-\[960px\]/);
   });
 });
@@ -700,10 +700,15 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     sortOrder: 1,
     config: { fieldType: 'text' as const, maxLength: 200 },
   };
-  const slots = [
-    { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
-    { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
-  ];
+  // A list of its own for each test: the tab opens one it has shown before as
+  // it left it.
+  let slots: ComponentProps<typeof BuildWysiwyg>['initialSlots'];
+  beforeEach(() => {
+    slots = [
+      { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
+      { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
+    ];
+  });
 
   // What Publish and share does when the bridge hands it the focus back.
   const handBack = vi.fn();
@@ -1126,6 +1131,76 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'What value' }), { key: 'Enter' });
     expect(screen.queryByTestId(/^slot-editor-/)).toBeNull();
     expect(handBack).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BuildWysiwyg — a field whose save is not answered yet', () => {
+  const kind = {
+    id: 'f-kind',
+    ref: 'kind',
+    label: 'Kind',
+    fieldType: 'enum' as const,
+    sortOrder: 0,
+    config: { fieldType: 'enum' as const, choices: ['Cake'] },
+  };
+  const fieldSaves = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === '/api/signups/sig_t/fields/f-kind')
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+  beforeEach(() => {
+    // Never answers.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[kind]}
+        initialSlots={[{ id: 'slot_a', capacity: 1, sortOrder: 0, values: { kind: 'Cake' } }]}
+      />,
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const addToList = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Kind value' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to list' }));
+    const box = screen.getByRole('textbox', { name: 'New option name' });
+    fireEvent.change(box, { target: { value: item } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
+
+  it('sends both of two items added to its list one straight after the other', () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Edit slot — Cake/ })[0]!);
+    addToList('Pie');
+    addToList('Tart');
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie'] } },
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie', 'Tart'] } },
+    ]);
+  });
+
+  it('opens its form on what was sent, and a rename then sends only the name', () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Fields/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Money' }));
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('EUR');
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Price' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Price' })).toBeTruthy();
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'money', config: { fieldType: 'money', currency: 'EUR' } },
+      { label: 'Price' },
+    ]);
   });
 });
 

@@ -7,7 +7,7 @@ import { waitInMinutes } from './format-duration';
 import { refusalFromQuery, refusalQuery, refusalText } from './organizer-errors';
 import { SITE_REFUSAL, standInSiteWords } from './testing/site-words';
 import { TITLE_TOO_SHORT_MESSAGE } from './signup-limits';
-import { ERROR_CODES } from './testing/error-codes';
+import { ERROR_CODES } from './error-codes';
 
 const t = getTestTranslator('organizer.errors');
 describe('the organizer catalog’s refusals', () => {

@@ -1,5 +1,5 @@
 import { and, asc, eq, gte, inArray, isNull, ne, notExists, or, sql, type SQL } from 'drizzle-orm';
-import type { Db, Queryable } from '@/db/client';
+import type { Db, Queryable, Tx } from '@/db/client';
 import { activity } from '@/db/schema/activity';
 import {
   commitments,
@@ -14,7 +14,7 @@ import {
 import { signups, type Signup } from '@/db/schema/signups';
 import { slots, type Slot } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
-import { activityActor, alreadyRecorded, recordActivity } from '@/lib/activity';
+import { activityActor, recordActivity } from '@/lib/activity';
 import { commitmentName } from '@/lib/commitment-name';
 import { serviceError, ServiceException, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
@@ -24,7 +24,7 @@ import { spotsLeft } from '@/lib/spot-counts';
 import { lockoutCutoff, signupShutReason, slotInLockout } from '@/lib/signup-closing';
 import { storedSignupLocale } from '@/lib/signup-locale-setting';
 import { parseInputSafe } from '@/lib/parse';
-import { requireWorkspaceWrite, type Actor } from '@/lib/policy';
+import { requireOrganizer, requireWorkspaceWrite, type Actor } from '@/lib/policy';
 import { toPublicCommitment, type PublicCommitment } from '@/lib/public-commitment';
 import { err, ok, type Result } from '@/lib/result';
 import { editTokenFor, hashToken, idempotencyKeyHash, verifyHash } from '@/lib/token';
@@ -36,13 +36,15 @@ import {
   CommitmentUpdateInputSchema,
 } from '@/schemas/commitments';
 import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
+import { anotherSignUp } from '@/site/another-sign-up';
 import { newSignUp } from '@/site/new-sign-up';
+import { withChangeRule } from './change-rule';
 import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
-import { siteRefusalError, type NewSignUp } from './site-rules';
+import { siteRefusalError, type NewSignUp, type SignUpChange } from './site-rules';
 import { listFieldsForSignup } from './slot-fields';
 
 /** A commitment with who made it. `participantEmail` is null when they gave none. */
-type OwnCommitment = PublicCommitment & {
+export type OwnCommitment = PublicCommitment & {
   participantName: string;
   participantEmail: string | null;
 };
@@ -412,8 +414,14 @@ export async function commitToSlot(
  * another slot, made the row meanwhile, it is found and checked as an existing
  * one. A refusal as closed, full or over the limit writes an attempt_failed
  * row, by no one in particular, in a savepoint. A move passes
- * `onRefused` instead, and gets the row's payload to write itself, because a
- * refused move throws and rolls back the savepoint with everything else.
+ * `move.onRefused` instead, and gets the row's payload to write itself,
+ * because a refused move throws and rolls back the savepoint with everything
+ * else.
+ *
+ * Someone who already has a sign-up on the slot is refused, unless they ask
+ * for `another` and the site's rule for that (`src/site/another-sign-up.ts`)
+ * says yes. Then every check below still applies, counting both. A move never
+ * asks for another.
  *
  * Once every check of ours has passed, the site's own rule is asked
  * (`src/site/new-sign-up.ts`), before anything is written; a move tells it
@@ -424,6 +432,10 @@ export async function commitToSlot(
  * recorded as ours are. When it holds the sign-up instead, the commitment goes
  * in as `tentative`: its place is taken, but it isn't final until the site
  * says so (src/services/held-commitments.ts).
+ *
+ * A move then runs `move.beforeWriting`, once nothing is left that could
+ * refuse it, for the site's say about the sign-up being moved
+ * (`withChangeRule`).
  */
 async function commitParticipantToSlot(
   db: Queryable,
@@ -436,7 +448,7 @@ async function commitParticipantToSlot(
         leavingSlotId: string;
         email?: never;
       },
-  data: Pick<CommitmentCreateInput, 'notes' | 'quantity'> & {
+  data: Pick<CommitmentCreateInput, 'notes' | 'quantity' | 'another'> & {
     name?: string;
     /** The name a move keeps when it sends none: the one its old commitment had. */
     keptName?: string | null;
@@ -448,7 +460,10 @@ async function commitParticipantToSlot(
      */
     from?: { commitmentId: string; name: string; email: string | null };
   },
-  onRefused?: (payload: Record<string, unknown>) => void,
+  move?: {
+    onRefused: (payload: Record<string, unknown>) => void;
+    beforeWriting: (tx: Tx) => Promise<void>;
+  },
 ): Promise<Result<CommitResult, ServiceError>> {
   const keyHash = data.idempotencyKeyHash ?? null;
   return db.transaction(async (tx) => {
@@ -465,7 +480,7 @@ async function commitParticipantToSlot(
     const slot = slotRows[0];
     if (!slot) return err(serviceError('not_found', 'slot not found'));
     const refused = async (payload: Record<string, unknown>) => {
-      if (onRefused) return onRefused(payload);
+      if (move) return move.onRefused(payload);
       await safeRecordAttemptFailed(tx, {
         signupId: slot.signupId,
         workspaceId: slot.workspaceId,
@@ -565,9 +580,11 @@ async function commitParticipantToSlot(
     }
 
     // Conflict: same participant already holds an active commitment on this
-    // slot. A participant not found yet holds none.
+    // slot, and another isn't both asked for and allowed by the site's rule. A
+    // participant not found yet holds none. While one is held, no other is
+    // allowed, whatever the rule would say: the site is still deciding.
     if (participantId !== undefined) {
-      const own = await tx
+      const existing = await tx
         .select()
         .from(commitments)
         .where(
@@ -577,14 +594,22 @@ async function commitParticipantToSlot(
             isActiveCommitment,
           ),
         )
-        .limit(1);
-      if (own[0]) {
+        .orderBy(asc(commitments.position));
+      const held = existing.find((c) => c.status === 'tentative');
+      const newest = existing.at(-1);
+      const allowed =
+        data.another === true &&
+        anotherSignUp !== null &&
+        held === undefined &&
+        newest !== undefined &&
+        (await anotherSignUp(tx, { signup: signupRow, slot, existing }));
+      if (newest && !allowed) {
         return err(
           serviceError('conflict', 'you already committed to this slot', {
             // `held` when that one isn't final yet, so a page can say why.
             details: {
-              commitmentId: own[0].id,
-              ...(own[0].status === 'tentative' ? { reason: 'held' } : {}),
+              commitmentId: (held ?? newest).id,
+              ...(held ? { reason: 'held' } : {}),
             },
             suggestion: 'edit or cancel your existing commitment',
           }),
@@ -701,6 +726,7 @@ async function commitParticipantToSlot(
     };
     let siteAnswer = await askSite(participantId);
     if (!siteAnswer.ok) return siteAnswer;
+    await move?.beforeWriting(tx);
 
     let participantFound = participantId !== undefined;
     if (!participantFound && who.email !== undefined && data.name !== undefined) {
@@ -869,30 +895,34 @@ export async function getOwnCommitment(
  * Batch lookup for the returning-participant cookie. Resolves a list of
  * (commitmentId, token) pairs against a single signup in one DB query, dropping
  * any rows that don't belong to the signup, are inactive, or fail token verify.
+ * Oldest first, so the last of those on one slot is the newest there. Each
+ * comes with the name and email it is under, as `getOwnCommitment` gives them.
  */
 export async function getOwnCommitmentsForSignup(
   db: Db,
   signupId: string,
   items: { commitmentId: string; token: string }[],
-): Promise<PublicCommitment[]> {
+): Promise<OwnCommitment[]> {
   if (items.length === 0) return [];
   const tokenById = new Map(items.map((i) => [i.commitmentId, i.token]));
   const rows = await db
-    .select()
+    .select({ c: commitments, pname: commitmentName, pemail: participants.email })
     .from(commitments)
+    .innerJoin(participants, eq(participants.id, commitments.participantId))
     .where(
       and(
         eq(commitments.signupId, signupId),
         inArray(commitments.id, [...tokenById.keys()]),
         isActiveCommitment,
       ),
-    );
-  const out: PublicCommitment[] = [];
-  for (const row of rows) {
-    const token = tokenById.get(row.id);
+    )
+    .orderBy(asc(commitments.createdAt), asc(commitments.position));
+  const out: OwnCommitment[] = [];
+  for (const { c, pname, pemail } of rows) {
+    const token = tokenById.get(c.id);
     if (!token) continue;
-    if (!verifyHash(token, row.editTokenHash)) continue;
-    out.push(toPublicCommitment(row));
+    if (!verifyHash(token, c.editTokenHash)) continue;
+    out.push({ ...toPublicCommitment(c), participantName: pname, participantEmail: pemail });
   }
   return out;
 }
@@ -935,78 +965,83 @@ export async function updateOwnCommitment(
     // A refusal as closed or full rolls the whole move back, so its
     // attempt_failed row is written after, by the participant who tried.
     let refusal: Record<string, unknown> | undefined;
-    return db
-      .transaction(async (tx) => {
-        const target = await tx
-          .select({ signupId: slots.signupId })
-          .from(slots)
-          .where(
-            and(eq(slots.id, swapToSlotId), inWorkspace(slots.workspaceId, current.workspaceId)),
-          )
-          .limit(1);
-        const targetRow = target[0];
-        if (!targetRow) return err(serviceError('not_found', 'target slot not found'));
-        if (targetRow.signupId !== current.signupId) {
-          return err(serviceError('forbidden', 'cannot swap to a slot in a different signup'));
-        }
+    return withChangeRule(db, async (tx, askSite) => {
+      const target = await tx
+        .select({ signupId: slots.signupId })
+        .from(slots)
+        .where(and(eq(slots.id, swapToSlotId), inWorkspace(slots.workspaceId, current.workspaceId)))
+        .limit(1);
+      const targetRow = target[0];
+      if (!targetRow) return err(serviceError('not_found', 'target slot not found'));
+      if (targetRow.signupId !== current.signupId) {
+        return err(serviceError('forbidden', 'cannot swap to a slot in a different signup'));
+      }
 
-        // Locked and read again before anything is written: `getOwnCommitment`
-        // read before this transaction, and a cancel, the site confirming or
-        // releasing a hold, or a quantity or notes change in another tab may
-        // have landed since. Gone altogether when its slot was deleted.
-        // Nothing is written on these paths, so they return like the guards
-        // above, with no work to roll back.
-        const locked = await lockCommitment(tx, commitmentId, current.workspaceId);
-        if (!locked) return err(serviceError('not_found', 'commitment not found'));
-        if (locked.status === 'tentative') return err(onlyHeld("it can't move to another slot"));
-        const cancelled = await cancelIfActive(tx, commitmentId, current.workspaceId);
-        if (!cancelled) return err(notActive(locked.status));
+      // Locked and read again before anything is written: `getOwnCommitment`
+      // read before this transaction, and a cancel, the site confirming or
+      // releasing a hold, or a quantity or notes change in another tab may
+      // have landed since. Gone altogether when its slot was deleted.
+      // Nothing is written on these paths, so they return like the guards
+      // above, with no work to roll back.
+      const locked = await lockCommitment(tx, commitmentId, current.workspaceId);
+      if (!locked) return err(serviceError('not_found', 'commitment not found'));
+      if (locked.status === 'tentative') return err(onlyHeld("it can't move to another slot"));
+      const cancelled = await cancelIfActive(tx, commitmentId, current.workspaceId);
+      if (!cancelled) return err(notActive(locked.status));
 
-        const newCommit = await commitParticipantToSlot(
-          tx,
-          swapToSlotId,
-          { participantId: current.participantId, leavingSlotId: current.slotId },
-          {
-            name: data.name,
-            keptName: cancelled.name,
-            notes: data.notes ?? cancelled.notes,
-            quantity: data.quantity ?? cancelled.quantity,
-            from: {
-              commitmentId,
-              name: current.participantName,
-              email: current.participantEmail,
-            },
+      const newCommit = await commitParticipantToSlot(
+        tx,
+        swapToSlotId,
+        { participantId: current.participantId, leavingSlotId: current.slotId },
+        {
+          name: data.name,
+          keptName: cancelled.name,
+          notes: data.notes ?? cancelled.notes,
+          quantity: data.quantity ?? cancelled.quantity,
+          from: {
+            commitmentId,
+            name: current.participantName,
+            email: current.participantEmail,
           },
-          (payload) => {
+        },
+        {
+          onRefused: (payload) => {
             refusal = payload;
           },
-        );
-        if (!newCommit.ok) {
-          // Rolls back the transaction while preserving the structured error
-          // (capacity_full / closed / conflict / forbidden, with its details and
-          // suggestion) rather than degrading to a generic 500.
-          throw new ServiceException(newCommit.error);
-        }
+          beforeWriting: async (inner) =>
+            askSite?.(inner, {
+              kind: 'move',
+              commitment: toPublicCommitment(locked),
+              toSlotId: swapToSlotId,
+              quantity: data.quantity ?? locked.quantity,
+            }),
+        },
+      );
+      if (!newCommit.ok) {
+        // Rolls back the transaction while preserving the structured error
+        // (capacity_full / closed / conflict / forbidden, with its details and
+        // suggestion) rather than degrading to a generic 500.
+        throw new ServiceException(newCommit.error);
+      }
 
-        await recordActivity(tx, {
-          signupId: current.signupId,
-          workspaceId: current.workspaceId,
-          actor: { actorId: current.participantId, actorType: 'participant' },
-          eventType: 'commitment.swapped',
-          payload: { from: current.id, to: newCommit.value.commitment.id },
-        });
-        const { commitment, editToken, signupSlug, slotAt } = newCommit.value;
-        return ok({ ...commitment, moved: { editToken, signupSlug, slotAt } });
-      })
-      .catch(async (e: unknown) => {
-        if (refusal) {
-          await refused(db, { ...refusal, source: 'move' });
-        }
-        throw e;
+      await recordActivity(tx, {
+        signupId: current.signupId,
+        workspaceId: current.workspaceId,
+        actor: { actorId: current.participantId, actorType: 'participant' },
+        eventType: 'commitment.swapped',
+        payload: { from: current.id, to: newCommit.value.commitment.id },
       });
+      const { commitment, editToken, signupSlug, slotAt } = newCommit.value;
+      return ok({ ...commitment, moved: { editToken, signupSlug, slotAt } });
+    }).catch(async (e: unknown) => {
+      if (refusal) {
+        await refused(db, { ...refusal, source: 'move' });
+      }
+      throw e;
+    });
   }
 
-  return db.transaction(async (tx) => {
+  return withChangeRule(db, async (tx, askSite) => {
     // A quantity change may need the capacity guard, which locks the slot. Take
     // that lock before the commitment's, the order commitToSlot and deleteSlot
     // use (deleteSlot reaches the commitment through its cascade): locking the
@@ -1144,6 +1179,16 @@ export async function updateOwnCommitment(
       }
     }
 
+    // The site's say, about a new quantity only: a name or notes change is
+    // the person's own to make.
+    if (data.quantity !== undefined && data.quantity !== locked.quantity) {
+      await askSite?.(tx, {
+        kind: 'quantity',
+        commitment: toPublicCommitment(locked),
+        quantity: data.quantity,
+      });
+    }
+
     const [updated] = await tx
       .update(commitments)
       .set({
@@ -1191,14 +1236,20 @@ export async function updateOwnCommitment(
  * Cancels the commitment if it is still active, and returns it as the cancel
  * left it, or undefined when no active row matched (already cancelled, or
  * gone). The update takes the row's lock if the caller doesn't hold it yet.
- * A participant's move (`updateOwnCommitment`) and every cancel
- * (`cancelCommitmentLocked`) write through here, and each handles a row that
+ * A participant's move (`updateOwnCommitment`), every cancel
+ * (`cancelCommitmentLocked`) and a site's release of a held sign-up
+ * (`releaseHeldCommitment`) write through here, and each handles a row that
  * wasn't active its own way.
  */
-async function cancelIfActive(tx: Queryable, commitmentId: string, workspaceId: string | null) {
+export async function cancelIfActive(
+  tx: Queryable,
+  commitmentId: string,
+  workspaceId: string | null,
+) {
+  const now = new Date();
   const [cancelled] = await tx
     .update(commitments)
-    .set({ status: 'cancelled', cancelledAt: new Date(), updatedAt: new Date() })
+    .set({ status: 'cancelled', cancelledAt: now, updatedAt: now })
     .where(
       and(
         eq(commitments.id, commitmentId),
@@ -1231,21 +1282,28 @@ async function cancelIfActive(tx: Queryable, commitmentId: string, workspaceId: 
  * this one (src/services/locks.ts). The signup's status and `closesAt`, and
  * the slot's, go unchecked on purpose: a closed signup or slot still takes a
  * place back (see `updateOwnCommitment`).
+ *
+ * The site has its say about one that is still active, as the change
+ * `describe` makes of it (`withChangeRule`).
  */
 async function cancelCommitmentLocked(
-  db: Db,
+  db: Queryable,
   target: { commitmentId: string; signupId: string; workspaceId: string | null },
   logged: (
     locked: Pick<CommitmentRow, 'participantId' | 'slotId'>,
   ) => Pick<Parameters<typeof recordActivity>[1], 'actor' | 'eventType' | 'payload'>,
+  describe: (commitment: PublicCommitment) => SignUpChange,
 ): Promise<Result<{ cancelled: true }, ServiceError>> {
   const { commitmentId, signupId, workspaceId } = target;
-  return db.transaction(async (tx) => {
+  return withChangeRule(db, async (tx, askSite) => {
     // Undefined when the slot was deleted, taking the commitment with it.
     const locked = await lockCommitment(tx, commitmentId, workspaceId);
     if (!locked) return err(serviceError('not_found', 'commitment not found'));
     if (!(await readLiveSignup(tx, signupId))) {
       return err(serviceError('not_found', 'commitment not found'));
+    }
+    if (ACTIVE_COMMITMENT_STATUSES.includes(locked.status)) {
+      await askSite?.(tx, describe(toPublicCommitment(locked)));
     }
     if (!(await cancelIfActive(tx, commitmentId, workspaceId))) {
       // The lock holds the row still, so `locked.status` is current, not the
@@ -1274,6 +1332,7 @@ export async function cancelOwnCommitment(
       eventType: 'commitment.cancelled',
       payload: { commitmentId },
     }),
+    (commitment) => ({ kind: 'cancel', commitment }),
   );
 }
 
@@ -1286,9 +1345,17 @@ export async function cancelOwnCommitment(
  * `cancelOwnCommitment`. A commitment that isn't on `expectedSignupId`, the
  * signup the Responses tab named, is not found, as the field services refuse a
  * field from another signup.
+ *
+ * Takes an open transaction too, so a site's own code can take someone off
+ * along with rows of its own. The site's `before` (`src/site/sign-up-changes.ts`)
+ * isn't asked then, and the commitment's row stays locked until that
+ * transaction ends, as does the organizer's own row, which recording the
+ * activity updates last: take no signup or slot lock in it afterwards
+ * (src/services/locks.ts), and take the site's own rows before calling this,
+ * after locking the commitment (src/site/README.md).
  */
 export async function removeCommitment(
-  db: Db,
+  db: Queryable,
   actor: Actor,
   commitmentId: string,
   expectedSignupId: string,
@@ -1306,6 +1373,7 @@ export async function removeCommitment(
   const signup = await readLiveSignup(db, found.signupId);
   if (!signup) return err(serviceError('not_found', 'commitment not found'));
   requireWorkspaceWrite(actor, signup.workspaceId);
+  requireOrganizer(actor); // for its type: the guard above refuses anyone else
 
   return cancelCommitmentLocked(
     db,
@@ -1315,6 +1383,7 @@ export async function removeCommitment(
       eventType: 'commitment.removed',
       payload: { commitmentId, participantId: locked.participantId, slotId: locked.slotId },
     }),
+    (commitment) => ({ kind: 'remove', commitment, organizer: actor }),
   );
 }
 
@@ -1344,6 +1413,9 @@ export async function listCommitmentsForSignup(
     .orderBy(asc(commitments.createdAt));
 }
 
+/** A sign-up as the Responses tab and its CSV list it. */
+export type ListedCommitment = Awaited<ReturnType<typeof listCommitmentsForSignup>>[number];
+
 /**
  * How a cancelled commitment ended when it was not the participant's own
  * cancel: `removed` by an organizer, `moved` to another slot, or `released` by
@@ -1359,6 +1431,44 @@ const ENDING_BY_EVENT = new Map<string, CommitmentEnding>([
 ]);
 
 /**
+ * The commitment an `ENDING_BY_EVENT` row ended: the `from` of a
+ * `commitment.swapped` row, the `commitmentId` of the others.
+ */
+const endedCommitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.swapped'
+    then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
+
+/**
+ * How one cancelled commitment ended, from the same rows and the same reading
+ * of them as `howCommitmentsEnded`, with `movedTo` the `to` of a move: null
+ * when it was the participant's own cancel. A commitment has at most one such
+ * row, since each is written only as an active commitment is cancelled
+ * (removing one already cancelled writes nothing, only a held one can be
+ * released, and a held one can't be moved), so `limit 1` needs no order.
+ */
+async function howCommitmentEnded(
+  db: Db,
+  signupId: string,
+  commitmentId: string,
+): Promise<{ ending: CommitmentEnding; movedTo: string | null } | null> {
+  const [row] = await db
+    .select({
+      eventType: activity.eventType,
+      movedTo: sql<string | null>`${activity.payload}->>'to'`,
+    })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.signupId, signupId),
+        inArray(activity.eventType, [...ENDING_BY_EVENT.keys()]),
+        sql`${endedCommitmentId} = ${commitmentId}`,
+      ),
+    )
+    .limit(1);
+  const ending = row && ENDING_BY_EVENT.get(row.eventType);
+  return ending ? { ending, movedTo: row.movedTo } : null;
+}
+
+/**
  * How each of a signup's cancelled commitments came to be cancelled, when it
  * was not the participant's own cancel: `removed` by an organizer
  * (`removeCommitment`'s `commitment.removed` row), `moved`, the old one of a
@@ -1372,10 +1482,8 @@ export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
 ): Promise<Map<string, CommitmentEnding>> {
-  const commitmentId = sql<string | null>`case when ${activity.eventType} = 'commitment.swapped'
-    then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
   const rows = await db
-    .select({ eventType: activity.eventType, commitmentId })
+    .select({ eventType: activity.eventType, commitmentId: endedCommitmentId })
     .from(activity)
     .where(
       and(
@@ -1490,32 +1598,25 @@ export async function committedBySlot(
 }
 
 /**
- * A slot and its signup in one read, with what `whyNotTakingPlaces` asks. A
- * join rather than `readLiveSignup`, so it checks deleted_at itself.
+ * The whole rows of a commitment's slot and signup in one read, or undefined
+ * once either is gone: for the edit pages (`editLimitsForCommitment`,
+ * `cancelledCommitmentState`) and what a site adds to its edit page
+ * (`editPageExtrasFor`). A join rather than `readLiveSignup`, so it checks
+ * deleted_at itself. Guard-free, like `editLimitsForCommitment`: call it only
+ * with a commitment that `getOwnCommitment` has already verified against its
+ * edit token.
  */
-async function readSlotAndSignup(db: Db, slotId: string) {
+export async function getSlotAndSignupRows(db: Db, commitment: { slotId: string }) {
   const [row] = await db
-    .select({
-      signupId: slots.signupId,
-      values: slots.values,
-      capacity: slots.capacity,
-      status: slots.status,
-      slotAt: slots.slotAt,
-      signup: {
-        workspaceId: signups.workspaceId,
-        status: signups.status,
-        closesAt: signups.closesAt,
-        settings: signups.settings,
-      },
-    })
+    .select({ slot: slots, signup: signups })
     .from(slots)
     .innerJoin(signups, and(eq(signups.id, slots.signupId), isNull(signups.deletedAt)))
-    .where(eq(slots.id, slotId))
+    .where(eq(slots.id, commitment.slotId))
     .limit(1);
   return row;
 }
 
-type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
+type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof getSlotAndSignupRows>>>;
 
 /**
  * A slot's values in a line, read in `locale`, for the edit pages to say which
@@ -1524,10 +1625,10 @@ type SlotAndSignup = NonNullable<Awaited<ReturnType<typeof readSlotAndSignup>>>;
  */
 async function slotNameOf(db: Db, row: SlotAndSignup, locale: CatalogLocale): Promise<string> {
   const fields = await listFieldsForSignup(db, {
-    id: row.signupId,
+    id: row.signup.id,
     workspaceId: row.signup.workspaceId,
   });
-  return summarizeSlotValues(fields, row.values, locale);
+  return summarizeSlotValues(fields, row.slot.values, locale);
 }
 
 /**
@@ -1556,11 +1657,11 @@ export async function editLimitsForCommitment(
   commitment: { id: string; slotId: string; participantId: string },
   locale: CatalogLocale,
 ): Promise<{ maxQuantity: number | null; closed: boolean; slotName: string }> {
-  const row = await readSlotAndSignup(db, commitment.slotId);
+  const row = await getSlotAndSignupRows(db, commitment);
   if (!row) return { maxQuantity: null, closed: false, slotName: '' };
   const slotName = await slotNameOf(db, row, locale);
 
-  if (whyNotTakingPlaces(row.signup, row)) {
+  if (whyNotTakingPlaces(row.signup, row.slot)) {
     // Read here rather than taken from the caller, whose copy may be older.
     const [own] = await db
       .select({ quantity: commitments.quantity })
@@ -1571,16 +1672,16 @@ export async function editLimitsForCommitment(
   }
 
   const slotMax =
-    row.capacity === null
+    row.slot.capacity === null
       ? null
-      : spotsLeft(row.capacity, await placesTaken(db, commitment.slotId, commitment.id));
+      : spotsLeft(row.slot.capacity, await placesTaken(db, commitment.slotId, commitment.id));
   // The signup's limit on one person's spots, less what their other sign-ups
   // hold: the same count `updateOwnCommitment` checks an increase against.
   const limit = spotsPerParticipantLimit(row.signup.settings);
   if (limit === null) return { maxQuantity: slotMax, closed: false, slotName };
   const personMax = spotsLeft(
     limit,
-    await spotsHeldBy(db, commitment.participantId, row.signupId, commitment.id),
+    await spotsHeldBy(db, commitment.participantId, row.signup.id, commitment.id),
   );
   return {
     maxQuantity: slotMax === null ? personMax : Math.min(slotMax, personMax),
@@ -1632,21 +1733,14 @@ export async function cancelledCommitmentState(
     }
 > {
   let lastId = commitment.id;
+  let ended = await howCommitmentEnded(db, commitment.signupId, lastId);
   for (let moves = 0; moves < MAX_MOVES_FOLLOWED; moves++) {
-    const [move] = await db
-      .select({ to: sql<string | null>`${activity.payload}->>'to'` })
-      .from(activity)
-      .where(
-        and(
-          eq(activity.eventType, 'commitment.swapped'),
-          eq(activity.signupId, commitment.signupId),
-          sql`(${activity.payload}->>'from') = ${lastId}`,
-        ),
-      )
-      .limit(1);
-    if (!move?.to) break;
-    lastId = move.to;
+    if (ended?.ending !== 'moved' || !ended.movedTo) break;
+    lastId = ended.movedTo;
+    ended = await howCommitmentEnded(db, commitment.signupId, lastId);
   }
+  // Past the last move followed, `ended` can still say `moved`: that reads as
+  // neither removed nor released below, so as a cancel of the slot it held.
 
   let slotId = commitment.slotId;
   if (lastId !== commitment.id) {
@@ -1662,14 +1756,14 @@ export async function cancelledCommitmentState(
 
   // Only an active commitment can be removed, so after any moves only the
   // last one can have been.
-  const removed = await alreadyRecorded(db, 'commitment.removed', commitment.signupId, lastId);
-  const row = await readSlotAndSignup(db, slotId);
+  const removed = ended?.ending === 'removed';
+  const row = await getSlotAndSignupRows(db, { slotId });
   const name = row ? await slotNameOf(db, row, locale) : '';
   if (removed) return { movedTo: null, removed: true, slotName: name };
   return {
     movedTo: null,
     removed: false,
-    released: await alreadyRecorded(db, 'commitment.released', commitment.signupId, lastId),
+    released: ended?.ending === 'released',
     slot: await slotStateAfterCancel(db, slotId, row),
     slotName: name,
   };
@@ -1693,12 +1787,12 @@ async function slotStateAfterCancel(
 ): Promise<CancelledSlotState> {
   // Its signup was deleted since the edit link was checked.
   if (!row) return 'signupClosed';
-  if (whyNotTakingPlaces(row.signup, row)) {
+  if (whyNotTakingPlaces(row.signup, row.slot)) {
     // A slot closed in a signup that is shut too reads as the signup closed,
     // which says more.
     return signupShutReason(row.signup) ? 'signupClosed' : 'slotClosed';
   }
-  if (row.capacity === null) return 'open';
+  if (row.slot.capacity === null) return 'open';
   // What `commitToSlot` checks a sign-up against.
-  return spotsLeft(row.capacity, await placesTaken(db, slotId)) === 0 ? 'full' : 'open';
+  return spotsLeft(row.slot.capacity, await placesTaken(db, slotId)) === 0 ? 'full' : 'open';
 }

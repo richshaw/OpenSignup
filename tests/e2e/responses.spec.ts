@@ -8,10 +8,13 @@ import { signInAsOwnOrganizer } from './helpers/own-organizer';
 const CANCELLED_PAGE = cancelledPage(getTestTranslator('participant.cancelledPage'));
 
 // What Remove says when it's refused, in English, from the catalog.
-const REMOVE_REFUSED = removeRefusal('not_found', {
-  responses: getTestTranslator('organizer.responses'),
-  errors: getTestTranslator('organizer.errors'),
-});
+const REMOVE_REFUSED = removeRefusal(
+  { code: 'not_found' },
+  {
+    responses: getTestTranslator('organizer.responses'),
+    errors: getTestTranslator('organizer.errors'),
+  },
+);
 
 /** Each row's Remove is named for its person and slot. */
 const REMOVE_SAM = 'Remove Sam Example from Fruit and water';

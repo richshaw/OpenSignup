@@ -18,11 +18,13 @@ import { FieldsPopover } from './FieldsPopover';
 import type { FieldDefaults } from './InlineFieldForm';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
 import { SignupLanguage, useSignupLanguage } from './signup-language';
+import { SiteLines, type SiteLinesData } from './site-lines';
 import type { CatalogLocale } from '@/i18n/config';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { MAX_CHOICES } from '@/schemas/slot-field-basics';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { SignupSettings } from '@/schemas/signups';
+import { buildLines } from '@/site/build-lines';
 
 /** Server-loaded chrome snapshot. Title + description are then edited in-place via updateSignupMeta. */
 type SignupMeta = {
@@ -58,6 +60,8 @@ type BuildWysiwygProps = {
   locale: CatalogLocale;
   /** What a new field gets for what the organizer leaves unset, in the signup's language. */
   fieldDefaults: FieldDefaults;
+  /** What a site's own lines show (`src/site/build-tab.tsx`), on a site that has some. */
+  siteLines?: SiteLinesData;
 };
 
 const EMPTY_GROUP_KEY = '__empty__';
@@ -138,7 +142,13 @@ function partitionRows(
 export function BuildWysiwyg(props: BuildWysiwygProps) {
   return (
     <SignupLanguage value={props.locale}>
-      <BuildSheet {...props} />
+      {buildLines ? (
+        <SiteLines value={props.siteLines}>
+          <BuildSheet {...props} />
+        </SiteLines>
+      ) : (
+        <BuildSheet {...props} />
+      )}
     </SignupLanguage>
   );
 }
@@ -159,6 +169,8 @@ function BuildSheet({
   const router = useRouter();
   const {
     state,
+    counted,
+    sheetRef,
     slotMoved,
     capacityRefusal,
     updateSignupMeta,
@@ -176,10 +188,7 @@ function BuildSheet({
     setCapacity,
     moveRow,
     flushPendingSaves,
-  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, {
-    title: signupMeta.title,
-    description: signupMeta.description,
-  });
+  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, signupMeta);
 
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
@@ -191,7 +200,6 @@ function BuildSheet({
   // The slot Publish's check opened, until any other editor opens or this
   // one closes: Done on it, or Enter, hands focus back to Publish and share.
   const fixRow = useRef<string | null>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
   // A slot whose editor takes focus when it opens: a copy just made by
   // Duplicate, or a slot opened from its row. Cleared once it has: in a signup
   // grouped by date, changing the slot's date remounts its editor in the new
@@ -211,6 +219,8 @@ function BuildSheet({
   // The group whose header change the server refused; its rows are back
   // under their saved value, so this is that value's key.
   const [failedRenameKey, setFailedRenameKey] = useState<string | null>(null);
+
+  const { taken, held } = counted ?? { taken: committedBySlot, held: heldBySlot };
 
   const groupField = state.groupByFieldRef
     ? (state.fields.find((f) => f.ref === state.groupByFieldRef) ?? null)
@@ -322,10 +332,8 @@ function BuildSheet({
   useEffect(() => {
     if (!rowToRefocus) return;
     setRowToRefocus(null);
-    Array.from(sheetRef.current?.querySelectorAll<HTMLElement>('[data-slot-row]') ?? [])
-      .find((el) => el.dataset.slotRow === rowToRefocus)
-      ?.focus();
-  }, [rowToRefocus]);
+    sheetRef.current?.querySelector<HTMLElement>(`[data-slot-row="${rowToRefocus}"]`)?.focus();
+  }, [rowToRefocus, sheetRef]);
 
   // In the editor the check opened, Enter in a one-line box (text, number,
   // date, time) does what Done does, as the design has it, as long as Publish
@@ -354,9 +362,9 @@ function BuildSheet({
   // is open; with no fields, in Spots.
   useEffect(() => {
     if (!focusRequest) return;
-    const editor = Array.from(
-      sheetRef.current?.querySelectorAll<HTMLElement>('[data-slot-editor]') ?? [],
-    ).find((el) => el.dataset.slotEditor === focusRequest.rowId);
+    const editor = sheetRef.current?.querySelector<HTMLElement>(
+      `[data-slot-editor="${focusRequest.rowId}"]`,
+    );
     if (!editor) return;
     const boxes = Array.from(editor.querySelectorAll<HTMLElement>('[data-field-ref]'));
     const box = boxes.find((el) => el.dataset.fieldRef === focusRequest.fieldRef) ?? boxes[0];
@@ -365,7 +373,7 @@ function BuildSheet({
       : editor.querySelector<HTMLElement>('input');
     editor.scrollIntoView?.({ block: 'center' });
     control?.focus({ preventScroll: true });
-  }, [focusRequest]);
+  }, [focusRequest, sheetRef]);
 
   const handleRenameGroup = (oldKey: string, typed: string) => {
     if (!groupField) return;
@@ -435,8 +443,8 @@ function BuildSheet({
                 group={g}
                 groupField={groupField}
                 fields={state.fields}
-                takenBySlot={committedBySlot}
-                heldBySlot={heldBySlot}
+                takenBySlot={taken}
+                heldBySlot={held}
                 remindersOn={state.reminderFieldRef !== null}
                 slotMoved={slotMoved}
                 capacityRefusal={capacityRefusal}
@@ -479,9 +487,9 @@ function BuildSheet({
                   // The people who held it go with it, and the Responses
                   // tab's count is the layout's, so it loads again to stop
                   // counting them; this tab's state stays as it is (#1312).
-                  const taken = (committedBySlot[rowId] ?? 0) > 0;
+                  const wasTaken = taken[rowId];
                   void deleteRow(rowId).then((deleted) => {
-                    if (deleted && taken) router.refresh();
+                    if (deleted && wasTaken) router.refresh();
                   });
                 }}
                 onAddSlot={handleAddSlot}
@@ -515,7 +523,9 @@ function BuildSheet({
         onAddField={(name, config) => {
           void addField(name, config);
         }}
-        onUpdateField={(fieldId, patch) => updateField(fieldId, patch)}
+        onUpdateField={(fieldId, patch) => {
+          void updateField(fieldId, patch);
+        }}
         onDeleteField={(fieldId) => {
           void deleteField(fieldId);
         }}
