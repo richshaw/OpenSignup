@@ -11,4 +11,4 @@ This is between you and Richard Shaw, or whoever later holds his rights in OpenS
 5. **Nobody owes anything else.** The maintainer doesn't have to use your work, pay you, or give you a share in OpenSignup, and isn't liable to you for anything to do with your work or OpenSignup, as far as the law allows. You don't have to support your work and, apart from point 4, you give no warranty for it.
 6. **Washington State law applies,** and any dispute goes to the courts there.
 
-To agree, comment on your pull request: "I agree to the OpenSignup Contributor Agreement, version 1.0."
+To agree, tick "I agree to the Contributor Agreement" in your pull request's description, or say it in a comment there. You agree to the version on this page when you do. Your GitHub username, the date and a link to where you agreed are kept in a public list.
