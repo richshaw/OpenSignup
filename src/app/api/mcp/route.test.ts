@@ -273,6 +273,16 @@ describe('/api/mcp', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('reads a body that starts with a byte order mark, as REST does', async () => {
+    const { POST } = await import('./route');
+    resolve.mockResolvedValue(okResolution);
+    const r = await POST(post(`\uFEFF${rpc('tools/list')}`));
+    expect(r.status).toBe(200);
+    expect(
+      ((await readRpc(r)) as { result: { tools: unknown[] } }).result.tools.length,
+    ).toBeGreaterThan(0);
+  });
+
   it('refuses a batch larger than the cap', async () => {
     const { POST } = await import('./route');
     resolve.mockClear();

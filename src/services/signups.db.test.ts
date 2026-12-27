@@ -781,8 +781,8 @@ describe('signups service (db)', () => {
       expect(r.ok).toBe(true);
       if (!r.ok) return;
       expect(r.value.signup.id).toBe(created.value.id);
-      expect(r.value.fields.length).toBeGreaterThan(0);
-      expect(r.value.slots.length).toBeGreaterThan(0);
+      expect(r.value.signup.fields.length).toBeGreaterThan(0);
+      expect(r.value.signup.slots.length).toBeGreaterThan(0);
       expect(r.value.commitments).toEqual([]);
       expect(r.value.ended.size).toBe(0);
     });

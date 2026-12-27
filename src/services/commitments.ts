@@ -65,6 +65,16 @@ export const ACTIVE_COMMITMENT_STATUSES: readonly CommitmentStatus[] = [
 export const isActiveCommitment = inArray(commitments.status, [...ACTIVE_COMMITMENT_STATUSES]);
 
 /**
+ * An active commitment that is also final: every active status but
+ * `tentative`, which a site's rule holds until the site confirms or releases
+ * it. The Responses tab's badge (`countFinalCommitmentsForSignup`) and the
+ * summary line under it (`summarizeResponses`) both count these, so the two
+ * numbers on one screen agree.
+ */
+export const FINAL_COMMITMENT_STATUSES: readonly CommitmentStatus[] =
+  ACTIVE_COMMITMENT_STATUSES.filter((status) => status !== 'tentative');
+
+/**
  * A commitment whose places count against its slot's capacity: confirmed or
  * tentative (held by a site's rule until the site confirms or releases it,
  * src/services/held-commitments.ts). A waitlisted one is still active (above)
@@ -1532,8 +1542,7 @@ export async function countFinalCommitmentsForSignup(
       and(
         eq(commitments.signupId, signup.id),
         inWorkspace(commitments.workspaceId, signup.workspaceId),
-        isActiveCommitment,
-        ne(commitments.status, 'tentative'),
+        inArray(commitments.status, [...FINAL_COMMITMENT_STATUSES]),
       ),
     );
   return rows[0]?.count ?? 0;

@@ -83,7 +83,9 @@ export async function POST(request: Request): Promise<Response> {
   }
   let parsedBody: unknown;
   try {
-    parsedBody = JSON.parse(raw.toString('utf8'));
+    // TextDecoder drops a leading BOM, as the SDK's own `req.json()` would;
+    // Buffer#toString keeps it, and JSON.parse refuses it.
+    parsedBody = JSON.parse(new TextDecoder().decode(raw));
   } catch {
     return rpcError(400, -32700, 'Parse error: the request body is not valid JSON');
   }

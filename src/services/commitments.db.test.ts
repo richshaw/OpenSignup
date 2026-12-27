@@ -1535,8 +1535,10 @@ describe('one email signing up under two names (db)', () => {
         slots: slotIds.map((id) => ({ id, values: {} })),
         commitments: rows,
         ended: new Map(),
+        siteColumns: [],
       },
       getTestTranslator('organizer.responses'),
+      ',',
     );
     const lines = csv.split('\n').slice(1);
     expect(lines[0]).toMatch(/^Alex Example,/);
