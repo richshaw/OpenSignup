@@ -30,10 +30,13 @@ export function ipSubject(ip: string | null): string {
 
 /**
  * How many times a per-IP limit the /64 an IPv6 address is in may spend in
- * all (`ipCharges`). People on one network, a school's or a venue's Wi-Fi,
- * share a /64, so it is several addresses' worth.
+ * all (`ipCharges`). Everyone on one network, a school's or a venue's Wi-Fi,
+ * shares a /64, and a room signing up from a QR code at once can be dozens of
+ * phones, so it is many addresses' worth. (Behind IPv4 NAT, the same room
+ * shares one address's.) What it bounds is one client rotating through
+ * 2^64 addresses.
  */
-const IPV6_NETWORK_SHARE = 4;
+const IPV6_NETWORK_SHARE = 16;
 
 /**
  * The charges a per-IP limit makes for a request from `ip`, to be made in
