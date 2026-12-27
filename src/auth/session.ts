@@ -15,19 +15,17 @@ export const getOrganizerSession = cache(async (): Promise<OrganizerSession | nu
 });
 
 /**
- * The organizer session, or a redirect to sign-in that comes back to the page
- * that was asked for (`src/middleware.ts` puts its path and query in
- * `ORGANIZER_CALLBACK_HEADER`). Every organizer page and server action calls
- * this itself: a client-side navigation re-renders only the segments that
- * changed, so the `(chrome)` layout's check does not run again when a session
- * ends mid-visit.
+ * The signed-in organizer's session. Without one it redirects to sign-in, which
+ * leads back to the page asked for.
+ *
+ * Call it in every organizer page and server action, even under a layout that
+ * already has. Going from one page to another in the browser renders the new
+ * page but not the layout above it, so a session that has ended since would go
+ * unnoticed.
  */
 export async function requireOrganizerSession(): Promise<OrganizerSession> {
   const session = await getOrganizerSession();
-  if (!session) {
-    const callbackUrl = safeCallbackUrl((await headers()).get(ORGANIZER_CALLBACK_HEADER));
-    // The page it comes back to also words /login: see SIGN_IN_DESTINATIONS.
-    redirect(loginUrl(callbackUrl));
-  }
-  return session;
+  if (session) return session;
+  const requested = (await headers()).get(ORGANIZER_CALLBACK_HEADER);
+  redirect(loginUrl(safeCallbackUrl(requested)));
 }

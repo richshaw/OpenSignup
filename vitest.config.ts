@@ -25,7 +25,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: 'node',
-    // TZ changes in the time-zone tests take effect only in a child process.
+    // Processes, not worker threads: the time-zone tests change `TZ`, which has
+    // no effect inside a thread.
     pool: 'forks',
     // Files share workers, so React, jsdom and the like load once a worker
     // rather than once a file, which took a third of the run. What one file

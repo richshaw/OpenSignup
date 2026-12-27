@@ -1,16 +1,22 @@
+// How long the six-digit code in the sign-in email works. Keep the database and
+// the environment out of this file's imports: it is for the email's text too.
+
 /**
- * A code never outlives this, whatever the link's own expiry: the per-email
- * attempt budget (5 per 15 minutes, `RateLimits.loginCodePerEmail`) is only a
- * meaningful bound on guessing if the code is gone when the window resets.
- * Fifteen minutes covers "I asked for it and I'm sitting here"; after that the
- * link still works.
+ * The longest a code works, however long the link in the same email does.
  *
- * Kept free of database and env imports so the email template can read it.
+ * Guesses are limited to 5 per email address in each 15-minute window
+ * (`RateLimits.loginCodePerEmail`, which takes its window from this). Each new
+ * window allows 5 more, so the longer a code worked, the more guesses there
+ * would be at it. 15 minutes still leaves time for a slow email to arrive, and
+ * after that the link goes on working.
  */
 export const LOGIN_CODE_MAX_AGE_MS = 15 * 60 * 1000;
 
-/** The code expires at the earlier of the link expiry and its maximum age. */
-export function loginCodeExpiry(linkExpiresAt: Date, now = new Date()): Date {
+/**
+ * When a code made at `now` stops working: after `LOGIN_CODE_MAX_AGE_MS`, or
+ * together with the link if that ends sooner.
+ */
+export function loginCodeExpiry(linkExpiresAt: Date, now: Date = new Date()): Date {
   return new Date(Math.min(linkExpiresAt.getTime(), now.getTime() + LOGIN_CODE_MAX_AGE_MS));
 }
 

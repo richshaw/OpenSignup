@@ -7,11 +7,7 @@ export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 const SlotValuesSchema = z.record(z.string(), z.unknown());
 
-/**
- * How many people a slot takes: a whole number from 1, or null for no limit.
- * Capped at the int `capacity` column's maximum, so a larger number is
- * invalid_input on capacity rather than an out-of-range error from Postgres.
- */
+/** How many people a slot takes, or null for no limit. */
 export const SlotCapacitySchema = z.number().int().positive().max(MAX_INT4).nullable();
 
 export const SlotCreateInputSchema = z.object({
