@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { renderEmail } from '@/email/render';
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import { formatDuration } from '@/lib/format-duration';
@@ -27,13 +27,11 @@ vi.mock('@/i18n/server', async (importOriginal) => {
   return { ...actual, getServerTranslator };
 });
 
-type Assert<T extends true> = T;
-type CodeWithoutExpiry = Omit<MagicLinkEmailProps, 'code' | 'codeExpiresInMinutes'> & {
-  code: string;
-};
-export type CodeExpiryMustBeRequired = Assert<
-  CodeWithoutExpiry extends MagicLinkEmailProps ? false : true
->;
+// For `pnpm typecheck`, not the test run: an email with a code has to say how
+// long the code lasts, so props without that number must not be accepted.
+expectTypeOf<
+  Omit<MagicLinkEmailProps, 'codeExpiresInMinutes'> & { code: string }
+>().not.toExtend<MagicLinkEmailProps>();
 
 /** The email's plain text with its 80-column wrapping undone. */
 const flat = (text: string) => text.replace(/\s+/g, ' ');
@@ -57,31 +55,22 @@ describe('MagicLinkEmail', () => {
     expect(text).toMatch(/different device/i);
   });
 
-  it('states the code lifetime from its persisted expiry independently of the link lifetime', async () => {
-    const short = await renderEmail(
+  it.each([
+    { link: 45, code: 12 },
+    { link: 20, code: 5 },
+  ])('gives the link its $link minutes and the code its $code', async ({ link, code }) => {
+    const { text } = await renderEmail(
       createElement(MagicLinkEmail, {
         locale: 'en',
-        url: 'https://signup.example/x',
-        email: 'a@example.com',
-        expiresInMinutes: 10,
-        codeExpiresInMinutes: 2,
-        code: '862803',
+        url: 'https://signup.example.test/login/confirm?token=made-up',
+        email: 'robin@example.com',
+        expiresInMinutes: link,
+        codeExpiresInMinutes: code,
+        code: '314159',
       }),
     );
-    expect(flat(short.text)).toContain('expire in 10 minutes');
-    expect(flat(short.text)).toContain('It works for 2 minutes:');
-
-    const long = await renderEmail(
-      createElement(MagicLinkEmail, {
-        locale: 'en',
-        url: 'https://signup.example/x',
-        email: 'a@example.com',
-        expiresInMinutes: 60,
-        codeExpiresInMinutes: 15,
-        code: '862803',
-      }),
-    );
-    expect(flat(long.text)).toContain('It works for 15 minutes:');
+    expect(flat(text)).toContain(`expire in ${link} minutes`);
+    expect(flat(text)).toContain(`It works for ${code} minutes:`);
   });
 
   it('is the English it always was, word for word', async () => {

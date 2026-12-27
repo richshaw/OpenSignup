@@ -37,7 +37,7 @@ const base = {
 const smtpBase = {
   ...base,
   EMAIL_TRANSPORT: 'smtp',
-  SMTP_HOST: 'smtp.example.com',
+  SMTP_HOST: 'mail.example.test',
   SMTP_PORT: '587',
 };
 
@@ -82,20 +82,17 @@ describe('parseEnv', () => {
   });
 
   it.each([
-    ['SMTP_USER', 'SMTP_PASSWORD'],
-    ['SMTP_PASSWORD', 'SMTP_USER'],
-  ] as const)('rejects smtp with %s but no %s', (provided, missing) => {
-    expect(() => parseEnv({ ...smtpBase, [provided]: 'credential' })).toThrow(
-      new RegExp(`- ${missing}: `),
-    );
+    ['SMTP_PASSWORD', { SMTP_USER: 'mailer' }],
+    ['SMTP_USER', { SMTP_PASSWORD: 'made-up-password' }],
+  ])('asks for %s when the rest of the SMTP login is there', (missing, given) => {
+    expect(() => parseEnv({ ...smtpBase, ...given })).toThrow(new RegExp(`^ *- ${missing}: `, 'm'));
   });
 
   const blanks = ['', '   ', '\t\n', '\u00a0', '\u200b', '\ufeff'];
 
-  it.each(blanks)('treats a blank SMTP_PASSWORD (%j) as unset', (password) => {
-    expect(() => parseEnv({ ...smtpBase, SMTP_USER: 'user', SMTP_PASSWORD: password })).toThrow(
-      /- SMTP_PASSWORD: /,
-    );
+  it.each(blanks)('does not take %j for a password', (blank) => {
+    const raw = { ...smtpBase, SMTP_USER: 'mailer', SMTP_PASSWORD: blank };
+    expect(() => parseEnv(raw)).toThrow('- SMTP_PASSWORD: ');
   });
 
   it.each(blanks)('treats a blank SMTP_USER (%j) as unset', (user) => {
@@ -114,10 +111,9 @@ describe('parseEnv', () => {
     expect(env.SMTP_PASSWORD).toBeUndefined();
   });
 
-  it('accepts a complete SMTP credential pair', () => {
-    const env = parseEnv({ ...smtpBase, SMTP_USER: 'user', SMTP_PASSWORD: 'password' });
-    expect(env.SMTP_USER).toBe('user');
-    expect(env.SMTP_PASSWORD).toBe('password');
+  it('takes an SMTP login with both its halves', () => {
+    const login = { SMTP_USER: 'mailer@example.test', SMTP_PASSWORD: 'made-up-password' };
+    expect(parseEnv({ ...smtpBase, ...login })).toMatchObject(login);
   });
 
   it('says when the credential it reports missing is only whitespace', () => {
@@ -127,9 +123,10 @@ describe('parseEnv', () => {
     );
   });
 
-  it('preserves whitespace around a nonblank SMTP password', () => {
-    const env = parseEnv({ ...smtpBase, SMTP_USER: 'user', SMTP_PASSWORD: ' password ' });
-    expect(env.SMTP_PASSWORD).toBe(' password ');
+  it('leaves a password with spaces at its ends alone', () => {
+    const password = '  made up password ';
+    const env = parseEnv({ ...smtpBase, SMTP_USER: 'mailer', SMTP_PASSWORD: password });
+    expect(env.SMTP_PASSWORD).toBe(password);
   });
 
   it('trims whitespace around a nonblank SMTP user', () => {
@@ -137,8 +134,13 @@ describe('parseEnv', () => {
     expect(env.SMTP_USER).toBe('user@example.com');
   });
 
-  it('does not require an SMTP credential pair for another transport', () => {
-    expect(() => parseEnv({ ...base, SMTP_USER: 'user' })).not.toThrow();
+  it.each([
+    ['console', {}],
+    ['resend', { RESEND_API_KEY: 're_made_up' }],
+  ])('does not mind half an SMTP login when mail goes by %s', (transport, settings) => {
+    const env = { ...base, EMAIL_TRANSPORT: transport, ...settings };
+    expect(parseEnv({ ...env, SMTP_USER: 'mailer' }).EMAIL_TRANSPORT).toBe(transport);
+    expect(parseEnv({ ...env, SMTP_PASSWORD: 'unused' }).EMAIL_TRANSPORT).toBe(transport);
   });
 
   // Both go through booleanFlag in ./zod-env.

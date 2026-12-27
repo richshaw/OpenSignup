@@ -324,27 +324,34 @@ describe('renderFieldValue for time fields', () => {
 });
 
 describe('renderFieldValue for date fields', () => {
-  const date = { ref: 'd', label: 'Date', fieldType: 'date' };
+  const day: LabelledField = { ref: 'day', label: 'Day', fieldType: 'date' };
 
-  it('formats a stored-shape date', () => {
-    expect(renderFieldValue(date, '2026-05-21', 'en')).toBe('Thu, May 21');
-    expect(renderFieldValue(date, '2026-04-25', 'en')).toBe('Sat, Apr 25');
-    expect(renderFieldValue(date, '2025-05-03', 'sv')).toBe('lör 3 maj');
+  it.each([
+    ['2026-05-21', 'Thu, May 21', 'tors 21 maj'],
+    ['2025-05-03', 'Sat, May 3', 'lör 3 maj'],
+    ['2028-02-29', 'Tue, Feb 29', 'tis 29 feb.'],
+  ])('writes %s as %s, or %s in Swedish', (stored, english, swedish) => {
+    expect(renderFieldValue(day, stored, 'en')).toBe(english);
+    expect(renderFieldValue(day, stored, 'sv')).toBe(swedish);
   });
 
-  it('leaves a date string that is not in the stored shape as it is', () => {
-    // `new Date()` would read "Sat, Nov 14" as Nov 14, 2001, a Wednesday.
-    expect(renderFieldValue(date, 'Sat, Nov 14', 'en')).toBe('Sat, Nov 14');
-    expect(renderFieldValue(date, 'not-a-date', 'en')).toBe('not-a-date');
-    expect(renderFieldValue(date, '05/21/2026', 'en')).toBe('05/21/2026');
-    expect(renderFieldValue(date, '2026-05-21T10:00:00Z', 'en')).toBe('2026-05-21T10:00:00Z');
+  it.each([
+    'Sat, Nov 14', // JavaScript would read a day in 2001
+    'first dry weekend',
+    '05/21/2026',
+    '2026-05-21T18:30',
+    '2026-05-21 18:30',
+  ])('shows %j as it was typed', (typed) => {
+    expect(renderFieldValue(day, typed, 'en')).toBe(typed);
   });
 
-  it('leaves a date that does not exist as it is, rather than rolling it over', () => {
-    expect(renderFieldValue(date, '2026-02-31', 'en')).toBe('2026-02-31');
-    expect(renderFieldValue(date, '2026-13-01', 'en')).toBe('2026-13-01');
-    expect(renderFieldValue(date, '2026-02-31', 'sv')).toBe('2026-02-31');
-  });
+  it.each(['2026-02-31', '2027-02-29', '2026-13-05'])(
+    'shows %s, a day no calendar has, as it is rather than as a later day',
+    (missing) => {
+      expect(renderFieldValue(day, missing, 'en')).toBe(missing);
+      expect(renderFieldValue(day, missing, 'sv')).toBe(missing);
+    },
+  );
 });
 
 describe('renderFieldValue with only spaces', () => {

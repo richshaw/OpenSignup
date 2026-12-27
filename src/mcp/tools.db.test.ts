@@ -1364,7 +1364,7 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(empty.isError).toBe(true);
-    expect(empty.structuredContent).toEqual({
+    expect(empty.structuredContent).toStrictEqual({
       error: {
         code: 'invalid_input',
         message: 'nothing to update',
@@ -1418,7 +1418,7 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(r.isError).toBe(true);
-    expect(r.structuredContent).toEqual({
+    expect(r.structuredContent).toStrictEqual({
       error: {
         code: 'conflict',
         message: 'capacity (1) is less than active quantity (2)',

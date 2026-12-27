@@ -128,24 +128,23 @@ describe('buildIcs', () => {
     expect(ics).toMatch(/\r\n /);
   });
 
-  it('folds a long line of multi-byte characters without splitting one', () => {
-    // Swedish letters are 2 octets each, the emoji 4 and the Japanese 3, so a
-    // fold counted in characters, or one that cuts a sequence in half, shows
-    // up here as an over-long line or a replacement character.
+  it('folds a title in several scripts between characters, and loses none', () => {
+    // With `SUMMARY:` in front, a `length` of 72 but 151 bytes. The first line
+    // runs out of bytes inside 芋, the second inside 🧣.
     const title =
-      'Återträff på caféet 🎉 日本語のタイトル、スウェーデンの文字と絵文字をもう少し長くします';
+      'Höstfest på gården 🍂 みんなで落ち葉を集めて焼き芋を食べます 🍠雨の日は体育館で会いましょうね 🧤🧣';
     const ics = buildIcs({
-      uid: 'com_x@opensignup.org',
+      uid: 'com_fold@example.test',
       title,
-      start: new Date('2026-05-02T15:00:00Z'),
-      now: new Date('2026-04-30T12:00:00Z'),
+      start: new Date('2026-10-10T08:00:00Z'),
+      now: new Date('2026-09-01T08:00:00Z'),
     });
-    for (const physical of ics.split('\r\n')) {
-      expect(Buffer.byteLength(physical, 'utf8')).toBeLessThanOrEqual(75);
+    expect(ics.match(/\r\n /g)?.length).toBeGreaterThan(1);
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length, line).toBeLessThanOrEqual(75);
     }
-    expect(ics).not.toContain('�');
-    // Unfolding (removing CRLF + the single leading space) restores the line.
-    expect(ics.replace(/\r\n /g, '')).toContain(`SUMMARY:${title}`);
+    expect(ics).not.toContain('\uFFFD');
+    expect(ics.replaceAll('\r\n ', '').split('\r\n')).toContain(`SUMMARY:${title}`);
   });
 
   it('folds a long Swedish line without splitting å, ä or ö', () => {
@@ -174,17 +173,27 @@ describe('buildIcs', () => {
     expect(ics.replace(/\r\n /g, '').split('\r\n')).toContain(`DESCRIPTION:${description}`);
   });
 
+  // How much of a title fits on the first line, in bytes.
+  const room = 75 - 'SUMMARY:'.length;
+
   it.each([
-    ['an emoji across the fold', 'A'.repeat(66) + '🎉 party'],
-    ['a U+FEFF at the fold', 'A'.repeat(67) + '\uFEFF' + 'Bake sale'],
-  ])('keeps %s intact', (_, title) => {
+    // Four bytes with room for two: it moves to the second line whole.
+    ['an emoji that would straddle it', 'x'.repeat(room - 2), '🎪 in the park'],
+    // The first line is full, so this starts the second. Decoded there, it
+    // can pass for a byte order mark and be dropped.
+    ['a U+FEFF just after it', 'x'.repeat(room), '\uFEFF from a spreadsheet'],
+  ])('keeps the first fold clear of %s', (_character, before, after) => {
     const ics = buildIcs({
-      uid: 'com_x@opensignup.org',
-      title,
-      start: new Date('2026-05-02T15:00:00Z'),
+      uid: 'com_fold@example.test',
+      title: before + after,
+      start: new Date('2026-10-10T08:00:00Z'),
+      now: new Date('2026-09-01T08:00:00Z'),
     });
-    const unfolded = ics.replace(/\r\n /g, '').split('\r\n');
-    expect(unfolded).toContain(`SUMMARY:${title}`);
+    const lines = ics.split('\r\n');
+    const first = lines.indexOf(`SUMMARY:${before}`);
+    expect(first).toBeGreaterThan(-1);
+    expect(lines[first + 1]).toBe(` ${after}`);
+    expect(ics.replaceAll('\r\n ', '').split('\r\n')).toContain(`SUMMARY:${before}${after}`);
   });
 
   it('does not fold lines that fit under 75 octets', () => {

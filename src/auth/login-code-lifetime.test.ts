@@ -2,19 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { LOGIN_CODE_MAX_AGE_MS, loginCodeExpiry, minutesUntil } from './login-code-lifetime';
 
 describe('loginCodeExpiry', () => {
-  const now = new Date('2026-10-20T12:00:00.000Z');
+  const now = new Date('2026-03-08T09:30:00.000Z');
+  const after = (ms: number) => new Date(now.getTime() + ms);
 
-  it('returns the persisted expiry for a short-lived link', () => {
-    expect(loginCodeExpiry(new Date(now.getTime() + 60_000), now)).toEqual(
-      new Date(now.getTime() + 60_000),
-    );
-  });
+  it.each([60_000, LOGIN_CODE_MAX_AGE_MS - 1])(
+    'ends the code with a link that has %i ms left',
+    (left) => {
+      expect(loginCodeExpiry(after(left), now)).toEqual(after(left));
+    },
+  );
 
-  it('caps expiry at the per-email guess window', () => {
-    expect(loginCodeExpiry(new Date(now.getTime() + 60 * 60_000), now)).toEqual(
-      new Date(now.getTime() + LOGIN_CODE_MAX_AGE_MS),
-    );
-  });
+  it.each([LOGIN_CODE_MAX_AGE_MS + 1, 24 * 60 * 60_000])(
+    'ends the code at its own limit when the link has %i ms left',
+    (left) => {
+      expect(loginCodeExpiry(after(left), now)).toEqual(after(LOGIN_CODE_MAX_AGE_MS));
+    },
+  );
 });
 
 describe('minutesUntil', () => {
