@@ -14,7 +14,7 @@ import { workspaces } from '@/db/schema/workspaces';
 import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
-import { RateLimits, ipSubject } from '@/lib/rate-limit';
+import { RateLimits, addressSubject, ipSubject } from '@/lib/rate-limit';
 import { freshTestIp } from '@/lib/testing/fresh-ip';
 import { readQueryBudgets, type QueryBudgetName } from '@/lib/testing/query-budgets';
 import { COMMIT_COOKIE_NAME, serializeReturningCommits } from '@/lib/returning-participant';
@@ -155,7 +155,8 @@ describe('query budgets for the participant hot path (db)', () => {
     await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     await db.delete(organizers).where(eq(organizers.id, organizerId));
     for (const [policy, subject] of [
-      [RateLimits.commitmentPerIp, ipSubject(ip)],
+      [RateLimits.commitmentPerIp, addressSubject(ip)],
+      [RateLimits.commitmentPerNetwork, ipSubject(ip)],
       [RateLimits.commitmentPerEmail, email],
     ] as const) {
       await db

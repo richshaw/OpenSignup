@@ -34,13 +34,13 @@ export function ipSubject(ip: string | null): string {
 }
 
 /**
- * The subject for a per-IP limit whose callers are machines rather than
- * people: the MCP endpoint and the OAuth endpoints, which hosted assistants
- * reach from a pool of egress addresses that may share one /64. Each IPv6
- * address is charged by itself, as before, but written one way, so the same
- * address spelled differently is still one subject. Their buckets are sized
- * for one address, and each request past them needs a token or a client the
- * organizer approved, which the per-organizer and per-origin limits meter.
+ * The subject for a per-IP limit sized for one address: each IPv6 address is
+ * charged by itself, written one way, so the same address spelled differently
+ * is still one subject. For callers that share a /64 and whose requests other
+ * limits already bound: hosted assistants on the MCP and OAuth endpoints
+ * (per-organizer and per-origin limits), mail providers' one-click
+ * unsubscribes (each needs its own token), and the sign-up request, which
+ * charges `ipSubject` as well.
  */
 export function addressSubject(ip: string | null): string {
   const address = readIp(ip);
@@ -112,31 +112,57 @@ export async function chargeRateLimit(
    */
   cost = 1,
 ): Promise<number | null> {
-  const now = new Date();
-  const windowStart = new Date(
-    Math.floor(now.getTime() / (policy.windowSeconds * 1000)) * (policy.windowSeconds * 1000),
-  );
+  return (await charge(db, [{ policy, subject }], cost))?.retryAfter ?? null;
+}
 
-  const [bumped] = await db
+/** One limit a request is charged to, and who it is charged as. */
+export interface RateLimitCharge {
+  policy: RateLimitPolicy;
+  subject: string;
+}
+
+/**
+ * Charges every limit in `charges`, in one statement, and returns the one
+ * over its limit that resets last, or null while all are within. Every limit
+ * is charged, whether or not another is over. No two charges may name the
+ * same bucket and subject.
+ */
+async function charge(
+  db: Db,
+  charges: readonly RateLimitCharge[],
+  cost: number,
+): Promise<{ retryAfter: number; bucket: string } | null> {
+  const now = new Date();
+  const windowStartOf = ({ windowSeconds }: RateLimitPolicy) =>
+    new Date(Math.floor(now.getTime() / (windowSeconds * 1000)) * (windowSeconds * 1000));
+
+  const bumped = await db
     .insert(rateLimits)
-    .values({
-      bucket: policy.bucket,
-      subject,
-      windowStart,
-      count: cost,
-    })
+    .values(
+      charges.map(({ policy, subject }) => ({
+        bucket: policy.bucket,
+        subject,
+        windowStart: windowStartOf(policy),
+        count: cost,
+      })),
+    )
     .onConflictDoUpdate({
       target: [rateLimits.bucket, rateLimits.subject, rateLimits.windowStart],
       set: { count: sql`${rateLimits.count} + ${cost}` },
     })
-    .returning({ count: rateLimits.count });
+    .returning({ bucket: rateLimits.bucket, subject: rateLimits.subject, count: rateLimits.count });
 
-  if (!bumped) {
-    throw new ServiceException(serviceError('internal', 'rate limit check failed'));
+  let over: { retryAfter: number; bucket: string } | null = null;
+  for (const { policy, subject } of charges) {
+    const row = bumped.find((each) => each.bucket === policy.bucket && each.subject === subject);
+    if (!row) throw new ServiceException(serviceError('internal', 'rate limit check failed'));
+    if (row.count <= policy.max) continue;
+    const retryAfter = Math.ceil(
+      (windowStartOf(policy).getTime() + policy.windowSeconds * 1000 - now.getTime()) / 1000,
+    );
+    if (!over || retryAfter > over.retryAfter) over = { retryAfter, bucket: policy.bucket };
   }
-
-  if (bumped.count <= policy.max) return null;
-  return Math.ceil((windowStart.getTime() + policy.windowSeconds * 1000 - now.getTime()) / 1000);
+  return over;
 }
 
 /**
@@ -164,12 +190,23 @@ export async function consumeRateLimit(
   policy: RateLimitPolicy,
   subject: string,
 ): Promise<void> {
-  const retryAfter = await chargeRateLimit(db, policy, subject);
-  if (retryAfter === null) return;
+  await consumeRateLimits(db, [{ policy, subject }]);
+}
+
+/**
+ * `consumeRateLimit` for several limits, charged in one statement, throwing
+ * when any is over. Every one is charged, whether or not another is over.
+ */
+export async function consumeRateLimits(
+  db: Db,
+  charges: readonly RateLimitCharge[],
+): Promise<void> {
+  const over = await charge(db, charges, 1);
+  if (!over) return;
   throw new ServiceException(
     serviceError('rate_limited', 'too many requests', {
-      details: { retryAfterSeconds: retryAfter, bucket: policy.bucket },
-      suggestion: `wait ${retryAfter}s and retry`,
+      details: { retryAfterSeconds: over.retryAfter, bucket: over.bucket },
+      suggestion: `wait ${over.retryAfter}s and retry`,
     }),
   );
 }
@@ -194,6 +231,12 @@ export const RateLimits = {
     windowSeconds: LOGIN_CODE_MAX_AGE_MS / 1000,
   },
   commitmentPerIp: { bucket: 'commit.ip', max: 10, windowSeconds: 60 },
+  // The same sign-ups per IPv6 /64, charged as well as the one above (which
+  // charges each address by itself). People on one network, a school's or a
+  // venue's Wi-Fi, share a /64 and may all sign up in the same minute, so
+  // this is three times the per-address limit; what it stops is one client
+  // filling a signup's slots from address after address in its own /64.
+  commitmentPerNetwork: { bucket: 'commit.net', max: 30, windowSeconds: 60 },
   // Per-address, mirroring magicLinkPerEmail. A commit now sends a confirmation
   // to an address nobody has verified, so without this one IP can put a
   // stranger's address on every slot of a signup and turn each into an

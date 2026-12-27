@@ -12,7 +12,7 @@ import type { ErrorReason } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
-import { RateLimits, ipSubject } from '@/lib/rate-limit';
+import { RateLimits, addressSubject, ipSubject } from '@/lib/rate-limit';
 import { freshTestIp } from '@/lib/testing/fresh-ip';
 import { parseReturningCommits } from '@/lib/returning-participant';
 import { confirmHeldCommitment } from '@/services/held-commitments';
@@ -47,6 +47,13 @@ vi.mock('@/site/held-next', () => ({
 }));
 
 const DAY = 24 * 60 * 60;
+
+/** The limits a sign-up charges to its IP: per address, and per IPv6 /64. */
+const SIGN_UP_IP_BUCKETS = [
+  RateLimits.commitmentPerIp.bucket,
+  RateLimits.commitmentPerNetwork.bucket,
+];
+const subjectsOf = (ip: string) => [addressSubject(ip), ipSubject(ip)];
 
 describe('POST /api/slots/[id]/commitments (db)', () => {
   const db = getDb();
@@ -125,10 +132,45 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
       .delete(rateLimits)
       .where(
         and(
-          eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
-          eq(rateLimits.subject, ipSubject(ip)),
+          inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
+          inArray(rateLimits.subject, subjectsOf(ip)),
         ),
       );
+  });
+
+  it('charges a sign-up to its address and to its IPv6 /64', async () => {
+    const network = freshTestIp().replace(/::1$/, '');
+    const [first, second] = [`${network}::a`, `${network}::b`];
+    const slotId = await newSlot(null);
+    try {
+      await signUp(slotId, {}, first);
+      await signUp(slotId, {}, second);
+      const rows = await db
+        .select({ bucket: rateLimits.bucket, subject: rateLimits.subject, count: rateLimits.count })
+        .from(rateLimits)
+        .where(
+          and(
+            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
+            inArray(rateLimits.subject, [...subjectsOf(first), ...subjectsOf(second)]),
+          ),
+        );
+      expect(rows.map(({ bucket, subject, count }) => [bucket, subject, count]).sort()).toEqual(
+        [
+          [RateLimits.commitmentPerIp.bucket, addressSubject(first), 1],
+          [RateLimits.commitmentPerIp.bucket, addressSubject(second), 1],
+          [RateLimits.commitmentPerNetwork.bucket, ipSubject(first), 2],
+        ].sort(),
+      );
+    } finally {
+      await db
+        .delete(rateLimits)
+        .where(
+          and(
+            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
+            inArray(rateLimits.subject, [...subjectsOf(first), ...subjectsOf(second)]),
+          ),
+        );
+    }
   });
 
   // Someone without an email who signs up months ahead has only this browser
@@ -230,8 +272,8 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
         .delete(rateLimits)
         .where(
           and(
-            eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
-            eq(rateLimits.subject, ipSubject(heldIp)),
+            inArray(rateLimits.bucket, SIGN_UP_IP_BUCKETS),
+            inArray(rateLimits.subject, subjectsOf(heldIp)),
           ),
         );
     });
@@ -289,10 +331,10 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
         .where(
           and(
             inArray(rateLimits.bucket, [
-              RateLimits.commitmentPerIp.bucket,
+              ...SIGN_UP_IP_BUCKETS,
               RateLimits.commitmentPerEmail.bucket,
             ]),
-            inArray(rateLimits.subject, [ipSubject(refusedIp), email]),
+            inArray(rateLimits.subject, [...subjectsOf(refusedIp), email]),
           ),
         );
     });

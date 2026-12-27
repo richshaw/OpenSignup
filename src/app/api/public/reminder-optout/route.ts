@@ -1,7 +1,7 @@
 import { getDb } from '@/db/client';
 import { extractClientIp } from '@/auth/request-context';
 import { fail, handle } from '@/lib/api-response';
-import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
+import { addressSubject, consumeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { unsubscribePath, type UnsubscribeSide, type UnsubscribeStatus } from '@/lib/links';
 import { log } from '@/lib/log';
 import { isSlug } from '@/lib/signup-path';
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
       await consumeRateLimit(
         db,
         RateLimits.reminderOptOutPerIp,
-        ipSubject(extractClientIp(request.headers)),
+        addressSubject(extractClientIp(request.headers)),
       );
 
       const result = await setReminderOptOut(db, participantId, token, !turningOn);

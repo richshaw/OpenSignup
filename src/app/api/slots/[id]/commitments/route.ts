@@ -5,7 +5,13 @@ import { rememberNewCommitment } from '@/lib/returning-participant';
 import { heldNextPath } from '@/lib/held-next';
 import { commitmentLinks, link } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
-import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
+import {
+  addressSubject,
+  consumeRateLimit,
+  consumeRateLimits,
+  ipSubject,
+  RateLimits,
+} from '@/lib/rate-limit';
 import { normalizeEmail } from '@/schemas/common';
 import { commitToSlot } from '@/services/commitments';
 import { extractClientIp } from '@/auth/request-context';
@@ -14,7 +20,20 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   return handle(async () => {
     const { id: slotId } = await ctx.params;
     const db = getDb();
-    await consumeRateLimit(db, RateLimits.commitmentPerIp, ipSubject(extractClientIp(req.headers)));
+    // Per address, so everyone on one network (a venue's Wi-Fi, say) has a
+    // quota of their own, and per IPv6 /64, so a client that can send from
+    // every address in its /64 can't use each as a fresh quota. One
+    // statement for both. For IPv4 the two are the same subject, and only
+    // the first is charged.
+    const ip = extractClientIp(req.headers);
+    const address = addressSubject(ip);
+    const network = ipSubject(ip);
+    await consumeRateLimits(db, [
+      { policy: RateLimits.commitmentPerIp, subject: address },
+      ...(network === address
+        ? []
+        : [{ policy: RateLimits.commitmentPerNetwork, subject: network }]),
+    ]);
     const body = await readJson(req);
     // Per-address limit as well as per-IP, consumed before commitToSlot so a
     // rejected request never reaches the send. The address is unverified and
