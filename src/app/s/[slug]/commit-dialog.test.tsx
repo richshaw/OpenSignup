@@ -318,18 +318,14 @@ describe('<CommitDialog /> sheet', () => {
   });
 
   it.each([
-    ['the spots left on a slot with a limit', { spotsLeft: 3, capacity: 5 }, 3],
+    [3, 'when 3 of 5 are left', { spotsLeft: 3, capacity: 5 }],
+    [QUANTITY_MAX, 'when the slot has no limit', { spotsLeft: null, capacity: null }],
     [
-      'what one sign-up can have on a slot without',
-      { spotsLeft: null, capacity: null },
       QUANTITY_MAX,
-    ],
-    [
-      'what one sign-up can have where more than that is left',
+      'when even more are left',
       { spotsLeft: QUANTITY_MAX + 1, capacity: QUANTITY_MAX + 1 },
-      QUANTITY_MAX,
     ],
-  ])('takes no more spots than %s', async (_, slot, most) => {
+  ])('lets one person ask for at most %i spots %s', async (most, _, slot) => {
     openSheet(slot);
     expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute('max', String(most));
   });

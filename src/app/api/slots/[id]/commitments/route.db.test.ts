@@ -163,9 +163,12 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     const again = await signUp(slotId, { idempotencyKey });
     expect(after).toHaveBeenCalledTimes(1);
 
+    // The id shows there is a commitment to look at. The two hashes kept with
+    // it, editTokenHash and idempotencyKeyHash, both end in Hash.
     for (const { payload } of [first, again]) {
-      expect(payload.data.commitment).not.toHaveProperty('editTokenHash');
-      expect(payload.data.commitment).not.toHaveProperty('idempotencyKeyHash');
+      const fields = Object.keys(payload.data.commitment);
+      expect(fields).toContain('id');
+      expect(fields.filter((field) => field.endsWith('Hash'))).toEqual([]);
     }
 
     const { id } = first.payload.data.commitment;

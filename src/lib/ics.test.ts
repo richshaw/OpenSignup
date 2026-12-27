@@ -129,8 +129,8 @@ describe('buildIcs', () => {
   });
 
   it('folds a title in several scripts between characters, and loses none', () => {
-    // Under 75 characters but over 150 bytes, which run out inside 芋 on the
-    // first line and inside 🧣 on the second.
+    // With `SUMMARY:` in front, a `length` of 72 but 151 bytes. The first line
+    // runs out of bytes inside 芋, the second inside 🧣.
     const title =
       'Höstfest på gården 🍂 みんなで落ち葉を集めて焼き芋を食べます 🍠雨の日は体育館で会いましょうね 🧤🧣';
     const ics = buildIcs({

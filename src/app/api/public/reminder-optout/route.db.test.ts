@@ -194,7 +194,7 @@ describe('POST /api/public/reminder-optout', () => {
     expect(location.searchParams.has('done')).toBe(false);
   });
 
-  it('says it was turning reminders back on that failed, when that is what was asked', async () => {
+  it('redirects with error=on when a forged link tries to turn reminders back on', async () => {
     const p = await makeParticipant(fx, 'Route Forged Restart');
     const res = await POST(
       postRequest(

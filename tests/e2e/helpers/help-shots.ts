@@ -8,8 +8,8 @@ import type { CatalogLocale } from '@/i18n/config';
  */
 const CAPTURE = process.env.HELP_SCREENSHOTS === '1';
 
-/** How much of the page to show around the targets, in CSS pixels. */
-type Padding = number | { top: number; right: number; bottom: number; left: number };
+/** A number of CSS pixels for each side of a box: a margin, or where its edges are. */
+type Sides = { top: number; right: number; bottom: number; left: number };
 
 /** Gives late fonts, a moving focus ring and the "Saved" note time to finish. */
 const settle = (page: Page) => page.waitForTimeout(300);
@@ -19,6 +19,24 @@ const output = (locale: CatalogLocale, slug: string, name: string) => ({
   path: `public${helpImagePath(locale, slug, name)}`,
   animations: 'disabled' as const,
 });
+
+/** The margin `pad` asks for on each side: one number means the same all round. */
+function marginOf(pad: number | Sides): Sides {
+  if (typeof pad !== 'number') return pad;
+  return { top: pad, right: pad, bottom: pad, left: pad };
+}
+
+/** Where the edges are of the smallest box with every one of `boxes` in it. */
+function edgesAround(boxes: { x: number; y: number; width: number; height: number }[]): Sides {
+  const edges = { top: Infinity, right: -Infinity, bottom: -Infinity, left: Infinity };
+  for (const { x, y, width, height } of boxes) {
+    edges.top = Math.min(edges.top, y);
+    edges.right = Math.max(edges.right, x + width);
+    edges.bottom = Math.max(edges.bottom, y + height);
+    edges.left = Math.min(edges.left, x);
+  }
+  return edges;
+}
 
 /**
  * Takes a picture for the help article `slug` of the smallest part of the page
@@ -34,7 +52,7 @@ export async function helpShot(
   slug: string,
   targets: Locator[],
   name: string,
-  pad: Padding = 16,
+  pad: number | Sides = 16,
   locale: CatalogLocale = 'en',
 ): Promise<void> {
   if (!CAPTURE) return;
@@ -49,23 +67,26 @@ export async function helpShot(
     boxes.push(box);
   }
 
-  const around = typeof pad === 'number' ? { top: pad, right: pad, bottom: pad, left: pad } : pad;
-  // Boxes are measured from the corner of the screen, a full-page picture from
-  // the corner of the page.
+  const edges = edgesAround(boxes);
+  const margin = marginOf(pad);
+  // The edges are measured from the corner of the screen, a full-page picture
+  // from the corner of the page.
   const scrolled = await page.evaluate(() => ({ x: window.scrollX, y: window.scrollY }));
-  // Out to whole pixels: at 2x the file is then exactly twice the width and
-  // height the article gives, which a fraction of a pixel would throw off.
-  const left = Math.floor(Math.min(...boxes.map((b) => b.x)) + scrolled.x - around.left);
-  const top = Math.floor(Math.min(...boxes.map((b) => b.y)) + scrolled.y - around.top);
-  const right = Math.ceil(Math.max(...boxes.map((b) => b.x + b.width)) + scrolled.x + around.right);
-  const bottom = Math.ceil(
-    Math.max(...boxes.map((b) => b.y + b.height)) + scrolled.y + around.bottom,
-  );
+  // Outwards to whole pixels: at 2x the file is then exactly twice the width
+  // and height the article gives, which a fraction of a pixel would throw off.
+  const start = {
+    x: Math.floor(scrolled.x + edges.left - margin.left),
+    y: Math.floor(scrolled.y + edges.top - margin.top),
+  };
+  const end = {
+    x: Math.ceil(scrolled.x + edges.right + margin.right),
+    y: Math.ceil(scrolled.y + edges.bottom + margin.bottom),
+  };
 
   await page.screenshot({
     ...output(locale, slug, name),
     fullPage: true,
-    clip: { x: left, y: top, width: right - left, height: bottom - top },
+    clip: { ...start, width: end.x - start.x, height: end.y - start.y },
   });
 }
 

@@ -237,14 +237,14 @@ describe('BuildWysiwyg — group headers', () => {
     expect(screen.queryByRole('button', { name: /Group header.*Sat, Nov 21/ })).toBeNull();
   });
 
-  // `__empty__` is the code's own name for the group with no value. Someone who
-  // types it lands in that group, and has to be renamed along with it.
+  // `__empty__` is the code's own name for the group with no value, so a slot
+  // whose team really is that text shows there, and has to be saved with the rest.
   it('names every slot in the empty group when its header is filled in, and no other slot', async () => {
-    const saved = new Map<string, unknown>();
+    const saves: { url: string; body: unknown }[] = [];
     vi.stubGlobal(
       'fetch',
       vi.fn(async (url: string, init?: RequestInit) => {
-        saved.set(url, JSON.parse(String(init?.body)));
+        saves.push({ url, body: JSON.parse(String(init?.body)) });
         return new Response(JSON.stringify({ data: {} }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -266,10 +266,10 @@ describe('BuildWysiwyg — group headers', () => {
         ]}
         initialSettings={{ ...settings, groupByFieldRefs: ['team'] }}
         initialSlots={[
-          { id: 'slot_blank', capacity: 1, sortOrder: 0, values: { team: '' } },
-          { id: 'slot_unset', capacity: 1, sortOrder: 1, values: {} },
-          { id: 'slot_kitchen', capacity: 1, sortOrder: 2, values: { team: 'Kitchen' } },
-          { id: 'slot_literal', capacity: 1, sortOrder: 3, values: { team: '__empty__' } },
+          { id: 'slot_greeter', capacity: 2, sortOrder: 0, values: { team: '__empty__' } },
+          { id: 'slot_dishwasher', capacity: 3, sortOrder: 1, values: { team: 'Kitchen' } },
+          { id: 'slot_usher', capacity: 4, sortOrder: 2, values: {} },
+          { id: 'slot_cloakroom', capacity: 1, sortOrder: 3, values: { team: '' } },
         ]}
       />,
     );
@@ -281,18 +281,21 @@ describe('BuildWysiwyg — group headers', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Group header — Set team' }));
     const input = screen.getByRole('textbox', { name: 'Group header — Set team' });
-    fireEvent.change(input, { target: { value: 'Setup' } });
+    fireEvent.change(input, { target: { value: 'Front of house' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
     // Shown once every save has landed, so a stray one would be in by now.
     expect(await screen.findByText('Saved')).toBeInTheDocument();
-    const named = { values: { team: 'Setup' } };
-    expect(Object.fromEntries(saved)).toEqual({
-      '/api/slots/slot_blank': named,
-      '/api/slots/slot_unset': named,
-      '/api/slots/slot_literal': named,
-    });
-    expect(headers()).toEqual(['Group header — Kitchen', 'Group header — Setup']);
+    const body = { values: { team: 'Front of house' } };
+    expect(saves).toHaveLength(3);
+    expect(saves).toEqual(
+      expect.arrayContaining([
+        { url: '/api/slots/slot_greeter', body },
+        { url: '/api/slots/slot_usher', body },
+        { url: '/api/slots/slot_cloakroom', body },
+      ]),
+    );
+    expect(headers()).toEqual(['Group header — Front of house', 'Group header — Kitchen']);
   });
 
   it('puts a slot whose group value is only spaces in the empty group, as the public page does', () => {

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import CookiesPage from './cookies/page';
 import { formatDay } from './legal-header';
 import PrivacyPage from './privacy/page';
@@ -41,13 +41,22 @@ describe.each([
 });
 
 describe('formatDay', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // A date alone is read as midnight UTC, when it is still the day before in
+  // the Americas. CI's own zone is UTC, where that slip wouldn't show.
   it.each([
     ['2026-11-12', '12 November 2026'],
     ['2028-02-29', '29 February 2028'],
-    // The ends of a year, where a time zone's shift would show the most.
     ['2027-01-01', '1 January 2027'],
     ['2027-12-31', '31 December 2027'],
-  ])('writes %s as %s', (iso, words) => {
+  ])('writes %s as %s, behind UTC too', (iso, words) => {
+    expect(formatDay(iso)).toBe(words);
+
+    vi.stubEnv('TZ', 'America/Los_Angeles');
+    expect(new Date(iso).getDate(), 'the zone should have changed').not.toBe(Number(iso.slice(-2)));
     expect(formatDay(iso)).toBe(words);
   });
 

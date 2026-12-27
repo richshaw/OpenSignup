@@ -3,27 +3,36 @@ import type { ServiceError } from '@/lib/errors';
 import { everyIdOnceError } from './reorder-ids';
 
 describe('everyIdOnceError', () => {
+  // Not in alphabetical order, so a list that came out sorted would show.
+  const current = ['oak', 'elm', 'fir', 'ash', 'yew'];
+
   describe.each(['slot', 'field'] as const)('for %ss', (noun) => {
-    it('takes every id in any order, and no ids when there are none', () => {
-      expect(everyIdOnceError(['c', 'a', 'b'], ['a', 'b', 'c'], noun)).toBeNull();
+    it.each([
+      ['as they were', ['oak', 'elm', 'fir', 'ash', 'yew']],
+      ['back to front', ['yew', 'ash', 'fir', 'elm', 'oak']],
+      ['with one moved up', ['oak', 'ash', 'elm', 'fir', 'yew']],
+    ])('takes all of them %s', (_order, sent) => {
+      expect(everyIdOnceError(sent, current, noun)).toBeNull();
+    });
+
+    it('takes an empty list when there are none', () => {
       expect(everyIdOnceError([], [], noun)).toBeNull();
     });
 
     it.each([
-      { problem: 'missing', sent: ['b'], ids: ['a', 'c'] },
-      { problem: 'unknown', sent: ['a', 'z', 'b', 'c', 'y'], ids: ['z', 'y'] },
-      { problem: 'duplicates', sent: ['a', 'b', 'b', 'c', 'a'], ids: ['b', 'a'] },
+      { problem: 'missing', sent: ['yew', 'fir', 'elm'], ids: ['oak', 'ash'] },
+      { problem: 'unknown', sent: ['box', ...current, 'bay'], ids: ['box', 'bay'] },
+      { problem: 'duplicates', sent: [...current, 'yew', 'elm'], ids: ['yew', 'elm'] },
     ])('lists only the $problem ids when nothing else is wrong', ({ problem, sent, ids }) => {
-      expect(everyIdOnceError(sent, ['a', 'b', 'c'], noun)?.details).toStrictEqual({
+      expect(everyIdOnceError(sent, current, noun)?.details).toStrictEqual({
         reason: noun === 'slot' ? 'slot_ids_mismatch' : 'field_ids_mismatch',
         [problem]: ids,
       });
     });
   });
 
-  // Neither list is in alphabetical order, and the ids repeat in another order
-  // than they first come in, so each list in the error can be in one order only.
-  const current = ['oak', 'elm', 'fir', 'ash', 'yew'];
+  // The ids repeat in another order than they first come in, so each list in the
+  // error can be in one order only.
   const sent = ['new', 'elm', 'fir', 'fir', 'gone', 'elm', 'new', 'elm'];
 
   // Keys in the order they go out in, which the JSON check below compares.

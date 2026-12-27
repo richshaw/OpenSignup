@@ -152,9 +152,9 @@ async function stopReminders(db: Db, participantId: string): Promise<void> {
 }
 
 /**
- * Signs someone up, `slotInHours` before their slot, and returns the HTML and
- * the text of the confirmation they are sent, one after the other. The three
- * days it takes by default are far enough ahead for a reminder to be promised.
+ * Signs someone up `slotInHours` before their slot, and returns the
+ * confirmation they are sent: its HTML, then its text. Unless told otherwise
+ * the slot is three days away, far enough ahead for a reminder to be promised.
  */
 async function receiptBody(
   fx: Fixture,

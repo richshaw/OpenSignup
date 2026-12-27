@@ -50,8 +50,17 @@ describe('system prompt', () => {
   it('caps fields and slots', () => {
     expect(sys).toContain(String(MAX_FIELDS));
     expect(sys).toContain(String(MAX_SLOTS));
-    expect(sys).toContain(`exceed ${MAX_SLOTS} slots`);
-    expect(sys).toContain(`max ${REF_MAX_LENGTH} chars`);
+  });
+
+  // Looked for in its own rule, since the same number can stand elsewhere in the prompt.
+  it.each([
+    ['ref must be', `max ${REF_MAX_LENGTH} chars`],
+    ['At least 1 field', `exceed ${MAX_SLOTS} slots`],
+  ])('gives the limit in the numbered rule that starts "%s"', (start, limit) => {
+    const rules = sys.split('\n').flatMap((line) => /^\d+\. (.*)/.exec(line)?.[1] ?? []);
+    expect(rules.filter((rule) => rule.startsWith(start))).toEqual([
+      expect.stringContaining(limit),
+    ]);
   });
 
   it('describes the structured refusal pattern', () => {

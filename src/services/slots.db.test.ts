@@ -7,11 +7,13 @@ import * as schema from '@/db/schema';
 import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
-import { slots } from '@/db/schema/slots';
+import { slots, type Slot } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { getEnv } from '@/lib/env';
+import type { ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
+import type { Result } from '@/lib/result';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { deleteField, listFieldsForSignup } from '@/services/slot-fields';
@@ -256,11 +258,14 @@ describe('the largest capacity (db)', () => {
     await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
   });
 
-  // Each way to save a capacity, with the field its refusal names.
+  // The writes tested below, each with the field its refusal names.
   const writes: [
     by: string,
     field: string,
-    write: (at: { signupId: string; slotId: string }, capacity: number) => Promise<unknown>,
+    write: (
+      at: { signupId: string; slotId: string },
+      capacity: number,
+    ) => Promise<Result<Slot | Slot[], ServiceError>>,
   ][] = [
     [
       'addSlot',
@@ -283,6 +288,12 @@ describe('the largest capacity (db)', () => {
       'capacity',
       ({ slotId }, capacity) => updateSlot(fx.db, fx.actor, slotId, { capacity }),
     ],
+    [
+      'updateSlotsBulk',
+      'slots.0.capacity',
+      ({ signupId, slotId }, capacity) =>
+        updateSlotsBulk(fx.db, fx.actor, signupId, { slots: [{ slotId, capacity }] }),
+    ],
   ];
 
   const stored = async (signupId: string) =>
@@ -302,11 +313,15 @@ describe('the largest capacity (db)', () => {
     },
   );
 
-  it.each(writes)('%s saves it', async (_by, _field, write) => {
+  it.each(writes)('%s saves it, and answers with it', async (_by, _field, write) => {
     const at = await makeOpenSignupWithSlot(fx, 'At the top', 5);
-    expect(await write(at, TOP)).toMatchObject({ ok: true });
-    const capacities = (await stored(at.signupId)).map((s) => s.capacity);
-    expect(capacities.filter((c) => c === TOP)).toHaveLength(1);
+    const result = await write(at, TOP);
+    if (!result.ok) throw new Error(result.error.message);
+
+    const full = (await stored(at.signupId)).filter((s) => s.capacity === TOP);
+    expect(full).toHaveLength(1);
+    // One slot, or a list of them from the bulk writes.
+    expect([result.value].flat()).toContainEqual(full[0]);
   });
 });
 
@@ -361,9 +376,10 @@ describe('an update with nothing in it (db)', () => {
 
     const result = await updateSlot(fx.db, fx.actor, slotId, { status: 'closed' });
 
-    expect(result.ok, JSON.stringify(result)).toBe(true);
+    if (!result.ok) throw new Error(result.error.message);
     const after = await traces(signupId, slotId);
     expect(after.slot).toMatchObject({ status: 'closed', capacity: 2 });
+    expect(result.value).toEqual(after.slot);
     expect(after.entries).toHaveLength(before.entries.length + 1);
   });
 });

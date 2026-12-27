@@ -166,7 +166,7 @@ describe('offersAlternatives', () => {
     ['some spots are left', full(1, 3, others), false],
     ['no other slot has room', full(0, 1, []), false],
     ['the server names no slots', full(0, 1), false],
-    ['the slots are not a list', full(0, 1, { id: 'slot_b' }), false],
+    ['the slots are text, not a list', full(0, 1, 'slot_b, slot_c'), false],
     ['the error is another one', { ...full(0, 1, others), code: 'closed' }, false],
     ['the count left is missing', full(undefined, 1, others), false],
     ['the count left is text', full('0', 1, others), false],

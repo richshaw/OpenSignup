@@ -89,10 +89,22 @@ describe('reminder opt-out links', () => {
     );
   });
 
-  it('lets neither the id nor the token add a parameter', () => {
-    expect(unsubscribePath('bake-sale', 'par&done=on', 'x/y+z&error=on', 'done=off')).toBe(
-      '/s/bake-sale/unsubscribe?p=par%26done%3Don&token=x%2Fy%2Bz%26error%3Don&done=off',
+  it('reads back as the id, the token and the status, whatever the first two hold', () => {
+    const id = 'robin+sam/2&token=mine';
+    const token = 'q7/w+==&p=someone';
+    const { pathname, search, searchParams } = new URL(
+      unsubscribePath('bake-sale', id, token, 'error=on'),
+      'https://signup.example.org',
     );
+    const sent = [
+      ['p', id],
+      ['token', token],
+      ['error', 'on'],
+    ];
+    expect(pathname).toBe('/s/bake-sale/unsubscribe');
+    expect([...searchParams]).toEqual(sent);
+    // A bare `=` or `/` would read back the same, so compare the query as sent too.
+    expect(search).toBe(`?${new URLSearchParams(sent).toString()}`);
   });
 
   it('encodes the one-click URL the same way', () => {
