@@ -11,7 +11,7 @@ export const GET = organizerRoute<{ id: string }>(
   async ({ db, actor, session, params: { id } }) => {
     const loaded = await getResponsesForOrganizer(db, actor, id);
     if (!loaded.ok) return fail(loaded.error);
-    const { signup: row, ...responses } = loaded.value;
+    const { signup, commitments, ended } = loaded.value;
 
     // The file's own words (its column names and statuses) are in the
     // organizer's language: the one stored on their account, never the
@@ -22,15 +22,17 @@ export const GET = organizerRoute<{ id: string }>(
     const t = getServerTranslator(locale, 'organizer.responses');
     // A site's own columns, if it has any. OpenSignup reads nothing more.
     const site = await siteResponsesFor(
-      {
-        signup: { ...row, fields: responses.fields, slots: responses.slots },
-        commitments: responses.commitments,
-        canWrite: canWriteWorkspace(actor, row.workspaceId),
-      },
+      { signup, commitments, canWrite: canWriteWorkspace(actor, signup.workspaceId) },
       locale,
     );
     const csv = responsesCsv(
-      { ...responses, siteColumns: site?.csvColumns() ?? [] },
+      {
+        fields: signup.fields,
+        slots: signup.slots,
+        commitments,
+        ended,
+        siteColumns: site?.csvColumns() ?? [],
+      },
       t,
       csvSeparator(locale),
     );
@@ -38,7 +40,7 @@ export const GET = organizerRoute<{ id: string }>(
       status: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': attachmentNamed(t('csv.fileName', { slug: row.slug })),
+        'content-disposition': attachmentNamed(t('csv.fileName', { slug: signup.slug })),
       },
     });
   },
