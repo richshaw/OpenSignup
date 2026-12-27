@@ -1,4 +1,4 @@
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { getEmailTransport } from './index';
 import { sendScrubbed } from './send-error';
 import { subjectOf } from './subjects';
@@ -24,17 +24,47 @@ function unsubscribeHeaders(unsubscribePostUrl: string) {
   };
 }
 
+/** An email ready to render and send: its template's element and its subject. */
+interface BuiltEmail {
+  element: ReactElement;
+  subject: string;
+}
+
+/**
+ * Which template and which subject make each participant email. The send
+ * functions below send these, and the samples (`scripts/lib/email-samples.ts`)
+ * build theirs from them, so the two can't pair them differently.
+ */
+export const participantEmail = {
+  confirmation: (props: CommitmentConfirmationEmailProps): BuiltEmail => ({
+    element: createElement(CommitmentConfirmationEmail, props),
+    subject: subjectOf.confirmation(props),
+  }),
+  reminder: (props: ReminderEmailProps): BuiltEmail => ({
+    element: createElement(ReminderEmail, props),
+    subject: subjectOf.reminder(props),
+  }),
+  slotChanged: (props: SlotChangedEmailProps): BuiltEmail => ({
+    element: createElement(SlotChangedEmail, props),
+    subject: subjectOf.slotChanged(props),
+  }),
+};
+
+/** Renders a built email and sends it to `to`, with any extra headers. */
+async function sendBuilt(
+  to: string,
+  { element, subject }: BuiltEmail,
+  headers?: EmailMessage['headers'],
+) {
+  const { html, text } = await renderEmail(element);
+  return send({ to, subject, html, text, ...(headers ? { headers } : {}) });
+}
+
 export async function sendCommitmentConfirmation(
   to: string,
   props: CommitmentConfirmationEmailProps,
 ) {
-  const { html, text } = await renderEmail(createElement(CommitmentConfirmationEmail, props));
-  return send({
-    to,
-    subject: subjectOf.confirmation(props),
-    html,
-    text,
-  });
+  return sendBuilt(to, participantEmail.confirmation(props));
 }
 
 export async function sendReminder(
@@ -48,14 +78,11 @@ export async function sendReminder(
    */
   opts: { unsubscribePostUrl: string },
 ) {
-  const { html, text } = await renderEmail(createElement(ReminderEmail, props));
-  return send({
+  return sendBuilt(
     to,
-    subject: subjectOf.reminder(props),
-    html,
-    text,
-    headers: unsubscribeHeaders(opts.unsubscribePostUrl),
-  });
+    participantEmail.reminder(props),
+    unsubscribeHeaders(opts.unsubscribePostUrl),
+  );
 }
 
 /** Same one-click unsubscribe as a reminder: one opt-out silences both. */
@@ -64,12 +91,9 @@ export async function sendSlotChanged(
   props: SlotChangedEmailProps,
   opts: { unsubscribePostUrl: string },
 ) {
-  const { html, text } = await renderEmail(createElement(SlotChangedEmail, props));
-  return send({
+  return sendBuilt(
     to,
-    subject: subjectOf.slotChanged(props),
-    html,
-    text,
-    headers: unsubscribeHeaders(opts.unsubscribePostUrl),
-  });
+    participantEmail.slotChanged(props),
+    unsubscribeHeaders(opts.unsubscribePostUrl),
+  );
 }
