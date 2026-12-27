@@ -276,10 +276,10 @@ export const deleteSignupTool = statusTool(
   'Remove a signup from the account: it stops appearing in lists and its public link stops working. The record is marked deleted rather than erased, so erasing it for good is a separate request to the site owner. A delete leaves the signup status as it was, so deleted and deletedAt in the result show that it worked, not status.',
   true,
   deleteSignup,
-  // No links: nothing to open after a delete. `deleted` makes the outcome explicit
-  // even though status stays as it was (e.g. draft). deleteSignup sets deletedAt on
-  // every ok() path, the idempotent re-delete included, so the fallback is only here
-  // because the column is nullable in the schema.
+  // No links, unlike the other tools: there is nothing left to open. A delete
+  // leaves the status alone, so `deleted` is what says it worked. `deleteSignup`
+  // always returns a row with `deletedAt` set, even one deleted earlier; the
+  // null is there only because the column allows it.
   (row) => ({
     signup: signupDetail(row),
     deleted: true,

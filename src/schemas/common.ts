@@ -35,8 +35,9 @@ export function withoutNul<T extends z.ZodType<string, z.ZodTypeDef, string>>(sc
 // long inputs even when most of it is whitespace.
 export const EmailSchema = z.string().max(254).transform(normalizeEmail).pipe(z.string().email());
 
-// Trimmed before the min(1) check, like EmailSchema, so a name of only spaces
-// is refused rather than stored blank. max(NAME_MAX_LENGTH) is on the raw string.
+// Trimmed before the minimum is checked, as `EmailSchema` is, so a name of only
+// spaces is refused rather than saved empty. The maximum is on the name as
+// typed, spaces included.
 export const NameSchema = withoutNul(
   z
     .string()
@@ -46,15 +47,14 @@ export const NameSchema = withoutNul(
 );
 
 /**
- * The largest value a Postgres int (int4) column holds. A number past it is
- * an out-of-range error from Postgres, which reaches the caller as a 500, so
- * a schema for an int column caps at this instead.
+ * The most a Postgres 4-byte `integer` column holds. A bigger number makes the
+ * query fail, which reaches the caller as a 500, so a schema for a number
+ * stored in one stops here.
  */
 export const MAX_INT4 = 2_147_483_647;
 
-// Bounded by the column, so a value past it is invalid_input on sortOrder
-// rather than an out-of-range error from Postgres.
-export const SortOrderSchema = z.number().int().nonnegative().max(MAX_INT4);
+/** Where a slot or field comes among its signup's: past `MAX_INT4` is `invalid_input` on sortOrder. */
+export const SortOrderSchema = z.number().int().min(0).max(MAX_INT4);
 
 /**
  * An array of at most `max` items, which never parses more than `max` of them.

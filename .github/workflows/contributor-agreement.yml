@@ -1,0 +1,50 @@
+name: Contributor Agreement
+
+# Asks people to agree to CONTRIBUTOR-AGREEMENT.md, and sets the "Contributor
+# Agreement" status that says whether everyone in a pull request has. The rules
+# are in scripts/contributor-agreement.ts.
+on:
+  # Not `pull_request`, whose token can only read on a pull request from a
+  # fork. This one runs main's workflow with a token that can write, so nothing
+  # here may check out or run the pull request's own code.
+  pull_request_target:
+    types: [opened, reopened, edited, synchronize]
+  issue_comment:
+    types: [created]
+  # By hand: checks every open pull request.
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    # Only here: a copy of this repo has agreements of its own to make. Of the
+    # comments, only those on a pull request that name the agreement.
+    if: >-
+      github.repository == 'richshaw/OpenSignup' &&
+      (github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && contains(github.event.comment.body, 'contributor agreement')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # the list of agreements, on a branch of its own
+      pull-requests: write # the comment that asks
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # This repo's own commit for every event above, never the pull
+          # request's. Each agreement saved links to the text at this commit.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /CONTRIBUTOR-AGREEMENT.md
+            /scripts/contributor-agreement.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/contributor-agreement.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

@@ -23,7 +23,7 @@ Coordinate snack rotations, potlucks, volunteer shifts, and carpools. Made for s
 ## Why OpenSignup
 
 - **No accounts for participants.** People click a link, pick a slot, and they're done.
-- **Ad-free, structurally.** The code is AGPL-3.0 open source — "we won't bait-and-switch you" is enforced by the license, not a pricing page.
+- **Ad-free, structurally.** The code is AGPL-3.0 open source. What's published stays open, and nobody can take that back.
 - **Slots, not forms.** Each signup has its own fields (text, date, time, number, money, or a list of choices). Slots stop taking people when they're full. Participants can get a reminder email the day before, and an email if the organizer moves their slot to a new date or time.
 - **Self-hostable.** One Docker Compose file runs everything. The only outside service you need is email.
 - **Works with AI assistants.** Organizers can connect Claude, ChatGPT, or any MCP client to create and manage signups. See [`docs/connect-ai-assistant.md`](docs/connect-ai-assistant.md).
@@ -155,4 +155,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). To report a security issue, see [`SECU
 
 ## License
 
-[AGPL-3.0](LICENSE). Contributors keep the copyright on their contributions and license them under the same terms. If you run a modified version of OpenSignup as a network service, the AGPL requires you to offer its source code to your users. See the [AGPL FAQ](https://www.gnu.org/licenses/agpl-3.0.html) for details.
+Copyright (c) 2026 Richard Shaw and the OpenSignup contributors. Licensed under the [AGPL-3.0](LICENSE): if you run a changed version for other people, offer them its source. New contributions are made under the [Contributor Agreement](CONTRIBUTOR-AGREEMENT.md).

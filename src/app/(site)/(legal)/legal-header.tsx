@@ -1,15 +1,13 @@
+import { isCalendarDate } from '@/lib/reminder-fields';
+
 /**
- * A YYYY-MM-DD date as "19 November 2026". Throws on anything else, so a
- * mistyped date fails the build rather than showing a wrong "Last updated".
- * `source` names where the date is set, for the error.
+ * "19 November 2026" for `2026-11-19`. Throws on anything but a day that
+ * exists, in that form. The legal pages are rendered during the build, so a
+ * slip in a date fails the build instead of showing on the site. `source` is
+ * where the date is written, for whoever has to go and fix it.
  */
 export function formatDay(iso: string, source = "PAGE_UPDATED in the page's file"): string {
-  const date = new Date(`${iso}T00:00:00Z`);
-  const real =
-    /^\d{4}-\d{2}-\d{2}$/.test(iso) &&
-    !Number.isNaN(date.getTime()) &&
-    date.toISOString().slice(0, 10) === iso;
-  if (!real) {
+  if (!isCalendarDate(iso)) {
     throw new Error(
       `A legal page date must be a real day written YYYY-MM-DD (${source}), not "${iso}"`,
     );
@@ -19,10 +17,10 @@ export function formatDay(iso: string, source = "PAGE_UPDATED in the page's file
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC',
-  }).format(date);
+  }).format(new Date(iso));
 }
 
-/** A legal page's title and its "Last updated" line, from a YYYY-MM-DD date. */
+/** The top of a legal page. `updated` is the day its words last changed, as YYYY-MM-DD. */
 export function LegalHeader({ title, updated }: { title: string; updated: string }) {
   return (
     <header className="space-y-2">

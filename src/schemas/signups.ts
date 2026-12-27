@@ -102,10 +102,11 @@ export function spotsPerParticipantLimit(settings: unknown): number | null {
 }
 
 /**
- * Trimmed before the min check, like NameSchema, so a title of only spaces is
- * refused rather than saved blank. max is on the raw string, as Magic
- * Compose's fitDraftText measures it. Zod runs the checks in this order.
- * Shared with Magic Compose's draft schema.
+ * A signup's title, for the forms, the API and Magic Compose's drafts alike.
+ * Zod runs these calls in the order they are written, so the order matters:
+ * max comes before trim and counts the title as typed, which is how
+ * `fitDraftText` measures a draft's title too, and min comes after it, so a
+ * title of only spaces is refused, as a person's name is (`NameSchema`).
  */
 export const TitleSchema = withoutNul(
   z.string().max(TITLE_MAX_LENGTH).trim().min(TITLE_MIN_LENGTH, TITLE_TOO_SHORT_MESSAGE),

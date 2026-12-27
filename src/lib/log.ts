@@ -64,29 +64,30 @@ function scrubQueryErrors(err: unknown, depth = 0): unknown {
  * secret-shaped name goes here and nowhere else.
  */
 export const SECRET_FIELD_NAMES = [
-  'password',
-  'token',
-  'editToken',
-  // A sign-up's idempotency key brings back its edit link.
-  'idempotencyKey',
-  'apiKey',
+  // The site's own settings, by their environment names.
+  'AUTH_SECRET',
+  'DATABASE_URL', // holds the database password
+  'GOOGLE_CLIENT_SECRET',
+  'LLM_API_KEY',
+  'OAUTH_STATIC_CLIENTS',
   'RESEND_API_KEY',
   'SMTP_PASSWORD',
-  'LLM_API_KEY',
-  'AUTH_SECRET',
-  'GOOGLE_CLIENT_SECRET',
-  'OAUTH_STATIC_CLIENTS',
-  'refreshToken',
+  // The same kind of thing once it has been read into an object.
+  'apiKey',
+  'password',
+  // Tokens in our own code.
+  'token',
   'accessToken',
-  'callbackUrl',
-  // Auth.js account rows and oidc-provider use snake_case names.
-  'refresh_token',
+  'refreshToken',
+  'editToken',
+  'sessionToken', // the Auth.js sign-in cookie
+  // Tokens as Auth.js's accounts table and oidc-provider spell them.
   'access_token',
+  'refresh_token',
   'id_token',
-  // The database URL carries the database password; sessionToken is the
-  // Auth.js session, which is the sign-in cookie.
-  'DATABASE_URL',
-  'sessionToken',
+  // Not named like secrets, but as good as one.
+  'callbackUrl', // can be the sign-in link itself, token and all
+  'idempotencyKey', // whoever has a sign-up's key can get its edit link
 ] as const;
 
 const SECRET_FIELDS: ReadonlySet<string> = new Set(SECRET_FIELD_NAMES);

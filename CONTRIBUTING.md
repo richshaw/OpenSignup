@@ -1,6 +1,6 @@
 # Contributing to OpenSignup
 
-OpenSignup is AGPL-3.0. Contributions retain your copyright and are licensed under the same terms.
+OpenSignup is licensed under the [AGPL-3.0](LICENSE). Before your first pull request is merged, you agree once to the [Contributor Agreement](CONTRIBUTOR-AGREEMENT.md), by ticking the box in the pull request's description. You keep your copyright, and everyone can use your work under the AGPL-3.0. The maintainer can also use it in software whose source isn't published, as opensignup.org does.
 
 ## Principles that override feature requests
 

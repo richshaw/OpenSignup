@@ -46,7 +46,7 @@ export interface ResponsesCsvInput<C extends CsvCommitment = CsvCommitment> {
   /** `howCommitmentsEnded`: which cancelled ones were removed, moved or released. */
   ended: ReadonlyMap<string, CommitmentEnding>;
   /** A site's own columns, after all the others (`src/site/responses.tsx`). */
-  siteColumns?: readonly { header: string; value: (commitment: C) => string | number | null }[];
+  siteColumns: readonly { header: string; value: (commitment: C) => string | number | null }[];
 }
 
 /**
@@ -129,9 +129,9 @@ function headers(
 }
 
 export function responsesCsv<C extends CsvCommitment>(
-  { fields, slots, commitments, ended, siteColumns = [] }: ResponsesCsvInput<C>,
+  { fields, slots, commitments, ended, siteColumns }: ResponsesCsvInput<C>,
   t: Translator<'organizer.responses'>,
-  separator: CsvSeparator = ',',
+  separator: CsvSeparator,
 ): string {
   const valuesBySlot = new Map(
     slots.map((s) => [s.id, (s.values as Record<string, unknown> | null) ?? {}]),

@@ -35,11 +35,12 @@ const base: ResponsesCsvInput = {
     },
   ],
   ended: new Map(),
+  siteColumns: [],
 };
 
 /** The file as an organizer reading English gets it. */
 const inEnglish = (input: ResponsesCsvInput) =>
-  responsesCsv(input, getTestTranslator('organizer.responses'));
+  responsesCsv(input, getTestTranslator('organizer.responses'), ',');
 
 describe('responsesCsv', () => {
   it('writes one column per field, in field order, then the response columns', () => {
@@ -174,6 +175,7 @@ describe.each(TEST_LOCALES)('responsesCsv for an organizer reading %s', (locale)
           ended: new Map([['com_c', 'removed']]),
         },
         t,
+        ',',
       ),
     );
     expect(out).toEqual([
@@ -207,6 +209,7 @@ describe.each(TEST_LOCALES)('responsesCsv for an organizer reading %s', (locale)
           ],
         },
         t,
+        ',',
       ),
     );
     expect(header?.split(',').slice(0, 3)).toEqual([
