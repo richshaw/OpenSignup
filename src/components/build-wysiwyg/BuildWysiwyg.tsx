@@ -88,7 +88,7 @@ function groupKeyOf(row: BuildRow, field: BuildField): string {
   return raw === undefined || isBlankSlotValue(raw) ? EMPTY_GROUP_KEY : groupSpelling(field, raw);
 }
 
-/** The group field value a group's rows have: `''` for `__empty__`. */
+/** The way back from `groupKeyOf`: what a group's rows hold in the group field, `''` for none. */
 function groupValueOf(key: string): string {
   return key === EMPTY_GROUP_KEY ? '' : key;
 }
@@ -259,11 +259,11 @@ function BuildSheet({
   });
 
   const handleAddSlot = (groupKey: string) => {
-    const seedValues: Record<string, string> = {};
-    const value = groupValueOf(groupKey);
-    if (groupField && value !== '' && groupKey !== '__flat__') {
-      seedValues[groupField.ref] = value;
-    }
+    // A slot added under a heading belongs there, so it starts with the
+    // heading's value. An ungrouped list, or the group without one, has none.
+    const groupValue = groupKey === '__flat__' ? '' : groupValueOf(groupKey);
+    const seedValues: Record<string, string> =
+      groupField && groupValue ? { [groupField.ref]: groupValue } : {};
     // Open the new slot, as Duplicate opens its copy, with focus in its first
     // field without a value: under a day, that's past the day it already has.
     void addRow({ values: seedValues }).then((id) => {

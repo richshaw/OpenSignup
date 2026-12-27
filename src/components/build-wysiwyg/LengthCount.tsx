@@ -5,39 +5,39 @@ import { useTranslations } from 'next-intl';
 import { countFrom } from '@/schemas/slot-field-basics';
 
 type LengthCountProps = {
+  /** How many characters the box holds now. */
   length: number;
+  /** The box's `maxLength`. */
   max: number;
+  /** The id of the hint, which the box names in its `aria-describedby`. */
   hintId: string;
   testId: string;
+  /** The count on screen, for a caller that has to scroll it into view. */
   ref?: Ref<HTMLSpanElement>;
 };
 
 /**
- * A count near the limit, under a box at its right edge, so a box that stops
- * taking characters (or a paste cut short by maxLength) explains itself.
- * Its row is there from the moment the box opens and holds a blank until the
- * count shows, so nothing moves while someone types. It isn't read out on
- * every keystroke: the box is described by the fixed limit.
+ * Goes under a text box with a maximum length, and shows how much of it is
+ * used ("52/60") once the text gets near it. Without it, a box that stops
+ * taking letters, or keeps only the start of what was pasted, looks broken.
+ *
+ * A screen reader gets the limit once, from the hint, when the box takes
+ * focus. The count is hidden from it, or it would be read out at every key.
  */
 export function LengthCount({ length, max, hintId, testId, ref }: LengthCountProps) {
   const t = useTranslations('organizer.build.length');
-  const showCount = length >= countFrom(max);
-  const atLengthLimit = length >= max;
-
+  const atMax = length >= max;
   return (
     <>
       <span
         ref={ref}
         aria-hidden="true"
         data-testid={testId}
-        className={`block whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atLengthLimit ? 'text-warn' : 'text-ink-soft'}`}
+        className={`block whitespace-nowrap pt-1 text-right text-[11px] tabular-nums ${atMax ? 'text-warn' : 'text-ink-soft'}`}
       >
-        {showCount
-          ? t('count', {
-              length,
-              max,
-              atMax: atLengthLimit ? 'yes' : 'no',
-            })
+        {/* The space keeps the line's height, so the count moves nothing when it shows. */}
+        {length >= countFrom(max)
+          ? t('count', { length, max, atMax: atMax ? 'yes' : 'no' })
           : '\u00a0'}
       </span>
       <span id={hintId} className="sr-only">

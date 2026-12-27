@@ -35,14 +35,18 @@ export async function recordSignupLinkEvent(
 ): Promise<Result<null, ServiceError>> {
   const parsed = parseInputSafe(SignupLinkEventInputSchema, rawInput);
   if (!parsed.ok) return parsed;
+  const { event, surface } = parsed.value;
+
   const loaded = await getSignupRowForOrganizer(db, actor, signupId);
   if (!loaded.ok) return loaded;
+  const signup = loaded.value;
+
   await recordActivityBestEffort(db, {
     signupId,
-    workspaceId: loaded.value.workspaceId,
+    workspaceId: signup.workspaceId,
     actor: activityActor(actor),
-    eventType: EVENT_TYPES[parsed.value.event],
-    payload: { surface: parsed.value.surface, status: loaded.value.status },
+    eventType: EVENT_TYPES[event],
+    payload: { surface, status: signup.status },
   });
   return ok(null);
 }

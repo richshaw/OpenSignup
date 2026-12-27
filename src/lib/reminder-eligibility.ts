@@ -54,27 +54,30 @@ export const SLOT_CHANGE_SETTLE_MINUTES = 10;
 const MS_PER_HOUR = 3_600_000;
 
 /**
- * Whether a reminder will actually be sent for a sign-up that is final now.
+ * Whether someone whose sign-up has just become final will get a reminder, so
+ * their confirmation can promise one.
  *
- * Deliberately not the dispatcher's full predicate: signup status and
- * `slot_at <= now() + lead` are either true at commit time or can only
- * change later, and a receipt cannot see the future. This covers what is
- * knowable and wrong to promise — reminders switched off, the participant
- * opted out, a slot with no date, and a slot too close to the sign-up to get
- * one (`REMINDER_CUTOFF_HOURS`).
+ * The reminder job checks more than this: that the signup is still in a status
+ * that sends reminders, and that the slot is near enough yet. Those either hold
+ * already when someone signs up or can only change afterwards, which a
+ * confirmation has no way to know.
  */
-export function willSendReminder(input: {
+export function willSendReminder({
+  sendReminders,
+  slotAt,
+  finalAt = new Date(),
+  remindersOptedOutAt,
+}: {
+  /** The signup's own setting. */
   sendReminders: boolean;
   slotAt: Date | null | undefined;
-  /** When the sign-up became final (`commitmentFinalAt`); defaults to now. */
+  /** When the sign-up became final (`commitmentFinalAt`). Now, when left out. */
   finalAt?: Date;
-  /** Participant-level opt-out; a set timestamp means no reminder. */
+  /** When the person turned reminders off, if they did. */
   remindersOptedOutAt?: Date | null;
 }): boolean {
-  if (!input.sendReminders) return false;
-  if (input.remindersOptedOutAt) return false;
-  const { slotAt } = input;
-  if (!slotAt || Number.isNaN(slotAt.getTime())) return false;
-  const finalAt = input.finalAt ?? new Date();
-  return slotAt.getTime() > finalAt.getTime() + REMINDER_CUTOFF_HOURS * MS_PER_HOUR;
+  if (!sendReminders || remindersOptedOutAt || !slotAt) return false;
+  const hoursAhead = (slotAt.getTime() - finalAt.getTime()) / MS_PER_HOUR;
+  // An invalid date makes this NaN, which is never greater than anything.
+  return hoursAhead > REMINDER_CUTOFF_HOURS;
 }

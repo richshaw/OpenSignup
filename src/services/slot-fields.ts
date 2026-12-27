@@ -334,12 +334,12 @@ export async function reorderFields(
   // list the renumbering writes over.
   return withSignupWriteLock(db, actor, signupId, async (tx, signupRow) => {
     const current = await listFieldsForSignup(tx, signupRow);
-    const bad = everyIdOnceError(
+    const mismatch = everyIdOnceError(
       fieldIds,
       current.map((f) => f.id),
       'field',
     );
-    if (bad) return err(bad);
+    if (mismatch) return err(mismatch);
 
     await writeOrder(tx, slotFields, signupId, fieldIds);
     const next = await listFieldsForSignup(tx, signupRow);
@@ -553,11 +553,11 @@ function configMismatch(data: SlotFieldUpdateInput, currentType: string): Servic
 }
 
 /**
- * Whether an update has nothing in it: no key, or only keys left undefined.
- * `updateField` and `updateSlot` both refuse one.
+ * Whether an update names nothing to change: no keys, or only undefined ones.
+ * A null counts as asking for something, since it can clear a value.
  */
 export function asksForNothing(data: object): boolean {
-  return Object.values(data).every((v) => v === undefined);
+  return Object.values(data).every((value) => value === undefined);
 }
 
 /**

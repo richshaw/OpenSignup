@@ -79,13 +79,12 @@ function stripBreaks(value: string): string {
   return value.replace(/[\r\n]/g, '');
 }
 
-// The web's own UTF-8 codecs, global in browsers and in Node. Measuring and
-// slicing with Buffer instead made webpack bundle its polyfill (7 kB gzipped)
-// into every page that builds a calendar file.
+// The web's own classes, not Node's `Buffer`: this file runs in the browser, and
+// `Buffer` would make webpack add about 7 kB (gzipped) to every page using it.
 const encoder = new TextEncoder();
-// ignoreBOM: a leading U+FEFF (zero-width no-break space) is real content
-// here — it arrives in text pasted from Word or Excel — and TextDecoder
-// would otherwise strip it when it lands at a fold point.
+// Text pasted from Word or Excel can hold a U+FEFF, and a fold can leave one at
+// the start of a piece. A decoder drops it from there unless given `ignoreBOM`,
+// which, whatever its name suggests, keeps it.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 
 /**

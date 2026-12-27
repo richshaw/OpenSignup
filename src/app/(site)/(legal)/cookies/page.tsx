@@ -11,7 +11,7 @@ import {
 } from '@/lib/lifetimes';
 import { LegalHeader } from '../legal-header';
 
-/** When this page's text last changed, as YYYY-MM-DD. */
+/** The day this page was last reworded, as YYYY-MM-DD. */
 const PAGE_UPDATED = '2026-12-03';
 
 export const metadata: Metadata = pageMetadata({

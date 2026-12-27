@@ -42,7 +42,9 @@ export function NotesAndSpots({
   spots?: { max: number | undefined; defaultValue: number; describedBy: string | undefined };
 }) {
   const t = useTranslations('participant.fields');
-  const quantityMax = spots?.max === undefined ? QUANTITY_MAX : Math.min(spots.max, QUANTITY_MAX);
+  // A slot can have more spots open, or no limit, but one sign-up can't ask for
+  // more than this.
+  const quantityMax = Math.min(spots?.max ?? QUANTITY_MAX, QUANTITY_MAX);
   return (
     <div className={spots ? 'grid grid-cols-[1fr_auto] gap-3' : undefined}>
       <Field label={t('notes')} type="text" name="notes" maxLength={NOTES_MAX_LENGTH} {...notes} />

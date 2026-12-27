@@ -30,16 +30,17 @@ export function todayUtc(now: Date = new Date()): string {
 }
 
 /**
- * Midnight UTC on `date` (YYYY-MM-DD), in milliseconds.
- *
- * For a real date (`dateValue` / `isRealDate`) only: `Date.UTC` reads years
- * 0 to 99 as 1900 to 1999, harmless only while `isRealDate` requires 1900 or
- * later (see `isCalendarDate` in `reminder-fields.ts`, which avoids it for
- * this reason). Do not pass unchecked input here.
+ * A YYYY-MM-DD day as the milliseconds of its midnight in UTC, or `NaN` when
+ * the year, month or day is missing. Only for a date `isRealDate` has passed:
+ * `Date.UTC` reads the years 0 to 99 as 1900 to 1999, and what rules those out
+ * is `isRealDate` taking nothing before 1900. (`isCalendarDate` in
+ * `reminder-fields.ts`, which does take them, avoids `Date.UTC` for this.)
  */
 export function utcDay(date: string): number {
-  const [y, m, d] = date.split('-').map(Number);
-  return Date.UTC(y ?? NaN, (m ?? NaN) - 1, d ?? NaN);
+  const [year = NaN, month = NaN, day = NaN] = date
+    .split('-')
+    .map((part) => Number.parseInt(part, 10));
+  return Date.UTC(year, month - 1, day);
 }
 
 /** Whole days from `from` to `to`, negative when `to` is the earlier one. */
@@ -56,7 +57,10 @@ export function addDays(date: string, days: number): string {
   return `${y}-${m}-${d}`;
 }
 
-/** A value of a date field that is a real date (`isRealDate`), and so one to move. */
+/**
+ * Whether what a date field has stored is a real date, and so one that can be
+ * moved to another day.
+ */
 export function dateValue(value: unknown): value is string {
   return typeof value === 'string' && isRealDate(value);
 }

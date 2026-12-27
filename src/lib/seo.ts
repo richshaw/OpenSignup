@@ -52,7 +52,7 @@ export function pageMetadata(page: {
   title: string;
   description: string;
   siteName: string;
-  /** The title already contains the site name, so use it as-is. */
+  /** Set when `title` has the site's name in it already, so it isn't added again. */
   absoluteTitle?: boolean;
   /** The page's language, for link previews. English unless given. */
   locale?: CatalogLocale;
@@ -61,6 +61,7 @@ export function pageMetadata(page: {
 }): Metadata {
   const fullTitle = page.absoluteTitle ? page.title : withSiteName(page.title, page.siteName);
   return {
+    // A plain title is finished by the layout's template, which adds the site's name.
     title: page.absoluteTitle ? { absolute: page.title } : page.title,
     description: page.description,
     alternates: {

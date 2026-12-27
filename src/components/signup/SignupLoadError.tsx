@@ -35,12 +35,11 @@ export function SignupLoadError({
   const t = getServerTranslator(locale, 'organizer.loadError');
   const notFound = error.code === 'not_found';
 
-  // The action posts to this page, so the middleware's header names it as the
-  // place to come back to after the next organizer signs in.
   async function switchAccount() {
     'use server';
-    const back = safeCallbackUrl((await headers()).get(ORGANIZER_CALLBACK_HEADER));
-    await switchOrganizer(back);
+    // The form posts to the page this card is on, so the header names that page.
+    const page = (await headers()).get(ORGANIZER_CALLBACK_HEADER);
+    await switchOrganizer(safeCallbackUrl(page));
   }
 
   return (

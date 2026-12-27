@@ -13,8 +13,8 @@ import type { FieldType, SlotFieldConfig } from '@/schemas/slot-fields';
  *   in `t`'s language, the organizer's.
  * - Anything else -> pass through.
  *
- * The rule is `renderFieldValue`'s, the one every other surface reads a value
- * with, so a heading and the rows under it cannot disagree about a date.
+ * `renderFieldValue` does the formatting, as it does wherever else a value
+ * shows, so a heading never disagrees with the slots under it.
  */
 export function prettyHeader(
   t: Translator<'organizer.build'>,

@@ -52,10 +52,8 @@ export default async function ConsentPage({ params }: { params: Promise<{ uid: s
   // workspaces when there is more than one to reach.
   const workspaceCount = session.memberships.length;
 
-  // Switching accounts signs the current organizer out first (see
-  // switchOrganizer), keeping the pending consent as the place to come back
-  // to. The provider's own session cookie goes too, so the next organizer's
-  // decision is theirs.
+  // Back to this same request after sign-in. Signing out drops the OAuth
+  // provider's cookies too, so whoever signs in next decides for themselves.
   async function switchAccount() {
     'use server';
     await switchOrganizer(consentPath(uid));
