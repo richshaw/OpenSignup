@@ -2,7 +2,7 @@ import type { CommitmentStatus } from '@/db/schema/commitments';
 import type { Translator } from '@/i18n/translator';
 import type { SignupStatus } from '@/schemas/signups';
 import {
-  ACTIVE_COMMITMENT_STATUSES,
+  FINAL_COMMITMENT_STATUSES,
   shownCommitmentStatus,
   type CommitmentEnding,
 } from '@/services/commitments';
@@ -30,7 +30,7 @@ export function summarizeResponses(
       held++;
       continue;
     }
-    if (ACTIVE_COMMITMENT_STATUSES.includes(c.status)) {
+    if (FINAL_COMMITMENT_STATUSES.includes(c.status)) {
       active++;
       continue;
     }
