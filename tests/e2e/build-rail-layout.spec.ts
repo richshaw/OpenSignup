@@ -35,9 +35,11 @@ const seed = loadSeed();
 /**
  * Browser-level geometry for the Build tab's top bar during an ordinary save,
  * whose Saving and Saved leave the bar's height and the Fields button where
- * they were, and while it shows a long refusal. The message is the only thing in the bar that may give up room: it
- * wraps, and the Editing chip, both icons and the Fields button keep their
- * size, and its text stays clear of the button. jsdom computes no layout, so
+ * they were, and show their word whole or their icon alone, never a cut-off
+ * word, and while it shows a long refusal. The message is the only thing in
+ * the bar that may give up room: it wraps, and the Editing chip, both icons
+ * and the Fields button keep their size, and its text stays clear of the
+ * button. jsdom computes no layout, so
  * only a browser can tell. Each test language runs at phone widths, where its
  * longer words have the least room.
  *
@@ -111,18 +113,32 @@ for (const { locale, ...viewport } of RUNS) {
       { text: messagesIn(language, 'organizer.saveNotice')('saved'), done: () => {} },
     ];
     for (const { text, done } of notices) {
-      const notice = rail.getByText(text, { exact: true });
-      await expect(notice).toBeVisible();
+      const word = rail.getByText(text, { exact: true });
+      await expect(word).toBeAttached();
+      // The notice is the word's line with its icon. Where the word doesn't
+      // fit whole, it drops to a line the notice clips and the icon shows
+      // alone, so it's either all inside the notice or all below it.
+      const notice = word.locator('xpath=..');
       const during = {
         rail: await box(rail),
         fields: await box(fields),
         notice: await box(notice),
+        word: await box(word),
+        icon: await box(notice.locator('svg, [class*="animate-spin"]').first()),
       };
       const detail = JSON.stringify({ rest, during });
       expect(during.rail.height, detail).toBeCloseTo(rest.rail.height, 0);
       expect(during.fields.y, detail).toBeCloseTo(rest.fields.y, 0);
       expect(during.fields.width, detail).toBeCloseTo(rest.fields.width, 0);
       expect(overlap(during.notice, during.fields), detail).toBe(false);
+      expect(during.icon.width, detail).toBeGreaterThan(10);
+      expect(overlap(during.icon, during.notice), detail).toBe(true);
+      const whole =
+        (await word.evaluate((el) => el.scrollWidth <= el.clientWidth)) &&
+        during.word.x + during.word.width <= during.notice.x + during.notice.width + 0.5 &&
+        during.word.y + during.word.height <= during.notice.y + during.notice.height + 0.5;
+      const hidden = during.word.y >= during.notice.y + during.notice.height - 0.5;
+      expect(whole || hidden, `${text}: whole or not shown at all; ${detail}`).toBe(true);
       done();
     }
     await page.unroute(`**/api/slots/${draft.slotId}`);
