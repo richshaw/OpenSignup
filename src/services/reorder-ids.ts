@@ -17,29 +17,32 @@ export function everyIdOnceError(
   currentIds: string[],
   noun: 'slot' | 'field',
 ): ServiceError | null {
+  // Sets keep the order things were added in, so each list below reads in the
+  // order its ids came, and looking an id up stays cheap in a long list.
+  const sent = new Set<string>();
+  const repeated = new Set<string>();
+  for (const id of ids) {
+    if (sent.has(id)) repeated.add(id);
+    sent.add(id);
+  }
   const known = new Set(currentIds);
-  const seen = new Set<string>();
-  const duplicates = new Set<string>();
-  for (const id of ids) (seen.has(id) ? duplicates : seen).add(id);
-  const unknown = [...seen].filter((id) => !known.has(id));
-  const missing = currentIds.filter((id) => !seen.has(id));
-  if (duplicates.size === 0 && unknown.length === 0 && missing.length === 0) return null;
+  const missing = currentIds.filter((id) => !sent.has(id));
+  const unknown = [...sent].filter((id) => !known.has(id));
+  const duplicates = [...repeated];
+  if (missing.length === 0 && unknown.length === 0 && duplicates.length === 0) return null;
 
-  const field = `${noun}Ids`;
   return serviceError(
     'invalid_input',
-    `${field} must list every ${noun} of the signup exactly once`,
+    `${noun}Ids must list every ${noun} of the signup exactly once`,
     {
-      field,
+      field: `${noun}Ids`,
       details: {
-        reason: noun === 'slot' ? 'slot_ids_mismatch' : 'field_ids_mismatch',
+        reason: `${noun}_ids_mismatch`,
         ...(missing.length > 0 ? { missing } : {}),
         ...(unknown.length > 0 ? { unknown } : {}),
-        ...(duplicates.size > 0 ? { duplicates: [...duplicates] } : {}),
+        ...(duplicates.length > 0 ? { duplicates } : {}),
       },
-      suggestion:
-        `call get_signup to see the ids of its ${noun}s, then send every one of them once, ` +
-        'in the order you want them shown',
+      suggestion: `call get_signup to see the ids of its ${noun}s, then send every one of them once, in the order you want them shown`,
     },
   );
 }

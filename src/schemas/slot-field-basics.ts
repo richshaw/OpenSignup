@@ -16,9 +16,13 @@ export const LABEL_MAX_LENGTH = 80;
 export const MAX_CHOICES = 20;
 export const CHOICE_MAX_LENGTH = 60;
 
-/** The Build tab shows a box's character count once it is within this many characters of `max`. */
-const COUNT_REMAINING_WINDOW = 10;
-export const countFrom = (max: number) => max - COUNT_REMAINING_WINDOW;
+/** How close to its maximum a box on the Build tab gets before it shows its character count. */
+const COUNT_WITHIN = 10;
+
+/** The length at which a box that takes `max` characters starts to show its count. */
+export function countFrom(max: number): number {
+  return max - COUNT_WITHIN;
+}
 
 /** A text field's `maxLength` when the organizer hasn't set one. */
 export const TEXT_DEFAULT_MAX_LENGTH = 200;

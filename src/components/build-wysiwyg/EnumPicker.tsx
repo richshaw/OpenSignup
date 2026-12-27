@@ -194,11 +194,11 @@ export function EnumPicker({
                     className="min-w-0 rounded border border-surface-sunk bg-white py-1.5 pl-[9px] pr-2 text-xs text-ink outline-none placeholder:text-ink-soft focus:border-brand"
                   />
                   <LengthCount
+                    ref={scrollIntoViewOnMount}
                     length={draft.length}
                     max={CHOICE_MAX_LENGTH}
                     hintId={lengthHintId}
                     testId="new-item-count"
-                    ref={scrollIntoViewOnMount}
                   />
                 </div>
                 <button

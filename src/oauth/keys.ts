@@ -138,10 +138,13 @@ export async function listSigningKeys(db: Db) {
 }
 
 /**
- * Something safe to print about a failed key query. Only for callers that do not go through the logger (keys-cli.ts prints with console.error); loggers should log the error itself (`err`).
- * `DrizzleQueryError`'s message carries the query's parameters, which for a
- * key insert include the private JWK, so it is described by the database's
- * own error instead.
+ * What went wrong with a signing-key query, safe to print. The message of a
+ * `DrizzleQueryError` lists the query's parameters, which for a key being saved
+ * include the private key, so this gives the database's own error instead.
+ *
+ * Only for code that prints without the logger, as `keys-cli.ts` does with
+ * `console.error`. Anything that logs passes the error itself as `err`, and the
+ * logger makes it safe.
  */
 export function keyErrorSummary(err: unknown): string {
   const cause = err instanceof DrizzleQueryError ? err.cause : err;

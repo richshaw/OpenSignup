@@ -1,4 +1,8 @@
-/** Request header the organizer middleware sets for post-login deep links. */
+/**
+ * Request header `src/middleware.ts` sets on every organizer page: the path and
+ * query asked for, so sign-in can bring the organizer back to it. Read it
+ * through `safeCallbackUrl`, as any other request input.
+ */
 export const ORGANIZER_CALLBACK_HEADER = 'x-opensignup-callback-url';
 
 const DEFAULT_CALLBACK = '/app';
@@ -49,10 +53,10 @@ export function safeCallbackUrl(raw: string | string[] | undefined | null): stri
 }
 
 /**
- * The sign-in page, coming back to `callbackUrl` afterwards. `callbackUrl` is
- * encoded as one query value exactly as given; validating it is the caller's
- * job (`safeCallbackUrl` for request headers, the consent paths carry it
- * already). Where it goes also chooses the page's heading and intro
+ * The sign-in page's address, set to go on to `callbackUrl` afterwards. The
+ * whole of it is encoded as one query value, so a `?`, `&` or `#` in it stays
+ * part of it. It isn't checked here: pass a path built in code, or one that has
+ * been through `safeCallbackUrl`. It also picks the sign-in page's heading
  * (`SIGN_IN_DESTINATIONS` in `./sign-in-destination.ts`).
  */
 export function loginUrl(callbackUrl: string): string {
