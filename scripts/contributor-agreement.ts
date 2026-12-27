@@ -256,7 +256,7 @@ export function requestText(
   }
   return [
     COMMENT_MARK,
-    `Thanks for your work on this! Before it can be merged, everyone who wrote part of it agrees to the [Contributor Agreement](${agreementUrl}). You do this once, and you keep your copyright.`,
+    `Thanks for your work on this! Before it can be merged, everyone who wrote part of it agrees to the [Contributor Agreement](${agreementUrl}). You do this once.`,
     '',
     ...lines,
     '',
