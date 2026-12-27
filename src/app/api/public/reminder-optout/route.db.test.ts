@@ -194,10 +194,13 @@ describe('POST /api/public/reminder-optout', () => {
     expect(location.searchParams.has('done')).toBe(false);
   });
 
-  it('redirects a failed Turn reminders back on with error=on', async () => {
-    const p = await makeParticipant(fx, 'Route Forged Optin');
+  it('says it was turning reminders back on that failed, when that is what was asked', async () => {
+    const p = await makeParticipant(fx, 'Route Forged Restart');
     const res = await POST(
-      postRequest({ p: 'x&done=on', token: 'a+b/c=', slug: p.signupSlug, action: 'start' }, '*/*'),
+      postRequest(
+        { p: p.participantId, token: 'made-up-token', slug: p.signupSlug, action: 'start' },
+        '*/*',
+      ),
     );
 
     expect(res.status).toBe(303);

@@ -50,8 +50,8 @@ describe('system prompt', () => {
   it('caps fields and slots', () => {
     expect(sys).toContain(String(MAX_FIELDS));
     expect(sys).toContain(String(MAX_SLOTS));
-    expect(sys).toContain(`max ${REF_MAX_LENGTH} chars`);
     expect(sys).toContain(`exceed ${MAX_SLOTS} slots`);
+    expect(sys).toContain(`max ${REF_MAX_LENGTH} chars`);
   });
 
   it('describes the structured refusal pattern', () => {

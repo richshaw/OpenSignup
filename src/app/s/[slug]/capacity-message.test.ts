@@ -158,39 +158,25 @@ describe('capacityMessage fallbacks', () => {
 });
 
 describe('offersAlternatives', () => {
-  const alternatives = [{ id: 'slot_2', ref: 's2', slotAt: null }];
+  const others = [{ id: 'slot_b' }, { id: 'slot_c' }];
 
-  it('points at other slots when the slot filled and the server named some', () => {
-    expect(offersAlternatives(full(0, 1, alternatives))).toBe(true);
-  });
-
-  // The dialog's old inline check compared `remaining === 0`, so a negative
-  // count produced the words ("Pick another slot.") without the link.
-  it('agrees with the copy when remaining went negative', () => {
-    expect(offersAlternatives(full(-1, 2, alternatives))).toBe(true);
-  });
-
-  it('stays quiet when the slot still has room', () => {
-    expect(offersAlternatives(full(3, 2, alternatives))).toBe(false);
-  });
-
-  it('stays quiet without alternatives to show', () => {
-    expect(offersAlternatives(full(0, 1, []))).toBe(false);
-    expect(offersAlternatives(full(0, 1))).toBe(false);
-    expect(offersAlternatives(full(0, 1, 'slot_2'))).toBe(false);
-  });
-
-  // The dialog's old check never looked at the code, so any error carrying
-  // alternatives and `remaining === 0` rendered the link.
-  it('stays quiet for an error that is not a capacity refusal', () => {
-    expect(offersAlternatives({ code: 'gone', details: { remaining: 0, alternatives } })).toBe(
-      false,
-    );
-  });
-
-  it('stays quiet when the numbers are missing or not numbers', () => {
-    expect(offersAlternatives(full(undefined, 1, alternatives))).toBe(false);
-    expect(offersAlternatives(full('0', 1, alternatives))).toBe(false);
-    expect(offersAlternatives(null)).toBe(false);
+  it.each([
+    ['the slot is full and others have room', full(0, 1, others), true],
+    ['the count left has gone below zero', full(-2, 1, others), true],
+    ['some spots are left', full(1, 3, others), false],
+    ['no other slot has room', full(0, 1, []), false],
+    ['the server names no slots', full(0, 1), false],
+    ['the slots are not a list', full(0, 1, { id: 'slot_b' }), false],
+    ['the error is another one', { ...full(0, 1, others), code: 'closed' }, false],
+    ['the count left is missing', full(undefined, 1, others), false],
+    ['the count left is text', full('0', 1, others), false],
+    ['the error has no details', { code: 'capacity_full' }, false],
+    ['the error is null', null, false],
+    ['the error is undefined', undefined, false],
+  ])('when %s', (_, error, offered) => {
+    expect(offersAlternatives(error)).toBe(offered);
+    // The dialog puts its link beside these words, so both go by one answer.
+    const suggestion = capacityMessage(error, 'join', t)?.suggestion;
+    expect(suggestion === 'Pick another slot.').toBe(offered);
   });
 });

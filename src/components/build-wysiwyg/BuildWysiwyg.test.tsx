@@ -237,52 +237,62 @@ describe('BuildWysiwyg — group headers', () => {
     expect(screen.queryByRole('button', { name: /Group header.*Sat, Nov 21/ })).toBeNull();
   });
 
-  it('renames exactly the slots its empty group shows', async () => {
-    const fetchMock = vi.fn().mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ data: {} }), {
+  // `__empty__` is the code's own name for the group with no value. Someone who
+  // types it lands in that group, and has to be renamed along with it.
+  it('names every slot in the empty group when its header is filled in, and no other slot', async () => {
+    const saved = new Map<string, unknown>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        saved.set(url, JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ data: {} }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
-        }),
+        });
+      }),
     );
-    vi.stubGlobal('fetch', fetchMock);
     render(
       <BuildWysiwyg
         {...baseProps}
         initialFields={[
           {
-            id: 'f-who',
-            ref: 'who',
-            label: 'Who',
+            id: 'f-team',
+            ref: 'team',
+            label: 'Team',
             fieldType: 'text',
             sortOrder: 0,
             config: { fieldType: 'text', maxLength: 200 },
           },
         ]}
-        initialSettings={{ ...settings, groupByFieldRefs: ['who'] }}
+        initialSettings={{ ...settings, groupByFieldRefs: ['team'] }}
         initialSlots={[
-          { id: 'slot_blank', capacity: 1, sortOrder: 0, values: { who: '' } },
+          { id: 'slot_blank', capacity: 1, sortOrder: 0, values: { team: '' } },
           { id: 'slot_unset', capacity: 1, sortOrder: 1, values: {} },
-          { id: 'slot_literal', capacity: 1, sortOrder: 2, values: { who: '__empty__' } },
-          { id: 'slot_named', capacity: 1, sortOrder: 3, values: { who: 'Ann' } },
+          { id: 'slot_kitchen', capacity: 1, sortOrder: 2, values: { team: 'Kitchen' } },
+          { id: 'slot_literal', capacity: 1, sortOrder: 3, values: { team: '__empty__' } },
         ]}
       />,
     );
+    const headers = () =>
+      screen
+        .getAllByRole('button', { name: /Group header/ })
+        .map((button) => button.getAttribute('aria-label'));
+    expect(headers()).toEqual(['Group header — Kitchen', 'Group header — Set team']);
 
-    const headers = screen.getAllByRole('button', { name: /Group header/ });
-    // Ann's group sorts first; the empty group, holding the literal `__empty__` too, last.
-    fireEvent.click(headers[headers.length - 1]!);
-    const input = screen.getByRole('textbox', { name: /Group header/ });
-    fireEvent.change(input, { target: { value: 'Bea' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group header — Set team' }));
+    const input = screen.getByRole('textbox', { name: 'Group header — Set team' });
+    fireEvent.change(input, { target: { value: 'Setup' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const patched = fetchMock.mock.calls
-      .map(([url]) => String(url))
-      .filter((url) => url.startsWith('/api/slots/'))
-      .map((url) => url.slice('/api/slots/'.length))
-      .sort();
-    expect(patched).toEqual(['slot_blank', 'slot_literal', 'slot_unset']);
+    // Shown once every save has landed, so a stray one would be in by now.
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    const named = { values: { team: 'Setup' } };
+    expect(Object.fromEntries(saved)).toEqual({
+      '/api/slots/slot_blank': named,
+      '/api/slots/slot_unset': named,
+      '/api/slots/slot_literal': named,
+    });
+    expect(headers()).toEqual(['Group header — Kitchen', 'Group header — Setup']);
   });
 
   it('puts a slot whose group value is only spaces in the empty group, as the public page does', () => {

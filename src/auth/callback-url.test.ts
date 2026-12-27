@@ -93,26 +93,31 @@ describe('safeCallbackUrl', () => {
 });
 
 describe('loginUrl', () => {
-  it('builds the sign-in URL with the callback as one encoded query value', () => {
-    expect(loginUrl('/app')).toBe('/login?callbackUrl=%2Fapp');
-    expect(loginUrl('/app/signups/sig_abc?tab=responses#row-3')).toBe(
-      '/login?callbackUrl=%2Fapp%2Fsignups%2Fsig_abc%3Ftab%3Dresponses%23row-3',
-    );
-    expect(loginUrl('/s/café?q=naïve')).toBe(
-      '/login?callbackUrl=%2Fs%2Fcaf%C3%A9%3Fq%3Dna%C3%AFve',
-    );
+  it.each([
+    ['a plain path', '/app/settings', '/login?callbackUrl=%2Fapp%2Fsettings'],
+    [
+      'a query and a fragment',
+      '/app/signups/sig_1?tab=responses&sort=name#row-3',
+      '/login?callbackUrl=%2Fapp%2Fsignups%2Fsig_1%3Ftab%3Dresponses%26sort%3Dname%23row-3',
+    ],
+    [
+      'letters outside ASCII',
+      '/app/signups?q=Smörgås',
+      '/login?callbackUrl=%2Fapp%2Fsignups%3Fq%3DSm%C3%B6rg%C3%A5s',
+    ],
+    [
+      // Decoded first, the & inside it would become one of the page's own.
+      'a part encoded already',
+      '/app/signups?q=tea%26cake',
+      '/login?callbackUrl=%2Fapp%2Fsignups%3Fq%3Dtea%2526cake',
+    ],
+  ])('carries %s as one value', (_what, path, expected) => {
+    expect(loginUrl(path)).toBe(expected);
   });
 
-  it('encodes already-encoded input again instead of decoding or validating it', () => {
-    expect(loginUrl('/oauth/consent/%2Fapp')).toBe(
-      '/login?callbackUrl=%2Foauth%2Fconsent%2F%252Fapp',
-    );
-  });
-
-  it('keeps a full-length consent uid as one value', () => {
-    const uid = 'a'.repeat(128);
-    expect(loginUrl(`/oauth/consent/${uid}`)).toBe(
-      `/login?callbackUrl=%2Foauth%2Fconsent%2F${uid}`,
-    );
+  it('carries the longest consent id whole', () => {
+    const id = 'Ab3_x-9Z'.repeat(16);
+    expect(id).toHaveLength(128);
+    expect(loginUrl(`/oauth/consent/${id}`)).toBe(`/login?callbackUrl=%2Foauth%2Fconsent%2F${id}`);
   });
 });

@@ -89,9 +89,9 @@ describe('reminder opt-out links', () => {
     );
   });
 
-  it('encodes values so they cannot add a parameter', () => {
-    expect(unsubscribePath('bake-sale', 'x&done=on', 'a+b/c=', 'error=off')).toBe(
-      '/s/bake-sale/unsubscribe?p=x%26done%3Don&token=a%2Bb%2Fc%3D&error=off',
+  it('lets neither the id nor the token add a parameter', () => {
+    expect(unsubscribePath('bake-sale', 'par&done=on', 'x/y+z&error=on', 'done=off')).toBe(
+      '/s/bake-sale/unsubscribe?p=par%26done%3Don&token=x%2Fy%2Bz%26error%3Don&done=off',
     );
   });
 

@@ -163,9 +163,9 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     const again = await signUp(slotId, { idempotencyKey });
     expect(after).toHaveBeenCalledTimes(1);
 
-    for (const res of [first, again]) {
-      expect(res.payload.data.commitment).not.toHaveProperty('editTokenHash');
-      expect(res.payload.data.commitment).not.toHaveProperty('idempotencyKeyHash');
+    for (const { payload } of [first, again]) {
+      expect(payload.data.commitment).not.toHaveProperty('editTokenHash');
+      expect(payload.data.commitment).not.toHaveProperty('idempotencyKeyHash');
     }
 
     const { id } = first.payload.data.commitment;
