@@ -9,29 +9,43 @@
  * Usage:
  *   pnpm reminders:due            # list what is due, send nothing
  *   pnpm reminders:due --dispatch # also enqueue them (needs `pnpm worker`)
+ *   pnpm reminders:due com_…      # why that commitment's reminder isn't due
+ *
+ * The reasons it prints are the names of the rules in `reminderDueRules`, read
+ * from the rules themselves, so they can't drift from what the scan decides.
  */
 import { config } from 'dotenv';
 config({ path: '.env.local' });
 config({ path: '.env' });
 
 import { getDb } from '@/db/client';
-import { dispatchReminders, selectDueReminders } from '@/jobs/reminders';
-import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
-import { REMINDER_CUTOFF_HOURS } from '@/lib/reminder-eligibility';
+import { dispatchReminders, reminderDueRules, selectDueReminders } from '@/jobs/reminders';
+import { skipReasons } from '@/jobs/notify-rules';
+
+async function explain(commitmentId: string): Promise<void> {
+  const reasons = await skipReasons(getDb(), commitmentId, reminderDueRules);
+  if (reasons === null) {
+    console.log(`No commitment ${commitmentId}.`);
+  } else if (reasons.length === 0) {
+    console.log(`${commitmentId}: its reminder is due now.`);
+  } else {
+    console.log(`${commitmentId}: its reminder isn't due, because of:`);
+    for (const reason of reasons) console.log(`  ${reason}`);
+  }
+}
 
 async function main(): Promise<void> {
+  const commitmentId = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
+  if (commitmentId) return explain(commitmentId);
+
   const shouldDispatch = process.argv.includes('--dispatch');
   const due = await selectDueReminders(getDb());
 
   if (due.length === 0) {
     console.log('No reminders are due right now.');
-    console.log(
-      `A reminder is due when the slot is still ahead and within the next ${REMINDER_LEAD_HOURS}\n` +
-        `hours, the participant gave an email, signed up more than ${REMINDER_CUTOFF_HOURS} hours\n` +
-        'before the slot (or had a held sign-up confirmed by then) and has not\n' +
-        'opted out, sendReminders is on for the\n' +
-        'signup, and no reminder.sent was recorded for the commitment yet.',
-    );
+    console.log("A reminder isn't due while any of these holds:");
+    for (const rule of Object.keys(reminderDueRules)) console.log(`  ${rule}`);
+    console.log('Run `pnpm reminders:due <commitment id>` to see which hold for one.');
   } else {
     console.log(`${due.length} reminder(s) due:\n`);
     // The scan selects only the commitment id; look one up in `pnpm db:studio`

@@ -85,9 +85,10 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
  * stopped or backed up. In that gap the organizer can archive the signup, turn
  * reminders off or move the slot, the participant can unsubscribe, and the
  * slot can pass. One set of rules means the two cannot disagree on any of it,
- * and the names let the job log which rule a skipped reminder failed.
+ * and the names let the job log which rule a skipped reminder failed, and
+ * `pnpm reminders:due` print them (scripts/dev-reminders.ts).
  */
-const reminderDueRules = {
+export const reminderDueRules = {
   ...notifiableRules,
   // Inside the reminder lead time.
   'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,
