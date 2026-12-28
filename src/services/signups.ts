@@ -380,8 +380,9 @@ export async function getSignupForOrganizer(
 
 /**
  * What the responses CSV holds: the signup with its fields and slots, its
- * sign-ups, and how each cancelled one ended. The guard runs first, then the
- * four reads go out together, so it costs the same two rounds as
+ * sign-ups, and how each cancelled one ended, in the shape the Responses page
+ * reads (`loadResponsesForOrganizer`). The guard runs first, then the four
+ * reads go out together, so it costs the same two rounds as
  * `getSignupForOrganizer` with no third.
  */
 export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: string) {
@@ -394,7 +395,7 @@ export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: s
     listCommitmentsForSignup(db, row),
     howCommitmentsEnded(db, row),
   ]);
-  return ok({ signup: row, fields, slots, commitments, ended });
+  return ok({ signup: { ...row, fields, slots }, commitments, ended });
 }
 
 /** The signup's activity log, newest first, at most `limit` rows. */

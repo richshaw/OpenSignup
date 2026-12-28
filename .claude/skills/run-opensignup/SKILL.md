@@ -149,11 +149,12 @@ EOF
 pnpm exec tsx scratch.tmp.mts && rm scratch.tmp.mts
 ```
 
-Reminders run on a 10-minute cron in the worker. To see what's due now, and send it straight away through the running worker:
+Reminders run on a 10-minute cron in the worker. To see what's due now, send it straight away through the running worker, or see why one commitment's reminder isn't due:
 
 ```bash
 pnpm reminders:due
 pnpm reminders:due --dispatch
+pnpm reminders:due com_…
 ```
 
 ### Stop

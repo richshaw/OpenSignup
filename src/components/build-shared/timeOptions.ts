@@ -1,7 +1,6 @@
 /**
  * The times a time select offers: every 15 minutes as 24-hour "HH:MM", in
- * order. Kept to plain string work because the Build page is at its
- * JavaScript budget.
+ * order.
  *
  * With `after`, only later times are listed. With `after` and `wrap`, the
  * list goes round the clock from just after it, the next morning's times last,

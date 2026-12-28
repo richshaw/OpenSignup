@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
 import type { Db, Queryable } from '@/db/client';
 import { commitments } from '@/db/schema/commitments';
@@ -61,7 +61,7 @@ export function joinCommitmentTables<T extends PgSelect>(query: T) {
  * reminder's own timing count from this, so the two can't disagree.
  *
  * The row is found through `activity_confirmed_lookup`, by the commitment
- * alone, for the reason `moveOfSlot` gives.
+ * alone, for the reason `moveOfThisSlot` gives.
  */
 export const commitmentFinalAt = sql`coalesce(
   (
@@ -73,8 +73,8 @@ export const commitmentFinalAt = sql`coalesce(
 )`.mapWith(commitments.createdAt);
 
 /**
- * A `slot.rescheduled` row, aliased `m`, for the slot `slotId`, found through
- * `activity_move_lookup`.
+ * A `slot.rescheduled` row, aliased `m`, for the slot in the joined query,
+ * found through `activity_move_lookup`.
  *
  * Not scoped to the slot's signup, on purpose: a slot id is unique, and a move
  * is always recorded under its own slot's signup, so the result is the same,
@@ -82,13 +82,8 @@ export const commitmentFinalAt = sql`coalesce(
  * a reason to walk `activity_by_signup_occurred`, the signup's whole history,
  * page views included, for every commitment it checks.
  */
-export function moveOfSlot(slotId: SQL): SQL {
-  return sql`m.event_type = 'slot.rescheduled'
-  AND (m.payload->>'slotId') = ${slotId}`;
-}
-
-/** A `slot.rescheduled` row, aliased `m`, for the slot in the joined query. */
-export const moveOfThisSlot = moveOfSlot(sql`${slots.id}`);
+export const moveOfThisSlot: SQL = sql`m.event_type = 'slot.rescheduled'
+  AND (m.payload->>'slotId') = ${slots.id}`;
 
 /**
  * A slot's time cut to milliseconds, ready to compare with a time an activity
@@ -96,12 +91,9 @@ export const moveOfThisSlot = moveOfSlot(sql`${slots.id}`);
  * milliseconds, while `slots.slot_at` is a `timestamptz` that can hold
  * microseconds, so a comparison of the two must cut the column first or stop
  * matching. Wraps only the cut, so callers choose `=` or `IS DISTINCT FROM`.
- * `slotAt` is the joined slot's time unless given: any SQL expression, such as
- * a bound time.
+ * It reads the slot in the joined query.
  */
-export function slotTimeAsLogged(slotAt: SQLWrapper = slots.slotAt): SQL {
-  return sql`date_trunc('milliseconds', ${slotAt})`;
-}
+export const slotTimeAsLogged: SQL = sql`date_trunc('milliseconds', ${slots.slotAt})`;
 
 /**
  * The slot's time now is one the organizer moved it to: the newest move's `to`
@@ -119,7 +111,7 @@ export const slotTimeFromMove: SQL = sql`(
     WHERE ${moveOfThisSlot}
     ORDER BY m.occurred_at DESC
     LIMIT 1
-  ) = ${slotTimeAsLogged()}
+  ) = ${slotTimeAsLogged}
 )`;
 
 /**
@@ -189,7 +181,7 @@ const TOLD_EVENTS = sql`('commitment.confirmation_sent', 'reminder.sent', 'slot.
  * same way. The slot's side is compared as `slotTimeAsLogged`.
  */
 export const toldDifferentTime: SQL = (() => {
-  // Not scoped to the signup, for the reason `moveOfSlot` gives: the
+  // Not scoped to the signup, for the reason `moveOfThisSlot` gives: the
   // commitment id alone finds its rows, through `activity_told_lookup`.
   const lastTold = (column: SQL) => sql`(
     SELECT ${column} FROM activity t
@@ -209,7 +201,7 @@ export const toldDifferentTime: SQL = (() => {
     ORDER BY m.occurred_at ASC
     LIMIT 1
   )`;
-  const now = slotTimeAsLogged();
+  const now = slotTimeAsLogged;
   return sql`(CASE
     WHEN ${toldSlotAt} IS NOT NULL
       THEN (${toldSlotAt} #>> '{}')::timestamptz IS DISTINCT FROM ${now}

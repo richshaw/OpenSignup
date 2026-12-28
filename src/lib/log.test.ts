@@ -34,12 +34,18 @@ function queryError() {
   );
 }
 
-function keyInsertError() {
-  return new DrizzleQueryError(
-    'insert into "signing_keys" ("kid", "alg", "jwk") values ($1, $2, $3)',
-    ['FAKE_KID', 'RS256', 'FAKE_PRIVATE_JWK'],
-    driverError(),
+const KEY_INSERT =
+  'insert into "oauth_signing_keys" ("kid", "alg", "jwk") values ($1, $2, $3) returning "kid"';
+const FAKE_PRIVATE_KEY = 'made-up-private-key-for-this-test';
+
+/** A signing key that failed to save. Postgres repeats the row in `detail`, key and all. */
+function signingKeyError() {
+  const jwk = JSON.stringify({ kty: 'EC', crv: 'P-256', d: FAKE_PRIVATE_KEY });
+  const driver = Object.assign(
+    new Error('null value in column "alg" violates not-null constraint'),
+    { name: 'PostgresError', code: '23502', detail: `Failing row contains (key-1, null, ${jwk}).` },
   );
+  return new DrizzleQueryError(KEY_INSERT, ['key-1', null, jwk], driver);
 }
 
 const VALUE = 'SECRET-VALUE-3f9a';
@@ -65,23 +71,33 @@ describe('log: secret fields', () => {
     expect(text.trim().split('\n')).toHaveLength(11);
   });
 
-  it('keeps a plain field beside a removed secret', () => {
+  it.each([
+    [
+      'nested in objects',
+      { slot: { helper: { name: 'Robin', token: VALUE } } },
+      { slot: { helper: { name: 'Robin' } } },
+    ],
+    [
+      'inside an array',
+      { helpers: [{ name: 'Robin', password: VALUE }] },
+      { helpers: [{ name: 'Robin' }] },
+    ],
+  ])('keeps what sits beside a secret %s', (_where, given, kept) => {
     const { logger, output } = capture();
-    logger.warn({ a: { b: { token: VALUE, signupId: 'sig_0123456789' } } }, 'nested');
-    logger.warn({ items: [{ token: VALUE, slotId: 'slot_0123456789' }] }, 'in an array');
-    const text = output();
-    expect(text).not.toContain(VALUE);
-    expect(text).toContain('sig_0123456789');
-    expect(text).toContain('slot_0123456789');
+    logger.info({ given });
+    expect((JSON.parse(output()) as { given: unknown }).given).toEqual(kept);
   });
 
-  it('keeps an error code, which is not a secret', () => {
+  it('keeps a code, which says what went wrong', () => {
     const { logger, output } = capture();
-    logger.warn({ code: 'E_SIGNUP_FULL' }, 'a full signup');
-    logger.warn({ err: Object.assign(new Error('boom'), { code: '23505' }) }, 'a driver error');
-    const text = output();
-    expect(text).toContain('E_SIGNUP_FULL');
-    expect(text).toContain('23505');
+    logger.warn({ code: 'capacity_full' }, 'refused');
+    logger.warn({ err: driverError() }, 'insert failed');
+    const [refused, failed] = output()
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as { code?: string; err?: { code?: string } });
+    expect(refused?.code).toBe('capacity_full');
+    expect(failed?.err?.code).toBe('23505');
   });
 
   it("leaves the caller's objects as they were", () => {
@@ -161,14 +177,18 @@ describe('log: query errors', () => {
     expect(line.err.stack).toContain('log.test.ts');
   });
 
-  it('drops a fake private JWK from a key-insert error', () => {
+  it('never logs a signing key that failed to save', () => {
     const { logger, output } = capture();
-    logger.error({ err: keyInsertError() }, 'oauth: signing keys could not be created');
+    const err = signingKeyError();
+    // Drizzle's own message has it, so there is something to keep out.
+    expect(err.message).toContain(FAKE_PRIVATE_KEY);
+    logger.error({ err }, 'no signing key');
     const out = output();
-    expect(out).not.toContain('FAKE_PRIVATE_JWK');
+
+    expect(out).not.toContain(FAKE_PRIVATE_KEY);
     const line = JSON.parse(out) as { err: { message: string } };
-    expect(line.err.message).toContain('insert into "signing_keys"');
-    expect(out).toContain('duplicate key value');
+    expect(line.err.message).toContain(KEY_INSERT);
+    expect(line.err.message).toContain('null value in column "alg" violates not-null constraint');
   });
 
   it('scrubs a query error that is the cause of another error', () => {

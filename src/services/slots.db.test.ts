@@ -7,11 +7,13 @@ import * as schema from '@/db/schema';
 import { activity } from '@/db/schema/activity';
 import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
-import { slots } from '@/db/schema/slots';
+import { slots, type Slot } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { getEnv } from '@/lib/env';
+import type { ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
+import type { Result } from '@/lib/result';
 import { commitToSlot } from '@/services/commitments';
 import { createSignup, deleteSignup, publishSignup, updateSignup } from '@/services/signups';
 import { deleteField, listFieldsForSignup } from '@/services/slot-fields';
@@ -243,9 +245,10 @@ describe('updateSlot capacity validation (db)', () => {
   });
 });
 
-describe('slot capacity is capped at the int column (db)', () => {
+describe('the largest capacity (db)', () => {
+  // The top of a Postgres 4-byte integer, the type of slots.capacity.
+  const TOP = 2147483647;
   let fx: Fixture;
-  const MAX = 2_147_483_647;
 
   beforeAll(async () => {
     fx = await setupWorkspace();
@@ -255,54 +258,74 @@ describe('slot capacity is capped at the int column (db)', () => {
     await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
   });
 
-  function expectCapacityRefused(r: { ok: boolean; error?: { code: string; field?: string } }) {
-    expect(r.ok, JSON.stringify(r)).toBe(false);
-    if (r.ok) return;
-    expect(r.error?.code).toBe('invalid_input');
-    expect(r.error?.field).toMatch(/(^|\.)capacity$/);
-  }
+  // The writes tested below, each with the field its refusal names.
+  const writes: [
+    by: string,
+    field: string,
+    write: (
+      at: { signupId: string; slotId: string },
+      capacity: number,
+    ) => Promise<Result<Slot | Slot[], ServiceError>>,
+  ][] = [
+    [
+      'addSlot',
+      'capacity',
+      ({ signupId }, capacity) => addSlot(fx.db, fx.actor, signupId, { capacity }),
+    ],
+    [
+      'addSlotsBulk',
+      'rows.0.capacity',
+      ({ signupId }, capacity) => addSlotsBulk(fx.db, fx.actor, signupId, { rows: [{ capacity }] }),
+    ],
+    [
+      'addSlotsBulk, second to a good row,',
+      'rows.1.capacity',
+      ({ signupId }, capacity) =>
+        addSlotsBulk(fx.db, fx.actor, signupId, { rows: [{ capacity: 8 }, { capacity }] }),
+    ],
+    [
+      'updateSlot',
+      'capacity',
+      ({ slotId }, capacity) => updateSlot(fx.db, fx.actor, slotId, { capacity }),
+    ],
+    [
+      'updateSlotsBulk',
+      'slots.0.capacity',
+      ({ signupId, slotId }, capacity) =>
+        updateSlotsBulk(fx.db, fx.actor, signupId, { slots: [{ slotId, capacity }] }),
+    ],
+  ];
 
-  it('refuses a capacity past the column on addSlot, addSlotsBulk and updateSlot', async () => {
-    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Capacity cap test', 1);
-    const slotIds = async () =>
-      (await fx.db.select({ id: slots.id }).from(slots).where(eq(slots.signupId, signupId)))
-        .map((s) => s.id)
-        .sort();
-    const before = await slotIds();
+  const stored = async (signupId: string) =>
+    listSlotsForSignup(fx.db, await signupRef(fx.db, signupId));
 
-    expectCapacityRefused(await addSlot(fx.db, fx.actor, signupId, { capacity: MAX + 1 }));
-    // A good row beside the bad one: the whole bulk add is refused, not just that row.
-    expectCapacityRefused(
-      await addSlotsBulk(fx.db, fx.actor, signupId, {
-        rows: [{ capacity: 1 }, { capacity: MAX + 1 }],
-      }),
-    );
-    expectCapacityRefused(await updateSlot(fx.db, fx.actor, slotId, { capacity: MAX + 1 }));
+  it.each(writes)(
+    '%s refuses one more, naming %s, and writes nothing',
+    async (_by, field, write) => {
+      const at = await makeOpenSignupWithSlot(fx, 'One past the top', 5);
+      const before = await stored(at.signupId);
 
-    // The refused adds left no slot behind, and the refused update changed nothing.
-    expect(await slotIds()).toEqual(before);
-    const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
-    expect(slot!.capacity).toBe(1);
-  });
+      expect(await write(at, TOP + 1)).toMatchObject({
+        ok: false,
+        error: { code: 'invalid_input', field },
+      });
+      expect(await stored(at.signupId)).toEqual(before);
+    },
+  );
 
-  it('still saves a capacity at the column maximum', async () => {
-    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Capacity max test', 1);
+  it.each(writes)('%s saves it, and answers with it', async (_by, _field, write) => {
+    const at = await makeOpenSignupWithSlot(fx, 'At the top', 5);
+    const result = await write(at, TOP);
+    if (!result.ok) throw new Error(result.error.message);
 
-    const added = await addSlot(fx.db, fx.actor, signupId, { capacity: MAX });
-    expect(added.ok, JSON.stringify(added)).toBe(true);
-    if (added.ok) expect(added.value.capacity).toBe(MAX);
-
-    const bulk = await addSlotsBulk(fx.db, fx.actor, signupId, { rows: [{ capacity: MAX }] });
-    expect(bulk.ok, JSON.stringify(bulk)).toBe(true);
-    if (bulk.ok) expect(bulk.value.map((s) => s.capacity)).toEqual([MAX]);
-
-    const updated = await updateSlot(fx.db, fx.actor, slotId, { capacity: MAX });
-    expect(updated.ok, JSON.stringify(updated)).toBe(true);
-    if (updated.ok) expect(updated.value.capacity).toBe(MAX);
+    const full = (await stored(at.signupId)).filter((s) => s.capacity === TOP);
+    expect(full).toHaveLength(1);
+    // One slot, or a list of them from the bulk writes.
+    expect([result.value].flat()).toContainEqual(full[0]);
   });
 });
 
-describe('updateSlot refuses an update that asks for nothing (db)', () => {
+describe('an update with nothing in it (db)', () => {
   let fx: Fixture;
 
   beforeAll(async () => {
@@ -313,34 +336,51 @@ describe('updateSlot refuses an update that asks for nothing (db)', () => {
     await teardownWorkspace(fx.db, fx.workspaceId, fx.organizerId);
   });
 
-  it('answers invalid_input, writes no activity and leaves updatedAt alone', async () => {
-    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Empty update test', 2);
-    const [before] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
-    const actsBefore = await fx.db.select().from(activity).where(eq(activity.signupId, signupId));
+  /** What a save would leave a mark on: the slot's row and the signup's activity. */
+  async function traces(signupId: string, slotId: string) {
+    const [slot] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
+    if (!slot) throw new Error('slot not found');
+    const entries = await fx.db
+      .select()
+      .from(activity)
+      .where(eq(activity.signupId, signupId))
+      .orderBy(activity.id);
+    return { slot, entries };
+  }
 
-    for (const input of [{}, { capacity: undefined }, { values: {} }]) {
-      const r = await updateSlot(fx.db, fx.actor, slotId, input);
-      expect(r.ok, JSON.stringify(r)).toBe(false);
-      if (r.ok) return;
-      expect(r.error).toStrictEqual({
-        code: 'invalid_input',
-        message: 'nothing to update',
-        suggestion: 'pass values, capacity or status',
-      });
-    }
+  it.each([
+    ['no keys', {}],
+    ['a key that is undefined', { status: undefined }],
+    ['values that name no field', { values: {} }],
+  ])('is refused when it has %s, and leaves no trace', async (_what, update) => {
+    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Nothing to save', 2);
+    const before = await traces(signupId, slotId);
 
-    const [after] = await fx.db.select().from(slots).where(eq(slots.id, slotId));
-    expect(after!.updatedAt).toEqual(before!.updatedAt);
-    const actsAfter = await fx.db.select().from(activity).where(eq(activity.signupId, signupId));
-    expect(actsAfter.filter((a) => a.eventType === 'slot.updated')).toHaveLength(0);
-    expect(actsAfter).toHaveLength(actsBefore.length);
+    const result = await updateSlot(fx.db, fx.actor, slotId, update);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toStrictEqual({
+      code: 'invalid_input',
+      message: 'nothing to update',
+      suggestion: 'pass values, capacity or status',
+    });
+    const after = await traces(signupId, slotId);
+    expect(after.slot.updatedAt).toEqual(before.slot.updatedAt);
+    expect(after.entries).toEqual(before.entries);
   });
 
-  it('still saves an update that sets one key', async () => {
-    const { slotId } = await makeOpenSignupWithSlot(fx, 'One-key update test', 2);
-    const r = await updateSlot(fx.db, fx.actor, slotId, { status: 'closed' });
-    expect(r.ok, JSON.stringify(r)).toBe(true);
-    if (r.ok) expect(r.value.status).toBe('closed');
+  it('does not get in the way of an update that sets one thing only', async () => {
+    const { signupId, slotId } = await makeOpenSignupWithSlot(fx, 'Close it', 2);
+    const before = await traces(signupId, slotId);
+
+    const result = await updateSlot(fx.db, fx.actor, slotId, { status: 'closed' });
+
+    if (!result.ok) throw new Error(result.error.message);
+    const after = await traces(signupId, slotId);
+    expect(after.slot).toMatchObject({ status: 'closed', capacity: 2 });
+    expect(result.value).toEqual(after.slot);
+    expect(after.entries).toHaveLength(before.entries.length + 1);
   });
 });
 

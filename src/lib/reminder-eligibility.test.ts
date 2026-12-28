@@ -13,20 +13,17 @@ describe('willSendReminder', () => {
     expect(willSendReminder({ sendReminders: false, slotAt: hoursOut(72), finalAt })).toBe(false);
   });
 
-  it('is false when the participant opted out of reminders', () => {
-    // Same email re-signs after "Stop reminders": the participant row keeps
-    // remindersOptedOutAt, so the receipt must not promise one (#423).
+  // Signing up again with the same email reuses the participant, and with it a
+  // stop they asked for earlier, so a new receipt must not promise a reminder
+  // (issue #423).
+  it('is false for someone who has stopped reminders, however long ago', () => {
+    const remindersOptedOutAt = hoursOut(-24 * 30);
     expect(
-      willSendReminder({
-        sendReminders: true,
-        slotAt: hoursOut(72),
-        finalAt,
-        remindersOptedOutAt: new Date('2026-09-04T10:00:00.000Z'),
-      }),
+      willSendReminder({ sendReminders: true, slotAt: hoursOut(72), finalAt, remindersOptedOutAt }),
     ).toBe(false);
   });
 
-  it('is true when the participant never opted out', () => {
+  it('is true for someone who has not stopped them', () => {
     expect(
       willSendReminder({
         sendReminders: true,

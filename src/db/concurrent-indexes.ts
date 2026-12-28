@@ -54,7 +54,7 @@ export const CONCURRENT_INDEXES: ConcurrentIndex[] = [
   },
   {
     name: 'activity_move_lookup',
-    // A slot's moves, newest or oldest first: `moveOfSlot` in
+    // A slot's moves, newest or oldest first: `moveOfThisSlot` in
     // src/jobs/notify-rules.ts, which the reminder and slot-change jobs ask
     // of every commitment they check. Without it the planner reaches for the
     // signup's whole history (`activity_by_signup_occurred`), page views
