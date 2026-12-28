@@ -5,14 +5,20 @@
  * downloads on a first visit: the page's own chunks, those of every layout
  * above it, and those of any parallel-route slot rendered beside it (such as
  * @crumbs). Next's build table counts the page's chunks only, so it reads a
- * little lower. A route listed in budgets.json is held to its own number;
- * every other page to "*". Over budget fails; well under prints a note to
- * lower the budget, so a saving stays saved.
+ * little lower. A route listed in budgets.json is held to its own limit, every
+ * other page to "*", and a page over its limit fails.
  *
- * A site that adds pages of its own, in a repo that merges this one, budgets
- * them in budgets.instance.json, which this repo never ships. Its routes then
- * stay out of budgets.json, and merges from here don't conflict with them. A
- * route in both files is held to the instance's number.
+ * The limits are loose on purpose. They are there to catch a whole library
+ * landing on a page by mistake (zod, which has done it, is about 14 kB), not a
+ * few bytes: on a simulated slow phone, 14 kB made a signup's page a tenth of a
+ * second slower and 1 kB made no difference. So a limit is a multiple of
+ * STEP_KB with at least STEP_KB to spare when it's set, and isn't lowered when
+ * a page gets smaller. The table lists every page, for anyone looking for
+ * growth the limits let through.
+ *
+ * A site that merges this repo, and has a page that needs a higher limit, sets
+ * it in budgets.instance.json, which this repo never ships, so merges from here
+ * don't conflict with it. A route in both files is held to the instance's.
  *
  * In CI it also writes the table, and on a pull request what the change adds
  * and removes, to the job summary.
@@ -21,7 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-const LOWER_NOTE_KB = 2;
+const STEP_KB = 5;
 
 const manifestPath = '.next/app-build-manifest.json';
 if (!existsSync(manifestPath)) {
@@ -37,11 +43,10 @@ const budgets = {
   ...JSON.parse(readFileSync('budgets.json', 'utf8')).firstLoadJsKb,
   ...instanceBudgets,
 };
-// The file a route's budget comes from, for messages that say where to change it.
+// The file a route's limit comes from, for messages that say where to change it.
 const fileFor = (route) => (route in instanceBudgets ? INSTANCE_BUDGETS : 'budgets.json');
-// Where to change the budget a page is held to. A page without its own line is
-// held to "*"; when budgets.json sets that, a page only the site has gets its
-// own line in the instance file rather than in budgets.json.
+// Where to raise the limit a page is held to. A page without its own line gets
+// one, in the instance file when only the site has the page.
 const whereFor = (r) => {
   if (r.named) return fileFor(r.route);
   if (fileFor('*') === INSTANCE_BUDGETS) return INSTANCE_BUDGETS;
@@ -95,36 +100,24 @@ for (const route of Object.keys(budgets)) {
 }
 
 const over = rows.filter((r) => r.kb > r.budget);
-const largestOther = rows.find((r) => !r.named);
-// The largest unnamed page stands for the "*" budget.
-const roomy = rows.filter(
-  (r) => (r.named || r === largestOther) && r.budget - r.kb > LOWER_NOTE_KB,
-);
-const shown = rows.filter((r) => r.named || r.kb > r.budget || r === largestOther);
 
-const fmt = (kb) => `${kb.toFixed(1)} kB`;
+// Rounded up, so a page just over its limit doesn't print as the limit itself.
+const fmt = (kb) => `${(Math.ceil(kb * 10) / 10).toFixed(1)} kB`;
 const table = [
-  '| Page | First-load JS (gzip) | Budget |',
+  '| Page | First-load JS (gzip) | Limit |',
   '| --- | --- | --- |',
-  ...shown.map(
-    (r) =>
-      `| \`${r.route}\` | ${fmt(r.kb)} | ${r.budget} kB${r.named ? '' : ' (any other page)'}${r.kb > r.budget ? ' ❌' : ''} |`,
+  ...rows.map(
+    (r) => `| \`${r.route}\` | ${fmt(r.kb)} | ${r.budget} kB${r.kb > r.budget ? ' ❌' : ''} |`,
   ),
 ];
 
 console.log(table.join('\n'));
 for (const r of over) {
+  const next = Math.ceil((r.kb + STEP_KB) / STEP_KB) * STEP_KB;
   console.error(
-    `${r.route} loads ${fmt(r.kb)} of JavaScript, over its ${r.budget} kB budget. ` +
-      `Make it smaller, or raise the budget in ${whereFor(r)} and say why in the PR.`,
-  );
-}
-for (const r of roomy) {
-  const what = r.named ? `${r.route} loads` : 'The largest page without its own budget loads';
-  const which = r.named ? 'its' : 'the "*"';
-  console.log(
-    `${what} ${fmt(r.kb)}, well under ${which} ${r.budget} kB budget. ` +
-      `Lower it to ${Math.ceil(r.kb) + 1} in ${fileFor(r.named ? r.route : '*')} so it stays there.`,
+    `${r.route} loads ${fmt(r.kb)} of JavaScript, over its ${r.budget} kB limit. ` +
+      `Look for a library the page doesn't need, or shouldn't load until it's used. ` +
+      `If it needs them all, set its limit to ${next} in ${whereFor(r)} and say why in the PR.`,
   );
 }
 
