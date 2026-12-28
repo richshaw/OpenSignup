@@ -30,8 +30,7 @@ export function TabsNav({ signupId, counts, labels }: TabsNavProps) {
   // a middle click never reaches onClick, so those leave it be.
   const dropPendingFix = useDropPendingFix();
   // Null only outside a BuildBridge, and the signup layout always renders the
-  // tabs inside one. A guard with a message would cost every signup page bytes
-  // that budgets.json doesn't have.
+  // tabs inside one.
   const slots = useSlotCount()!;
 
   const activeTab: TabId = (() => {
