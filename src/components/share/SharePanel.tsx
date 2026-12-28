@@ -434,11 +434,7 @@ function WebsiteCode({
         />
       </div>
       <div className={phone ? 'grid grid-cols-2 gap-2' : 'flex'}>
-        <button
-          type="button"
-          onClick={onCopy}
-          className={secondaryAction(phone)}
-        >
+        <button type="button" onClick={onCopy} className={secondaryAction(phone)}>
           {copied ? (
             <Check size={14} strokeWidth={2.6} aria-hidden="true" />
           ) : (
