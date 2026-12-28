@@ -11,12 +11,17 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { useClipboardCopy } from '@/hooks/useClipboardCopy';
 import { useLocale, useTranslations } from 'next-intl';
+import { useSiteWords } from '@/lib/use-site-words';
 import { suggestEmail } from '@/lib/email-suggest';
 import { homePath } from '@/lib/landing-cta';
-import { buildIcs, calendarFileName } from '@/lib/ics';
-import { publicSignupPath, SIGN_UP_SLOT_PARAM } from '@/lib/participant-paths';
+import {
+  ANOTHER_SIGN_UP_PARAM,
+  publicSignupPath,
+  SIGN_UP_SLOT_PARAM,
+} from '@/lib/participant-paths';
+import { SaveSpot } from '@/components/save-spot';
+import { sheetExtras } from '@/site/sheet-extras';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { FormError } from '@/components/ui/form-error';
 import { offersAlternatives } from './capacity-message';
@@ -27,6 +32,8 @@ import {
 } from './participant-error';
 import { PREFILL_KEY } from './prefill-key';
 import { Field, NotesAndSpots } from './participant-fields';
+import type { KnownAs } from './signup-view-types';
+import { SiteButtonLabel, SiteSheetLines } from './site-sheet';
 import { ACTION_SIZING } from './slot-format';
 import { urlBreakSegments } from './url-breaks';
 
@@ -47,12 +54,7 @@ interface CommitDialogProps {
    */
   slotContext: string;
   slotAt: string | null;
-  /**
-   * Whether the slot carries a time of its own: the row's `hasTime`, which the
-   * server decides. A date-only slot's `slotAt` is a noon-UTC anchor (see
-   * `extractSlotAt`), not a time anyone typed, so its calendar export is an
-   * all-day event.
-   */
+  /** Whether the slot carries a time of its own: the row's `hasTime`, which the server decides. */
   slotHasTime: boolean;
   /** When the slot ends, the row's `endAt`, so its calendar event does too. */
   slotEndAt: string | null;
@@ -70,9 +72,10 @@ interface CommitDialogProps {
   signupTitle: string;
   slug: string;
   /**
-   * The signup's `requireEmail` setting when the page rendered. When false the
-   * email box is optional, and someone who leaves it blank gets no email, so
-   * the success screen tells them to save the link it shows.
+   * Whether this slot needs an email, when the page rendered: the signup's
+   * `requireEmail` setting, or a site's own need (`SignupPage.needsEmail`).
+   * When false the email box is optional, and someone who leaves it blank gets
+   * no email, so the success screen tells them to save the link it shows.
    */
   requireEmail: boolean;
   /**
@@ -95,16 +98,28 @@ interface CommitDialogProps {
    * parameter, so a reload, or Done's refresh, doesn't open it again.
    */
   openOnLoad?: boolean;
+  /**
+   * Ask for another sign-up on a slot the person already has one on, because
+   * the address said so too (`ANOTHER_SIGN_UP_PARAM`). Refused as a second
+   * sign-up always is unless the site allows it.
+   */
+  another?: true | undefined;
+  /**
+   * Who to start the form as, in place of what this browser remembers: the
+   * person whose sign-up on the slot the page found. The email shows even
+   * where it's optional, since another sign-up has to be under the same one.
+   */
+  knownAs?: KnownAs | null;
+  /**
+   * What a site's own lines in the sheet need (`signupPage.load`), or left
+   * out for none.
+   */
+  site?: { data: unknown };
 }
 
 /** What the sheet says went wrong, and whether to offer other slots. */
 interface DialogError extends ParticipantErrorCopy {
   seeAlternatives?: boolean;
-}
-
-interface PrefillState {
-  name: string;
-  email: string;
 }
 
 /**
@@ -116,12 +131,12 @@ function newIdempotencyKey(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function readPrefill(): PrefillState | null {
+function readPrefill(): KnownAs | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(PREFILL_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PrefillState>;
+    const parsed = JSON.parse(raw) as Partial<KnownAs>;
     if (typeof parsed.name !== 'string' || typeof parsed.email !== 'string') return null;
     return { name: parsed.name, email: parsed.email };
   } catch {
@@ -134,7 +149,7 @@ function strong(chunks: ReactNode) {
   return <strong className="text-ink">{chunks}</strong>;
 }
 
-function writePrefill(value: PrefillState): void {
+function writePrefill(value: KnownAs): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(PREFILL_KEY, JSON.stringify(value));
@@ -160,6 +175,9 @@ export default function CommitDialog({
   sendsReminder,
   invite,
   openOnLoad = false,
+  another,
+  knownAs,
+  site,
 }: CommitDialogProps) {
   const router = useRouter();
   // Its text, from the messages the page gives ClientMessages in the signup's
@@ -168,29 +186,29 @@ export default function CommitDialog({
   const tFields = useTranslations('participant.fields');
   const tSlot = useTranslations('participant.slot');
   const tErrors = useTranslations('participant.errors');
+  const tSite = useSiteWords('participant');
   const [open, setOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<DialogError | null>(null);
   const [success, setSuccess] = useState<{
     commitmentId: string;
     editUrl: string;
-    /** False when they left the email blank, so nothing will send them the link. */
+    /** The site's rule holds this sign-up, so it isn't final yet. */
+    held: boolean;
+    /**
+     * False when they left the email blank, or the sign-up is only held, so
+     * nothing sends them the link.
+     */
     emailed: boolean;
     /** The address the link went to, as they typed it, or '' when blank. */
     email: string;
   } | null>(null);
-  const [prefill, setPrefill] = useState<PrefillState | null>(null);
+  const [prefill, setPrefill] = useState<KnownAs | null>(null);
   const [emailValue, setEmailValue] = useState('');
   // The organizer can make the email required again after this page rendered.
   // The server then refuses a blank one, and the box says so from then on.
   const [emailNowRequired, setEmailNowRequired] = useState(false);
   const emailRequired = requireEmail || emailNowRequired;
-  // Both buttons copy the same link and only one is on screen at a time, so one
-  // hook covers them. It owns the "Link copied" window, and clears the previous
-  // timer on a second copy — the hand-written versions here did not.
-  const linkCopy = useClipboardCopy();
-  // What happened to the last Copy link, said in a live region.
-  const [copyFailed, setCopyFailed] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -207,13 +225,13 @@ export default function CommitDialog({
   // Read before the sheet opens, so the form's first render already has the
   // remembered name and the autofocus below can go by it.
   const handleOpen = useCallback(() => {
-    const stored = readPrefill();
+    const stored = knownAs ?? readPrefill();
     setPrefill(stored);
     // Where the email is optional the box starts blank, so someone who chose
     // to leave it out does not send a remembered one by accident.
-    setEmailValue(requireEmail ? (stored?.email ?? '') : '');
+    setEmailValue(requireEmail || knownAs ? (stored?.email ?? '') : '');
     setOpen(true);
-  }, [requireEmail]);
+  }, [requireEmail, knownAs]);
 
   // After hydration, since the remembered name and email are only in the
   // browser. The ref keeps it to once: React runs effects twice in
@@ -229,6 +247,7 @@ export default function CommitDialog({
     window.setTimeout(() => {
       const url = new URL(window.location.href);
       url.searchParams.delete(SIGN_UP_SLOT_PARAM);
+      url.searchParams.delete(ANOTHER_SIGN_UP_PARAM);
       window.history.replaceState(null, '', url);
     }, 0);
   }, [openOnLoad, handleOpen]);
@@ -307,12 +326,15 @@ export default function CommitDialog({
       notes: String(data.get('notes') ?? '') || undefined,
       // No Spots field when only one place is open (see `spotsLeft`), so 1.
       quantity: Number(data.get('quantity') ?? 1),
+      // Left out of what is sent unless the address asked for it.
+      another,
     };
     const sent = JSON.stringify(body);
     if (lastAttempt.current?.body !== sent) {
       lastAttempt.current = { body: sent, key: newIdempotencyKey() };
     }
     const idempotencyKey = lastAttempt.current.key;
+    let leaving = false;
     try {
       const res = await fetch(`/api/slots/${slotId}/commitments`, {
         method: 'POST',
@@ -334,7 +356,7 @@ export default function CommitDialog({
           // connection.
           failure?.code
             ? {
-                ...participantErrorCopy(failure, 'join', tErrors),
+                ...participantErrorCopy(failure, 'join', tErrors, tSite),
                 seeAlternatives: offersAlternatives(failure),
               }
             : { message: t('unreadable.message'), suggestion: t('unreadable.suggestion') },
@@ -353,10 +375,22 @@ export default function CommitDialog({
       }
       // A blank email keeps the one remembered from an earlier sign-up.
       writePrefill({ name, email: email || (readPrefill()?.email ?? '') });
+      // Held, on a site with a page of its own where it goes on
+      // (src/site/held-next.ts). A full page load, not router.push: that page
+      // may be under another root layout, where a client navigation can record
+      // its view twice. Confirm stays busy until this page is gone, and
+      // ReloadWhenRestored sees to it if the browser brings the page back.
+      const next = payload._links?.next?.href;
+      if (next) {
+        leaving = true;
+        window.location.assign(next);
+        return;
+      }
       setSuccess({
         commitmentId: payload.data.commitment.id,
         editUrl: payload.data.editUrl,
-        emailed: email !== '',
+        held: payload.data.held === true,
+        emailed: email !== '' && payload.data.held !== true,
         email,
       });
       // Don't refresh server state yet — that would re-render the parent and
@@ -369,7 +403,7 @@ export default function CommitDialog({
       // that sign-up back rather than making a second.
       setError({ message: t('unreachable.message'), suggestion: t('unreachable.suggestion') });
     } finally {
-      setSubmitting(false);
+      if (!leaving) setSubmitting(false);
     }
   }
 
@@ -380,70 +414,9 @@ export default function CommitDialog({
     setError(null);
     setReported(null);
     if (wasSuccess) lastAttempt.current = null;
-    // The sheet stays mounted, so a copy just before Done would otherwise
-    // still say Link copied on the next sign-up's panel.
-    linkCopy.reset();
-    setCopyFailed(false);
     if (wasSuccess) router.refresh();
   }
 
-  function handleDownloadIcs() {
-    if (!slotAt || !success) return;
-    const start = new Date(slotAt);
-    const ics = buildIcs({
-      uid: `${success.commitmentId}@opensignup.org`,
-      title: t('calendarTitle', { title: signupTitle, slot: slotTitle }),
-      description: t('calendarDescription', { url: success.editUrl }),
-      url: success.editUrl,
-      start,
-      end: slotEndAt ? new Date(slotEndAt) : null,
-      allDay: !slotHasTime,
-    });
-    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = calendarFileName(slug, slotTitle);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 0);
-  }
-
-  // The link changes or cancels this person's spot, so the share sheet is for
-  // keeping it (Notes, a message to yourself or a partner), not for telling
-  // the group: the button and the text it fills in both say so, and the text
-  // says to keep the link private in every language (tested for each).
-  async function handleShare() {
-    if (!success) return;
-    const shareData = {
-      title: signupTitle,
-      text: t('shareText', { slot: slotName }),
-      url: success.editUrl,
-    };
-    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
-    if (typeof nav.share === 'function') {
-      try {
-        await nav.share(shareData);
-        return;
-      } catch {
-        // user cancelled or share failed; fall through to copy
-      }
-    }
-    // last resort: if the clipboard refuses, do nothing — the link is on screen
-    await linkCopy.copy(success.editUrl);
-  }
-
-  // Someone without an email gets Copy link, not Save your link: the link is how
-  // they change or cancel, and a share sheet invites them to post it.
-  async function handleCopy() {
-    if (!success) return;
-    // No clipboard over plain HTTP, or the browser refused: say so in the region.
-    setCopyFailed(!(await linkCopy.copy(success.editUrl)));
-  }
-
-  // Save your link and Copy link each say "Link copied" on themselves after a copy.
-  const linkCopied = linkCopy.copied && !copyFailed;
   // The trigger's name and the sheet's: every row's button reads "Sign up".
   const signUpFor = t('signUpFor', { slot: actionName });
 
@@ -486,7 +459,7 @@ export default function CommitDialog({
         // assistive tech rather than read twice.
         title={
           success ? (
-            t('youreIn')
+            t(success.held ? 'holding.title' : 'youreIn')
           ) : (
             <>
               <span className="sr-only">{signUpFor}</span>
@@ -504,21 +477,23 @@ export default function CommitDialog({
         {success ? (
           <div className="space-y-4">
             <p className="text-sm text-ink-muted">
-              {success.emailed
-                ? // Named so a typo the suggestion list doesn't know is seen
-                  // here, not when no confirmation ever arrives.
-                  t.rich('savedEmailed', {
-                    slot: slotName,
-                    address: success.email,
-                    b: strong,
-                    email: (chunks) => <strong className="break-words text-ink">{chunks}</strong>,
-                  })
-                : t.rich('savedNotEmailed', {
-                    slot: slotName,
-                    // The calendar event carries the link: see handleDownloadIcs.
-                    calendar: slotAt ? 'yes' : 'no',
-                    b: strong,
-                  })}
+              {success.held
+                ? t('holding.body')
+                : success.emailed
+                  ? // Named so a typo the suggestion list doesn't know is seen
+                    // here, not when no confirmation ever arrives.
+                    t.rich('savedEmailed', {
+                      slot: slotName,
+                      address: success.email,
+                      b: strong,
+                      email: (chunks) => <strong className="break-words text-ink">{chunks}</strong>,
+                    })
+                  : t.rich('savedNotEmailed', {
+                      slot: slotName,
+                      // The calendar event carries the link: see SaveSpot.
+                      calendar: slotAt ? 'yes' : 'no',
+                      b: strong,
+                    })}
             </p>
             <a
               href={success.editUrl}
@@ -533,39 +508,18 @@ export default function CommitDialog({
                 </Fragment>
               ))}
             </a>
-            <div>
-              <div className="flex flex-wrap gap-2">
-                {slotAt ? (
-                  <button
-                    type="button"
-                    onClick={handleDownloadIcs}
-                    className="flex-1 rounded-lg border border-surface-sunk px-3 py-2 text-sm font-medium transition hover:bg-surface-raised"
-                  >
-                    {t('addToCalendar')}
-                  </button>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={success.emailed ? handleShare : handleCopy}
-                  className="flex-1 rounded-lg border border-surface-sunk px-3 py-2 text-sm font-medium transition hover:bg-surface-raised"
-                >
-                  {linkCopied
-                    ? t('linkCopied')
-                    : success.emailed
-                      ? t('saveYourLink')
-                      : t('copyLink')}
-                </button>
-              </div>
-              {success.emailed ? null : (
-                // In the page from the start, so a screen reader hears it
-                // change. Not display:none while empty, which would stop that.
-                // A copy shows on the button itself, so only the failure, which
-                // says what to do next, shows here on screen.
-                <p role="status" className={copyFailed ? 'mt-2 text-sm text-ink-muted' : 'sr-only'}>
-                  {copyFailed ? t('copyFailed') : linkCopied ? t('copied') : null}
-                </p>
-              )}
-            </div>
+            <SaveSpot
+              slug={slug}
+              signupTitle={signupTitle}
+              slotTitle={slotTitle}
+              slotName={slotName}
+              slotAt={slotAt}
+              slotHasTime={slotHasTime}
+              slotEndAt={slotEndAt}
+              commitmentId={success.commitmentId}
+              editUrl={success.editUrl}
+              emailed={success.emailed}
+            />
             <button
               type="button"
               onClick={handleClose}
@@ -668,6 +622,7 @@ export default function CommitDialog({
                   : undefined
               }
             />
+            {sheetExtras && site ? <SiteSheetLines data={site.data} slotId={slotId} /> : null}
             {error ? (
               <FormError ref={errorRef}>
                 <p className="font-medium">{error.message}</p>
@@ -698,7 +653,15 @@ export default function CommitDialog({
                 disabled={submitting}
                 className="flex-1 rounded-lg bg-brand px-4 py-3 text-sm font-medium text-white transition hover:bg-brand-hover disabled:opacity-50"
               >
-                {submitting ? t('signingUp') : t('confirm')}
+                {submitting ? (
+                  t('signingUp')
+                ) : sheetExtras && site ? (
+                  <SiteButtonLabel data={site.data} slotId={slotId}>
+                    {t('confirm')}
+                  </SiteButtonLabel>
+                ) : (
+                  t('confirm')
+                )}
               </button>
             </div>
           </form>

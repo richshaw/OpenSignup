@@ -151,6 +151,14 @@ async function makeCommitment(
   };
 }
 
+/** Checks that a commitment in an answer carries neither hash kept with it. */
+function expectNoHashes(commitment: unknown): void {
+  // So a missing or empty answer can't pass.
+  expect(commitment).toHaveProperty('id');
+  expect(commitment).not.toHaveProperty('editTokenHash');
+  expect(commitment).not.toHaveProperty('idempotencyKeyHash');
+}
+
 describe('/api/commitments/[id] (db)', () => {
   let fx: Fixture;
 
@@ -171,8 +179,7 @@ describe('/api/commitments/[id] (db)', () => {
     const payload = await res.json();
     expect(payload.data.id).toBe(c.id);
     expect(payload.data.participantName).toBe('Route Tester');
-    expect(payload.data).not.toHaveProperty('editTokenHash');
-    expect(payload.data).not.toHaveProperty('idempotencyKeyHash');
+    expectNoHashes(payload.data);
   });
 
   // Anyone holding an edit link can call this, and a signup's settings are
@@ -258,9 +265,7 @@ describe('/api/commitments/[id] (db)', () => {
     });
     const res = await PATCH(req, ctx);
     expect(res.status).toBe(200);
-    const data = (await res.json()).data;
-    expect(data).not.toHaveProperty('editTokenHash');
-    expect(data).not.toHaveProperty('idempotencyKeyHash');
+    expectNoHashes((await res.json()).data);
     const [row] = await fx.db
       .select({ notes: commitments.notes })
       .from(commitments)
@@ -302,8 +307,7 @@ describe('/api/commitments/[id] (db)', () => {
     expect(res.status).toBe(200);
     const payload = await res.json();
     const moved = payload.data;
-    expect(moved).not.toHaveProperty('editTokenHash');
-    expect(moved).not.toHaveProperty('idempotencyKeyHash');
+    expectNoHashes(moved);
     expect(moved.id).not.toBe(c.id);
     expect(moved.slotId).toBe(target.value.id);
     expect(moved.moved).toBeUndefined();

@@ -1,8 +1,7 @@
-/**
- * Organizer-facing signup limits, kept import-free so client components under
- * /app/signups/[id] can read them without pulling zod (and the rest of
- * `@/schemas/signups`) into their bundle. Mirrors `participant-limits.ts`.
- */
+// Limits on what organizers type about a signup. This file must import nothing:
+// the organizer's signup pages read these in the browser, and taking them from
+// the schemas instead would send all of zod along with them.
+
 export const TITLE_MIN_LENGTH = 2;
 export const TITLE_MAX_LENGTH = 120;
 export const DESCRIPTION_MAX_LENGTH = 2000;

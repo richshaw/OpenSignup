@@ -12,14 +12,9 @@ import { createElement, type ReactElement } from 'react';
 import type { CatalogLocale } from '@/i18n/config';
 import { getServerTranslator } from '@/i18n/server';
 import { TEST_LOCALES, type TestLocale } from '@/i18n/testing/locales';
-import { signInSubject, subjectOf } from '@/email/subjects';
-import {
-  CommitmentConfirmationEmail,
-  type CommitmentConfirmationEmailProps,
-} from '@/email/templates/commitment-confirmation';
+import { participantEmail } from '@/email/send';
+import { signInSubject } from '@/email/subjects';
 import { MagicLinkEmail } from '@/email/templates/magic-link';
-import { ReminderEmail, type ReminderEmailProps } from '@/email/templates/reminder';
-import { SlotChangedEmail, type SlotChangedEmailProps } from '@/email/templates/slot-changed';
 import { formatDuration } from '@/lib/format-duration';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { formatSlotDate, formatSlotTime } from '@/lib/slot-label';
@@ -44,27 +39,10 @@ interface EmailSample {
 }
 
 /**
- * A participant email's element and its subject, each built as
- * src/email/send.ts builds them, with the subject in the email's language.
+ * A participant email's element and its subject, as src/email/send.ts sends
+ * them, with the subject in the email's language.
  */
-function confirmation(props: CommitmentConfirmationEmailProps) {
-  return {
-    element: createElement(CommitmentConfirmationEmail, props),
-    subject: subjectOf.confirmation(props),
-  };
-}
-function reminder(props: ReminderEmailProps) {
-  return {
-    element: createElement(ReminderEmail, props),
-    subject: subjectOf.reminder(props),
-  };
-}
-function slotChanged(props: SlotChangedEmailProps) {
-  return {
-    element: createElement(SlotChangedEmail, props),
-    subject: subjectOf.slotChanged(props),
-  };
-}
+const { confirmation, reminder, slotChanged } = participantEmail;
 
 /**
  * The sign-in email in `locale`, as src/auth/config.ts sends it to an account

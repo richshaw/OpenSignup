@@ -7,7 +7,7 @@ import type { LabelledField } from '@/lib/slot-label';
 /**
  * The file an organizer downloads with the Responses tab's Download CSV: one
  * row per sign-up, one column per signup field headed by its label, then who
- * signed up and how it stands.
+ * signed up and how it stands, then any columns of a site's own.
  *
  * OpenSignup's own words, the response columns' names and each status, are in
  * the translator's language: the organizer's. What the organizer and their
@@ -22,25 +22,31 @@ import type { LabelledField } from '@/lib/slot-label';
  * The one thing besides those words that follows the organizer's language is
  * the separator between cells (`csvSeparator`), because Excel doesn't read it
  * from the file: it splits on the list separator of the computer's regional
- * settings, which is `;` wherever the decimal mark is a comma. The values,
- * numbers included, stay as stored.
+ * settings, which is `;` wherever the decimal mark is a comma. In that file an
+ * amount of money has a decimal comma too (`csvValue`), or a spreadsheet there
+ * reads it as text and can't add it up. Every other value, a Number field's
+ * included, stays as stored.
  */
 
-export interface ResponsesCsvInput {
+interface CsvCommitment {
+  id: string;
+  slotId: string;
+  participantName: string;
+  participantEmail: string | null;
+  status: CommitmentStatus;
+  quantity: number;
+  notes: string | null;
+  createdAt: Date;
+}
+
+export interface ResponsesCsvInput<C extends CsvCommitment = CsvCommitment> {
   fields: readonly LabelledField[];
   slots: readonly { id: string; values: unknown }[];
-  commitments: readonly {
-    id: string;
-    slotId: string;
-    participantName: string;
-    participantEmail: string | null;
-    status: CommitmentStatus;
-    quantity: number;
-    notes: string | null;
-    createdAt: Date;
-  }[];
-  /** `howCommitmentsEnded`: which cancelled ones an organizer removed or moved. */
+  commitments: readonly C[];
+  /** `howCommitmentsEnded`: which cancelled ones were removed, moved or released. */
   ended: ReadonlyMap<string, CommitmentEnding>;
+  /** A site's own columns, after all the others (`src/site/responses.tsx`). */
+  siteColumns: readonly { header: string; value: (commitment: C) => string | number | null }[];
 }
 
 /**
@@ -80,6 +86,13 @@ export function csvSeparator(locale: string): CsvSeparator {
 
 export type CsvSeparator = ',' | ';';
 
+/** A field's value as the file has it: as stored, but for an amount's decimal comma. */
+function csvValue(field: LabelledField, value: unknown, separator: CsvSeparator): unknown {
+  return field.fieldType === 'money' && typeof value === 'number' && separator === ';'
+    ? String(value).replace('.', ',')
+    : value;
+}
+
 function csvEscape(value: unknown, separator: CsvSeparator): string {
   if (value === null || value === undefined) return '';
   // A number can't carry a formula, and quoting a negative one would turn it
@@ -96,38 +109,45 @@ function csvEscape(value: unknown, separator: CsvSeparator): string {
 
 /**
  * Field labels can repeat, and can match a response column ("Name"), so a
- * repeat gets " (2)", " (3)"... The response columns keep their own names.
+ * repeat gets " (2)", " (3)"... The response columns keep their own names. A
+ * site's columns are named last, so adding one never renames another.
  */
-function headers(fields: readonly LabelledField[], columns: readonly string[]): string[] {
+function headers(
+  fields: readonly LabelledField[],
+  columns: readonly string[],
+  siteColumns: readonly { header: string }[],
+): string[] {
   const taken = new Set(columns);
-  const fieldHeaders = fields.map((f) => {
-    let header = f.label;
-    for (let n = 2; taken.has(header); n++) header = `${f.label} (${n})`;
+  const unique = (label: string) => {
+    let header = label;
+    for (let n = 2; taken.has(header); n++) header = `${label} (${n})`;
     taken.add(header);
     return header;
-  });
-  return [...fieldHeaders, ...columns];
+  };
+  const fieldHeaders = fields.map((f) => unique(f.label));
+  return [...fieldHeaders, ...columns, ...siteColumns.map((c) => unique(c.header))];
 }
 
-export function responsesCsv(
-  { fields, slots, commitments, ended }: ResponsesCsvInput,
+export function responsesCsv<C extends CsvCommitment>(
+  { fields, slots, commitments, ended, siteColumns }: ResponsesCsvInput<C>,
   t: Translator<'organizer.responses'>,
-  separator: CsvSeparator = ',',
+  separator: CsvSeparator,
 ): string {
   const valuesBySlot = new Map(
     slots.map((s) => [s.id, (s.values as Record<string, unknown> | null) ?? {}]),
   );
-  const lines: unknown[][] = [headers(fields, responseColumns(t))];
+  const lines: unknown[][] = [headers(fields, responseColumns(t), siteColumns)];
   for (const c of commitments) {
     const values = valuesBySlot.get(c.slotId) ?? {};
     lines.push([
-      ...fields.map((f) => values[f.ref]),
+      ...fields.map((f) => csvValue(f, values[f.ref], separator)),
       c.participantName,
       c.participantEmail,
       commitmentStatusLabel(shownCommitmentStatus(c, ended), t),
       c.quantity,
       c.notes,
       c.createdAt.toISOString(),
+      ...siteColumns.map((column) => column.value(c)),
     ]);
   }
   return (

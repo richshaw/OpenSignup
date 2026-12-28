@@ -101,6 +101,7 @@ const EXPECTED: Record<DroppedSummary['coercionFailures'][number]['reason'], str
   time: `a 24-hour time as ${TIME_FORMAT}, like 14:30 or 09:00-12:00`,
   enum: 'one of the field choices',
   number: 'a number, not a string',
+  money: 'an amount as a number, like 12.5, from 0 and with no more decimals than its currency has',
   text: 'text with no NUL characters',
 };
 

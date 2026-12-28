@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { CATALOG_LOCALES, type CatalogLocale } from '@/i18n/config';
 import { englishMessages, standInMessages } from '@/i18n/testing/client-messages';
@@ -317,18 +317,17 @@ describe('<CommitDialog /> sheet', () => {
     expect(await screen.findByLabelText('Spots', {}, settle)).toHaveValue(1);
   });
 
-  it('caps the spots at what is left, and at the shared maximum on an unlimited slot', async () => {
-    openSheet({ spotsLeft: 3, capacity: 5 });
-    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute('max', '3');
-    cleanup();
-
-    // An unlimited slot has no spots left to cap at, so the shared QUANTITY_MAX
-    // is the cap — the server enforces the same number (commitments.ts).
-    openSheet({ spotsLeft: null, capacity: null });
-    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute(
-      'max',
-      String(QUANTITY_MAX),
-    );
+  it.each([
+    [3, 'when 3 of 5 are left', { spotsLeft: 3, capacity: 5 }],
+    [QUANTITY_MAX, 'when the slot has no limit', { spotsLeft: null, capacity: null }],
+    [
+      QUANTITY_MAX,
+      'when even more are left',
+      { spotsLeft: QUANTITY_MAX + 1, capacity: QUANTITY_MAX + 1 },
+    ],
+  ])('lets one person ask for at most %i spots %s', async (most, _, slot) => {
+    openSheet(slot);
+    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute('max', String(most));
   });
 
   // The row's own count is behind the sheet and hidden from assistive tech
@@ -734,19 +733,28 @@ describe('<CommitDialog /> sheet', () => {
         slotHasTime?: boolean;
         slotEndAt?: string | null;
         slotTitle?: string;
+        /** The site's rule holds the sign-up, so it isn't final yet. */
+        held?: boolean;
       } = {},
     ) {
+      const { held = false, ...sheet } = opts;
       const fetchMock = vi.fn(async () => ({
         ok: true,
-        json: async () => ({ data: { commitment: { id: 'com_1' }, editUrl } }),
+        json: async () => ({
+          data: { commitment: { id: 'com_1' }, editUrl, ...(held ? { held } : {}) },
+        }),
       }));
       vi.stubGlobal('fetch', fetchMock);
-      openSheet({ requireEmail: false, ...opts });
+      openSheet({ requireEmail: false, ...sheet });
       await screen.findByLabelText('Your name', {}, settle);
       fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Jordan Fields' } });
       fireEvent.change(screen.getByLabelText('Email (optional)'), { target: { value: email } });
       fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
-      await screen.findByRole('heading', { name: "You're in." }, settle);
+      await screen.findByRole(
+        'heading',
+        { name: held ? "We're holding your spot" : "You're in." },
+        settle,
+      );
       const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
       return JSON.parse(String(init.body)) as Record<string, unknown>;
     }
@@ -779,6 +787,94 @@ describe('<CommitDialog /> sheet', () => {
       expect(link!.querySelectorAll('wbr')).toHaveLength(urlBreakSegments(editUrl).length - 1);
       // No slot date, so no calendar button to mention.
       expect(screen.queryByText(/Add to calendar/)).not.toBeInTheDocument();
+    });
+
+    // No email goes out until the site makes a held sign-up final, so the
+    // sheet can't say one did, and copying the link is how to keep it.
+    it.each(['', 'jordan@example.test'])(
+      'says a held spot isn’t final yet, and to keep the link (email "%s")',
+      async (email) => {
+        const writeText = vi.fn(async () => {});
+        stubClipboard(writeText);
+        await signUpWithEmail(email, { held: true, slotAt: '2030-04-06T12:00:00.000Z' });
+        expect(
+          screen.getByText("It isn't final yet. Keep your link to check on it or cancel."),
+        ).toBeInTheDocument();
+        expect(screen.queryByText("You're in.")).not.toBeInTheDocument();
+        expect(screen.queryByText(/We've saved your spot|emailed/)).not.toBeInTheDocument();
+        expect(
+          screen.getAllByRole('link').find((a) => a.getAttribute('href') === editUrl),
+        ).toBeDefined();
+        expect(screen.queryByRole('button', { name: 'Save your link' })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+        await waitFor(() => expect(writeText).toHaveBeenCalledWith(editUrl), settle);
+      },
+    );
+
+    // A site with a page of its own for a held sign-up (src/site/held-next.ts)
+    // answers with its path. The person goes on there, so there's no screen to
+    // read here first.
+    describe('on a site that has a page of its own for a held sign-up', () => {
+      const next = '/s/example/waiver/com_1?token=tok';
+      const assign = vi.fn();
+
+      beforeEach(() => {
+        assign.mockReset();
+        vi.stubGlobal('location', { href: 'https://example.test/s/example', assign });
+      });
+
+      async function confirm(data: Record<string, unknown>, links: Record<string, unknown>) {
+        vi.stubGlobal(
+          'fetch',
+          vi.fn(async () => ({
+            ok: true,
+            json: async () => ({
+              data: { commitment: { id: 'com_1' }, editUrl, ...data },
+              _links: { edit: { href: editUrl, method: 'GET' }, ...links },
+            }),
+          })),
+        );
+        openSheet({ requireEmail: false });
+        fireEvent.change(await screen.findByLabelText('Your name', {}, settle), {
+          target: { value: 'Jordan Fields' },
+        });
+        fireEvent.change(screen.getByLabelText('Email (optional)'), {
+          target: { value: 'jordan@example.test' },
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+      }
+
+      it('goes there, busy until the page changes, with no success view', async () => {
+        await confirm({ held: true }, { next: { href: next, method: 'GET' } });
+        await waitFor(() => expect(assign).toHaveBeenCalledExactlyOnceWith(next), settle);
+        // Whatever the sheet still had to do is done by now.
+        await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+
+        expect(screen.getByRole('button', { name: 'Signing up…' })).toBeDisabled();
+        expect(screen.queryByText("We're holding your spot")).not.toBeInTheDocument();
+        // Nor can it be closed on the way out.
+        fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        // The next sheet on this signup still fills in who they are.
+        expect(JSON.parse(window.localStorage.getItem(PREFILL_KEY)!)).toEqual({
+          name: 'Jordan Fields',
+          email: 'jordan@example.test',
+        });
+      });
+
+      it("still says You're in. to someone whose sign-up is final", async () => {
+        await confirm({}, {});
+        expect(await screen.findByRole('heading', { name: "You're in." }, settle)).toBeVisible();
+        expect(assign).not.toHaveBeenCalled();
+      });
+
+      it('says the spot is held when the answer names no page', async () => {
+        await confirm({ held: true }, {});
+        expect(
+          await screen.findByRole('heading', { name: "We're holding your spot" }, settle),
+        ).toBeVisible();
+        expect(assign).not.toHaveBeenCalled();
+      });
     });
 
     it('says Add to calendar saves the link when that button is there', async () => {
@@ -1583,8 +1679,12 @@ describe('<CommitDialog /> sheet', () => {
       });
       const dialog = await screen.findByRole('dialog', { name: say('dialog.youreIn') }, settle);
       expect(screen.getByText(say('dialog.savedEmailed'))).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: say('dialog.addToCalendar') })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: say('dialog.saveYourLink') })).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: say('saveSpot.addToCalendar') }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: say('saveSpot.saveYourLink') }),
+      ).toBeInTheDocument();
       expect(screen.getByRole('button', { name: say('dialog.done') })).toBeInTheDocument();
       expect(screen.getByText(say('dialog.invite'))).toBeInTheDocument();
       expect(untranslated(dialog)).toBe('');
@@ -1600,12 +1700,12 @@ describe('<CommitDialog /> sheet', () => {
         json: async () => ({ data: { commitment: { id: 'com_1' }, editUrl } }),
       });
       await screen.findByRole('dialog', { name: say('dialog.youreIn') }, settle);
-      const calendar = await savedCalendarFile(say('dialog.addToCalendar'));
-      expect(calendar.summary).toBe(say('dialog.calendarTitle'));
-      expect(calendar.description).toBe(say('dialog.calendarDescription'));
-      expect(await shared(say('dialog.saveYourLink'))).toEqual({
+      const calendar = await savedCalendarFile(say('saveSpot.addToCalendar'));
+      expect(calendar.summary).toBe(say('saveSpot.calendarTitle'));
+      expect(calendar.description).toBe(say('saveSpot.calendarDescription'));
+      expect(await shared(say('saveSpot.saveYourLink'))).toEqual({
         title: 'Snack duty',
-        text: say('dialog.shareText'),
+        text: say('saveSpot.shareText'),
         url: editUrl,
       });
     });
@@ -1622,17 +1722,17 @@ describe('<CommitDialog /> sheet', () => {
 
       const writeText = vi.fn(async () => {});
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-      fireEvent.click(screen.getByRole('button', { name: say('dialog.copyLink') }));
+      fireEvent.click(screen.getByRole('button', { name: say('saveSpot.copyLink') }));
       await waitFor(
-        () => expect(screen.getByRole('status')).toHaveTextContent(say('dialog.copied')),
+        () => expect(screen.getByRole('status')).toHaveTextContent(say('saveSpot.copied')),
         settle,
       );
-      expect(screen.getByRole('button', { name: say('dialog.linkCopied') })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: say('saveSpot.linkCopied') })).toBeInTheDocument();
 
       writeText.mockRejectedValue(new Error('not allowed'));
-      fireEvent.click(screen.getByRole('button', { name: say('dialog.linkCopied') }));
+      fireEvent.click(screen.getByRole('button', { name: say('saveSpot.linkCopied') }));
       await waitFor(
-        () => expect(screen.getByRole('status')).toHaveTextContent(say('dialog.copyFailed')),
+        () => expect(screen.getByRole('status')).toHaveTextContent(say('saveSpot.copyFailed')),
         settle,
       );
       expect(untranslated(dialog)).toBe('');
@@ -1661,7 +1761,7 @@ describe('<CommitDialog /> sheet', () => {
       vi.unstubAllGlobals();
     });
 
-    /** Signs up with an email in `locale`, and returns the dialog's translator. */
+    /** Signs up with an email in `locale`, and returns the translator of the buttons it then shows. */
     async function signUpIn(locale: CatalogLocale) {
       // A message the catalog lacks fails the test, rather than reading as a key.
       const strict = {
@@ -1700,16 +1800,16 @@ describe('<CommitDialog /> sheet', () => {
       });
       fireEvent.click(screen.getByRole('button', { name: dialog('confirm') }));
       await screen.findByRole('dialog', { name: dialog('youreIn') }, settle);
-      return dialog;
+      return getTranslator(locale, 'participant.saveSpot', strict);
     }
 
     it('are Swedish on a Swedish signup', async () => {
-      const dialog = await signUpIn('sv');
-      const calendar = await savedCalendarFile(dialog('addToCalendar'));
+      const buttons = await signUpIn('sv');
+      const calendar = await savedCalendarFile(buttons('addToCalendar'));
       // The en dash Swedish puts between two parts, where English has an em dash.
       expect(calendar.summary).toBe('Snack duty – Cookies');
       expect(calendar.description).toBe(`Ändra eller avboka: ${editUrl}`);
-      expect((await shared(dialog('saveYourLink')))?.text).toBe(
+      expect((await shared(buttons('saveYourLink')))?.text).toBe(
         `Min anmälan till ${slotName} – med den här länken går den att ändra eller avboka, så dela inte länken med någon.`,
       );
     });
@@ -1718,10 +1818,10 @@ describe('<CommitDialog /> sheet', () => {
       const words = KEEP_IT_PRIVATE[locale];
       expect(
         words,
-        `KEEP_IT_PRIVATE has no entry for ${locale}: add the words in its participant.dialog.shareText that say to keep the link private`,
+        `KEEP_IT_PRIVATE has no entry for ${locale}: add the words in its participant.saveSpot.shareText that say to keep the link private`,
       ).toBeDefined();
-      const dialog = await signUpIn(locale);
-      const text = (await shared(dialog('saveYourLink')))?.text;
+      const buttons = await signUpIn(locale);
+      const text = (await shared(buttons('saveYourLink')))?.text;
       expect(text).toContain(slotName);
       expect(text).toContain(words);
     });
@@ -1736,7 +1836,11 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     window.history.replaceState(null, '', '/');
   });
 
-  function renderOpening(openOnLoad: boolean, around: (dialog: ReactNode) => ReactNode = (d) => d) {
+  function renderOpening(
+    openOnLoad: boolean,
+    around: (dialog: ReactNode) => ReactNode = (d) => d,
+    again: Partial<ComponentProps<typeof CommitDialog>> = {},
+  ) {
     render(
       around(
         <CommitDialog
@@ -1756,6 +1860,7 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
           sendsReminder={false}
           invite
           openOnLoad={openOnLoad}
+          {...again}
         />,
       ),
       { wrapper: englishMessages(COMMIT_DIALOG_NAMESPACES) },
@@ -1808,6 +1913,60 @@ describe('<CommitDialog openOnLoad />, from a link that named its slot', () => {
     expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
       'Sam Example',
     );
+  });
+
+  describe('for another sign-up on a slot they have one on', () => {
+    const pat = { name: 'Pat Example', email: 'pat@example.com' };
+
+    beforeEach(() => {
+      // jsdom leaves scrollIntoView out, and the dialog calls it on the alert.
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    });
+
+    it('starts as the person that sign-up is under, not whoever this browser remembers', async () => {
+      window.localStorage.setItem(
+        PREFILL_KEY,
+        JSON.stringify({ name: 'Sam Example', email: 'sam@example.com' }),
+      );
+      // The email shows where it's optional too: without it they'd be someone new.
+      renderOpening(true, undefined, { another: true, knownAs: pat, requireEmail: false });
+      expect(await screen.findByLabelText('Your name', {}, { timeout: 5000 })).toHaveValue(
+        pat.name,
+      );
+      expect(screen.getByLabelText('Email (optional)')).toHaveValue(pat.email);
+    });
+
+    it('takes both parameters out of the address', async () => {
+      window.history.replaceState(null, '', '/s/example?slot=slot_1&another=1&utm_source=school');
+      renderOpening(true, undefined, { another: true, knownAs: pat });
+      await waitFor(() => expect(window.location.search).toBe('?utm_source=school'));
+    });
+
+    it.each([
+      ['asks the server for another', true],
+      ['asks for none when the address did not', false],
+    ])('%s', async (_, another) => {
+      const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => ({
+        ok: false,
+        status: 409,
+        json: async () => ({ error: { code: 'conflict', details: { commitmentId: 'com_1' } } }),
+      }));
+      vi.stubGlobal('fetch', fetchMock);
+      renderOpening(true, undefined, { another: another || undefined, knownAs: pat });
+      fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }, { timeout: 5000 }));
+      // Refused where the site has no rule, in the words any second sign-up gets.
+      expect(await screen.findByRole('alert', {}, { timeout: 5000 })).toHaveTextContent(
+        "You're already signed up for this slot.",
+      );
+      const body = JSON.parse(String(fetchMock.mock.calls[0]![1].body)) as Record<string, unknown>;
+      expect(body).toMatchObject(pat);
+      if (another) expect(body.another).toBe(true);
+      else expect(body).not.toHaveProperty('another');
+    });
   });
 
   it('stays shut otherwise, leaving the address alone', async () => {

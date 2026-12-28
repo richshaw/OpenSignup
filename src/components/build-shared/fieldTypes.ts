@@ -1,4 +1,4 @@
-import { Type, Calendar, Clock, Hash, List } from 'lucide-react';
+import { Type, Banknote, Calendar, Clock, Hash, List } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { DATE_INPUT_MAX, DATE_INPUT_MIN } from '@/lib/reminder-fields';
 import type { FieldType, SlotFieldConfig } from '@/schemas/slot-fields';
@@ -13,6 +13,7 @@ export const FIELD_TYPE_META: Record<FieldType, FieldTypeMeta> = {
   date: { icon: Calendar },
   time: { icon: Clock },
   number: { icon: Hash },
+  money: { icon: Banknote },
   enum: { icon: List },
 };
 
@@ -29,6 +30,7 @@ export type FieldValueInput = {
   type: string;
   min?: string;
   max?: string;
+  step?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   maxLength?: number;
 };
@@ -41,6 +43,8 @@ const FIELD_VALUE_INPUTS: Record<InputFieldType, FieldValueInput> = {
   // before 1900 or a year of more than four digits.
   date: { type: 'date', min: DATE_INPUT_MIN, max: DATE_INPUT_MAX },
   number: { type: 'number', inputMode: 'numeric' },
+  // `any`, so 12.50 is allowed while the arrows still go up by a whole one.
+  money: { type: 'number', inputMode: 'decimal', min: '0', step: 'any' },
 };
 
 /**

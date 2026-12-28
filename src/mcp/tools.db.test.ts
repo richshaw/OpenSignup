@@ -1364,7 +1364,7 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(empty.isError).toBe(true);
-    expect(empty.structuredContent).toEqual({
+    expect(empty.structuredContent).toStrictEqual({
       error: {
         code: 'invalid_input',
         message: 'nothing to update',
@@ -1418,7 +1418,7 @@ describe('field and slot tools on Postgres', () => {
       },
     });
     expect(r.isError).toBe(true);
-    expect(r.structuredContent).toEqual({
+    expect(r.structuredContent).toStrictEqual({
       error: {
         code: 'conflict',
         message: 'capacity (1) is less than active quantity (2)',
@@ -1548,6 +1548,35 @@ describe('field and slot tools on Postgres', () => {
         'invalid_input',
       );
     }
+  });
+
+  it('add_field adds a money field in the currency sent, and its slots take amounts', async () => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const id = await createVia(client, 'Priced slots');
+    const added = await client.callTool({
+      name: 'add_field',
+      arguments: {
+        signupId: id,
+        ref: 'price',
+        label: 'Price',
+        fieldType: 'money',
+        currency: 'EUR',
+      },
+    });
+    expect(added.structuredContent).toMatchObject({
+      field: { fieldType: 'money', config: { fieldType: 'money', currency: 'EUR' } },
+    });
+    const addPriced = (price: unknown) =>
+      client.callTool({
+        name: 'add_slots',
+        arguments: { signupId: id, rows: [{ values: { what: 'Stall', price } }] },
+      });
+    expect((await addPriced(12.5)).structuredContent).toMatchObject({
+      slots: [{ values: { price: 12.5 } }],
+    });
+    expect((await addPriced('€12.50')).structuredContent).toMatchObject({
+      error: { code: 'invalid_input' },
+    });
   });
 
   it('add_field with beforeFieldId puts the new field first, and get_signup agrees', async () => {

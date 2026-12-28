@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import type { Db } from '@/db/client';
 import { activityActor, recordActivityBestEffort } from '@/lib/activity';
-import { serviceError, type ServiceError } from '@/lib/errors';
+import type { ServiceError } from '@/lib/errors';
 import { parseInputSafe } from '@/lib/parse';
-import { requireWorkspaceAccess, type Actor } from '@/lib/policy';
-import { err, ok, type Result } from '@/lib/result';
+import type { Actor } from '@/lib/policy';
+import { ok, type Result } from '@/lib/result';
 import { SIGNUP_LINK_COPY_SURFACES, SIGNUP_LINK_SHARE_SURFACES } from '@/lib/signup-link-events';
-import { readLiveSignup } from './locks';
+import { getSignupRowForOrganizer } from './locks';
 
 // Each event names only the surfaces it can come from: a copy never comes
 // from the share menu, and a share never from the header.
@@ -35,15 +35,18 @@ export async function recordSignupLinkEvent(
 ): Promise<Result<null, ServiceError>> {
   const parsed = parseInputSafe(SignupLinkEventInputSchema, rawInput);
   if (!parsed.ok) return parsed;
-  const found = await readLiveSignup(db, signupId);
-  if (!found) return err(serviceError('not_found', 'signup not found'));
-  requireWorkspaceAccess(actor, found.workspaceId);
+  const { event, surface } = parsed.value;
+
+  const loaded = await getSignupRowForOrganizer(db, actor, signupId);
+  if (!loaded.ok) return loaded;
+  const signup = loaded.value;
+
   await recordActivityBestEffort(db, {
     signupId,
-    workspaceId: found.workspaceId,
+    workspaceId: signup.workspaceId,
     actor: activityActor(actor),
-    eventType: EVENT_TYPES[parsed.value.event],
-    payload: { surface: parsed.value.surface, status: found.status },
+    eventType: EVENT_TYPES[event],
+    payload: { surface, status: signup.status },
   });
   return ok(null);
 }

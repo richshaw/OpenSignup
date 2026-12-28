@@ -15,16 +15,19 @@ import {
 import { SlotFieldReorderInputSchema } from './slot-fields';
 
 describe('SlotCapacitySchema', () => {
-  it('takes a whole number from 1 up to the int column maximum, or null for no limit', () => {
-    for (const ok of [1, 2, 500, 2_147_483_647, null]) {
-      expect(SlotCapacitySchema.safeParse(ok).success).toBe(true);
-    }
+  it.each([1, 30, 2147483647, null])('takes %s', (capacity) => {
+    expect(SlotCapacitySchema.parse(capacity)).toBe(capacity);
   });
 
-  it('refuses zero, negatives, fractions, a number past the int column and anything not a number', () => {
-    for (const bad of [0, -1, 1.5, 2_147_483_648, '2', undefined]) {
-      expect(SlotCapacitySchema.safeParse(bad).success).toBe(false);
-    }
+  it.each([
+    ['zero', 0],
+    ['a negative number', -3],
+    ['a fraction', 2.5],
+    ['more than the column holds', 2147483648],
+    ['a number written as text', '12'],
+    ['nothing at all', undefined],
+  ])('refuses %s', (_what, capacity) => {
+    expect(SlotCapacitySchema.safeParse(capacity).success).toBe(false);
   });
 });
 

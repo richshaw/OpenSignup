@@ -1,33 +1,34 @@
 import { labelInSentence, type CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import { renderFieldValue } from '@/lib/slot-label';
-import type { FieldType } from '@/schemas/slot-fields';
+import type { FieldType, SlotFieldConfig } from '@/schemas/slot-fields';
 
 /**
  * Prettify a group key for display in a WysiwygGroup header.
  * - ISO dates (YYYY-MM-DD) -> "Thu, May 21", as the public page prints them
  *   (the header's CSS uppercases it).
  * - Times (HH:MM) -> "6:30 PM", the 12-hour clock the public page uses.
+ * - Amounts of money -> "$20.00", in the field's currency.
  * - Empty / no-value sentinel -> type/label-aware prompt (see emptyHeaderCopy),
  *   in `t`'s language, the organizer's.
  * - Anything else -> pass through.
  *
- * The rule is `renderFieldValue`'s, the one every other surface reads a value
- * with, so a heading and the rows under it cannot disagree about a date.
+ * `renderFieldValue` does the formatting, as it does wherever else a value
+ * shows, so a heading never disagrees with the slots under it.
  */
 export function prettyHeader(
   t: Translator<'organizer.build'>,
   rawKey: string | null | undefined,
-  fieldType: FieldType,
+  config: SlotFieldConfig,
   locale: CatalogLocale,
   fieldLabel?: string,
 ): string {
+  const { fieldType } = config;
   if (!rawKey) {
     return emptyHeaderCopy(t, fieldType, locale, fieldLabel);
   }
-  return (
-    renderFieldValue({ ref: '', label: fieldLabel ?? '', fieldType }, rawKey, locale) ?? rawKey
-  );
+  const field = { ref: '', label: fieldLabel ?? '', fieldType, config };
+  return renderFieldValue(field, rawKey, locale) ?? rawKey;
 }
 
 /**

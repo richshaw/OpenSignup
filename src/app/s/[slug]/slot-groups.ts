@@ -1,7 +1,8 @@
 import type { CatalogLocale } from '@/i18n/config';
 import type { Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
-import { formatGroupLabel, pickPrimaryField, renderFieldValue } from './slot-format';
+import { pickPrimaryField, renderFieldValue } from '@/lib/slot-label';
+import { formatGroupLabel } from './slot-format';
 import type { SignupViewField, SignupViewSlot } from './signup-view-types';
 
 /**

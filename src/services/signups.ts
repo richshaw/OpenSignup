@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
-import type { Db, Queryable } from '@/db/client';
+import type { Db, Queryable, Tx } from '@/db/client';
 import { signups, type Signup as SignupRow } from '@/db/schema/signups';
 import { slotFields } from '@/db/schema/slot-fields';
 import type { Slot as SlotRow } from '@/db/schema/slots';
@@ -19,6 +19,7 @@ import { log } from '@/lib/log';
 import { parseInputSafe } from '@/lib/parse';
 import type { PublishCheck } from '@/lib/publish-check';
 import {
+  canWriteWorkspace,
   requireOrganizer,
   requireOrganizerId,
   requireWorkspaceAccess,
@@ -46,18 +47,28 @@ import {
   WORKSPACE_LIST_LIMIT,
 } from '@/schemas/signups';
 import { type SlotCreateInput, SlotCreateInputSchema } from '@/schemas/slots';
-import { shownSignupStatus } from '@/lib/signup-closing';
+import { shownSignupStatus, signupShutReason } from '@/lib/signup-closing';
+import { publishRule } from '@/site/publish-rule';
 import { listFieldsForSignup, rebuildSlotAt, validateSlotValues } from './slot-fields';
-import { committedBySlot, howCommitmentsEnded, listCommitmentsForSignup } from './commitments';
+import { withChangeRule } from './change-rule';
+import {
+  committedBySlot,
+  howCommitmentsEnded,
+  listCommitmentsForSignup,
+  spotsBySlot,
+} from './commitments';
 import {
   getSignupRowForOrganizer,
   lockOrganizersSignupsForWrite,
+  lockSignupForWrite,
   lockSlotsForSignup,
   readLiveSignup,
   readOrganizersSignups,
   withSignupWriteLock,
 } from './locks';
+import { siteRefusalError } from './site-rules';
 import { insertSlots, listSlotsForSignup } from './slots';
+import { copiedSignup } from '@/site/copied-signup';
 
 /**
  * Every group-by ref must name one of the signup's fields. The public page
@@ -221,7 +232,9 @@ export interface SignupWithSlots extends SignupRow {
  *
  * `opts.copy` is for `copySignup`: the signup the template was copied from,
  * the days its dates moved, and where the organizer chose Run it again, if
- * they came that way, which `signup.created` records.
+ * they came that way, which `signup.created` records. A site's own rows for
+ * the copy are written last, in the same transaction
+ * (`src/site/copied-signup.ts`).
  * `opts.starter` is for `createFromStarter`: the key of the site's starter the
  * template was made from, which `signup.created` records as `starter`.
  */
@@ -327,6 +340,10 @@ export async function createSignup(
           : { locale: settings.locale, localeSource: chosen?.source ?? sentLocaleSource(opts) }),
       },
     });
+
+    if (opts.copy && copiedSignup) {
+      await copiedSignup(tx, { originalId: opts.copy.from, copyId: inserted.id, workspaceId });
+    }
     return inserted;
   });
 
@@ -363,8 +380,9 @@ export async function getSignupForOrganizer(
 
 /**
  * What the responses CSV holds: the signup with its fields and slots, its
- * sign-ups, and how each cancelled one ended. The guard runs first, then the
- * four reads go out together, so it costs the same two rounds as
+ * sign-ups, and how each cancelled one ended, in the shape the Responses page
+ * reads (`loadResponsesForOrganizer`). The guard runs first, then the four
+ * reads go out together, so it costs the same two rounds as
  * `getSignupForOrganizer` with no third.
  */
 export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: string) {
@@ -377,7 +395,7 @@ export async function getResponsesForOrganizer(db: Db, actor: Actor, signupId: s
     listCommitmentsForSignup(db, row),
     howCommitmentsEnded(db, row),
   ]);
-  return ok({ signup: row, fields, slots, commitments, ended });
+  return ok({ signup: { ...row, fields, slots }, commitments, ended });
 }
 
 /** The signup's activity log, newest first, at most `limit` rows. */
@@ -477,6 +495,19 @@ export async function updateSignup(
       slugBase(row.slug) !== toSlug(data.title)
         ? await pickAvailableSlug(tx, data.title)
         : undefined;
+    // Only a closing time that has passed keeps an open signup shut, so
+    // removing it or moving it later opens the signup again: a reopen by
+    // another name, which the site's own rule is asked about as one.
+    const closesAt = data.closesAt ? new Date(data.closesAt) : null;
+    const now = Date.now();
+    if (
+      data.closesAt !== undefined &&
+      signupShutReason(row, now) === 'closes_at' &&
+      signupShutReason({ ...row, closesAt }, now) === null
+    ) {
+      const refused = await refusedBySite(tx, row);
+      if (refused) return err(refused);
+    }
 
     const [updated] = await tx
       .update(signups)
@@ -485,9 +516,7 @@ export async function updateSignup(
         ...(slug !== undefined ? { slug } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.tags !== undefined ? { tags: data.tags } : {}),
-        ...(data.closesAt !== undefined
-          ? { closesAt: data.closesAt ? new Date(data.closesAt) : null }
-          : {}),
+        ...(data.closesAt !== undefined ? { closesAt } : {}),
         ...(data.settings !== undefined ? { settings: mergedSettings } : {}),
         updatedAt: new Date(),
       })
@@ -512,19 +541,11 @@ export async function updateSignup(
 
 /**
  * The workspaces `actor` may change signups in: each one they belong to that
- * `requireWorkspaceWrite` clears them for, so not one where they only view.
+ * `canWriteWorkspace` clears them for, so not one where they only view.
  */
 function writableWorkspaceIds(actor: Actor): string[] {
   requireOrganizer(actor);
-  return actor.workspaceIds.filter((workspaceId) => {
-    try {
-      requireWorkspaceWrite(actor, workspaceId);
-      return true;
-    } catch (e) {
-      if (e instanceof ServiceException) return false;
-      throw e;
-    }
-  });
+  return actor.workspaceIds.filter((workspaceId) => canWriteWorkspace(actor, workspaceId));
 }
 
 /**
@@ -632,7 +653,8 @@ export async function publishSignup(
 /**
  * What a refused publish records, by the field its conflict names: no slots
  * yet, or a signup that stopped being a draft since the page loaded (closed
- * or archived in another tab). Null for anything else, including a signup
+ * or archived in another tab), or by its reason when the site's own rule
+ * refused (`site.…`). Null for anything else, including a signup
  * that is already open: a second click, or a retry after a publish that
  * worked, is not a publish anyone was refused.
  */
@@ -642,6 +664,8 @@ function publishRefusal(error: ServiceError): Record<string, unknown> | null {
   if (error.field === 'status' && error.received !== 'open') {
     return { code: error.code, reason: 'not_draft', status: error.received };
   }
+  const reason = error.details?.reason;
+  if (reason?.startsWith('site.')) return { code: error.code, reason };
   return null;
 }
 
@@ -746,10 +770,20 @@ export async function deleteSignup(
   // Policy check runs before the idempotency branch so a foreign-workspace
   // caller still gets ServiceException even if the row is already deleted.
   requireWorkspaceWrite(actor, row.workspaceId);
+  requireOrganizer(actor); // for its type: the guard above refuses anyone else
 
   if (row.deletedAt) return ok(row);
 
-  const updated = await db.transaction(async (tx) => {
+  return withChangeRule(db, async (tx, askSite) => {
+    // A site with a say in this looks at who has signed up, so nobody may sign
+    // up between its answer and the delete: the signup, then its slots, which
+    // `commitToSlot` waits for before it finds the signup deleted. No row to
+    // lock means another delete got in first, which the update below finds.
+    if (askSite && (await lockSignupForWrite(tx, signupId, row.workspaceId))) {
+      await lockSlotsForSignup(tx, signupId, row.workspaceId);
+      await askSite(tx, { kind: 'delete_signup', signupId, organizer: actor });
+    }
+
     const now = new Date();
     // Conditional update: another concurrent call may have already deleted.
     // Only the winner records the activity row, so the log stays single-write.
@@ -761,7 +795,7 @@ export async function deleteSignup(
     if (!next) {
       const [existing] = await tx.select().from(signups).where(eq(signups.id, signupId)).limit(1);
       if (!existing) throw new Error('signup vanished mid-delete');
-      return existing;
+      return ok(existing);
     }
 
     await recordActivity(tx, {
@@ -771,10 +805,28 @@ export async function deleteSignup(
       eventType: 'signup.deleted',
       payload: { status: row.status },
     });
-    return next;
+    return ok(next);
   });
+}
 
-  return ok(updated);
+/**
+ * The site's own rule (`src/site/publish-rule.ts`) on opening `row`, which the
+ * caller has locked: its refusal, or null to go ahead. `slots` are the
+ * signup's, when the caller has locked them already; otherwise they're locked
+ * here. A site with no rule sends no statement.
+ */
+async function refusedBySite(
+  tx: Tx,
+  row: SignupRow,
+  slots?: SlotRow[],
+): Promise<ServiceError | null> {
+  if (publishRule === null) return null;
+  const refusal = await publishRule(tx, {
+    signup: row,
+    fields: await listFieldsForSignup(tx, row),
+    slots: slots ?? (await lockSlotsForSignup(tx, row.id, row.workspaceId)),
+  });
+  return refusal && siteRefusalError(refusal);
 }
 
 async function transitionStatus(
@@ -831,6 +883,9 @@ async function transitionStatus(
           }),
         );
       }
+      // Last, once our own checks have all passed.
+      const refused = await refusedBySite(tx, row, slotRows);
+      if (refused) return err(refused);
     }
 
     // A publish or a reopen takes sign-ups straight away, so a closing time
@@ -1078,7 +1133,16 @@ export async function getSignupRowBySlug(db: Queryable, slug: string): Promise<S
 export async function getPublicSignup(
   db: Db,
   slugOrRow: string | SignupRow | null,
-): Promise<Result<SignupWithSlots & { committedBySlot: Record<string, number> }, ServiceError>> {
+): Promise<
+  Result<
+    SignupWithSlots & {
+      committedBySlot: Record<string, number>;
+      /** How many of those are only held (`spotsBySlot`). */
+      heldBySlot: Record<string, number>;
+    },
+    ServiceError
+  >
+> {
   const row = typeof slugOrRow === 'string' ? await getSignupRowBySlug(db, slugOrRow) : slugOrRow;
   // Checked again for a row read some other way.
   if (!row || row.deletedAt) return err(serviceError('not_found', 'signup not found'));
@@ -1091,12 +1155,18 @@ export async function getPublicSignup(
     );
   }
 
-  const [signupSlots, fields, committedBySlotMap] = await Promise.all([
+  const [signupSlots, fields, spots] = await Promise.all([
     listSlotsForSignup(db, row),
     listFieldsForSignup(db, row),
-    committedBySlot(db, row),
+    spotsBySlot(db, row),
   ]);
-  return ok({ ...row, slots: signupSlots, fields, committedBySlot: committedBySlotMap });
+  return ok({
+    ...row,
+    slots: signupSlots,
+    fields,
+    committedBySlot: spots.taken,
+    heldBySlot: spots.held,
+  });
 }
 
 /**

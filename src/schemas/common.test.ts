@@ -39,11 +39,11 @@ describe('NameSchema', () => {
     expect(NameSchema.safeParse(name).success).toBe(false);
   });
 
-  it('refuses a name over the limit', () => {
-    // The literal keeps a typo in the public constant observable here.
+  it('takes a name of up to 100 characters', () => {
     expect(NAME_MAX_LENGTH).toBe(100);
-    expect(NameSchema.safeParse('a'.repeat(101)).success).toBe(false);
-    expect(NameSchema.safeParse('a'.repeat(100)).success).toBe(true);
+    const longest = 'n'.repeat(100);
+    expect(NameSchema.parse(longest)).toBe(longest);
+    expect(NameSchema.safeParse(`${longest}n`).success).toBe(false);
   });
 });
 

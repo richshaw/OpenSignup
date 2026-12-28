@@ -7,11 +7,7 @@ export type SlotStatus = (typeof SLOT_STATUSES)[number];
 
 const SlotValuesSchema = z.record(z.string(), z.unknown());
 
-/**
- * How many people a slot takes: a whole number from 1, or null for no limit.
- * Capped at the int `capacity` column's maximum, so a larger number is
- * invalid_input on capacity rather than an out-of-range error from Postgres.
- */
+/** How many people a slot takes, or null for no limit. */
 export const SlotCapacitySchema = z.number().int().positive().max(MAX_INT4).nullable();
 
 export const SlotCreateInputSchema = z.object({
@@ -56,6 +52,8 @@ export const SlotReorderInputSchema = z.object({
 
 export const SlotUpdateInputSchema = z
   .object({
+    // Only the fields that change: one left out keeps its value, and null or
+    // an empty string clears it. `updateSlot` merges them (#1509).
     values: SlotValuesSchema.optional(),
     capacity: SlotCapacitySchema.optional(),
     sortOrder: SortOrderSchema.optional(),
@@ -76,10 +74,9 @@ export const SlotUpdateRowSchema = SlotUpdateInputSchema.omit({ sortOrder: true 
 });
 
 /**
- * The most slots one bulk update changes. Lower than the bulk add's cap: a row
- * that passes values repeats every field of its slot, so a model writes far
- * fewer of them in one call. It matches the largest signup Magic Compose
- * drafts (`MAX_SLOTS`).
+ * The most slots one bulk update changes. Lower than the bulk add's cap: it
+ * matches the largest signup Magic Compose drafts (`MAX_SLOTS`), and a model
+ * writes every row of the call itself.
  */
 export const MAX_SLOT_UPDATE_ROWS = 200;
 

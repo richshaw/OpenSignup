@@ -56,6 +56,9 @@ import { listSlotsForSignup } from './slots';
  * `copiedFrom`, how many days the dates moved as `shiftedDays` (0 when they
  * didn't), and `opts.via`, where the organizer chose Run it again, when they
  * came to the copy that way.
+ *
+ * What a site keeps about the original in tables of its own comes along only
+ * if the site copies it (`src/site/copied-signup.ts`, called by `createSignup`).
  */
 export async function copySignup(
   db: Db,

@@ -1,4 +1,5 @@
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import type { CatalogLocale } from '@/i18n/config';
 import type { TestLocale } from '@/i18n/testing/locales';
 import { getTranslator, type Namespace } from '@/i18n/translator';
 import { COMMIT_COOKIE_NAME, serializeReturningCommits } from '@/lib/returning-participant';
@@ -13,7 +14,7 @@ import { unshippedHint } from './unshipped-locales';
  * shows both agree. A message the catalog lacks comes out in English, as it
  * would on the page; a key English lacks too throws.
  */
-export function messagesIn<N extends Namespace>(locale: TestLocale, namespace: N) {
+export function messagesIn<N extends Namespace>(locale: CatalogLocale, namespace: N) {
   return getTranslator(locale, namespace, {
     onError: (error) => {
       throw error;
@@ -57,7 +58,7 @@ export async function remember(context: BrowserContext, signUp: Remembered): Pro
  * Passed as a message's argument, it marks where any text may go in a
  * pattern made by `matching`: a private-use character no catalog holds.
  */
-const ANY_TEXT = '\uE000';
+export const ANY_TEXT = '\uE000';
 
 /** `text` as a regular expression that matches only itself. */
 export const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

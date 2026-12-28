@@ -7,12 +7,17 @@ import { requireOrganizerSession, toActor } from '@/auth/session';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
+import { sitePublishWords, siteWords } from '@/i18n/site-words';
+import type { StatusRefusal } from '@/components/signup/StatusActionForm';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
+import { refusalQuery } from '@/lib/organizer-errors';
 import { requireWorkspaceWrite } from '@/lib/policy';
 import {
   checkBeforePublish,
   publishCheckCopy,
   publishCheckTarget,
+  sitePublishAnswer,
+  sitePublishRefusal,
   type PublishCheckAnswer,
 } from '@/lib/publish-check';
 import { DASHBOARD_PATH, signupTabPath } from '@/lib/organizer-paths';
@@ -31,6 +36,7 @@ import {
 } from '@/services/signups';
 import { removeRefusal } from './responses/remove-refusal';
 import { copyRefusalPath } from '@/lib/copy-refusal';
+import { siteRefusalLine } from './site-refusal-line';
 import { statusRefusal } from './status-refusal';
 
 function revalidateSignup(id: string) {
@@ -47,12 +53,17 @@ async function requireActorIn() {
   return { actor: toActor(session), locale: localeOfOrganizer(session) };
 }
 
-/** `statusRefusal` in `locale`. */
+/**
+ * What to tell the organizer, in `locale`: the site's words when its own rule
+ * refused and it has some (`sitePublishRefusal`), else `statusRefusal`'s line.
+ */
 function refusal(
   error: ServiceError,
   change: 'publish' | 'close' | 'reopen',
   locale: CatalogLocale,
-) {
+): StatusRefusal {
+  const bySite = sitePublishRefusal(sitePublishWords(locale), error.details);
+  if (bySite) return { error: siteRefusalLine(bySite) };
   return {
     error: statusRefusal(error, change, {
       signup: getServerTranslator(locale, 'organizer.signup.refusal'),
@@ -84,10 +95,14 @@ function refusal(
  * refused before anything is checked. A signup that isn't a draft goes
  * straight to the service, which says it changed since the page loaded. The
  * service doesn't check; the MCP tool and the REST API publish without it.
+ *
+ * The service does ask the site's own rule (`src/site/publish-rule.ts`), last.
+ * Its refusal shows in the check's panel, in the site's words, or as a general
+ * line when the site has none for it.
  */
 export async function publishAction(
   signupId: string,
-): Promise<{ error: string } | { published: true } | PublishCheckAnswer> {
+): Promise<StatusRefusal | { published: true } | PublishCheckAnswer> {
   const { actor, locale } = await requireActorIn();
   const db = getDb();
   const read = await refusalAsResult(async () => {
@@ -106,12 +121,17 @@ export async function publishAction(
     }
   }
   const result = await refusalAsResult(() => publishSignup(db, actor, signupId));
-  if (!result.ok) return refusal(result.error, 'publish', locale);
+  if (!result.ok) {
+    const bySite = sitePublishRefusal(sitePublishWords(locale), result.error.details);
+    return bySite
+      ? sitePublishAnswer(bySite, getServerTranslator(locale, 'organizer.signup.check'))
+      : refusal(result.error, 'publish', locale);
+  }
   revalidateSignup(signupId);
   return { published: true };
 }
 
-export async function closeAction(signupId: string): Promise<{ error: string } | null> {
+export async function closeAction(signupId: string): Promise<StatusRefusal | null> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() => closeSignup(getDb(), actor, signupId));
   if (!result.ok) return refusal(result.error, 'close', locale);
@@ -119,7 +139,7 @@ export async function closeAction(signupId: string): Promise<{ error: string } |
   return null;
 }
 
-export async function reopenAction(signupId: string): Promise<{ error: string } | null> {
+export async function reopenAction(signupId: string): Promise<StatusRefusal | null> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() => reopenSignup(getDb(), actor, signupId));
   if (!result.ok) return refusal(result.error, 'reopen', locale);
@@ -136,7 +156,7 @@ export async function reopenAction(signupId: string): Promise<{ error: string } 
  */
 export async function closeQuestionAction(
   signupId: string,
-): Promise<{ question: string } | { error: string }> {
+): Promise<{ question: string } | StatusRefusal> {
   const { actor, locale } = await requireActorIn();
   const result = await refusalAsResult(() =>
     getSignupForOrganizer(getDb(), actor, signupId, { includeFilled: true }),
@@ -185,7 +205,7 @@ export async function saveSignupSettingsAction(signupId: string, formData: FormD
   const actor = await requireActor();
   const settingsPath = `/app/signups/${signupId}/settings`;
   const result = await refusalAsResult(() => updateSignup(getDb(), actor, signupId, { settings }));
-  if (!result.ok) redirect(`${settingsPath}?error=${result.error.code}`);
+  if (!result.ok) redirect(`${settingsPath}?${refusalQuery(result.error)}`);
   // This tab re-renders with the saved choices. The public page is dynamic,
   // so it reads the change on its next request.
   revalidateSignup(signupId);
@@ -232,8 +252,8 @@ export async function copySignupAction(signupId: string, formData: FormData) {
 /**
  * The Responses tab's Remove. Once the person is off the slot, revalidates the
  * signup's pages, so the row re-renders as removed, and returns null. A
- * refusal (a viewer's role, a signup deleted meanwhile) returns what to tell
- * the organizer, by its code (`removeRefusal`), in their language, and
+ * refusal (a viewer's role, a signup deleted meanwhile, a site's own rule)
+ * returns what to tell the organizer (`removeRefusal`), in their language, and
  * revalidates nothing: the page stays as it is, so the confirmation stays open
  * to show it. After a delete, a revalidate would swap the page for "signup not
  * found" and the message would never be seen.
@@ -249,10 +269,14 @@ export async function removeCommitmentAction(
   if (!result.ok) {
     const locale = localeOfOrganizer(session);
     return {
-      error: removeRefusal(result.error.code, {
-        responses: getServerTranslator(locale, 'organizer.responses'),
-        errors: getServerTranslator(locale, 'organizer.errors'),
-      }),
+      error: removeRefusal(
+        result.error,
+        {
+          responses: getServerTranslator(locale, 'organizer.responses'),
+          errors: getServerTranslator(locale, 'organizer.errors'),
+        },
+        siteWords(locale, 'organizer'),
+      ),
     };
   }
   // The public page and the edit link are dynamic, so they read the change on
@@ -265,7 +289,7 @@ export async function deleteSignupAction(signupId: string) {
   const actor = await requireActor();
   const result = await refusalAsResult(() => deleteSignup(getDb(), actor, signupId));
   // Its code, which the tab words, as for Save on the same tab.
-  if (!result.ok) redirect(`/app/signups/${signupId}/settings?error=${result.error.code}`);
+  if (!result.ok) redirect(`/app/signups/${signupId}/settings?${refusalQuery(result.error)}`);
   // Bust any open tab on the deleted signup so the next interaction shows the
   // organizer "signup not found" state instead of a stale cached layout.
   revalidatePath(`/app/signups/${signupId}`, 'layout');

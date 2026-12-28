@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { connectedAppsLines } from '@/app/(organizer)/app/(chrome)/settings/connected-apps/refusal-lines';
 import { removeRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/responses/remove-refusal';
 import { statusRefusal } from '@/app/(organizer)/app/(chrome)/signups/[id]/status-refusal';
+import { conflictMessage } from '@/app/s/[slug]/conflict-message';
 import { inputMessage } from '@/app/s/[slug]/input-message';
 import { limitMessage } from '@/app/s/[slug]/limit-message';
 import { saveErrorMessage } from '@/components/build-shared/save-error-message';
@@ -12,7 +13,7 @@ import type { FollowUp } from '@/lib/magic-compose/questions';
 import { copyRefusal, copyRefusalPath } from './copy-refusal';
 import { httpStatusFor, type ErrorCode, type ErrorReason, type ServiceError } from './errors';
 import { refusalFromQuery, refusalText } from './organizer-errors';
-import { ERROR_CODES } from './testing/error-codes';
+import { ERROR_CODES } from './error-codes';
 
 /**
  * Every `ErrorReason` an organizer screen can receive, with the screens that
@@ -49,6 +50,11 @@ const PARTICIPANT_CONFLICT_REASONS = [
   'spots_per_participant',
 ] as const satisfies readonly ErrorReason[];
 /**
+ * Reasons a held sign-up meets on the participant pages, also on a `conflict`,
+ * which only a site whose own rule holds sign-ups sends.
+ */
+const HELD_REASONS = ['held', 'would_be_held'] as const satisfies readonly ErrorReason[];
+/**
  * Reasons only API callers get, which no screen words: `slot_has_signups`
  * refuses deleting a slot people hold unless the caller forces it, and the
  * Build tab's Delete always sends `?force=true` (`DELETE /api/slots/[id]`), so
@@ -74,6 +80,7 @@ type OrganizerReason = Exclude<
   | (typeof API_ONLY_REASONS)[number]
   | (typeof SLOT_EDITOR_REASONS)[number]
   | SignInReason
+  | (typeof HELD_REASONS)[number]
 >;
 
 const t = getTestTranslator('organizer.errors');
@@ -222,6 +229,17 @@ describe('every reason an organizer screen can receive', () => {
       const error = { code: 'conflict', details: { reason, limit: 2, remaining: 0 } };
       expect(limitMessage(error, 'join', participant), reason).not.toBeNull();
     }
+    for (const context of ['join', 'change'] as const) {
+      const plain = conflictMessage({ code: 'conflict' }, context, participant);
+      for (const reason of HELD_REASONS) {
+        const said = conflictMessage(
+          { code: 'conflict', details: { reason } },
+          context,
+          participant,
+        );
+        expect(said, `${reason}, ${context}`).not.toEqual(plain);
+      }
+    }
   });
 });
 
@@ -250,8 +268,7 @@ describe('every organizer refusal comes from the catalog', () => {
     Publish: (error) => statusRefusal(error, 'publish', signup),
     'Close signup': (error) => statusRefusal(error, 'close', signup),
     'Reopen signup': (error) => statusRefusal(error, 'reopen', signup),
-    Remove: (error) =>
-      removeRefusal(error.code, { responses: inOther('organizer.responses'), errors }),
+    Remove: (error) => removeRefusal(error, { responses: inOther('organizer.responses'), errors }),
     'Build tab': (error) => saveErrorMessage(error, { build: inOther('organizer.build'), errors }),
     'Run it again': (error) => runItAgain(errors, error),
     'Magic Compose': (error) => drafted(error),

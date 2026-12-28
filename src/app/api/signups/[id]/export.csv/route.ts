@@ -2,14 +2,16 @@ import { localeOfOrganizer } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import { fail } from '@/lib/api-response';
 import { organizerRoute } from '@/lib/organizer-route';
+import { canWriteWorkspace } from '@/lib/policy';
 import { attachmentNamed, csvSeparator, responsesCsv } from '@/lib/responses-csv';
+import { siteResponsesFor } from '@/lib/site-responses';
 import { getResponsesForOrganizer } from '@/services/signups';
 
 export const GET = organizerRoute<{ id: string }>(
   async ({ db, actor, session, params: { id } }) => {
     const loaded = await getResponsesForOrganizer(db, actor, id);
     if (!loaded.ok) return fail(loaded.error);
-    const { signup: row, ...responses } = loaded.value;
+    const { signup, commitments, ended } = loaded.value;
 
     // The file's own words (its column names and statuses) are in the
     // organizer's language: the one stored on their account, never the
@@ -18,12 +20,27 @@ export const GET = organizerRoute<{ id: string }>(
     // The separator follows that language too, as a spreadsheet there expects.
     const locale = localeOfOrganizer(session);
     const t = getServerTranslator(locale, 'organizer.responses');
-    const csv = responsesCsv(responses, t, csvSeparator(locale));
+    // A site's own columns, if it has any. OpenSignup reads nothing more.
+    const site = await siteResponsesFor(
+      { signup, commitments, canWrite: canWriteWorkspace(actor, signup.workspaceId) },
+      locale,
+    );
+    const csv = responsesCsv(
+      {
+        fields: signup.fields,
+        slots: signup.slots,
+        commitments,
+        ended,
+        siteColumns: site?.csvColumns() ?? [],
+      },
+      t,
+      csvSeparator(locale),
+    );
     return new Response(csv, {
       status: 200,
       headers: {
         'content-type': 'text/csv; charset=utf-8',
-        'content-disposition': attachmentNamed(t('csv.fileName', { slug: row.slug })),
+        'content-disposition': attachmentNamed(t('csv.fileName', { slug: signup.slug })),
       },
     });
   },

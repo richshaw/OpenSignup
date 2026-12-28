@@ -12,14 +12,18 @@
 import type { CatalogLocale } from '@/i18n/config';
 import { TIME_ZONE } from '@/i18n/time-zone';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import { formatMoney } from '@/lib/money';
 import { isRealDate, parseTimeValue } from '@/lib/reminder-fields';
 import { utcDay } from '@/lib/shift-dates';
+import type { SlotFieldConfig } from '@/schemas/slot-fields';
 
 /** The shape both `SlotFieldDefinition` and the view's field type satisfy. */
 export interface LabelledField {
   ref: string;
   label: string;
   fieldType: string;
+  /** Read for a Money field's currency. Without it an amount shows as a bare number. */
+  config?: SlotFieldConfig;
 }
 
 /*
@@ -141,6 +145,11 @@ export function renderFieldValue(
     const formatted = formatSlotTime(String(raw), locale);
     if (formatted) return formatted;
   }
+  if (field.config?.fieldType === 'money') {
+    // The Build tab holds every value as a string, an amount included.
+    const amount = Number(raw);
+    if (Number.isFinite(amount)) return formatMoney(amount, field.config.currency, locale);
+  }
   return String(raw);
 }
 
@@ -164,15 +173,8 @@ export function buildMetaSegments({
   groupRef?: string | null;
   locale: CatalogLocale;
 }): string[] {
-  const out: string[] = [];
-  for (const f of fields) {
-    if (f.ref === primaryRef) continue;
-    if (f.ref === groupRef) continue;
-    const formatted = renderFieldValue(f, slot.values[f.ref], locale);
-    if (!formatted) continue;
-    out.push(formatted);
-  }
-  return out;
+  const others = fields.filter((f) => f.ref !== primaryRef && f.ref !== groupRef);
+  return slotDetails(others, slot.values, locale).map((detail) => detail.value);
 }
 
 /** One printable `Label: value` line from a slot's field values. */
@@ -203,7 +205,7 @@ export function slotDetails(
   const out: SlotDetail[] = [];
   for (const field of fields) {
     const value = renderFieldValue(field, values[field.ref], locale);
-    if (value === null) continue;
+    if (!value) continue;
     out.push({ label: field.label, value });
   }
   return out;

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { useEffect } from 'react';
 import {
   act,
@@ -12,7 +12,7 @@ import {
 import { BuildBridge, useBuildBridge } from '@/components/signup/BuildBridge';
 import { BuildWysiwyg } from './BuildWysiwyg';
 import type { SignupSettings } from '@/schemas/signups';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 
@@ -45,8 +45,9 @@ const baseProps = {
   initialSlots: [],
   initialSettings: settings,
   committedBySlot: {},
+  heldBySlot: {},
   locale: 'en' as const,
-  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1' },
+  fieldDefaults: { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' as const },
 };
 
 function findSheet(container: HTMLElement): HTMLElement | null {
@@ -79,11 +80,11 @@ describe('BuildWysiwyg — responsive sheet layout', () => {
         sortOrder: i,
         config: { fieldType: 'text' as const, maxLength: 200 },
       }));
-    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} />);
+    const four = render(<BuildWysiwyg {...baseProps} initialFields={make(4)} initialSlots={[]} />);
     expect(findSheet(four.container)!.className).toMatch(/md:max-w-\[720px\]/);
     four.unmount();
 
-    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} />);
+    const six = render(<BuildWysiwyg {...baseProps} initialFields={make(6)} initialSlots={[]} />);
     expect(findSheet(six.container)!.className).toMatch(/md:max-w-\[960px\]/);
   });
 });
@@ -236,52 +237,65 @@ describe('BuildWysiwyg — group headers', () => {
     expect(screen.queryByRole('button', { name: /Group header.*Sat, Nov 21/ })).toBeNull();
   });
 
-  it('renames exactly the slots its empty group shows', async () => {
-    const fetchMock = vi.fn().mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ data: {} }), {
+  // `__empty__` is the code's own name for the group with no value, so a slot
+  // whose team really is that text shows there, and has to be saved with the rest.
+  it('names every slot in the empty group when its header is filled in, and no other slot', async () => {
+    const saves: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        saves.push({ url, body: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify({ data: {} }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
-        }),
+        });
+      }),
     );
-    vi.stubGlobal('fetch', fetchMock);
     render(
       <BuildWysiwyg
         {...baseProps}
         initialFields={[
           {
-            id: 'f-who',
-            ref: 'who',
-            label: 'Who',
+            id: 'f-team',
+            ref: 'team',
+            label: 'Team',
             fieldType: 'text',
             sortOrder: 0,
             config: { fieldType: 'text', maxLength: 200 },
           },
         ]}
-        initialSettings={{ ...settings, groupByFieldRefs: ['who'] }}
+        initialSettings={{ ...settings, groupByFieldRefs: ['team'] }}
         initialSlots={[
-          { id: 'slot_blank', capacity: 1, sortOrder: 0, values: { who: '' } },
-          { id: 'slot_unset', capacity: 1, sortOrder: 1, values: {} },
-          { id: 'slot_literal', capacity: 1, sortOrder: 2, values: { who: '__empty__' } },
-          { id: 'slot_named', capacity: 1, sortOrder: 3, values: { who: 'Ann' } },
+          { id: 'slot_greeter', capacity: 2, sortOrder: 0, values: { team: '__empty__' } },
+          { id: 'slot_dishwasher', capacity: 3, sortOrder: 1, values: { team: 'Kitchen' } },
+          { id: 'slot_usher', capacity: 4, sortOrder: 2, values: {} },
+          { id: 'slot_cloakroom', capacity: 1, sortOrder: 3, values: { team: '' } },
         ]}
       />,
     );
+    const headers = () =>
+      screen
+        .getAllByRole('button', { name: /Group header/ })
+        .map((button) => button.getAttribute('aria-label'));
+    expect(headers()).toEqual(['Group header — Kitchen', 'Group header — Set team']);
 
-    const headers = screen.getAllByRole('button', { name: /Group header/ });
-    // Ann's group sorts first; the empty group, holding the literal `__empty__` too, last.
-    fireEvent.click(headers[headers.length - 1]!);
-    const input = screen.getByRole('textbox', { name: /Group header/ });
-    fireEvent.change(input, { target: { value: 'Bea' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group header — Set team' }));
+    const input = screen.getByRole('textbox', { name: 'Group header — Set team' });
+    fireEvent.change(input, { target: { value: 'Front of house' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const patched = fetchMock.mock.calls
-      .map(([url]) => String(url))
-      .filter((url) => url.startsWith('/api/slots/'))
-      .map((url) => url.slice('/api/slots/'.length))
-      .sort();
-    expect(patched).toEqual(['slot_blank', 'slot_literal', 'slot_unset']);
+    // Shown once every save has landed, so a stray one would be in by now.
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    const body = { values: { team: 'Front of house' } };
+    expect(saves).toHaveLength(3);
+    expect(saves).toEqual(
+      expect.arrayContaining([
+        { url: '/api/slots/slot_greeter', body },
+        { url: '/api/slots/slot_usher', body },
+        { url: '/api/slots/slot_cloakroom', body },
+      ]),
+    );
+    expect(headers()).toEqual(['Group header — Front of house', 'Group header — Kitchen']);
   });
 
   it('puts a slot whose group value is only spaces in the empty group, as the public page does', () => {
@@ -309,6 +323,54 @@ describe('BuildWysiwyg — group headers', () => {
 
     // Ann's group and the one empty group; no third group under an invisible heading.
     expect(screen.getAllByRole('button', { name: /Group header/ })).toHaveLength(2);
+  });
+
+  it('keeps an amount typed as 12.50 in one group with a slot the server gives back as 12.5', async () => {
+    const fetchMock = vi.fn().mockImplementation(
+      async (_url: string, init?: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            data:
+              init?.method === 'POST'
+                ? { id: 'slot_new', capacity: 1, sortOrder: 1, values: { price: 12.5 } }
+                : {},
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[
+          {
+            id: 'f-price',
+            ref: 'price',
+            label: 'Price',
+            fieldType: 'money',
+            sortOrder: 0,
+            config: { fieldType: 'money', currency: 'USD' },
+          },
+        ]}
+        initialSettings={{ ...settings, groupByFieldRefs: ['price'] }}
+        initialSlots={[{ id: 'slot_a', capacity: 1, sortOrder: 0, values: { price: 10 } }]}
+      />,
+    );
+
+    // Held across the rename: a click on it lands even as the heading saves.
+    const addSlot = screen.getByRole('button', { name: 'Add a slot' });
+    fireEvent.click(screen.getByRole('button', { name: /Group header.*\$10\.00/ }));
+    const input = screen.getByLabelText(/Group header/);
+    fireEvent.change(input, { target: { value: '12.50' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await screen.findByRole('button', { name: /Group header.*\$12\.50/ });
+    await act(async () => {
+      fireEvent.click(addSlot);
+    });
+
+    await screen.findByTestId('slot-editor-slot_new');
+    expect(screen.getAllByRole('button', { name: /Group header/ })).toHaveLength(1);
+    expect(addSlot).toBeInTheDocument();
   });
 });
 
@@ -370,7 +432,7 @@ describe('BuildWysiwyg — the signup’s language', () => {
       <BuildWysiwyg
         {...baseProps}
         locale="sv"
-        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1' }}
+        fieldDefaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1', currency: 'SEK' }}
       />,
     );
 
@@ -651,10 +713,15 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     sortOrder: 1,
     config: { fieldType: 'text' as const, maxLength: 200 },
   };
-  const slots = [
-    { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
-    { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
-  ];
+  // A list of its own for each test: the tab opens one it has shown before as
+  // it left it.
+  let slots: ComponentProps<typeof BuildWysiwyg>['initialSlots'];
+  beforeEach(() => {
+    slots = [
+      { id: 'slot_a', capacity: 1, sortOrder: 0, values: { what: 'Setup' } },
+      { id: 'slot_b', capacity: 1, sortOrder: 1, values: { what: 'Cleanup', where: 'Room TBA' } },
+    ];
+  });
 
   // What Publish and share does when the bridge hands it the focus back.
   const handBack = vi.fn();
@@ -1077,6 +1144,76 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'What value' }), { key: 'Enter' });
     expect(screen.queryByTestId(/^slot-editor-/)).toBeNull();
     expect(handBack).toHaveBeenCalledOnce();
+  });
+});
+
+describe('BuildWysiwyg — a field whose save is not answered yet', () => {
+  const kind = {
+    id: 'f-kind',
+    ref: 'kind',
+    label: 'Kind',
+    fieldType: 'enum' as const,
+    sortOrder: 0,
+    config: { fieldType: 'enum' as const, choices: ['Cake'] },
+  };
+  const fieldSaves = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) => url === '/api/signups/sig_t/fields/f-kind')
+      .map(([, init]) => JSON.parse(String(init?.body)) as unknown);
+
+  beforeEach(() => {
+    // Never answers.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    render(
+      <BuildWysiwyg
+        {...baseProps}
+        initialFields={[kind]}
+        initialSlots={[{ id: 'slot_a', capacity: 1, sortOrder: 0, values: { kind: 'Cake' } }]}
+      />,
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const addToList = (item: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Kind value' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to list' }));
+    const box = screen.getByRole('textbox', { name: 'New option name' });
+    fireEvent.change(box, { target: { value: item } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+  };
+
+  it('sends both of two items added to its list one straight after the other', () => {
+    fireEvent.click(screen.getAllByRole('button', { name: /^Edit slot — Cake/ })[0]!);
+    addToList('Pie');
+    addToList('Tart');
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie'] } },
+      { fieldType: 'enum', config: { fieldType: 'enum', choices: ['Cake', 'Pie', 'Tart'] } },
+    ]);
+  });
+
+  it('opens its form on what was sent, and a rename then sends only the name', () => {
+    fireEvent.click(screen.getByRole('button', { name: /^Fields/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Money' }));
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Kind' }));
+    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('EUR');
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Price' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Price' })).toBeTruthy();
+    expect(fieldSaves()).toEqual([
+      { fieldType: 'money', config: { fieldType: 'money', currency: 'EUR' } },
+      { label: 'Price' },
+    ]);
   });
 });
 

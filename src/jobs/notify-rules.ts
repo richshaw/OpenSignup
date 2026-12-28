@@ -6,7 +6,6 @@ import { participants } from '@/db/schema/participants';
 import { signups } from '@/db/schema/signups';
 import { slots } from '@/db/schema/slots';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
-import { holdsPlace } from '@/services/commitments';
 
 /**
  * Who the worker may email about a slot they hold, as named SQL rules over a
@@ -20,7 +19,9 @@ import { holdsPlace } from '@/services/commitments';
  * switches (`willSendReminder` in src/lib/reminder-eligibility.ts).
  */
 export const notifiableRules = {
-  'commitment not active': holdsPlace,
+  // Not a held one (`tentative`): it may never become final, and its site
+  // says what it has to say (src/services/held-commitments.ts).
+  'commitment not confirmed': eq(commitments.status, 'confirmed'),
   // 'closed' too, not just 'open'. Closing a signup means "no longer
   // collecting responses" — the commitments already made stay valid and
   // their participants still need the reminder. Excluding it silently
@@ -52,6 +53,24 @@ export function joinCommitmentTables<T extends PgSelect>(query: T) {
     .innerJoin(signups, eq(signups.id, commitments.signupId))
     .innerJoin(participants, eq(participants.id, commitments.participantId));
 }
+
+/**
+ * When the commitment became final: when its site confirmed it, if it was held
+ * (its `commitment.confirmed` row, src/services/held-commitments.ts), and when
+ * it was made otherwise. Both the confirmation's promise of a reminder and the
+ * reminder's own timing count from this, so the two can't disagree.
+ *
+ * The row is found through `activity_confirmed_lookup`, by the commitment
+ * alone, for the reason `moveOfSlot` gives.
+ */
+export const commitmentFinalAt = sql`coalesce(
+  (
+    SELECT max(f.occurred_at) FROM activity f
+    WHERE f.event_type = 'commitment.confirmed'
+      AND (f.payload->>'commitmentId') = ${commitments.id}
+  ),
+  ${commitments.createdAt}
+)`.mapWith(commitments.createdAt);
 
 /**
  * A `slot.rescheduled` row, aliased `m`, for the slot `slotId`, found through

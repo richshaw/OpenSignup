@@ -1,17 +1,8 @@
 import { ZodError, type ZodIssueCode } from 'zod';
+import type { ErrorCode } from './error-codes';
 import { err, type Result } from './result';
 
-export type ErrorCode =
-  | 'not_found'
-  | 'conflict'
-  | 'capacity_full'
-  | 'closed'
-  | 'forbidden'
-  | 'unauthorized'
-  | 'invalid_input'
-  | 'rate_limited'
-  | 'already_consumed'
-  | 'internal';
+export { isErrorCode, type ErrorCode } from './error-codes';
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
   not_found: 404,
@@ -64,6 +55,13 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  *   it. `details.limit` is that limit. `details.remaining` is how many more
  *   spots they could take when signing up or moving, and on raising a
  *   quantity the most that sign-up may hold, as `capacity_full`'s is there.
+ * - `held` (`conflict`): the sign-up is only held, waiting for the site to
+ *   confirm it (src/services/held-commitments.ts), so its quantity can't
+ *   change and it can't move. Also on signing up again for its slot, with the
+ *   held one's `details.commitmentId`. Only a site whose own rule holds
+ *   sign-ups sends this one or the next.
+ * - `would_be_held` (`conflict`): a move to a slot where the sign-up would
+ *   start held. Nothing moved.
  *
  * The participant ones come from signing up and from the edit link
  * (`POST /api/slots/[id]/commitments`, `PATCH /api/commitments/[id]`) and
@@ -97,6 +95,15 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
  *   no slots.
  * - `draft_invalid` (`internal`): Magic Compose's AI wrote a draft that isn't
  *   the shape a signup needs.
+ *
+ * A site that runs its own copy adds reasons of its own, each starting
+ * `site.` (`site.members_only`), from its answers in `src/site/`: a refusal
+ * from one is a `conflict` with `details.values` for its words, and for a
+ * publish or a reopen `details.href`, the page that puts it right, when the
+ * rule gives one. OpenSignup never sends one. A screen words it from the
+ * site's catalog (`siteRefusal` in src/lib/site-refusal.ts, and
+ * `sitePublishRefusal` in src/lib/publish-check.ts), and with its own general
+ * line when the site gave none.
  */
 export type ErrorReason =
   | 'refusal'
@@ -113,6 +120,8 @@ export type ErrorReason =
   | 'quantity_too_large'
   | 'quantity_not_whole'
   | 'spots_per_participant'
+  | 'held'
+  | 'would_be_held'
   | 'title_too_short'
   | 'date_too_early'
   | 'first_date_passed'
@@ -123,7 +132,8 @@ export type ErrorReason =
   | 'invalidates_slot_values'
   | 'status_changed'
   | 'no_slots'
-  | 'draft_invalid';
+  | 'draft_invalid'
+  | `site.${string}`;
 
 export interface ServiceError {
   code: ErrorCode;
@@ -143,11 +153,6 @@ export interface ServiceError {
 
 export function httpStatusFor(code: ErrorCode): number {
   return HTTP_STATUS[code];
-}
-
-/** Whether `value` is an `ErrorCode`, as a code read back from an address must be before it's used. */
-export function isErrorCode(value: unknown): value is ErrorCode {
-  return typeof value === 'string' && Object.hasOwn(HTTP_STATUS, value);
 }
 
 export function serviceError(

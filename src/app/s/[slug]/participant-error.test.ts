@@ -7,6 +7,7 @@ import { conflictMessage } from './conflict-message';
 import { goneMessage } from './gone-message';
 import { inputMessage } from './input-message';
 import { errorCopyText, participantErrorCopy, type ErrorContext } from './participant-error';
+import { SITE_REFUSAL, standInSiteWords } from '@/lib/testing/site-words';
 
 const t = getTestTranslator('participant.errors');
 /** The Swedish catalog, failing the test on a missing key. */
@@ -199,5 +200,32 @@ describe('errorCopyText', () => {
     expect(errorCopyText({ message: 'Sorry, this slot just filled up.' })).toBe(
       'Sorry, this slot just filled up.',
     );
+  });
+});
+
+describe("participantErrorCopy for a site's own refusal", () => {
+  const words = standInSiteWords();
+
+  it("says the site's words for it, in every context", () => {
+    for (const context of CONTEXTS) {
+      expect(participantErrorCopy(SITE_REFUSAL, context, t, words)).toEqual({
+        message: 'Only Chess club members can sign up here.',
+      });
+    }
+  });
+
+  it('says the general line, without "try again", when the site has no words for it', () => {
+    for (const context of CONTEXTS) {
+      const general = { message: t(`failed.${context}`) };
+      expect(participantErrorCopy(SITE_REFUSAL, context, t)).toEqual(general);
+      expect(
+        participantErrorCopy(
+          { code: 'conflict', details: { reason: 'site.closed_today' } },
+          context,
+          t,
+          words,
+        ),
+      ).toEqual(general);
+    }
   });
 });

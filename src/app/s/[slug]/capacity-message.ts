@@ -15,20 +15,15 @@ import type { ApiErrorLike, ErrorPage, ParticipantErrorCopy } from './participan
  */
 
 /**
- * Whether this error should point the participant at other slots at all.
- *
- * Both the copy ("Pick another slot.") and the dialog's "See alternatives"
- * link answer this question, so the answer lives here once. It used to be
- * written twice, and the two copies disagreed: the link skipped the error-code
- * check and compared `remaining === 0` where the copy compared `<= 0`, so a
- * negative `remaining` offered the words but not the link.
+ * Whether to send someone whose sign-up was refused to the signup's other
+ * slots: this one has no spots left, and the server found some that do. Both
+ * the "Pick another slot." below and the sign-up dialog's "See alternatives"
+ * link ask here, so one never shows without the other.
  */
 export function offersAlternatives(error: ApiErrorLike | null | undefined): boolean {
   if (error?.code !== 'capacity_full') return false;
-  const remaining = error.details?.remaining;
-  if (typeof remaining !== 'number' || !Number.isFinite(remaining)) return false;
-  if (remaining > 0) return false;
-  const alternatives = error.details?.alternatives;
+  const { remaining, alternatives } = error.details ?? {};
+  if (typeof remaining !== 'number' || !(remaining <= 0)) return false;
   return Array.isArray(alternatives) && alternatives.length > 0;
 }
 
@@ -58,9 +53,10 @@ export function capacityMessage(
     if (remaining <= 0) {
       // Only point at other slots when the server found some; with none open,
       // "Pick another slot." would send the participant looking for nothing.
-      return offersAlternatives(error)
-        ? { message: t('capacity.filledUp'), suggestion: t('capacity.pickAnother') }
-        : { message: t('capacity.filledUp') };
+      return {
+        message: t('capacity.filledUp'),
+        ...(offersAlternatives(error) ? { suggestion: t('capacity.pickAnother') } : {}),
+      };
     }
     return {
       message: t('capacity.onlyLeft', { remaining, requested }),

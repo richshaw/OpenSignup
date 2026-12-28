@@ -26,7 +26,7 @@ function makeField(overrides: Partial<BuildField> = {}): BuildField {
 }
 
 /** A new field's defaults, as the Build tab page gives them for an English signup. */
-const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1' };
+const DEFAULTS = { name: 'Untitled', firstChoice: 'Option 1', currency: 'USD' } as const;
 
 describe('InlineFieldForm — create mode', () => {
   it('focuses the name input on mount', () => {
@@ -130,7 +130,7 @@ describe('InlineFieldForm — create mode', () => {
     const onSave = vi.fn();
     render(
       <InlineFieldForm
-        defaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1' }}
+        defaults={{ name: 'Namnlös', firstChoice: 'Alternativ 1', currency: 'SEK' }}
         formMode={{ mode: 'create' }}
         reminderFieldRef={null}
         reminderFieldLabel={null}
@@ -145,6 +145,59 @@ describe('InlineFieldForm — create mode', () => {
       name: 'Namnlös',
       config: { fieldType: 'enum', choices: ['Alternativ 1'] },
     });
+  });
+
+  it('asks a money field for its currency, starting from the signup’s', () => {
+    const onSave = vi.fn();
+    render(
+      <InlineFieldForm
+        defaults={{ ...DEFAULTS, currency: 'SEK' }}
+        formMode={{ mode: 'create' }}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Currency')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Price' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Money' }));
+
+    const currency = screen.getByLabelText<HTMLSelectElement>('Currency');
+    expect(currency.value).toBe('SEK');
+    expect(screen.getByRole('option', { name: 'EUR · Euro' })).toBeTruthy();
+    fireEvent.change(currency, { target: { value: 'EUR' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(onSave).toHaveBeenCalledWith({
+      name: 'Price',
+      config: { fieldType: 'money', currency: 'EUR' },
+    });
+  });
+
+  it('sends a money field’s currency only when a new one is picked', () => {
+    const onSave = vi.fn();
+    render(
+      <InlineFieldForm
+        defaults={DEFAULTS}
+        formMode={{
+          mode: 'edit',
+          field: makeField({ name: 'Price', config: { fieldType: 'money', currency: 'GBP' } }),
+        }}
+        reminderFieldRef={null}
+        reminderFieldLabel={null}
+        onSave={onSave}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText<HTMLSelectElement>('Currency').value).toBe('GBP');
+    fireEvent.change(screen.getByLabelText('Field name'), { target: { value: 'Ticket' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.change(screen.getByLabelText('Currency'), { target: { value: 'CAD' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave.mock.calls.map(([saved]) => saved)).toEqual([
+      { name: 'Ticket' },
+      { name: 'Ticket', config: { fieldType: 'money', currency: 'CAD' } },
+    ]);
   });
 
   it('Enter commits the form', () => {
@@ -234,27 +287,86 @@ describe('InlineFieldForm — edit mode', () => {
     expect(screen.getByRole('button', { name: 'Remove field' })).toBeTruthy();
   });
 
-  it('preserves enum choices when saving an edit that does not change the type', () => {
-    const field = makeField({
-      name: 'Course',
-      config: { fieldType: 'enum', choices: ['Main', 'Side', 'Drink'] },
-    });
+  /** The form for `field`, with a way to give it the field as a save changes it. */
+  function renderEdit(field: BuildField, reminderFieldRef: string | null = null) {
     const onSave = vi.fn();
-    render(
+    const form = (now: BuildField, ref: string | null) => (
       <InlineFieldForm
         defaults={DEFAULTS}
-        formMode={{ mode: 'edit', field }}
-        reminderFieldRef={null}
+        formMode={{ mode: 'edit', field: now }}
+        reminderFieldRef={ref}
         reminderFieldLabel={null}
         onSave={onSave}
         onCancel={vi.fn()}
-      />,
+      />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({
-      name: 'Course',
-      config: { fieldType: 'enum', choices: ['Main', 'Side', 'Drink'] },
+    const { rerender } = render(form(field, reminderFieldRef));
+    return {
+      onSave,
+      fieldBecomes: (now: BuildField, ref: string | null = reminderFieldRef) =>
+        rerender(form(now, ref)),
+    };
+  }
+  const nameBox = () => screen.getByLabelText<HTMLInputElement>('Field name');
+  const save = () => fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const pressed = (type: string) =>
+    screen.getByRole('button', { name: type }).getAttribute('aria-pressed') === 'true';
+
+  it('sends only a new name, and so never a list’s options', () => {
+    const { onSave } = renderEdit(
+      makeField({ name: 'Course', config: { fieldType: 'enum', choices: ['Main', 'Side'] } }),
+    );
+    fireEvent.change(nameBox(), { target: { value: ' Dish ' } });
+    save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: 'Dish' });
+  });
+
+  it('sends only a new type, with its starting config', () => {
+    const { onSave } = renderEdit(makeField());
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({
+      config: { fieldType: 'enum', choices: ['Option 1'] },
     });
+  });
+
+  it('sends nothing for a value put back, or for a name it only showed', () => {
+    // The API can store a name with spaces around it, which the form would trim.
+    const { onSave } = renderEdit(
+      makeField({ name: ' Course ', config: { fieldType: 'enum', choices: ['Main'] } }),
+    );
+    save();
+    fireEvent.click(screen.getByRole('button', { name: 'Short text' }));
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    save();
+    expect(onSave.mock.calls).toEqual([[{}], [{}]]);
+  });
+
+  it('follows the field in each box nobody has changed', () => {
+    const { onSave, fieldBecomes } = renderEdit(
+      makeField({ config: { fieldType: 'money', currency: 'USD' } }),
+    );
+    const currency = () => screen.getByLabelText<HTMLSelectElement>('Currency');
+    fieldBecomes(makeField({ name: 'Price', config: { fieldType: 'money', currency: 'EUR' } }));
+    expect(nameBox().value).toBe('Price');
+    expect(currency().value).toBe('EUR');
+
+    fireEvent.change(nameBox(), { target: { value: 'Ticket' } });
+    fieldBecomes(makeField({ name: 'Cost', config: { fieldType: 'money', currency: 'GBP' } }));
+    expect(nameBox().value).toBe('Ticket');
+    expect(currency().value).toBe('GBP');
+    save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: 'Ticket' });
+  });
+
+  it('follows the field’s type and reminder too, and sends neither', () => {
+    const { onSave, fieldBecomes } = renderEdit(makeField());
+    expect(pressed('Short text')).toBe(true);
+    fieldBecomes(makeField({ config: { fieldType: 'date' } }), 'name');
+    expect(pressed('Date')).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(true);
+    save();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({});
   });
 
   it('Remove field button calls onDelete', () => {
@@ -376,32 +488,28 @@ describe('InlineFieldForm — reminder checkbox', () => {
     const onSave = renderEdit(dateField, { ref: null, label: null });
     fireEvent.click(screen.getByRole('checkbox', { name: CHECKBOX }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({
-      name: 'Date',
-      config: { fieldType: 'date' },
-      reminder: true,
-    });
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ reminder: true });
   });
 
   it('saves reminder: false after unticking the reminder field', () => {
     const onSave = renderEdit(dateField, { ref: 'date', label: 'Date' });
     fireEvent.click(screen.getByRole('checkbox', { name: CHECKBOX }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({
-      name: 'Date',
-      config: { fieldType: 'date' },
-      reminder: false,
-    });
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ reminder: false });
   });
 
-  it('saves without a reminder key for a non-date field', () => {
-    const onSave = renderEdit(makeField(), { ref: 'date', label: 'Date' });
+  it('saves without a reminder key when the box was not changed, or is gone', () => {
+    const onSave = renderEdit(dateField, { ref: 'date', label: 'Date' });
+    const box = () => screen.getByRole('checkbox', { name: CHECKBOX });
+    fireEvent.click(box());
+    fireEvent.click(box());
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith({
-      name: 'Name',
-      config: { fieldType: 'text', maxLength: 200 },
-    });
-    expect(onSave.mock.calls[0]![0]).not.toHaveProperty('reminder');
+    expect(onSave).toHaveBeenLastCalledWith({});
+
+    fireEvent.click(box());
+    fireEvent.click(screen.getByRole('button', { name: 'Time' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenLastCalledWith({ config: { fieldType: 'time' } });
   });
 });
 

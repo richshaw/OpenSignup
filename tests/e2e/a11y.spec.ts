@@ -4,7 +4,7 @@ import { NOT_FOUND_PAGE } from '@/app/not-found-message';
 import { loginAsSeededOrganizer } from './helpers/auth';
 import { englishName, TEST_LOCALES } from '@/i18n/testing/locales';
 import { loadSeed } from './helpers/fixtures';
-import { escaped, gotoIn, messagesIn } from './helpers/languages';
+import { escaped, gotoIn, messagesIn, remember } from './helpers/languages';
 import { unshippedHint as howToShow } from './helpers/unshipped-locales';
 
 const seed = loadSeed();
@@ -53,6 +53,28 @@ test.describe('accessibility', () => {
     }) => {
       await gotoIn(page, locale, `/s/${open.slug}`);
       await expect(page.getByRole('heading', { name: open.title })).toBeVisible();
+
+      const results = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+        .analyze();
+
+      expect(
+        results.violations.map((v) => ({
+          id: v.id,
+          impact: v.impact,
+          nodes: v.nodes.map((n) => n.target),
+        })),
+      ).toEqual([]);
+    });
+
+    test(`the ${englishName(locale)} test signup’s page has no WCAG A/AA violations with a spot held for you`, async ({
+      page,
+      context,
+    }) => {
+      const { held } = seed.languages[locale].organizer;
+      await remember(context, held.remembered);
+      await gotoIn(page, locale, `/s/${held.slug}`);
+      await expect(page.locator('[id^="held-spot-"]')).toBeVisible();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
@@ -150,6 +172,11 @@ test.describe('accessibility', () => {
       {
         name: `the ${englishName(locale)} test signup’s edit page`,
         path: seed.languages[locale].open.editPath,
+        locale,
+      },
+      {
+        name: `the edit page of a held sign-up in ${englishName(locale)}`,
+        path: seed.languages[locale].organizer.held.editPath,
         locale,
       },
       {

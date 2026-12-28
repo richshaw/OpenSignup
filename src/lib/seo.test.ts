@@ -258,17 +258,18 @@ describe('pageMetadata', () => {
     });
   });
 
-  it('uses the title as-is when absoluteTitle is set', () => {
-    const absolute = pageMetadata({
+  it('leaves an absolute title as written, in the tab and in previews', () => {
+    const title = 'Acme Signups: rotas without the reply-all';
+    const home = pageMetadata({
       path: '/',
-      title: 'Acme Signups',
-      description: 'Short guides.',
+      title,
+      description: 'Share a list, see who is coming.',
       siteName: 'Acme Signups',
       absoluteTitle: true,
     });
-    expect(absolute.title).toEqual({ absolute: 'Acme Signups' });
-    expect(absolute.openGraph?.title).toBe('Acme Signups');
-    expect(absolute.twitter?.title).toBe('Acme Signups');
+    expect(home.title).toEqual({ absolute: title });
+    expect(home.openGraph?.title).toBe(title);
+    expect(home.twitter?.title).toBe(title);
   });
 
   it('is English with no alternates unless told otherwise', () => {
