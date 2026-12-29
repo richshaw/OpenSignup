@@ -635,11 +635,12 @@ async function commitParticipantToSlot(
       const remaining = spotsLeft(slot.capacity, usedQty);
       // Only slots that could take this sign-up, by the rules
       // `whyNotTakingPlaces` refuses one by: open, outside the lockout, and
-      // with a place left. The signup is open, or we would not be here. Nor
-      // a slot this person already holds, which would be refused as a
-      // conflict, or the one a move is leaving: its commitment is cancelled
-      // in this transaction, so its place reads as free. Conditions in the
-      // one query, so the sign-up request sends no more statements.
+      // with room for every place asked for. The signup is open, or we would
+      // not be here. Nor a slot this person already holds, which would be
+      // refused as a conflict, or the one a move is leaving: its commitment
+      // is cancelled in this transaction, so its place reads as free.
+      // Conditions in the one query, so the sign-up request sends no more
+      // statements.
       const cutoff = lockoutCutoff(signupRow.settings);
       const heldBy = participantId;
       const notHeld =
@@ -675,8 +676,12 @@ async function commitParticipantToSlot(
             ...(who.leavingSlotId === undefined ? [] : [ne(slots.id, who.leavingSlotId)]),
             ...notHeld,
             ...(cutoff ? [or(isNull(slots.slotAt), gte(slots.slotAt, cutoff))] : []),
-            // Has room: `spotsLeft` is not 0, written in SQL.
-            or(isNull(slots.capacity), sql`${slots.capacity} > (${othersTaken})`),
+            // Has room for this many: `spotsLeft` is at least the quantity,
+            // written in SQL.
+            or(
+              isNull(slots.capacity),
+              sql`${slots.capacity} - (${othersTaken}) >= ${data.quantity}`,
+            ),
           ),
         )
         .orderBy(asc(slots.slotAt), asc(slots.sortOrder))
