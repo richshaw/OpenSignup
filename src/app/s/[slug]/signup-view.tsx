@@ -475,6 +475,7 @@ export function SignupViewBody(props: SignupViewProps) {
                               signup.requireEmail || (site?.needsEmail(slot.id) ?? false)
                             }
                             sendsReminder={willSendReminder({
+                              signupStatus: effectiveStatus,
                               sendReminders: signup.sendReminders,
                               slotAt: slot.slotAt ? new Date(slot.slotAt) : null,
                             })}

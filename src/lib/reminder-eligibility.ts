@@ -1,4 +1,5 @@
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
+import type { SignupStatus } from '@/schemas/signups';
 
 /**
  * The one rule deciding whether a commitment will get a reminder, shared by the
@@ -54,20 +55,34 @@ export const SLOT_CHANGE_SETTLE_MINUTES = 10;
 const MS_PER_HOUR = 3_600_000;
 
 /**
+ * The signup statuses whose sign-ups get reminders: the dispatcher's
+ * `signup not open or closed` rule (`notifiableRules` in
+ * src/jobs/notify-rules.ts). Change one and change the other.
+ */
+const REMINDING_STATUSES: readonly SignupStatus[] = ['open', 'closed'];
+
+/**
  * Whether someone whose sign-up has just become final will get a reminder, so
  * their confirmation can promise one.
  *
- * The reminder job checks more than this: that the signup is still in a status
- * that sends reminders, and that the slot is near enough yet. Those either hold
- * already when someone signs up or can only change afterwards, which a
- * confirmation has no way to know.
+ * The signup's status counts as it is now. Most sign-ups become final while
+ * their signup is open, but a held one is final when its site confirms it
+ * (src/services/held-commitments.ts), which can be after the organizer
+ * archived the signup, and an archived signup's sign-ups get no reminder.
+ *
+ * The reminder job checks more than this: that the slot is near enough yet,
+ * and that the signup's status still sends reminders when it is. Those can
+ * only change after the confirmation, which has no way to know.
  */
 export function willSendReminder({
+  signupStatus,
   sendReminders,
   slotAt,
   finalAt = new Date(),
   remindersOptedOutAt,
 }: {
+  /** The signup's status now. */
+  signupStatus: SignupStatus;
   /** The signup's own setting. */
   sendReminders: boolean;
   slotAt: Date | null | undefined;
@@ -76,6 +91,7 @@ export function willSendReminder({
   /** When the person turned reminders off, if they did. */
   remindersOptedOutAt?: Date | null;
 }): boolean {
+  if (!REMINDING_STATUSES.includes(signupStatus)) return false;
   if (!sendReminders || remindersOptedOutAt || !slotAt) return false;
   const hoursAhead = (slotAt.getTime() - finalAt.getTime()) / MS_PER_HOUR;
   // An invalid date makes this NaN, which is never greater than anything.
