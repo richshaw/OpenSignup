@@ -37,3 +37,16 @@ const CONFIG_EXAMPLES: Record<FieldType, string> = {
 
 /** Every field type with the config it takes, in FIELD_TYPES order. */
 export const FIELD_CONFIGS_GUIDE = FIELD_TYPES.map((t) => `${t} ${CONFIG_EXAMPLES[t]}`).join(', ');
+
+/**
+ * The keys a strict tool schema takes, as "a, b and c", for the refusal it
+ * gives a key it doesn't know. Read from the schema's own shape, so a key
+ * added to the schema the tool is built from is named too. Not
+ * Intl.ListFormat, which would add a comma before "and".
+ */
+export function keysTaken(shape: object): string {
+  const keys = Object.keys(shape);
+  const last = keys.pop();
+  if (last === undefined) return '';
+  return keys.length === 0 ? last : `${keys.join(', ')} and ${last}`;
+}
