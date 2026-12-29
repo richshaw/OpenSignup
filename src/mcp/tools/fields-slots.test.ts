@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok } from '@/lib/result';
 import { serviceError } from '@/lib/errors';
+import { DraftFieldSchema } from '@/lib/magic-compose/prompt';
+import { SlotFieldUpdateInputSchema } from '@/schemas/slot-fields';
+import { SlotBulkRowSchema, SlotUpdateInputSchema, SlotUpdateRowSchema } from '@/schemas/slots';
 import { connectTestClient } from '../testing/client';
 import { unitContext } from '../testing/fixtures';
 import { addFieldTool, deleteFieldTool, reorderFieldsTool, updateFieldTool } from './fields';
@@ -450,5 +453,59 @@ describe('slot tools', () => {
     });
     expect(slots.deleteSlot).toHaveBeenLastCalledWith(ctx.db, ctx.actor, 'slot_1', { force: true });
     expect(forced.structuredContent).toEqual({ deleted: true, commitmentsRemoved: 2 });
+  });
+});
+
+/**
+ * Each tool's refusal of a key it doesn't know, the keys it should name (read
+ * from the schemas the tool is built from, so a key added there is expected
+ * here too), and a call that sends one unknown key.
+ */
+const UNKNOWN_KEY_REFUSALS = [
+  {
+    tool: 'add_field',
+    arguments: { signupId: 'sig_1', ref: 'what', label: 'What', fieldType: 'text', bogus: 1 },
+    message:
+      'add_field takes signupId, ref, label, fieldType, choices, currency and beforeFieldId. To place the field, pass beforeFieldId.',
+    keys: ['signupId', ...Object.keys(DraftFieldSchema.shape), 'beforeFieldId'],
+  },
+  {
+    tool: 'update_field',
+    arguments: { fieldId: 'fld_1', bogus: 1 },
+    message: 'update_field takes label, fieldType and config. To reorder, call reorder_fields.',
+    keys: Object.keys(SlotFieldUpdateInputSchema.omit({ sortOrder: true }).shape),
+  },
+  {
+    tool: 'add_slots',
+    arguments: { signupId: 'sig_1', rows: [{ values: { what: 'x' }, bogus: 1 }] },
+    message: 'A row takes values and capacity only. To place rows, pass beforeSlotId.',
+    keys: Object.keys(SlotBulkRowSchema.omit({ sortOrder: true }).shape),
+  },
+  {
+    tool: 'update_slot',
+    arguments: { slotId: 'slot_1', bogus: 1 },
+    message: 'update_slot takes values, capacity and status. To reorder, call reorder_slots.',
+    keys: Object.keys(SlotUpdateInputSchema.omit({ sortOrder: true }).shape),
+  },
+  {
+    tool: 'update_slots',
+    arguments: { signupId: 'sig_1', slots: [{ slotId: 'slot_1', bogus: 1 }] },
+    message: 'A row takes slotId, values, capacity and status. To reorder, call reorder_slots.',
+    keys: Object.keys(SlotUpdateRowSchema.shape),
+  },
+];
+
+describe('refusing a key a tool does not take', () => {
+  it.each(UNKNOWN_KEY_REFUSALS)('$tool says what it takes', async (c) => {
+    const client = await connectTestClient(ctx, TOOLS);
+    const r = await client.callTool({ name: c.tool, arguments: c.arguments });
+    expect(r.isError).toBe(true);
+    const text = JSON.stringify(r.structuredContent);
+    expect(text).toContain('invalid_input');
+    expect(text).toContain(c.message);
+  });
+
+  it.each(UNKNOWN_KEY_REFUSALS)('$tool names every key its schemas give it', (c) => {
+    for (const key of c.keys) expect(c.message).toMatch(new RegExp(`\\b${key}\\b`));
   });
 });
