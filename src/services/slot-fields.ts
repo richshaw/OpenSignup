@@ -35,7 +35,6 @@ import type { StoredSignupSettings } from '@/schemas/signups';
 import {
   getSignupRowForOrganizer,
   inWorkspace,
-  lockSignupForWrite,
   lockSlotsForSignup,
   withLockedSignup,
   withSignupWriteLock,
@@ -295,7 +294,7 @@ export async function addField(
     // still moves slot_at (see `deleteField`).
     let anchor: string | null | undefined;
     if (isDateOrTime(row.fieldType) || timelineMoved) {
-      anchor = await syncAnchorAndSlotAt(tx, signupId, signupRow.workspaceId);
+      anchor = await syncAnchorAndSlotAt(tx, signupRow);
     }
 
     await recordActivity(tx, {
@@ -351,7 +350,7 @@ export async function reorderFields(
     // everyone part-way through signing up.
     let anchor: string | null | undefined;
     if (timeline(current) !== timeline(next)) {
-      anchor = await syncAnchorAndSlotAt(tx, signupId, signupRow.workspaceId);
+      anchor = await syncAnchorAndSlotAt(tx, signupRow, next);
     }
 
     // Recorded even when the order already matched, as `reorderSlots` does.
@@ -400,7 +399,7 @@ export async function updateField(
   // The re-anchor below reads settings and writes them back, and the rebuild
   // writes slot rows: both need the signup lock, as in `addField`. Taken even
   // when neither runs. It is cheap, and the order stays the same for all.
-  return withLockedSignup(db, actor, { ...existing, checkFirst }, async (tx) => {
+  return withLockedSignup(db, actor, { ...existing, checkFirst }, async (tx, signupRow) => {
     // Read again under the lock. `deleteField` and another `updateField` take
     // it too, and either may have committed while this one waited: the field
     // can be gone, or be a type the config above was never checked against.
@@ -521,7 +520,7 @@ export async function updateField(
       sent.fieldType !== undefined || sent.sortOrder !== undefined || sent.config !== undefined;
     let anchor: string | null | undefined;
     if (feedsSlotAt && mayMoveSlotAt) {
-      anchor = await syncAnchorAndSlotAt(tx, existing.signupId, existing.workspaceId);
+      anchor = await syncAnchorAndSlotAt(tx, signupRow);
     }
 
     const changes: Record<string, unknown> = {};
@@ -617,20 +616,15 @@ export async function deleteField(
     // since, and log a second delete.
     const current = await readField(tx, fieldId);
     if (!current) return err(serviceError('not_found', 'field not found'));
-    const currentSettings = signupRow.settings;
-    const groupBy = currentSettings.groupByFieldRefs ?? [];
+    let settings = signupRow.settings;
+    const groupBy = settings.groupByFieldRefs ?? [];
     const removedFromGroupBy = groupBy.includes(current.ref);
 
     if (removedFromGroupBy) {
+      settings = { ...settings, groupByFieldRefs: groupBy.filter((ref) => ref !== current.ref) };
       await tx
         .update(signups)
-        .set({
-          settings: {
-            ...currentSettings,
-            groupByFieldRefs: groupBy.filter((ref) => ref !== current.ref),
-          },
-          updatedAt: new Date(),
-        })
+        .set({ settings, updatedAt: new Date() })
         .where(eq(signups.id, existing.signupId));
     }
     // Every slot row is written next. Locked in the shared order first, not
@@ -646,7 +640,9 @@ export async function deleteField(
     // none is left); deleting a time field changes what pairs with the date;
     // and the values wipe above changes what every slot resolves to. Rebuild
     // unconditionally — gating this on "was it the anchor" missed the rest.
-    const moved = await syncAnchorAndSlotAt(tx, existing.signupId, existing.workspaceId);
+    // The settings just written, not the row read under the lock: the sync
+    // writes its settings back, and the old copy would restore the ref.
+    const moved = await syncAnchorAndSlotAt(tx, { ...signupRow, settings });
 
     await recordActivity(tx, {
       signupId: existing.signupId,
@@ -915,23 +911,20 @@ function validateOneValue(field: FieldRule, value: unknown): Result<void, Servic
  * change. Keeps `settings.reminderFromFieldRef` naming a real date field: left
  * alone while it names one of the signup's date fields, otherwise moved to the
  * first date field, or dropped when there is none. Then rebuilds slot_at from
- * those settings (`rebuildSlotAt`). The fields are listed once, and the
- * settings read once, under the signup lock the caller holds: taking it again
- * is just the read. Returns the ref the anchor moved to (null = dropped), or
+ * those settings (`rebuildSlotAt`). The caller holds the signup lock and
+ * passes the signup as it now stands (its settings included, if it has just
+ * written them), and the fields when it has just listed them; otherwise they
+ * are listed here. Returns the ref the anchor moved to (null = dropped), or
  * undefined when it stayed. Must run inside the same transaction as the field
  * change.
  */
 async function syncAnchorAndSlotAt(
   tx: Tx,
-  signupId: string,
-  workspaceId: string | null,
+  signup: { id: string; workspaceId: string | null; settings: StoredSignupSettings },
+  listed?: SlotFieldDefinition[],
 ): Promise<string | null | undefined> {
-  const signupRow = await lockSignupForWrite(tx, signupId, workspaceId);
-  // Every caller has found the signup and holds its lock, so a miss is a wrong
-  // id or workspace passed in. Carrying on would rewrite nothing and say so.
-  if (!signupRow) throw new Error('anchor sync: signup not found under the lock');
-  const fields = await listFieldsForSignup(tx, signupRow);
-  let settings = signupRow.settings;
+  const fields = listed ?? (await listFieldsForSignup(tx, signup));
+  let settings = signup.settings;
   const next = resolveAnchorRef(settings, fields);
   let moved: string | null | undefined;
   if (next !== (settings.reminderFromFieldRef ?? null)) {
@@ -940,9 +933,9 @@ async function syncAnchorAndSlotAt(
     await tx
       .update(signups)
       .set({ settings, updatedAt: new Date() })
-      .where(eq(signups.id, signupId));
+      .where(eq(signups.id, signup.id));
     moved = next;
   }
-  await rebuildSlotAt(tx, signupId, workspaceId, settings, fields);
+  await rebuildSlotAt(tx, signup.id, signup.workspaceId, settings, fields);
   return moved;
 }
