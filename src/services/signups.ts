@@ -551,7 +551,8 @@ function writableWorkspaceIds(actor: Actor): string[] {
 /**
  * "Your open signups", as `setOpenSignupsLocale` takes them: the ones the
  * acting organizer made, never another member's in a shared workspace; open,
- * so people can sign up now (not a draft, a closed or an archived one); not
+ * so people can sign up now (not a draft, a closed or an archived one, nor an
+ * open one past its closing time, which every screen shows as closed); not
  * deleted; and in a workspace they may change.
  */
 function ownOpenSignups(actor: Actor) {

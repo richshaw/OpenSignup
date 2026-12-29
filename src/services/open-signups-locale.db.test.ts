@@ -57,12 +57,14 @@ async function signup({
   workspaceId = shared,
   status = 'open',
   settings = { requireEmail: false },
+  closesAt = null,
   deleted = false,
 }: {
   organizerId?: string;
   workspaceId?: string;
   status?: SignupStatus;
   settings?: StoredSignupSettings;
+  closesAt?: Date | null;
   deleted?: boolean;
 } = {}): Promise<string> {
   const id = makeId('sig');
@@ -74,6 +76,7 @@ async function signup({
     title: 'Bake sale',
     status,
     settings,
+    closesAt,
     deletedAt: deleted ? new Date() : null,
   });
   made.push(id);
@@ -183,6 +186,24 @@ describe('setOpenSignupsLocale (db)', () => {
     expect(result).toEqual({ ok: true, value: { locale: 'sv', signupIds: [open] } });
     for (const id of untouched) expect(await settingsOf(id)).toEqual({ requireEmail: false });
     expect(await updatesOf(untouched)).toEqual([]);
+  });
+
+  it('leaves a signup past its closing time, which every other screen shows as closed', async () => {
+    ship('participant', ['en', 'sv']);
+    const day = 24 * 3_600_000;
+    const closesLater = await signup({ closesAt: new Date(Date.now() + day) });
+    const closedByTime = await signup({ closesAt: new Date(Date.now() - day) });
+
+    expect(await openSignupsToSwitch(db, patActor, 'sv')).toEqual({
+      ok: true,
+      value: { open: 1, toSwitch: [closesLater] },
+    });
+    expect(await setOpenSignupsLocale(db, patActor, 'sv')).toEqual({
+      ok: true,
+      value: { locale: 'sv', signupIds: [closesLater] },
+    });
+    expect(await settingsOf(closedByTime)).toEqual({ requireEmail: false });
+    expect(await updatesOf([closedByTime])).toEqual([]);
   });
 
   it('changes another member’s signups only for that member', async () => {
