@@ -60,7 +60,9 @@ export default async function SettingsPage({ searchParams }: PageProps) {
     <section className="space-y-6">
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <p className="text-sm text-ink-muted">
+        {/* Only where the header's account link reads "Account": from sm up it
+            shows the address itself, just above. */}
+        <p className="text-sm text-ink-muted sm:hidden">
           {t.rich('signedInAs', {
             email: session.email,
             account: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
