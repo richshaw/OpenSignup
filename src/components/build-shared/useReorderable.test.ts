@@ -248,4 +248,23 @@ describe('useReorderable — cross-group transfer', () => {
     // No onTransfer, so even cross-group drops collapse to onReorder.
     expect(onReorder).toHaveBeenCalledWith(0, 2);
   });
+
+  it('keeps the same result between renders until a drag changes, and drops with the latest handler', () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ onReorder }: { onReorder: (from: number, to: number) => void }) =>
+        useReorderable({ items: [...items], onReorder }),
+      { initialProps: { onReorder: first } },
+    );
+    const before = result.current;
+    rerender({ onReorder: latest });
+    expect(result.current).toBe(before);
+
+    act(() => result.current.source('a').onDragStart(makeDragEvent()));
+    expect(result.current).not.toBe(before);
+    act(() => result.current.target('c').onDrop(makeDragEvent()));
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledWith(0, 2);
+  });
 });

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type DragEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent } from 'react';
 
 interface Reorderable {
   id: string;
@@ -54,72 +54,79 @@ interface UseReorderableArgs<T extends Reorderable> {
  * - `target(id)` props go on the whole item container.
  * - `dragId` / `overId` let the consumer paint drag/drop styling.
  */
-export function useReorderable<T extends Reorderable>({
-  items,
-  onReorder,
-  getGroupKey,
-  onTransfer,
-}: UseReorderableArgs<T>): UseReorderableResult {
+export function useReorderable<T extends Reorderable>(
+  args: UseReorderableArgs<T>,
+): UseReorderableResult {
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // The caller's items and handlers are new on most renders. A drop reads
+  // them from here, so the result below stays the same object until a drag
+  // changes `dragId` or `overId`, and a memoized row given it can skip a
+  // render the drag doesn't concern.
+  const argsRef = useRef(args);
+  argsRef.current = args;
 
-  return {
-    dragId,
-    overId,
-    source(id) {
-      return {
-        draggable: true,
-        onDragStart: (e) => {
-          e.dataTransfer.effectAllowed = 'move';
-          try {
-            e.dataTransfer.setData('text/plain', id);
-          } catch {
-            // ignore — restricted contexts; state is the source of truth.
-          }
-          setDragId(id);
-        },
-        onDragEnd: () => {
-          setDragId(null);
-          setOverId(null);
-        },
-      };
-    },
-    target(id) {
-      return {
-        onDragOver: (e) => {
-          if (!dragId) return;
-          e.preventDefault();
-          if (dragId === id) {
-            if (overId !== null) setOverId(null);
-            return;
-          }
-          if (overId !== id) setOverId(id);
-        },
-        onDrop: (e) => {
-          e.preventDefault();
-          const from = items.findIndex((i) => i.id === dragId);
-          const to = items.findIndex((i) => i.id === id);
-          if (from < 0 || to < 0 || from === to) {
+  return useMemo(
+    () => ({
+      dragId,
+      overId,
+      source(id) {
+        return {
+          draggable: true,
+          onDragStart: (e) => {
+            e.dataTransfer.effectAllowed = 'move';
+            try {
+              e.dataTransfer.setData('text/plain', id);
+            } catch {
+              // ignore — restricted contexts; state is the source of truth.
+            }
+            setDragId(id);
+          },
+          onDragEnd: () => {
             setDragId(null);
             setOverId(null);
-            return;
-          }
-          const source = items[from];
-          const target = items[to];
-          const transferAllowed =
-            typeof getGroupKey === 'function' && typeof onTransfer === 'function';
-          const sourceGroup = transferAllowed && source ? getGroupKey(source) : undefined;
-          const targetGroup = transferAllowed && target ? getGroupKey(target) : undefined;
-          const crossGroup = transferAllowed && sourceGroup !== targetGroup;
-          if (crossGroup && onTransfer && dragId) {
-            onTransfer(dragId, targetGroup, to);
-          } else {
-            onReorder(from, to);
-          }
-          setDragId(null);
-          setOverId(null);
-        },
-      };
-    },
-  };
+          },
+        };
+      },
+      target(id) {
+        return {
+          onDragOver: (e) => {
+            if (!dragId) return;
+            e.preventDefault();
+            if (dragId === id) {
+              if (overId !== null) setOverId(null);
+              return;
+            }
+            if (overId !== id) setOverId(id);
+          },
+          onDrop: (e) => {
+            e.preventDefault();
+            const { items, onReorder, getGroupKey, onTransfer } = argsRef.current;
+            const from = items.findIndex((i) => i.id === dragId);
+            const to = items.findIndex((i) => i.id === id);
+            if (from < 0 || to < 0 || from === to) {
+              setDragId(null);
+              setOverId(null);
+              return;
+            }
+            const source = items[from];
+            const target = items[to];
+            const transferAllowed =
+              typeof getGroupKey === 'function' && typeof onTransfer === 'function';
+            const sourceGroup = transferAllowed && source ? getGroupKey(source) : undefined;
+            const targetGroup = transferAllowed && target ? getGroupKey(target) : undefined;
+            const crossGroup = transferAllowed && sourceGroup !== targetGroup;
+            if (crossGroup && onTransfer && dragId) {
+              onTransfer(dragId, targetGroup, to);
+            } else {
+              onReorder(from, to);
+            }
+            setDragId(null);
+            setOverId(null);
+          },
+        };
+      },
+    }),
+    [dragId, overId],
+  );
 }
