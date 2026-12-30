@@ -979,7 +979,6 @@ declare const messages: {
     },
     "settings": {
       "title": "Settings",
-      "signedInAs": "Signed in as <account>{email}</account>.",
       "connectedApps": {
         "title": "Connected apps",
         "description": "AI assistants and other apps you have allowed to use your account, and how to disconnect them."

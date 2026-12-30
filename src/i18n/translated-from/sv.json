@@ -690,7 +690,6 @@
   "organizer.share.chip.openTip": "Open",
   "organizer.share.chip.copied": "Link copied",
   "organizer.settings.title": "Settings",
-  "organizer.settings.signedInAs": "Signed in as <account>{email}</account>.",
   "organizer.settings.connectedApps.title": "Connected apps",
   "organizer.settings.connectedApps.description": "AI assistants and other apps you have allowed to use your account, and how to disconnect them.",
   "organizer.settings.language.legend": "Language",

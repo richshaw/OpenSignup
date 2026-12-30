@@ -192,20 +192,6 @@ for (const stored of STORED) {
       await expect(heading).toHaveText(settings('title'));
       expect(await languageOf(heading), unshippedHint).toBe(locale);
       await expect(page).toHaveTitle(titled(settings('title')));
-      // The page says whose account it is only where the header doesn't: on a
-      // phone, whose account link reads "Account".
-      const signedInAs = page.getByText(
-        settings.markup('signedInAs', { email: organizer.email, account: plain }),
-      );
-      const address = page.getByRole('banner').getByText(organizer.email);
-      const viewport = page.viewportSize();
-      await page.setViewportSize({ width: 390, height: 844 });
-      await expect(signedInAs).toBeVisible();
-      await expect(address).toBeHidden();
-      await page.setViewportSize({ width: 1280, height: 720 });
-      await expect(signedInAs).toBeHidden();
-      await expect(address).toBeVisible();
-      if (viewport) await page.setViewportSize(viewport);
       const card = page.getByRole('link', { name: settings('connectedApps.title') });
       await expect(card).toContainText(settings('connectedApps.description'));
 
