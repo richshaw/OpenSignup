@@ -11,6 +11,7 @@ import type {
   SheetLinesProps,
   SignupPage,
 } from '@/services/site-rules';
+import CommitDialog from './commit-dialog';
 import { NEW_TAB } from './new-tab';
 import { SITE_LINE } from './site-line';
 import type { SignupViewField, SignupViewSlot } from './signup-view';
@@ -97,7 +98,11 @@ async function view(
   props: Partial<Parameters<typeof SignupViewBody>[0]> = {},
 ) {
   const modeProps =
-    mode === 'preview' ? { mode, organizerLocale: 'en' as const } : ({ mode } as const);
+    mode === 'preview'
+      ? { mode, organizerLocale: 'en' as const }
+      : mode === 'live'
+        ? { mode, Sheet: CommitDialog }
+        : ({ mode } as const);
   return render(
     <SignupViewBody
       locale="en"

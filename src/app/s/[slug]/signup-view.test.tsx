@@ -11,6 +11,7 @@ import { getTranslator, messagesFor, type Namespace } from '@/i18n/translator';
 import { formatSlotDate } from '@/lib/slot-label';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
+import CommitDialog from './commit-dialog';
 import { ACTION_SIZING } from './slot-format';
 import { toSignupViewSignup, toSignupViewSlots } from './public-signup';
 import { SignupViewBody, type SignupViewField, type SignupViewSlot } from './signup-view';
@@ -212,7 +213,7 @@ describe('the sign-up dialog’s messages', () => {
 
   it('come with the live page, in its language, and only the dialog’s', async () => {
     provided.length = 0;
-    render(<SignupViewBody {...props} locale={OTHER_LOCALE} mode="live" />);
+    render(<SignupViewBody {...props} locale={OTHER_LOCALE} mode="live" Sheet={CommitDialog} />);
     // The sections the dialog reads, and no others: not the page's own, which
     // the server renders. The page's language, with English under it.
     expect(provided.at(-1)).toEqual({
@@ -272,6 +273,7 @@ describe('<SignupViewBody /> text, from the catalog in the signup’s language',
         slots={SLOTS}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
         ownCommitments={[OWN]}
       />,
     );
@@ -294,6 +296,7 @@ describe('<SignupViewBody /> text, from the catalog in the signup’s language',
         slots={SLOTS}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     expect(screen.getByRole('status')).toHaveTextContent(view('closedBanner.body'));
@@ -307,6 +310,7 @@ describe('<SignupViewBody /> text, from the catalog in the signup’s language',
         slots={[...SLOTS, { ...SLOTS[0]!, id: 's2', ref: 's2' }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
         ownCommitments={[OWN, { ...OWN, slotId: 's2' }]}
       />,
     );
@@ -606,6 +610,7 @@ describe('<SignupViewBody /> slot row', () => {
         slots={[{ ...MULTI[3]!, held: 1 }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     const held = screen.getByText('Held');
@@ -625,6 +630,7 @@ describe('<SignupViewBody /> slot row', () => {
         slots={[{ ...MULTI[3]!, held: 1 }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     expect(screen.getByText('Full')).toBeInTheDocument();
@@ -641,6 +647,7 @@ describe('<SignupViewBody /> slot row', () => {
         slots={[{ ...MULTI[1]!, held: 3 }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     expect(screen.getByText('2 left', { exact: true })).toBeInTheDocument();
@@ -660,6 +667,7 @@ describe('<SignupViewBody /> slot row', () => {
         slots={[{ ...SLOTS[0]!, id: 'closed-full', status: 'closed', capacity: 2, committed: 2 }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     expect(screen.getByText('Closed', { selector: 'span' })).toBeInTheDocument();
@@ -676,6 +684,7 @@ describe('<SignupViewBody /> slot row', () => {
         slots={MULTI}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     // The Closed banner says it once more; count the rows' own.
@@ -853,6 +862,7 @@ describe('<SignupViewBody mode="live" /> quantity', () => {
         slots={LIVE}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: team }));
@@ -967,6 +977,7 @@ describe('"Add to calendar" on a signup with several time fields', () => {
           slots={toSignupViewSlots(TRIP).filter((s) => s.id === slotId)}
           slug="trip"
           mode="live"
+          Sheet={CommitDialog}
         />,
       );
       fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
@@ -1015,6 +1026,7 @@ describe('the optional email box on the live page', () => {
         slots={[{ ...SLOTS[0]!, slotAt }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
@@ -1055,6 +1067,7 @@ describe('the live page past its closing time', () => {
         slots={SLOTS}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
   }
@@ -1131,6 +1144,7 @@ describe('the live page inside the lockout before a slot', () => {
         slots={toSignupViewSlots(SIGNUP_ROW, {}, NOW)}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
     expect(screen.queryByRole('button', { name: /^Sign up for Hawks/ })).toBeNull();
@@ -1157,7 +1171,9 @@ describe('<SignupViewBody /> for a returning participant', () => {
         groupByRef={null}
         slots={SLOTS}
         slug="example"
-        {...(mode === 'preview' ? { mode, organizerLocale: 'en' as const } : { mode })}
+        {...(mode === 'preview'
+          ? { mode, organizerLocale: 'en' as const }
+          : { mode, Sheet: CommitDialog })}
         ownCommitments={OWN}
       />,
     );
@@ -1175,6 +1191,7 @@ describe('<SignupViewBody /> for a returning participant', () => {
         slots={SLOTS}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
         ownCommitments={twice}
       />
     );
@@ -1226,6 +1243,7 @@ describe('<SignupViewBody /> for a returning participant', () => {
         slots={[...SLOTS, { ...SLOTS[0]!, id: 's2', ref: 's2' }]}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
         ownCommitments={[...OWN, { ...OWN[0]!, slotId: 's2' }]}
       />,
     );
@@ -1272,6 +1290,7 @@ describe('<SignupViewBody /> for a returning participant', () => {
           slots={ROWS}
           slug="example"
           mode="live"
+          Sheet={CommitDialog}
           ownCommitments={ownCommitments}
         />,
       );
@@ -1429,6 +1448,7 @@ describe('naming the slot once its row is out of sight', () => {
         slots={slots}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
       />,
     );
   }
@@ -1521,6 +1541,7 @@ describe('naming the slot once its row is out of sight', () => {
         slots={SHIFTS}
         slug="example"
         mode="live"
+        Sheet={CommitDialog}
         ownCommitments={[{ slotId: 'pm', editUrl: '/s/example/c/com_1?t=tok' }]}
       />,
     );
@@ -1555,6 +1576,7 @@ describe('"You\'re in." and the address the link went to', () => {
           slots={[SLOTS[0]!]}
           slug="example"
           mode="live"
+          Sheet={CommitDialog}
         />,
       );
       fireEvent.click(screen.getByRole('button', { name: /^Sign up for / }));
@@ -1623,6 +1645,7 @@ describe('the sign-up sheet’s line under Done', () => {
           slots={[SLOTS[0]!]}
           slug="example"
           mode="live"
+          Sheet={CommitDialog}
         />,
       );
       const [before, after] = dialog('signUpFor', { slot: '\u0000' }).split('\u0000');
@@ -1786,6 +1809,7 @@ describe('<SignupViewBody mode="live" /> opening a slot’s form from the addres
         slots={slots}
         slug="snack-duty"
         mode="live"
+        Sheet={CommitDialog}
         openSlotId={openSlotId}
         {...again}
         {...(ownCommitments ? { ownCommitments } : {})}

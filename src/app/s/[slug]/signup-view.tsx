@@ -11,7 +11,7 @@ import { spotsLeft } from '@/lib/spot-counts';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { Banner } from '@/components/banner';
 import { COMMIT_DIALOG_NAMESPACES } from './client-namespaces';
-import CommitDialog from './commit-dialog';
+import type CommitDialog from './commit-dialog';
 import { NEW_TAB, NEW_TAB_NOTE_ID } from './new-tab';
 import {
   ACTION_SIZING,
@@ -58,7 +58,7 @@ interface SignupViewCommonProps {
 }
 
 /**
- * - 'live': real signup, real CommitDialog.
+ * - 'live': real signup, real sign-up sheet (`Sheet`).
  * - 'preview': organizer-only preview (Build tab); Sign-up button is
  *   disabled and the preview banner explains why.
  * - 'showcase': marketing/example use (homepage); Sign-up button is rendered
@@ -73,6 +73,13 @@ type SignupViewProps = SignupViewCommonProps &
   (
     | {
         mode: 'live';
+        /**
+         * The sign-up sheet, `./commit-dialog`'s CommitDialog, which only the
+         * live page passes in. Imported here, it would be in the JavaScript of
+         * every page that renders this view, the home page, the embed and the
+         * preview included, which can never show it.
+         */
+        Sheet: typeof CommitDialog;
         /**
          * The slot whose sign-up form opens as the page loads, from the
          * page's address (`SIGN_UP_SLOT_PARAM`). Ignored unless that slot
@@ -141,6 +148,7 @@ export function SignupViewBody(props: SignupViewProps) {
   // the Preview's disabled button and the showcase's stand-in say the same.
   const tDialog = getServerTranslator(locale, 'participant.dialog');
   const isPreview = mode === 'preview';
+  const Sheet = props.mode === 'live' ? props.Sheet : null;
   const openSlotId = props.mode === 'live' ? (props.openSlotId ?? null) : null;
   const anotherSlotId = props.mode === 'live' && props.another ? openSlotId : null;
   const knownAs = props.mode === 'live' ? (props.knownAs ?? null) : null;
@@ -457,8 +465,8 @@ export function SignupViewBody(props: SignupViewProps) {
                             {tDialog('signUp')}
                             <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
                           </a>
-                        ) : (
-                          <CommitDialog
+                        ) : Sheet ? (
+                          <Sheet
                             slotId={slot.id}
                             slotTitle={title}
                             actionName={actionName}
@@ -484,7 +492,7 @@ export function SignupViewBody(props: SignupViewProps) {
                             knownAs={another ? knownAs : null}
                             {...(site ? { site: { data: site.data } } : {})}
                           />
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   </li>
