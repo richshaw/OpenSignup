@@ -1395,6 +1395,39 @@ describe('slot-fields service (db)', () => {
       expect(settings.groupByFieldRefs ?? []).toEqual([]);
     });
 
+    it('ungroups and moves the anchor when the grouped date field is the anchor', async () => {
+      const sigId = await createTestSignup(fx, 'Delete the grouped anchor');
+      const first = await addField(fx.db, fx.actor, sigId, {
+        ref: 'first-day',
+        label: 'First day',
+        fieldType: 'date',
+        config: { fieldType: 'date' },
+      });
+      if (!first.ok) throw new Error('first-day setup failed');
+      const second = await addField(fx.db, fx.actor, sigId, {
+        ref: 'second-day',
+        label: 'Second day',
+        fieldType: 'date',
+        config: { fieldType: 'date' },
+      });
+      if (!second.ok) throw new Error('second-day setup failed');
+      const upd = await updateSignup(fx.db, fx.actor, sigId, {
+        settings: { reminderFromFieldRef: 'first-day', groupByFieldRefs: ['first-day'] },
+      });
+      if (!upd.ok) throw new Error('settings setup failed');
+
+      const r = await deleteField(fx.db, fx.actor, first.value.id);
+      expect(r.ok).toBe(true);
+
+      const [after] = await fx.db.select().from(signups).where(eq(signups.id, sigId)).limit(1);
+      const settings = (after?.settings ?? {}) as {
+        groupByFieldRefs?: string[];
+        reminderFromFieldRef?: string;
+      };
+      expect(settings.groupByFieldRefs ?? []).toEqual([]);
+      expect(settings.reminderFromFieldRef).not.toBe('first-day');
+    });
+
     it('recomputes slot_at on remaining slots after the configured date field is deleted', async () => {
       const sigId = await createTestSignup(fx, 'Delete recomputes slot_at');
       const fldA = await addField(fx.db, fx.actor, sigId, {

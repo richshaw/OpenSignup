@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIELD_TYPES } from '@/schemas/slot-fields';
-import { FIELD_GUIDE, SLOT_VALUE_FORMATS, SLOT_VALUES_GUIDE } from './guides';
+import { FIELD_GUIDE, SLOT_VALUE_FORMATS, SLOT_VALUES_GUIDE, keysTaken } from './guides';
 import { updateFieldTool } from './fields';
 import { addSlotsTool } from './slots';
 
@@ -31,5 +31,13 @@ describe('add_slots', () => {
   it('takes its value formats and capacity rule from the guides', () => {
     expect(addSlotsTool.description).toContain(SLOT_VALUE_FORMATS);
     expect(addSlotsTool.description).toContain(SLOT_VALUES_GUIDE);
+  });
+});
+
+describe('keysTaken', () => {
+  it('joins the keys in order, with "and" before the last and no comma before it', () => {
+    expect(keysTaken({ a: 1, b: 2, c: 3 })).toBe('a, b and c');
+    expect(keysTaken({ a: 1, b: 2 })).toBe('a and b');
+    expect(keysTaken({ a: 1 })).toBe('a');
   });
 });

@@ -9,7 +9,7 @@ import {
 import { addField, deleteField, reorderFields, updateField } from '@/services/slot-fields';
 import { defineTool } from '../registry';
 import { fieldOut } from './signups-read';
-import { FIELD_CONFIGS_GUIDE, FIELD_GUIDE } from './guides';
+import { FIELD_CONFIGS_GUIDE, FIELD_GUIDE, keysTaken } from './guides';
 
 /**
  * No sortOrder, for the reason add_slots has none: an assistant asked for "at
@@ -20,14 +20,17 @@ import { FIELD_CONFIGS_GUIDE, FIELD_GUIDE } from './guides';
  * report a success. The message is the refusal for any key it doesn't know,
  * so it names what the tool takes rather than guessing which key was wrong.
  */
-const AddFieldSchema = DraftFieldSchema.extend({
-  signupId: z.string(),
-  beforeFieldId: z
-    .string()
-    .optional()
-    .describe('Put the new field in front of this field. Leave out to add it at the end.'),
-}).strict(
-  'add_field takes signupId, ref, label, fieldType, choices, currency and beforeFieldId. To place the field, pass beforeFieldId.',
+const AddFieldShape = z
+  .object({ signupId: z.string() })
+  .extend(DraftFieldSchema.shape)
+  .extend({
+    beforeFieldId: z
+      .string()
+      .optional()
+      .describe('Put the new field in front of this field. Leave out to add it at the end.'),
+  });
+const AddFieldSchema = AddFieldShape.strict(
+  `add_field takes ${keysTaken(AddFieldShape.shape)}. To place the field, pass beforeFieldId.`,
 );
 
 export const addFieldTool = defineTool({
@@ -55,9 +58,10 @@ export const addFieldTool = defineTool({
  * field's number set on its own can tie with another's. The Build tab sends the
  * whole order to `reorderFields`, and an assistant gets reorder_fields for it.
  */
-const UpdateFieldSchema = SlotFieldUpdateInputSchema.omit({ sortOrder: true })
-  .extend({ fieldId: z.string() })
-  .strict('update_field takes label, fieldType and config. To reorder, call reorder_fields.');
+const UpdateFieldInput = SlotFieldUpdateInputSchema.omit({ sortOrder: true });
+const UpdateFieldSchema = UpdateFieldInput.extend({ fieldId: z.string() }).strict(
+  `update_field takes ${keysTaken(UpdateFieldInput.shape)}. To reorder, call reorder_fields.`,
+);
 
 export const updateFieldTool = defineTool({
   name: 'update_field',
