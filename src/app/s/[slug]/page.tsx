@@ -26,6 +26,7 @@ import { signupLocaleForSlug } from './signup-locale';
 import { toSignupViewProps } from './public-signup';
 import { ReloadWhenRestored } from './reload-when-restored';
 import { loadSitePage } from './site-page';
+import CommitDialog from './commit-dialog';
 import SignupView from './signup-view';
 
 type PageParams = { params: Promise<{ slug: string }> };
@@ -193,6 +194,7 @@ export default async function PublicSignupPage({ params, searchParams }: PagePro
           {...toSignupViewProps(sig, sig.committedBySlot, sig.heldBySlot)}
           locale={locale}
           mode="live"
+          Sheet={CommitDialog}
           ownCommitments={ownCommitments}
           site={site}
           openSlotId={openSlotId}
