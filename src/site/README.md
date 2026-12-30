@@ -509,7 +509,7 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 What `load` in `signup-page.tsx` reads counts there, against `GET /s/[slug]`, `GET /s/[slug], signed in as its organizer` and `GET /s/[slug]/embed`.
 
-`budgets.json` also has limits on how much JavaScript a page loads, which `pnpm budgets` checks after a build. The lines in `build-lines.tsx` add to the Build tab's, and the sheet's lines in `sheet-extras.tsx` to every page that has the sign-up sheet: a signup's page, its embed, the organizer's preview, and the home page in each language, for the example signup on it. The limits leave room for lines like these, and a page of your own needs no line there. If a page does go over, look first for a library that came with an import. If it needs all it loads, give it a limit of its own in `budgets.instance.json`, under `firstLoadJsKb`; `pnpm budgets` says which number.
+`budgets.json` also has limits on how much JavaScript a page loads, which `pnpm budgets` checks after a build. The lines in `build-lines.tsx` add to the Build tab's, and the sheet's lines in `sheet-extras.tsx` to the one page that has the sign-up sheet, a signup's own page. Its embed, the organizer's preview and the home page's example signup show no sheet, and don't load it. The limits leave room for lines like these, and a page of your own needs no line there. If a page does go over, look first for a library that came with an import. If it needs all it loads, give it a limit of its own in `budgets.instance.json`, under `firstLoadJsKb`; `pnpm budgets` says which number.
 
 ## Tests
 
