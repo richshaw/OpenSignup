@@ -89,12 +89,9 @@ afterEach(() => {
 });
 
 describe('Account Settings', () => {
-  it('reads as before: the heading, who is signed in, and the Connected apps card', async () => {
+  it('reads as before: the heading and the Connected apps card', async () => {
     await renderPage();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Settings$/);
-    const signedIn = screen.getByText('pat@example.com');
-    expect(signedIn).toHaveClass('font-medium');
-    expect(signedIn.parentElement).toHaveTextContent(/^Signed in as pat@example\.com\.$/);
     const card = screen.getByRole('link', { name: /Connected apps/ });
     expect(card).toHaveAttribute('href', '/app/settings/connected-apps');
     expect(card).toHaveTextContent(
@@ -109,7 +106,6 @@ describe('Account Settings', () => {
     await renderPage();
     const ask = (key: string) => `organizer.settings.${key} in ${other}`;
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(ask('title'));
-    expect(screen.getByText(ask('signedInAs'))).toBeInTheDocument();
     const card = screen.getByRole('link', { name: new RegExp(ask('connectedApps.title')) });
     expect(card).toHaveTextContent(ask('connectedApps.description'));
     expect(await generateMetadata()).toEqual({ title: ask('title') });

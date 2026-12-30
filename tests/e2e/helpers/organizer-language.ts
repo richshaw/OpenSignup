@@ -33,7 +33,7 @@ export interface OrganizerIn {
   id: string;
   /** Their personal workspace, which holds their signups. */
   workspaceId: string;
-  /** Their address, which account Settings says they're signed in as. */
+  /** Their address, which the header shows from sm up. */
   email: string;
   sessionToken: string;
   /**

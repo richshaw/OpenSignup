@@ -192,9 +192,6 @@ for (const stored of STORED) {
       await expect(heading).toHaveText(settings('title'));
       expect(await languageOf(heading), unshippedHint).toBe(locale);
       await expect(page).toHaveTitle(titled(settings('title')));
-      await expect(
-        page.getByText(settings.markup('signedInAs', { email: organizer.email, account: plain })),
-      ).toBeVisible();
       const card = page.getByRole('link', { name: settings('connectedApps.title') });
       await expect(card).toContainText(settings('connectedApps.description'));
 
