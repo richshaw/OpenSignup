@@ -39,7 +39,7 @@ import { requiresEmail, spotsPerParticipantLimit } from '@/schemas/signups';
 import { anotherSignUp } from '@/site/another-sign-up';
 import { newSignUp } from '@/site/new-sign-up';
 import { withChangeRule } from './change-rule';
-import { inWorkspace, lockCommitment, lockSlot, readLiveSignup } from './locks';
+import { inWorkspace, lockCommitment, lockLiveCommitment, lockSlot, readLiveSignup } from './locks';
 import { siteRefusalError, type NewSignUp, type SignUpChange } from './site-rules';
 import { listFieldsForSignup } from './slot-fields';
 
@@ -1069,13 +1069,12 @@ export async function updateOwnCommitment(
     // since, and a quantity lowered in another tab would let an increase pass
     // for a decrease and skip the capacity guard. Everything below reads
     // `locked`, and the lock holds it still for the rest of the transaction.
-    const locked = await lockCommitment(tx, commitmentId, current.workspaceId);
-    if (!locked) return err(serviceError('not_found', 'commitment not found'));
     // `getOwnCommitment` found the signup live, but this may have queued on
-    // the locks above while it was deleted, or closed. Read after them, as
-    // `commitToSlot` does, and before anything is written.
-    const signupRow = await readLiveSignup(tx, locked.signupId);
-    if (!signupRow) return err(serviceError('not_found', 'commitment not found'));
+    // the locks above while it was deleted, or closed, so the signup is read
+    // again after them, as `commitToSlot` does.
+    const live = await lockLiveCommitment(tx, commitmentId, current.workspaceId);
+    if (!live) return err(serviceError('not_found', 'commitment not found'));
+    const { commitment: locked, signup: signupRow } = live;
     // A terminal commitment always takes the conflict path, whatever else the
     // edit asks for: the checks below would otherwise answer `closed` or
     // `capacity_full`, and write an attempt_failed row, for a commitment
@@ -1306,12 +1305,10 @@ async function cancelCommitmentLocked(
 ): Promise<Result<{ cancelled: true }, ServiceError>> {
   const { commitmentId, signupId, workspaceId } = target;
   return withChangeRule(db, async (tx, askSite) => {
-    // Undefined when the slot was deleted, taking the commitment with it.
-    const locked = await lockCommitment(tx, commitmentId, workspaceId);
+    // Undefined when the slot was deleted, taking the commitment with it, or
+    // the signup was.
+    const locked = (await lockLiveCommitment(tx, commitmentId, workspaceId))?.commitment;
     if (!locked) return err(serviceError('not_found', 'commitment not found'));
-    if (!(await readLiveSignup(tx, signupId))) {
-      return err(serviceError('not_found', 'commitment not found'));
-    }
     if (ACTIVE_COMMITMENT_STATUSES.includes(locked.status)) {
       await askSite?.(tx, describe(toPublicCommitment(locked)));
     }
