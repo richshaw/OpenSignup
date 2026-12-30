@@ -5,7 +5,7 @@ import { recordActivity } from '@/lib/activity';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { err, ok, type Result } from '@/lib/result';
 import { cancelIfActive } from './commitments';
-import { inWorkspace, lockCommitment, readLiveSignup } from './locks';
+import { inWorkspace, lockCommitment, lockLiveCommitment } from './locks';
 
 /**
  * How a held sign-up ends. A sign-up is held when a site's own rule answered
@@ -81,13 +81,14 @@ async function endHold(
       .where(eq(commitments.id, commitmentId))
       .limit(1);
     // Undefined too when the slot was deleted while this waited, taking the
-    // commitment with it.
-    const locked = found && (await lockCommitment(tx, commitmentId, found.workspaceId));
+    // commitment with it. A confirm also needs the signup still live; a
+    // release doesn't, so one whose signup was deleted is still released.
+    const locked =
+      found &&
+      (end === 'confirmed'
+        ? (await lockLiveCommitment(tx, commitmentId, found.workspaceId))?.commitment
+        : await lockCommitment(tx, commitmentId, found.workspaceId));
     if (!locked) return err(serviceError('not_found', 'commitment not found'));
-    // Read after the lock, since the signup can be deleted while this waits.
-    if (end === 'confirmed' && !(await readLiveSignup(tx, locked.signupId))) {
-      return err(serviceError('not_found', 'commitment not found'));
-    }
 
     if (locked.status === end) return ok({ repeated: true });
     if (locked.status !== 'tentative') {

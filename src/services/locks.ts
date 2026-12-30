@@ -303,3 +303,16 @@ export async function lockCommitment(tx: Tx, commitmentId: string, workspaceId: 
     .limit(1);
   return row;
 }
+
+/**
+ * `lockCommitment`, then the commitment's signup read under that lock
+ * (`readLiveSignup`): undefined when either is gone. A signup deleted while
+ * this waited for the lock reads as the commitment not found, so a write that
+ * starts from a commitment checks this after the lock and before anything is
+ * written. Two statements, the lock then the read.
+ */
+export async function lockLiveCommitment(tx: Tx, commitmentId: string, workspaceId: string | null) {
+  const commitment = await lockCommitment(tx, commitmentId, workspaceId);
+  const signup = commitment && (await readLiveSignup(tx, commitment.signupId));
+  return signup && { commitment, signup };
+}
