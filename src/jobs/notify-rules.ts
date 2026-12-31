@@ -8,20 +8,34 @@ import { slots } from '@/db/schema/slots';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 
 /**
- * Who the worker may email about a slot they hold, as named SQL rules over a
- * query joining commitments, participants, slots and signups. Reminders and
- * slot-change emails both start from these, so the reminders setting and a
- * participant's unsubscribe silence both, and a change to one rule is a
- * change to both. Each rule holds when the email may go out, and its name says
- * why it can't when it doesn't.
+ * Who may be emailed about a commitment at all, as named SQL rules over a
+ * query joining commitments, participants, slots and signups: the confirmation
+ * email applies these, and the worker's emails apply them as part of
+ * `notifiableRules`. Each rule holds when the email may go out, and its name
+ * says why it can't when it doesn't.
+ */
+export const sendableRules = {
+  // Not a held one (`tentative`): it may never become final, and its site
+  // says what it has to say (src/services/held-commitments.ts). Nor a
+  // cancelled one.
+  'commitment not confirmed': eq(commitments.status, 'confirmed'),
+  'signup deleted': isNull(signups.deletedAt),
+  // Participants who gave no email: there is nowhere to send one.
+  'participant has no email': isNotNull(participants.email),
+} satisfies Record<string, SQL>;
+
+/**
+ * Who the worker may email about a slot they hold: `sendableRules` and the
+ * rules below. Reminders and slot-change emails both start from these, so the
+ * reminders setting and a participant's unsubscribe silence both, and a
+ * change to one rule is a change to both. None of the rules below applies to
+ * the confirmation, which acknowledges a sign-up just made.
  *
  * The confirmation's promise of a reminder is the TypeScript side of the same
  * switches (`willSendReminder` in src/lib/reminder-eligibility.ts).
  */
 export const notifiableRules = {
-  // Not a held one (`tentative`): it may never become final, and its site
-  // says what it has to say (src/services/held-commitments.ts).
-  'commitment not confirmed': eq(commitments.status, 'confirmed'),
+  ...sendableRules,
   // 'closed' too, not just 'open'. Closing a signup means "no longer
   // collecting responses" — the commitments already made stay valid and
   // their participants still need the reminder. Excluding it silently
@@ -30,14 +44,11 @@ export const notifiableRules = {
   // closing the evening before the event now lands inside the window.
   // 'draft' and 'archived' stay excluded — never public, and put away.
   'signup not open or closed': or(eq(signups.status, 'open'), eq(signups.status, 'closed'))!,
-  'signup deleted': isNull(signups.deletedAt),
   'slot has no date': isNotNull(slots.slotAt),
   'slot passed': sql`${slots.slotAt} > now()`,
   'reminders off': sql`COALESCE((${signups.settings}->>'sendReminders')::boolean, true) = true`,
   // Participants who unsubscribed from this signup's reminders.
   'participant opted out': isNull(participants.remindersOptedOutAt),
-  // Participants who gave no email: there is nowhere to send one.
-  'participant has no email': isNotNull(participants.email),
 } satisfies Record<string, SQL>;
 
 /**

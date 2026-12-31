@@ -10,13 +10,19 @@
  * courtesy, and losing one must never look like a failed sign-up.
  */
 import type { Db } from '@/db/client';
-import { alreadyRecorded, recordActivity } from '@/lib/activity';
+import { allOf, sendableRules, skipReasons } from '@/jobs/notify-rules';
+import { alreadyRecorded } from '@/lib/activity';
 import { log } from '@/lib/log';
 import { chargeRateLimit, RateLimits } from '@/lib/rate-limit';
 import { willSendReminder } from '@/lib/reminder-eligibility';
 import { normalizeEmail } from '@/schemas/common';
 import { sendsReminders } from '@/schemas/signups';
-import { commitmentEmailProps, loadCommitmentRow, type CommitmentRow } from './commitment-row';
+import {
+  commitmentEmailProps,
+  loadCommitmentRow,
+  recordCommitmentEmail,
+  type CommitmentRow,
+} from './commitment-row';
 import { sendCommitmentConfirmation } from './send';
 import type { CommitmentConfirmationEmailProps } from './templates/commitment-confirmation';
 
@@ -67,35 +73,26 @@ export async function notifyCommitmentCreated(
   opts: { meterRecipient?: boolean } = {},
 ): Promise<void> {
   try {
-    const row = await loadCommitmentRow(db, commitmentId);
-
+    // Not deleted, not cancelled or still held, and with an address: the
+    // rules any email about a commitment follows (`sendableRules`). This runs
+    // after the response, so a delete or a cancel can land before it, and a
+    // hold lasts until its site confirms it (src/services/held-commitments.ts).
+    // One landing after this read is not caught. A sign-up without an email
+    // has its edit link from the response that made it, a sign-up or a move,
+    // and in the returning-participant cookie.
+    const row = await loadCommitmentRow(db, commitmentId, allOf(sendableRules));
     if (!row) {
-      log.warn({ commitmentId }, 'commitment not found for confirmation email');
+      const reasons = await skipReasons(db, commitmentId, sendableRules);
+      if (reasons === null) {
+        log.warn({ commitmentId }, 'commitment not found for confirmation email');
+      } else {
+        log.info({ commitmentId, reasons }, 'no confirmation email');
+      }
       return;
     }
-    // Deleted since the sign-up: this runs after the response, and
-    // `commitToSlot` reads the signup without locking it, so a delete can land
-    // before either. The signup is gone, and so is the edit link the email
-    // would carry. A delete landing after this read is not caught.
-    if (row.signup.deletedAt) {
-      log.info({ commitmentId }, 'signup deleted; no confirmation email');
-      return;
-    }
-    // Cancelled since, or still held (src/services/held-commitments.ts).
-    // A cancel can land before this runs, and before a site confirms its hold.
-    // Like the delete, one landing after this read is not caught.
-    if (row.commitment.status !== 'confirmed') {
-      log.info({ commitmentId }, 'sign-up not confirmed; no confirmation email');
-      return;
-    }
-    // Signed up without an email: there is nowhere to send one. The response
-    // that made the commitment, a sign-up or a move, carries its edit link
-    // and puts it in the returning-participant cookie.
+    // The rules require an email, so this only narrows the type.
     const to = row.participant.email;
-    if (to === null) {
-      log.info({ commitmentId }, 'participant has no email; no confirmation email');
-      return;
-    }
+    if (to === null) return;
 
     // Belt and braces, not the primary defence. This is a read-then-write with
     // no lock, so it would not survive two concurrent calls for the same
@@ -124,16 +121,9 @@ export async function notifyCommitmentCreated(
 
     await sendCommitmentConfirmation(to, await confirmationFor(db, row, editToken));
 
-    await recordActivity(db, {
-      signupId: row.signup.id,
-      workspaceId: row.signup.workspaceId,
-      actor: { actorId: row.participant.id, actorType: 'participant' },
-      eventType: 'commitment.confirmation_sent',
-      payload: {
-        commitmentId: row.commitment.id,
-        participantId: row.participant.id,
-        channel: 'email',
-      },
+    await recordCommitmentEmail(db, row, 'commitment.confirmation_sent', {
+      actorId: row.participant.id,
+      actorType: 'participant',
     });
   } catch (err) {
     // A missed confirmation is a courtesy lost, not a failed sign-up. The
