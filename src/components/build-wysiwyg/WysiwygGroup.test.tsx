@@ -99,8 +99,6 @@ function renderGroup(
       onRenameGroup={onRenameGroup}
       slotMoved={() => false}
       capacityRefusal={() => undefined}
-      focusRowId={null}
-      onRowFocused={vi.fn()}
       renameFailed={false}
       reorder={NO_REORDER}
     />,
@@ -377,8 +375,6 @@ describe('WysiwygGroup', () => {
         onRenameGroup={vi.fn()}
         slotMoved={() => false}
         capacityRefusal={() => undefined}
-        focusRowId={null}
-        onRowFocused={vi.fn()}
         renameFailed
         reorder={NO_REORDER}
       />,
@@ -448,8 +444,6 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
         onRenameGroup={vi.fn()}
         slotMoved={() => false}
         capacityRefusal={() => undefined}
-        focusRowId={null}
-        onRowFocused={vi.fn()}
         renameFailed={false}
         reorder={NO_REORDER}
       />
