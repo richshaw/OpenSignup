@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useMemo, useRef, type RefObject } from 'react';
+import { memo, useMemo, useRef, type RefObject } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { parseTimeValue } from '@/lib/reminder-fields';
@@ -38,10 +38,6 @@ type WysiwygGroupProps = {
   /** The spots taken a slot's refused Spots number was below (`capacityRefusal`). */
   capacityRefusal: (rowId: string) => number | undefined;
   expandedRowId: string | null;
-  /** The row whose editor takes focus when it opens: a copy just made by Duplicate. */
-  focusRowId: string | null;
-  /** Called once that row's editor has taken focus. */
-  onRowFocused: () => void;
   /** Opens a row's editor (`byKeyboard` as `WysiwygSlot`'s `onExpand`), or closes it with null. */
   onExpandRow: (rowId: string | null, byKeyboard?: boolean) => void;
   onEditCell: (rowId: string, fieldRef: string, value: string) => void;
@@ -73,8 +69,6 @@ export function WysiwygGroup({
   slotMoved,
   capacityRefusal,
   expandedRowId,
-  focusRowId,
-  onRowFocused,
   onExpandRow,
   onEditCell,
   onSetCapacity,
@@ -97,7 +91,6 @@ export function WysiwygGroup({
   // nothing about it changed, and typing in one slot renders that slot alone.
   const latest: RowHandlers = {
     rows: group.rows,
-    onRowFocused,
     onExpandRow,
     onEditCell,
     onSetCapacity,
@@ -144,7 +137,6 @@ export function WysiwygGroup({
             fields={fields}
             displayFields={displayFields}
             expanded={expandedRowId === row.id}
-            focusOnOpen={focusRowId === row.id}
             position={i + 1}
             groupSize={group.rows.length}
             reorder={reorder}
@@ -171,7 +163,6 @@ export function WysiwygGroup({
 /** What a group's rows call back, as the group last rendered it. */
 type RowHandlers = Pick<
   WysiwygGroupProps,
-  | 'onRowFocused'
   | 'onExpandRow'
   | 'onEditCell'
   | 'onSetCapacity'
@@ -183,7 +174,6 @@ type RowHandlers = Pick<
 
 type GroupRowProps = Omit<
   Parameters<typeof WysiwygSlot>[0],
-  | 'onFocused'
   | 'onExpand'
   | 'onCollapse'
   | 'onEditCell'
@@ -202,12 +192,9 @@ type GroupRowProps = Omit<
 const GroupRow = memo(function GroupRow({ handlers, ...props }: GroupRowProps) {
   const id = props.row.id;
   const h = () => handlers.current;
-  // The editor focuses itself again whenever this changes, so it stays one function.
-  const onFocused = useCallback(() => handlers.current.onRowFocused(), [handlers]);
   return (
     <WysiwygSlot
       {...props}
-      onFocused={onFocused}
       onExpand={(byKeyboard) => h().onExpandRow(id, byKeyboard)}
       onCollapse={() => h().onExpandRow(null)}
       onEditCell={(ref, v) => h().onEditCell(id, ref, v)}

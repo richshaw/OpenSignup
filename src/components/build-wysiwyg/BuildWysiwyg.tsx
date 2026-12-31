@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -193,24 +193,22 @@ function BuildSheet({
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
   // The slot whose editor gets focus once it's open, in the field named or
-  // else its first.
-  const [focusRequest, setFocusRequest] = useState<{ rowId: string; fieldRef?: string } | null>(
-    null,
-  );
+  // else its first. Add a slot and Publish's check scroll the editor to the
+  // middle of the screen; a slot opened from its row by keyboard, or a copy
+  // just made by Duplicate, says `center: false` and scrolls only as far as
+  // focus needs.
+  const [focusRequest, setFocusRequest] = useState<{
+    rowId: string;
+    fieldRef?: string;
+    center?: boolean;
+  } | null>(null);
   // The slot Publish's check opened, until any other editor opens or this
   // one closes: Done on it, or Enter, hands focus back to Publish and share.
   const fixRow = useRef<string | null>(null);
-  // A slot whose editor takes focus when it opens: a copy just made by
-  // Duplicate, or a slot opened from its row. Cleared once it has: in a signup
-  // grouped by date, changing the slot's date remounts its editor in the new
-  // group, which must not take focus again.
-  const [focusRowId, setFocusRowId] = useState<string | null>(null);
-  const clearFocusRow = useCallback(() => setFocusRowId(null), []);
   // Opens a slot's editor, or with null closes the one open, as the
   // organizer's own choice: a fix's slot is a fix's no longer.
   const expandRow = (rowId: string | null) => {
     fixRow.current = null;
-    setFocusRowId(null);
     setExpandedRowId(rowId);
   };
   // The slot whose row takes focus back once Done or Escape has closed its
@@ -326,7 +324,7 @@ function BuildSheet({
       return;
     }
     expandRow(rowId);
-    if (byKeyboard) setFocusRowId(rowId);
+    if (byKeyboard) setFocusRequest({ rowId, center: false });
   };
 
   useEffect(() => {
@@ -359,7 +357,10 @@ function BuildSheet({
   };
 
   // Focus goes in the field asked for, or the slot's first, once its editor
-  // is open; with no fields, in Spots.
+  // is open; with no fields, in Spots. Once for each request, so this depends
+  // on the request alone: in a signup grouped by date, changing the slot's
+  // date remounts its editor in the new group, which must not take focus
+  // again.
   useEffect(() => {
     if (!focusRequest) return;
     const editor = sheetRef.current?.querySelector<HTMLElement>(
@@ -371,6 +372,10 @@ function BuildSheet({
     const control = box
       ? box.querySelector<HTMLElement>('input, select, button')
       : editor.querySelector<HTMLElement>('input');
+    if (focusRequest.center === false) {
+      control?.focus();
+      return;
+    }
     editor.scrollIntoView?.({ block: 'center' });
     control?.focus({ preventScroll: true });
   }, [focusRequest, sheetRef]);
@@ -449,8 +454,6 @@ function BuildSheet({
                 slotMoved={slotMoved}
                 capacityRefusal={capacityRefusal}
                 expandedRowId={expandedRowId}
-                focusRowId={focusRowId}
-                onRowFocused={clearFocusRow}
                 onExpandRow={rowAsks}
                 onEditCell={editCell}
                 onSetCapacity={(rowId, c) => setCapacity(rowId, c)}
@@ -479,7 +482,7 @@ function BuildSheet({
                   void duplicateRow(rowId).then((copyId) => {
                     if (copyId === null) return;
                     expandRow(copyId);
-                    setFocusRowId(copyId);
+                    setFocusRequest({ rowId: copyId, center: false });
                   });
                 }}
                 onDeleteRow={(rowId) => {

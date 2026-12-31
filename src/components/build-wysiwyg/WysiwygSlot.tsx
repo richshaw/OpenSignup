@@ -34,10 +34,6 @@ type WysiwygSlotProps = {
    */
   displayFields: BuildField[];
   expanded: boolean;
-  /** Move focus into the editor when it opens. */
-  focusOnOpen: boolean;
-  /** Called once the editor has taken focus. */
-  onFocused: () => void;
   /**
    * Opens the editor. `byKeyboard` is true when Enter or Space pressed the
    * row or the toolbar's Edit, so the editor can take focus without a click or
@@ -75,8 +71,6 @@ export function WysiwygSlot({
   fields,
   displayFields,
   expanded,
-  focusOnOpen,
-  onFocused,
   onExpand,
   onCollapse,
   onEditCell,
@@ -145,8 +139,6 @@ export function WysiwygSlot({
           row={row}
           label={actions.editing}
           fields={fields}
-          focusOnOpen={focusOnOpen}
-          onFocused={onFocused}
           taken={taken}
           held={held}
           remindersOn={remindersOn}

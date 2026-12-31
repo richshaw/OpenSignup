@@ -579,6 +579,23 @@ describe('BuildWysiwyg — Add a slot', () => {
     expect(editor.querySelector('input[aria-label="Name value"]')).toHaveFocus();
   });
 
+  it('scrolls the new slot to the middle of the screen', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      vi.stubGlobal('fetch', answerAdd({ id: 'slot_new', values: {} }));
+      render(<BuildWysiwyg {...baseProps} initialFields={[nameField]} initialSlots={[]} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add a slot' }));
+      });
+      const editor = await screen.findByTestId('slot-editor-slot_new');
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(editor);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
   it('puts focus in the first field without a value when the slot is added under a group', async () => {
     const fetchMock = answerAdd({ id: 'slot_new', values: { date: '2026-11-14' } });
     vi.stubGlobal('fetch', fetchMock);
@@ -1018,6 +1035,21 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     expect(
       within(screen.getByTestId('slot-editor-slot_a')).getByRole('textbox', { name: 'What value' }),
     ).toHaveFocus();
+  });
+
+  it('scrolls a slot opened by keyboard only as far as its focused box needs', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderBuild();
+      fireEvent.click(screen.getByRole('button', { name: /^Edit slot — Cleanup, / }), {
+        detail: 0,
+      });
+      expect(screen.getByRole('textbox', { name: 'What value' })).toHaveFocus();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it('leaves focus alone when a click or tap opens a slot, so a phone keeps its keyboard down', () => {
