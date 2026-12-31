@@ -45,7 +45,8 @@ export interface HoldEnded {
  * `editTokenFor(commitmentId)` for OpenSignup's own confirmation, or send one
  * of the site's own. Reminders and time-changed emails follow by themselves,
  * but one confirmed less than `REMINDER_CUTOFF_HOURS` before its slot gets no
- * reminder (src/lib/reminder-eligibility.ts).
+ * reminder (src/lib/reminder-eligibility.ts), and neither does one whose
+ * signup is archived, so its confirmation promises none.
  */
 export async function confirmHeldCommitment(
   db: Queryable,

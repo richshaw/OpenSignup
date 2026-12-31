@@ -36,6 +36,7 @@ export async function confirmationFor(
   // paraphrase of it: reminders on and a slot date are not enough, because a
   // sign-up final less than REMINDER_CUTOFF_HOURS before its slot never gets one.
   const promisesReminder = willSendReminder({
+    signupStatus: row.signup.status,
     sendReminders: sendsReminders(row.signup.settings),
     slotAt: row.slot.slotAt,
     finalAt: row.finalAt,

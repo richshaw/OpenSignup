@@ -29,6 +29,8 @@ export const notifiableRules = {
   // ended, which the shorter default lead makes far more likely: at 24h,
   // closing the evening before the event now lands inside the window.
   // 'draft' and 'archived' stay excluded — never public, and put away.
+  // `willSendReminder` keeps the same list (`REMINDING_STATUSES`), so a
+  // held sign-up confirmed after its signup was archived is promised none.
   'signup not open or closed': or(eq(signups.status, 'open'), eq(signups.status, 'closed'))!,
   'signup deleted': isNull(signups.deletedAt),
   'slot has no date': isNotNull(slots.slotAt),

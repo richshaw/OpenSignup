@@ -14,7 +14,13 @@ import { log, logOptions } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
 import { cancelOwnCommitment, commitToSlot } from '@/services/commitments';
 import { confirmHeldCommitment } from '@/services/held-commitments';
-import { createSignup, deleteSignup, publishSignup } from '@/services/signups';
+import {
+  archiveSignup,
+  closeSignup,
+  createSignup,
+  deleteSignup,
+  publishSignup,
+} from '@/services/signups';
 import { addSlot } from '@/services/slots';
 import { commitments } from '@/db/schema/commitments';
 import { participants } from '@/db/schema/participants';
@@ -442,6 +448,7 @@ describe('notifyCommitmentCreated (db)', () => {
         .where(eq(participants.id, participantId));
       if (!participant) throw new Error('participant not found');
       const promised = willSendReminder({
+        signupStatus: 'open',
         sendReminders: true,
         slotAt,
         finalAt: signedUpAt,
@@ -493,11 +500,16 @@ describe('notifyCommitmentCreated (db)', () => {
 
     /**
      * A sign-up held four days ago and confirmed now, `hoursBeforeSlot` ahead
-     * of its slot, with the site sending the usual confirmation. Returns
+     * of its slot, with the site sending the usual confirmation. With
+     * `endSignup`, the organizer closes or archives the signup while it's held. Returns
      * whether that receipt promises a reminder, and `dueAfter`, which lets
      * time pass and says whether the scan would then pick the sign-up.
      */
-    async function confirmHeld(title: string, hoursBeforeSlot: number) {
+    async function confirmHeld(
+      title: string,
+      hoursBeforeSlot: number,
+      endSignup?: typeof closeSignup,
+    ) {
       const { signupId, commitmentId, editToken } = await commitOnce(fx, title);
       const slotOfCommitment = sql`${slots.id} = (SELECT ${commitments.slotId} FROM ${commitments} WHERE ${commitments.id} = ${commitmentId})`;
       await fx.db
@@ -508,6 +520,7 @@ describe('notifyCommitmentCreated (db)', () => {
         .update(slots)
         .set({ slotAt: new Date(Date.now() + hoursBeforeSlot * 3_600_000) })
         .where(slotOfCommitment);
+      if (endSignup) expect((await endSignup(fx.db, fx.actor, signupId)).ok).toBe(true);
       expect((await confirmHeldCommitment(fx.db, commitmentId)).ok).toBe(true);
 
       const send = vi.spyOn(getEmailTransport(), 'send');
@@ -551,6 +564,28 @@ describe('notifyCommitmentCreated (db)', () => {
       const { promised, dueAfter } = await confirmHeld('Held, confirmed 26h out', 26);
       expect(promised).toBe(true);
       expect(await dueAfter(0)).toBe(false);
+      expect(await dueAfter(3)).toBe(true);
+    });
+
+    // The signup was archived while the sign-up was held: confirming it still
+    // works, but the dispatcher sends archived signups no reminders (#1540).
+    it('promises none for a held sign-up confirmed after its signup was archived, and sends none', async () => {
+      const { promised, dueAfter } = await confirmHeld(
+        'Held, archived, confirmed 26h out',
+        26,
+        archiveSignup,
+      );
+      expect(promised).toBe(false);
+      expect(await dueAfter(3)).toBe(false);
+    });
+
+    it('promises one for a held sign-up confirmed after its signup closed, and sends it', async () => {
+      const { promised, dueAfter } = await confirmHeld(
+        'Held, closed, confirmed 26h out',
+        26,
+        closeSignup,
+      );
+      expect(promised).toBe(true);
       expect(await dueAfter(3)).toBe(true);
     });
   });
