@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { Db, Queryable, Tx } from '@/db/client';
 import type { activity } from '@/db/schema/activity';
 import { commitments } from '@/db/schema/commitments';
@@ -191,11 +191,13 @@ export async function lockSignupForWrite(tx: Tx, signupId: string, workspaceId: 
 /**
  * Some of one organizer's signups, for a change made to all of them at once:
  * the live ones (a deleted one is gone, as above) that `organizerId` made,
- * with status `status`, in `workspaceIds`. Another member's signups in a
- * shared workspace aren't among them. The caller passes only workspaces it has
- * judged the actor against (`requireWorkspaceWrite` for a write), so every
- * row is scoped to a workspace the actor was cleared for, like every other
- * tenant-table query.
+ * with status `status`, in `workspaceIds`. For `open`, that's the status every
+ * screen shows (`shownSignupStatus` in src/lib/signup-closing.ts): a signup
+ * whose `closes_at` has passed still stores `open` but shows as closed, so it
+ * isn't one. Another member's signups in a shared workspace aren't among them.
+ * The caller passes only workspaces it has judged the actor against
+ * (`requireWorkspaceWrite` for a write), so every row is scoped to a workspace
+ * the actor was cleared for, like every other tenant-table query.
  */
 interface OrganizersSignups {
   organizerId: string;
@@ -208,6 +210,7 @@ function organizersSignupsWhere({ organizerId, workspaceIds, status }: Organizer
     eq(signups.organizerId, organizerId),
     inArray(signups.workspaceId, [...workspaceIds]),
     eq(signups.status, status),
+    status === 'open' ? or(isNull(signups.closesAt), gte(signups.closesAt, sql`now()`)) : undefined,
     isNull(signups.deletedAt),
   );
 }
@@ -229,9 +232,9 @@ export async function readOrganizersSignups(db: Queryable, which: OrganizersSign
 
 /**
  * `OrganizersSignups`, each row locked as `lockSignupForWrite` locks one, and
- * read under the lock: a signup deleted, or moved off `status`, while this
- * waited is left out, since Postgres checks a waiting row against the whole
- * condition again once it's free. In id order, so two of these for the same
+ * read under the lock: a signup deleted, moved off `status`, or (for `open`)
+ * past its closing time while this waited is left out, since Postgres checks
+ * a waiting row against the whole condition again once it's free. In id order, so two of these for the same
  * organizer lock in the same order and can't deadlock; a single-signup write
  * locks one signup row and then only slots, which this takes none of.
  */
