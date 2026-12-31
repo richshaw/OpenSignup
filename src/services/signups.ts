@@ -15,7 +15,6 @@ import {
 } from '@/lib/activity';
 import { serviceError, ServiceException, type ServiceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
-import { log } from '@/lib/log';
 import { parseInputSafe } from '@/lib/parse';
 import type { PublishCheck } from '@/lib/publish-check';
 import {
@@ -62,7 +61,6 @@ import {
   lockOrganizersSignupsForWrite,
   lockSignupForWrite,
   lockSlotsForSignup,
-  readLiveSignup,
   readOrganizersSignups,
   withSignupWriteLock,
 } from './locks';
@@ -683,9 +681,19 @@ async function recordPublishRefused(
 ): Promise<void> {
   const payload = publishRefusal(error);
   if (!payload) return;
+  await writePublishRefused(db, actor, { id: signupId, workspaceId }, payload);
+}
+
+/** The one writer of a `signup.publish_refused` row, for both recorders. */
+async function writePublishRefused(
+  db: Db,
+  actor: Actor,
+  signup: { id: string; workspaceId: string | null },
+  payload: Record<string, unknown>,
+): Promise<void> {
   await recordActivityBestEffort(db, {
-    signupId,
-    workspaceId,
+    signupId: signup.id,
+    workspaceId: signup.workspaceId,
     actor: activityActor(actor),
     eventType: 'signup.publish_refused',
     payload,
@@ -698,33 +706,17 @@ async function recordPublishRefused(
  * writes the row `recordPublishRefused` would have, in the same shape as the
  * service's refusals (`{ code: 'conflict', reason }`, where `reason` is the
  * check's kind, and `no_slots` reads exactly as before). Best effort,
- * outside any transaction, as it describes no change; the signup is read and
- * the write guard run first.
+ * outside any transaction, as it describes no change. It takes the signup the
+ * caller has already read, and runs the write guard on it first.
  */
 export async function recordPublishCheck(
   db: Db,
   actor: Actor,
-  signupId: string,
+  signup: { id: string; workspaceId: string | null },
   check: PublishCheck,
-): Promise<Result<null, ServiceError>> {
-  let found: SignupRow | undefined;
-  try {
-    found = await readLiveSignup(db, signupId);
-  } catch (e) {
-    // The publish it describes shows its check all the same.
-    log.warn({ err: e, signupId }, 'recordPublishCheck: reading the signup failed');
-    return ok(null);
-  }
-  if (!found) return err(serviceError('not_found', 'signup not found'));
-  requireWorkspaceWrite(actor, found.workspaceId);
-  await recordActivityBestEffort(db, {
-    signupId,
-    workspaceId: found.workspaceId,
-    actor: activityActor(actor),
-    eventType: 'signup.publish_refused',
-    payload: { code: 'conflict', reason: check.kind },
-  });
-  return ok(null);
+): Promise<void> {
+  requireWorkspaceWrite(actor, signup.workspaceId);
+  await writePublishRefused(db, actor, signup, { code: 'conflict', reason: check.kind });
 }
 
 export async function closeSignup(

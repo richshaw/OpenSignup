@@ -115,7 +115,7 @@ export async function publishAction(
     const check = checkBeforePublish(read.value);
     if (check) {
       // #525's count of refused publishes, now that the service doesn't see these.
-      await refusalAsResult(() => recordPublishCheck(db, actor, signupId, check));
+      await recordPublishCheck(db, actor, read.value, check);
       const copy = publishCheckCopy(check, getServerTranslator(locale, 'organizer.signup.check'));
       return { check, copy, target: publishCheckTarget(check) };
     }
