@@ -2930,16 +2930,21 @@ describe('the capacity_full error (db)', () => {
     const a = await makeOpenSignupWithSlot(fx, title);
     const small = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 3 });
     if (!small.ok) throw new Error(`addSlot failed: ${small.error.message}`);
-    // The signup's other open slots, in sortOrder: none of them has a date.
+    // The signup's other open slots, in sortOrder: none of them has a date,
+    // and nobody has signed up for them.
     const others = await fx.db
-      .select({ id: slots.id, ref: slots.ref })
+      .select({ id: slots.id, ref: slots.ref, capacity: slots.capacity })
       .from(slots)
       .where(and(eq(slots.signupId, a.signupId), sql`${slots.id} <> ${small.value.id}`))
       .orderBy(slots.sortOrder);
     expect(others.length).toBeGreaterThan(0);
     return {
       smallId: small.value.id,
-      alternatives: others.map((o) => ({ id: o.id, ref: o.ref, slotAt: null })),
+      /** The other slots with room for `quantity` places. */
+      alternativesFor: (quantity: number) =>
+        others
+          .filter((o) => o.capacity === null || o.capacity >= quantity)
+          .map((o) => ({ id: o.id, ref: o.ref, slotAt: null })),
     };
   }
 
@@ -2967,7 +2972,7 @@ describe('the capacity_full error (db)', () => {
     expect(r.error).toEqual({
       code: 'capacity_full',
       message: 'only 2 left — you asked for 3',
-      details: { remaining: 2, requested: 3, capacity: 3, alternatives: s.alternatives },
+      details: { remaining: 2, requested: 3, capacity: 3, alternatives: s.alternativesFor(3) },
       suggestion: 'lower the quantity to 2 or fewer',
     });
     expect(Object.keys(r.error)).toEqual(['code', 'message', 'details', 'suggestion']);
@@ -2993,7 +2998,7 @@ describe('the capacity_full error (db)', () => {
     expect(r.error).toEqual({
       code: 'capacity_full',
       message: 'that slot just filled',
-      details: { remaining: 0, requested: 1, capacity: 3, alternatives: s.alternatives },
+      details: { remaining: 0, requested: 1, capacity: 3, alternatives: s.alternativesFor(1) },
       suggestion: 'pick one of the suggested open slots',
     });
     expect(Object.keys(r.error)).toEqual(['code', 'message', 'details', 'suggestion']);
@@ -3080,6 +3085,53 @@ describe('the capacity_full error (db)', () => {
     expect(r.error.details?.alternatives).toEqual([
       { id: roomy.value.id, ref: roomy.value.ref, slotAt: roomyRow?.slotAt?.toISOString() },
     ]);
+  });
+
+  it('offers only slots with room for every place asked for', async () => {
+    const a = await makeOpenSignupWithSlot(fx, 'Capacity error, room for the quantity');
+    const target = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 1 });
+    if (!target.ok) throw new Error(`addSlot failed: ${target.error.message}`);
+    await fillEvery(a.signupId);
+    const oneLeft = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 1 });
+    if (!oneLeft.ok) throw new Error(`addSlot failed: ${oneLeft.error.message}`);
+    const fiveLeft = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 5 });
+    if (!fiveLeft.ok) throw new Error(`addSlot failed: ${fiveLeft.error.message}`);
+    const unlimited = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: null });
+    if (!unlimited.ok) throw new Error(`addSlot failed: ${unlimited.error.message}`);
+
+    const r = await commitToSlot(fx.db, target.value.id, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 3,
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('capacity_full');
+    expect(r.error.details?.alternatives).toEqual([
+      { id: fiveLeft.value.id, ref: fiveLeft.value.ref, slotAt: null },
+      { id: unlimited.value.id, ref: unlimited.value.ref, slotAt: null },
+    ]);
+  });
+
+  it('offers no alternatives when no other slot has room for the places asked for', async () => {
+    const a = await makeOpenSignupWithSlot(fx, 'Capacity error, no room for the quantity');
+    const target = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 1 });
+    if (!target.ok) throw new Error(`addSlot failed: ${target.error.message}`);
+    await fillEvery(a.signupId);
+    const fiveCapacity = await addSlot(fx.db, fx.actor, a.signupId, { values: {}, capacity: 5 });
+    if (!fiveCapacity.ok) throw new Error(`addSlot failed: ${fiveCapacity.error.message}`);
+    // Three of its five places are taken, so two are left.
+    await take(fiveCapacity.value.id, 'Sam', 3);
+
+    const r = await commitToSlot(fx.db, target.value.id, {
+      name: 'Pat Example',
+      email: 'pat@example.com',
+      quantity: 3,
+    });
+    expect(r.ok).toBe(false);
+    if (r.ok) return;
+    expect(r.error.code).toBe('capacity_full');
+    expect(r.error.details?.alternatives).toEqual([]);
   });
 
   /** A signup whose slots are all full but `held`, which has `heldCapacity`
