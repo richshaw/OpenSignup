@@ -63,7 +63,10 @@ for (const locale of CATALOG_LOCALES) {
     return all.map(({ values }) => [values.what, values.date]);
   }
 
-  /** Opens the Fields box and picks `choice` in its menu, which shows `now`. */
+  /**
+   * Opens the Fields box and its menu, whose button shows `now`. The `pick` it
+   * returns chooses `choice` and closes the box.
+   */
   async function groupBy(page: Page, now: string, choice: string) {
     await page.getByRole('button', { name: new RegExp(`^${ui.fields}`) }).click();
     const box = page.getByRole('dialog', { name: ui.fields });
@@ -124,7 +127,7 @@ for (const locale of CATALOG_LOCALES) {
       const addDate = page.getByRole('button', { name: ui.addDate, exact: true });
       await helpShot(page, SLUG, [early, addSlot.last(), addDate], 'headings', 16, locale);
 
-      // "People see the headings in the order of your slots"
+      // "People see them in the order your slots are in when they aren't grouped."
       const headingsPeopleSee = async () => {
         const [preview] = await Promise.all([
           page.waitForEvent('popup'),
@@ -189,7 +192,7 @@ for (const locale of CATALOG_LOCALES) {
       await expect(addDate).toHaveCount(0);
       expect(await stored(page, id)).toEqual(before);
 
-      // "put your slots in the order you want. Then group them again"
+      // "Move your slots into the order you want the headings", then "Group them again"
       await page.getByRole('button').filter({ hasText: FIRST }).first().click();
       await editor.getByRole('button', { name: build('editor.moveDown'), exact: true }).click();
       await expect.poll(async () => (await stored(page, id))[0]?.[0]).toBe(SECOND);

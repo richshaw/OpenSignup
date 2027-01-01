@@ -1186,14 +1186,14 @@ declare const messages: {
             "done": "Choose <ui>{done}</ui> to close the slot. Your changes save as you go.",
             "addSlot": "For the next slot, choose <ui>{addSlot}</ui>. The new slot opens, ready for you to fill in the same way.",
             "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date. If the slot has no limit, its copy starts with 1 spot.",
-            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. On a computer, you can also point at a slot and drag it by the dots at its left. If your slots are grouped by date, dragging one to another date changes its date. <ui>{moveUp}</ui> and <ui>{moveDown}</ui> keep it on the same date.",
+            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. On a computer, you can also point at a slot and drag it by the dots at its left. If your slots are <link>grouped by date</link>, dragging one to another date changes its date.",
             "delete": "You can't undo deleting a slot. To remove one you don't need, open it and choose <ui>{delete}</ui>. If people have signed up for it, their sign-ups are permanently deleted too. They're gone from the <ui>{responses}</ui> tab, and we don't email them about it. Don't leave a slot empty: people see it as <ui>{untitledSlot}</ui>."
           },
           "fields": {
             "heading": "Add a time or a place",
             "lead": "A field is a detail every slot has, like its date. To add one, like a time or a place:",
-            "open": "Choose <ui>{fields}</ui> at the top of your signup, then <ui>{addField}</ui>.",
-            "name": "Type its name, and choose its type, like <ui>{time}</ui>.",
+            "open": "On the <ui>{build}</ui> tab, choose <ui>{fields}</ui>, then <ui>{addField}</ui>.",
+            "name": "Type its name. For a time, choose the type <ui>{time}</ui>. For a place, leave the type as it is.",
             "add": "Choose <ui>{addField}</ui> again. Then close the box with the cross at its top.",
             "fill": "Open each slot and fill in the new field."
           },
@@ -1268,28 +1268,28 @@ declare const messages: {
             "signup": "On the <ui>{yourSignups}</ui> page, choose your signup. It opens on its <ui>{build}</ui> tab.",
             "fields": "Choose <ui>{fields}</ui> at the top of your signup.",
             "menu": "Choose the menu next to <ui>{groupBy}</ui>. It says <ui>{noGroup}</ui> until you choose a field.",
-            "field": "Choose a field, like <ui>{date}</ui>. Times, numbers and amounts of money aren't in the menu, because you can't group by them.",
-            "menuAlt": "The Fields box, with the menu next to {groupBy} open. It offers {noGroup}, {what} and {date}.",
+            "field": "Choose a field, like <ui>{date}</ui>. You can't group by a time, a number or an amount of money.",
+            "menuAlt": "The {fields} box, with the menu next to {groupBy} open. It offers {noGroup}, {what} and {date}.",
             "close": "Close the box with the cross at its top. Your slots are now under headings, and the change is saved.",
             "groupedAlt": "Three slots on the {build} tab under two date headings, with {addSlot} under each heading and {addDate} at the end.",
             "stop": "To remove the headings, open the same menu and choose <ui>{noGroup}</ui>. Your slots keep all their details."
           },
           "change": {
             "heading": "Add and change headings",
-            "emails": "If a change here moves a slot to another date, the people signed up for it can get an email about it.",
+            "emails": "If you change a slot's date, or the date heading it's under, the people signed up for it can get an email.",
             "addSlot": "To add a slot under a heading, choose <ui>{addSlot}</ui> below it. The new slot already has that heading's day, team or place.",
             "addDate": "If you group by date, choose <ui>{addDate}</ui> for another day. A heading called <ui>{setDate}</ui> appears. Choose it to set the day, before you add another.",
             "rename": "To change a heading, choose it. This changes every slot under it.",
-            "drag": "On a computer, drag a slot onto one under another heading to move it there. On a phone, open the slot and change its date, team or place.",
-            "empty": "Slots with that detail left empty go together under a heading of their own."
+            "drag": "To move a slot to another heading, open it and change its date, team or place. On a computer, you can also drag it by the dots at its left onto a slot under that heading.",
+            "empty": "Slots with no date, team or place filled in go together under a heading of their own."
           },
           "order": {
             "heading": "Check the order people see",
-            "differs": "People may see the headings in a different order from you. You see dates from first to last, and words from A to Z. People see the heading of your first slot first.",
-            "preview": "To check, choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots next to your signup's title first.",
+            "differs": "People may see the headings in a different order from you. You see dates from first to last, and words from A to Z. People see them in the order your slots are in when they aren't grouped.",
+            "preview": "To check, choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots next to your signup's title, then <ui>{preview}</ui>.",
             "change": "To change the order people see, follow these steps. Until you finish, people see your slots without headings.",
             "ungroup": "Choose <ui>{noGroup}</ui> in the same menu as before.",
-            "move": "<link>Move the first slot</link> of each heading into the order you want.",
+            "move": "<link>Move your slots</link> into the order you want the headings. Only the first slot for each heading matters.",
             "regroup": "Group them again."
           }
         },
@@ -1303,7 +1303,7 @@ declare const messages: {
           "summary": "Save everyone who signed up as a file you can open in a spreadsheet.",
           "description": "Save everyone who signed up as a CSV file, with their names, email addresses, slots and notes. Open it in a spreadsheet to sort it, print it or keep it.",
           "intro": "You can save everyone who signed up as a CSV file. It opens in a spreadsheet, like Excel or Google Sheets, so you can sort it, print it or keep a copy.",
-          "slots": "A slot is one thing people can sign up for, like snacks for one game.",
+          "slots": "A slot is one thing people can sign up for, like snacks for one game. Each slot has one or more spots for people to take.",
           "download": {
             "heading": "Download the file",
             "private": "The file has people's names, email addresses and notes in it. Share it only with people who need it.",
@@ -1316,15 +1316,15 @@ declare const messages: {
           },
           "count": {
             "heading": "Before you count or email people",
-            "status": "The file also lists people who are no longer signed up. <ui>{status}</ui> says <ui>{confirmed}</ui> if they still are, <ui>{cancelled}</ui> if they cancelled, and <ui>{removed}</ui> if an organizer took them off.",
-            "confirmedOnly": "Email only the <ui>{confirmed}</ui> people. To see how many spots are taken, add up their <ui>{spots}</ui>.",
+            "status": "The file also lists people who are no longer signed up. The <ui>{status}</ui> column says <ui>{confirmed}</ui> if they still are, <ui>{cancelled}</ui> if they cancelled, and <ui>{removed}</ui> if an organizer took them off.",
+            "confirmedOnly": "Email only the <ui>{confirmed}</ui> people. To see how many spots are taken, add up their <ui>{spots}</ui> column, since one person can take several.",
             "held": "Some sites also use <ui>{held}</ui>, for a spot that's taken but not final yet. Count those too."
           },
           "inside": {
             "heading": "What's in the file",
             "rows": "Each row is one person on one slot, in the order they signed up. Someone on two slots has two rows.",
             "fields": "The first columns are the slot's details, like <ui>{what}</ui> and <ui>{date}</ui>.",
-            "person": "Then come <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> and <ui>{notes}</ui>. <ui>{spots}</ui> is how many spots they took, since one person can take several.",
+            "person": "Then come <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> and <ui>{notes}</ui>.",
             "signedUp": "<ui>{signedUp}</ui> is when they signed up. The hour may differ from your clock, because it's in world standard time (UTC).",
             "site": "Some sites add columns of their own at the end.",
             "emptySlots": "Slots nobody has taken aren't in the file. Nor are people on a slot you've deleted."
@@ -1439,7 +1439,7 @@ declare const messages: {
           "control": "You see what it asks to do before you allow it, and you can disconnect it at any time.",
           "can": {
             "heading": "What an assistant can do",
-            "lead": "A slot is one thing people can sign up for. A spot is one place in a slot. With the permissions you allow, an assistant can work on your signups the way you do:",
+            "lead": "A slot is one thing people can sign up for. A spot is one place in a slot. With the permissions you allow, an assistant can:",
             "see": "See your signups, their slots, and how many spots in each slot are taken.",
             "make": "Make a new signup with all its slots. It starts as a draft, so nobody can sign up until it's published.",
             "copy": "Make a copy of a signup to <link>run it again</link>. It can move the copy's dates so they start on a day you choose. The copy is a new draft, and nobody who signed up comes with it.",

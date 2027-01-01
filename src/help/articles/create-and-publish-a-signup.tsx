@@ -3,7 +3,16 @@ import { getServerTranslator } from '@/i18n/server';
 import { REMINDER_CUTOFF_HOURS, SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 import { REMINDER_LEAD_HOURS } from '@/lib/reminder-lead';
 import { INSTANCE_NAME } from '@/lib/site-config';
-import { Bullets, HelpSection, Note, Screenshot, Step, Steps, Ui } from '../components';
+import {
+  ArticleLink,
+  Bullets,
+  HelpSection,
+  Note,
+  Screenshot,
+  Step,
+  Steps,
+  Ui,
+} from '../components';
 import { helpImagePath } from '../screenshots';
 import { uiNamesIn } from '../ui-names';
 import { FROM_CATALOG, PICTURED, UI } from './create-and-publish-a-signup.ui';
@@ -63,6 +72,11 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
     <a href="/login" className="text-brand underline">
       {chunks}
     </a>
+  );
+  const groupLink = (chunks: React.ReactNode) => (
+    <ArticleLink locale={locale} slug="group-your-slots">
+      {chunks}
+    </ArticleLink>
   );
   const size = SIZES[locale];
   const pictured = PICTURED[locale];
@@ -172,7 +186,14 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
             <p>{t.rich('slots.duplicate', { ui, duplicate: names.duplicate })}</p>
           </Step>
         </Steps>
-        <p>{t.rich('slots.order', { ui, moveUp: names.moveUp, moveDown: names.moveDown })}</p>
+        <p>
+          {t.rich('slots.order', {
+            ui,
+            link: groupLink,
+            moveUp: names.moveUp,
+            moveDown: names.moveDown,
+          })}
+        </p>
         <p>
           {t.rich('slots.delete', {
             ui,
@@ -187,7 +208,14 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
         <p>{t('fields.lead')}</p>
         <Steps>
           <Step>
-            <p>{t.rich('fields.open', { ui, fields: names.fields, addField: names.addField })}</p>
+            <p>
+              {t.rich('fields.open', {
+                ui,
+                build: names.build,
+                fields: names.fields,
+                addField: names.addField,
+              })}
+            </p>
           </Step>
           <Step>
             <p>{t.rich('fields.name', { ui, time: names.time })}</p>

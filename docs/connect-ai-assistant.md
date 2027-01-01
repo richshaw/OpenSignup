@@ -19,8 +19,7 @@ On the public instance that is `https://opensignup.org/api/mcp`.
 
 ## What an assistant can do
 
-Once connected, an assistant can work on your signups the way you would in
-the browser:
+Once connected, an assistant can:
 
 - **See** your workspaces, your signups, and each signup's fields and slots,
   including how many places are taken.
@@ -129,8 +128,8 @@ A connected app acts as _you_, so it can only see and change what you can. If
 you belong to more than one workspace, it can reach all of them, with the same
 role you have in each.
 
-An app can ask for these permissions. You allow everything it asks for, or
-nothing:
+You allow everything an app asks for, or nothing. These are the permissions it
+can ask for:
 
 | Permission                                                       | What it unlocks                                                        |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -157,8 +156,8 @@ app an `access_denied` answer and connects nothing.
   that the app has to ask again.
 
 Approving an app you already connected keeps the connection you have, with any
-new permissions added. It doesn't restart the 90 days. Renewing never gives
-an app a permission you did not approve.
+new permissions added. It doesn't restart the 90 days. An automatic
+renewal never adds a permission you did not approve.
 
 ## Disconnecting
 

@@ -1183,14 +1183,14 @@
             "done": "Wähl <ui>{done}</ui>, um die Aufgabe zuzuklappen. Deine Änderungen werden laufend gespeichert.",
             "addSlot": "Für die nächste Aufgabe wählst du <ui>{addSlot}</ui>. Die neue Aufgabe öffnet sich, und du kannst sie genauso ausfüllen.",
             "duplicate": "Um eine Aufgabe zu duplizieren, öffne sie und wähl <ui>{duplicate}</ui>. Die neue Aufgabe öffnet sich darunter, und du kannst ihr Datum ändern. Hat die Aufgabe keine Grenze, beginnt die neue mit 1 Platz.",
-            "order": "Leute sehen deine Aufgaben in der Reihenfolge, in der du sie anordnest. Um sie zu ändern, öffne eine Aufgabe und wähl <ui>{moveUp}</ui> oder <ui>{moveDown}</ui>. Auf dem Handy sind das die Pfeile nach oben und unten. Am Computer kannst du auch auf eine Aufgabe zeigen und sie an den Punkten links davon ziehen. Sind deine Aufgaben nach Datum gruppiert und ziehst du eine zu einem anderen Datum, ändert sich ihr Datum. Mit <ui>{moveUp}</ui> und <ui>{moveDown}</ui> behält sie ihr Datum.",
+            "order": "Leute sehen deine Aufgaben in der Reihenfolge, in der du sie anordnest. Um sie zu ändern, öffne eine Aufgabe und wähl <ui>{moveUp}</ui> oder <ui>{moveDown}</ui>. Auf dem Handy sind das die Pfeile nach oben und unten. Am Computer kannst du auch auf eine Aufgabe zeigen und sie an den Punkten links davon ziehen. Sind deine Aufgaben <link>nach Datum gruppiert</link> und ziehst du eine zu einem anderen Datum, ändert sich ihr Datum.",
             "delete": "Das Löschen einer Aufgabe lässt sich nicht rückgängig machen. Um eine Aufgabe zu löschen, die du nicht brauchst, öffne sie und wähl <ui>{delete}</ui>. Haben sich Leute dafür eingetragen, werden ihre Einträge ebenfalls endgültig gelöscht. Die Einträge verschwinden aus dem Tab <ui>{responses}</ui>, und wir schicken den Leuten keine E-Mail dazu. Lass keine Aufgabe leer: Leute sehen sie als <ui>{untitledSlot}</ui>."
           },
           "fields": {
             "heading": "Eine Uhrzeit oder einen Ort hinzufügen",
             "lead": "Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum. So fügst du eins hinzu, z. B. für eine Uhrzeit oder einen Ort:",
-            "open": "Wähl oben in deiner Liste <ui>{fields}</ui> und dann <ui>{addField}</ui>.",
-            "name": "Gib einen Namen ein und wähl einen Typ, z. B. <ui>{time}</ui>.",
+            "open": "Öffne den Tab <ui>{build}</ui> und wähl <ui>{fields}</ui> und dann <ui>{addField}</ui>.",
+            "name": "Gib einen Namen ein. Für eine Uhrzeit wählst du den Typ <ui>{time}</ui>. Für einen Ort lässt du den Typ, wie er ist.",
             "add": "Wähl noch einmal <ui>{addField}</ui>. Schließ das Fenster dann mit dem Kreuz oben.",
             "fill": "Öffne jede Aufgabe und füll das neue Feld aus."
           },
@@ -1265,28 +1265,28 @@
             "signup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus. Sie öffnet sich im Tab <ui>{build}</ui>.",
             "fields": "Wähl oben in deiner Liste <ui>{fields}</ui>.",
             "menu": "Wähl das Menü neben <ui>{groupBy}</ui>. Dort steht <ui>{noGroup}</ui>, bis du ein Feld auswählst.",
-            "field": "Wähl ein Feld aus, z. B. <ui>{date}</ui>. Uhrzeiten, Zahlen und Geldbeträge stehen nicht im Menü, weil du nicht danach gruppieren kannst.",
-            "menuAlt": "Das Fenster „Felder“ mit offenem Menü neben „{groupBy}“. Zur Auswahl stehen „{noGroup}“, „{what}“ und „{date}“.",
+            "field": "Wähl ein Feld aus, z. B. <ui>{date}</ui>. Nach einer Uhrzeit, einer Zahl oder einem Geldbetrag kannst du nicht gruppieren.",
+            "menuAlt": "Das Fenster „{fields}“ mit offenem Menü neben „{groupBy}“. Zur Auswahl stehen „{noGroup}“, „{what}“ und „{date}“.",
             "close": "Schließ das Fenster mit dem Kreuz oben. Deine Aufgaben stehen jetzt unter Überschriften, und die Änderung ist gespeichert.",
             "groupedAlt": "Drei Aufgaben im Tab {build} unter zwei Datumsüberschriften, mit {addSlot} unter jeder Überschrift und {addDate} am Ende.",
             "stop": "Um die Überschriften zu entfernen, öffne dasselbe Menü und wähl <ui>{noGroup}</ui>. Deine Aufgaben behalten alle Angaben."
           },
           "change": {
             "heading": "Überschriften hinzufügen und ändern",
-            "emails": "Verschiebt eine Änderung hier eine Aufgabe auf ein anderes Datum, bekommen die Leute, die dafür eingetragen sind, möglicherweise eine E-Mail dazu.",
+            "emails": "Änderst du das Datum einer Aufgabe oder die Datumsüberschrift, unter der sie steht, bekommen die Leute, die dafür eingetragen sind, möglicherweise eine E-Mail.",
             "addSlot": "Um eine Aufgabe unter einer Überschrift hinzuzufügen, wähl darunter <ui>{addSlot}</ui>. Die neue Aufgabe hat schon den Tag, das Team oder den Ort der Überschrift.",
             "addDate": "Gruppierst du nach Datum, wähl für einen weiteren Tag <ui>{addDate}</ui>. Eine Überschrift mit dem Text <ui>{setDate}</ui> erscheint. Wähl sie aus und leg den Tag fest, bevor du noch einen hinzufügst.",
             "rename": "Um eine Überschrift zu ändern, wähl sie aus. Damit änderst du jede Aufgabe darunter.",
-            "drag": "Am Computer ziehst du eine Aufgabe auf eine Aufgabe unter einer anderen Überschrift, um sie dorthin zu verschieben. Auf dem Handy öffnest du die Aufgabe und änderst Datum, Team oder Ort.",
-            "empty": "Aufgaben, bei denen diese Angabe fehlt, stehen zusammen unter einer eigenen Überschrift."
+            "drag": "Um eine Aufgabe unter eine andere Überschrift zu verschieben, öffne sie und ändere Datum, Team oder Ort. Am Computer kannst du sie auch an den Punkten links davon auf eine Aufgabe unter dieser Überschrift ziehen.",
+            "empty": "Aufgaben, bei denen Datum, Team oder Ort nicht ausgefüllt ist, stehen zusammen unter einer eigenen Überschrift."
           },
           "order": {
             "heading": "Die Reihenfolge prüfen, die andere sehen",
-            "differs": "Andere sehen die Überschriften vielleicht in einer anderen Reihenfolge als du. Du siehst Datumsangaben von der frühesten bis zur spätesten und Wörter von A bis Z. Andere sehen die Überschrift deiner ersten Aufgabe zuerst.",
-            "preview": "Zum Prüfen wählst du oben auf der Seite <ui>{preview}</ui>. Auf dem Handy wählst du vorher die drei Punkte neben dem Titel deiner Liste.",
+            "differs": "Andere sehen die Überschriften vielleicht in einer anderen Reihenfolge als du. Du siehst Datumsangaben von der frühesten bis zur spätesten und Wörter von A bis Z. Andere sehen sie in der Reihenfolge, die deine Aufgaben ohne Gruppierung haben.",
+            "preview": "Zum Prüfen wählst du oben auf der Seite <ui>{preview}</ui>. Auf dem Handy wählst du die drei Punkte neben dem Titel deiner Liste und dann <ui>{preview}</ui>.",
             "change": "So änderst du die Reihenfolge, die andere sehen. Bis du fertig bist, sehen sie deine Aufgaben ohne Überschriften.",
             "ungroup": "Wähl im selben Menü wie vorher <ui>{noGroup}</ui>.",
-            "move": "<link>Verschieb die Aufgaben</link>, die unter jeder Überschrift zuerst standen, in die gewünschte Reihenfolge.",
+            "move": "<link>Verschieb deine Aufgaben</link> in die Reihenfolge, die die Überschriften haben sollen. Dabei zählt nur die erste Aufgabe für jede Überschrift.",
             "regroup": "Gruppier die Aufgaben wieder."
           }
         },
@@ -1300,7 +1300,7 @@
           "summary": "Speichere die Einträge als Datei, die du in einem Tabellenprogramm öffnen kannst.",
           "description": "Speichere Namen, E-Mail-Adressen, Aufgaben und Anmerkungen aller Eingetragenen als CSV-Datei, um sie zu sortieren, zu drucken oder aufzuheben.",
           "intro": "Du kannst die Daten aller Eingetragenen als CSV-Datei speichern. Sie öffnet sich in einem Tabellenprogramm wie Excel oder Google Tabellen. Dort kannst du sie sortieren, drucken oder als Kopie aufheben.",
-          "slots": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel.",
+          "slots": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Jede Aufgabe hat einen oder mehrere Plätze.",
           "download": {
             "heading": "Die Datei herunterladen",
             "private": "Die Datei enthält Namen, E-Mail-Adressen und Anmerkungen. Gib sie nur an Personen weiter, die sie brauchen.",
@@ -1313,15 +1313,15 @@
           },
           "count": {
             "heading": "Bevor du zählst oder E-Mails schreibst",
-            "status": "In der Datei stehen auch Leute, die nicht mehr eingetragen sind. Unter <ui>{status}</ui> steht <ui>{confirmed}</ui>, wenn eine Person noch eingetragen ist, <ui>{cancelled}</ui>, wenn sie sich ausgetragen hat, und <ui>{removed}</ui>, wenn sie entfernt wurde.",
-            "confirmedOnly": "Schreib nur an Personen mit dem Status <ui>{confirmed}</ui>. Um zu sehen, wie viele Plätze belegt sind, zähl ihre <ui>{spots}</ui> zusammen.",
+            "status": "In der Datei stehen auch Leute, die nicht mehr eingetragen sind. In der Spalte <ui>{status}</ui> steht <ui>{confirmed}</ui>, wenn eine Person noch eingetragen ist, <ui>{cancelled}</ui>, wenn sie sich ausgetragen hat, und <ui>{removed}</ui>, wenn sie entfernt wurde.",
+            "confirmedOnly": "Schreib nur an Personen mit dem Status <ui>{confirmed}</ui>. Um zu sehen, wie viele Plätze belegt sind, zähl die Zahlen in der Spalte <ui>{spots}</ui> für sie zusammen, denn eine Person kann mehrere nehmen.",
             "held": "Auf manchen Websites gibt es auch <ui>{held}</ui>, für einen Platz, der belegt, aber noch nicht bestätigt ist. Zähl diese Plätze mit."
           },
           "inside": {
             "heading": "Was in der Datei steht",
             "rows": "Jede Zeile ist eine Person in einer Aufgabe, in der Reihenfolge der Einträge. Wer für zwei Aufgaben eingetragen ist, hat zwei Zeilen.",
             "fields": "Die ersten Spalten sind die Angaben der Aufgabe, z. B. <ui>{what}</ui> und <ui>{date}</ui>.",
-            "person": "Dann kommen <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> und <ui>{notes}</ui>. Unter <ui>{spots}</ui> steht, wie viele Plätze die Person genommen hat, denn eine Person kann mehrere nehmen.",
+            "person": "Dann kommen <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> und <ui>{notes}</ui>.",
             "signedUp": "Unter <ui>{signedUp}</ui> steht, wann sich die Person eingetragen hat. Die Uhrzeit kann von deiner abweichen, weil sie in koordinierter Weltzeit (UTC) angegeben ist.",
             "site": "Manche Websites fügen am Ende eigene Spalten hinzu.",
             "emptySlots": "Aufgaben, für die sich niemand eingetragen hat, stehen nicht in der Datei. Auch Personen aus Aufgaben, die du gelöscht hast, fehlen."
@@ -1436,7 +1436,7 @@
           "control": "Du siehst, was er tun möchte, bevor du es zulässt, und du kannst ihn jederzeit trennen.",
           "can": {
             "heading": "Was ein Assistent tun kann",
-            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist eine Stelle in einer Aufgabe, die eine Person belegen kann. Mit den Berechtigungen, die du zulässt, kann ein Assistent so mit deinen Listen arbeiten wie du:",
+            "lead": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann. Ein Platz ist eine Stelle in einer Aufgabe, die eine Person belegen kann. Mit den Berechtigungen, die du zulässt, kann ein Assistent:",
             "see": "Deine Listen und ihre Aufgaben ansehen und wie viele Plätze in jeder Aufgabe belegt sind.",
             "make": "Eine neue Liste mit allen Aufgaben erstellen. Sie ist zuerst ein Entwurf, deshalb kann sich niemand eintragen, bis sie veröffentlicht ist.",
             "copy": "Eine Liste kopieren, um sie <link>noch einmal durchzuführen</link>. Er kann die Datumsangaben der Kopie so verschieben, dass sie an einem Tag deiner Wahl beginnen. Die Kopie ist ein neuer Entwurf, in dem niemand eingetragen ist.",

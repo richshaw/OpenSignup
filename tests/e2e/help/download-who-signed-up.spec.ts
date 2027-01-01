@@ -65,7 +65,7 @@ for (const locale of CATALOG_LOCALES) {
       expect(empty.ok(), await empty.text()).toBe(true);
       expect((await page.request.post(`/api/signups/${id}/publish`)).ok()).toBe(true);
 
-      // "You'll see it once someone has signed up"
+      // "It's there once someone has signed up."
       await page.goto(`/app/signups/${id}/responses`);
       await expect(page.getByRole('tab', { name: new RegExp(`^${ui.responses}`) })).toBeVisible();
       const download = page.getByRole('link', { name: ui.downloadCsv, exact: true });
@@ -126,7 +126,7 @@ for (const locale of CATALOG_LOCALES) {
         [FIRST, '2030-04-06', 'Sam Example', `sam@${domain}`, ui.confirmed, '2', ''],
         [FIRST, '2030-04-06', 'Pat Example', `pat@${domain}`, ui.removed, '1', ''],
       ]);
-      // "It's in UTC"
+      // "it's in world standard time (UTC)"
       expect(rows[0]?.[7]).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
     });
   });

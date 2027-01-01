@@ -1183,14 +1183,14 @@
             "done": "Välj <ui>{done}</ui> för att stänga passet. Ändringarna sparas medan du arbetar.",
             "addSlot": "Välj <ui>{addSlot}</ui> för nästa pass. Det nya passet öppnas, så att du kan fylla i det på samma sätt.",
             "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under det, så att du kan ändra datumet. Har passet ett obegränsat antal platser, börjar det nya med 1 plats.",
-            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. På en dator kan du också peka på ett pass och dra i punkterna till vänster om det. Om passen är grupperade efter datum och du drar ett pass till ett annat datum, ändras passets datum. Med <ui>{moveUp}</ui> och <ui>{moveDown}</ui> behåller det sitt datum.",
+            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. På en dator kan du också peka på ett pass och dra i punkterna till vänster om det. Om passen är <link>grupperade efter datum</link> och du drar ett pass till ett annat datum, ändras passets datum.",
             "delete": "Du kan inte ångra att du raderar ett pass. Vill du ta bort ett pass du inte behöver, öppnar du det och väljer <ui>{delete}</ui>. Har folk anmält sig till det, raderas deras anmälningar också för gott. De försvinner från fliken <ui>{responses}</ui>, och vi mejlar dem inte om det. Lämna inte ett pass tomt: folk ser det som <ui>{untitledSlot}</ui>."
           },
           "fields": {
             "heading": "Lägg till en tid eller lokal",
             "lead": "Ett fält är en uppgift som varje pass har, till exempel datum. Så här lägger du till ett, till exempel för tid eller lokal:",
-            "open": "Välj <ui>{fields}</ui> högst upp på anmälningslistan och sedan <ui>{addField}</ui>.",
-            "name": "Skriv ett namn och välj en typ, till exempel <ui>{time}</ui>.",
+            "open": "På fliken <ui>{build}</ui> väljer du <ui>{fields}</ui> och sedan <ui>{addField}</ui>.",
+            "name": "Skriv ett namn. För en tid väljer du typen <ui>{time}</ui>. För en lokal låter du typen vara som den är.",
             "add": "Välj <ui>{addField}</ui> igen. Stäng sedan rutan med krysset högst upp.",
             "fill": "Öppna varje pass och fyll i det nya fältet."
           },
@@ -1258,35 +1258,35 @@
           "summary": "Lägg passen under rubriker, till exempel en för varje dag, så att folk hittar det pass de söker.",
           "description": "Lägg passen på din anmälningslista under rubriker, till exempel en för varje dag eller lag, så att folk hittar rätt. Du kan ändra eller ta bort dem när som helst.",
           "intro": "Har din anmälningslista många pass kan du lägga dem under rubriker, till exempel en för varje dag. Även de som anmäler sig ser rubrikerna.",
-          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som alla pass har, till exempel datum.",
+          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som varje pass har, till exempel datum.",
           "choose": {
             "heading": "Välj vad du vill gruppera efter",
-            "lead": "Varje rubrik kommer från ett fält. Grupperar du efter datum hamnar pass på samma dag tillsammans. Det hjälper mest när flera pass har samma dag, lag eller plats.",
+            "lead": "Varje rubrik kommer från ett fält. Grupperar du efter datum hamnar pass på samma dag tillsammans. Det hjälper mest när flera pass har samma dag, lag eller lokal.",
             "signup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>. Den öppnas på fliken <ui>{build}</ui>.",
             "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
             "menu": "Välj menyn bredvid <ui>{groupBy}</ui>. Där står det <ui>{noGroup}</ui> tills du har valt ett fält.",
-            "field": "Välj ett fält, till exempel <ui>{date}</ui>. Tider, tal och belopp finns inte i menyn, eftersom det inte går att gruppera efter dem.",
-            "menuAlt": "Rutan Fält med en öppen meny bredvid {groupBy}. Menyn har alternativen {noGroup}, {what} och {date}.",
+            "field": "Välj ett fält, till exempel <ui>{date}</ui>. Det går inte att gruppera efter en tid, ett tal eller ett belopp.",
+            "menuAlt": "Rutan {fields} med en öppen meny bredvid {groupBy}. Menyn har alternativen {noGroup}, {what} och {date}.",
             "close": "Stäng rutan med krysset högst upp. Nu ligger passen under rubriker, och ändringen är sparad.",
             "groupedAlt": "Tre pass på fliken {build} under två datumrubriker, med {addSlot} under varje rubrik och {addDate} längst ner.",
             "stop": "Vill du ta bort rubrikerna öppnar du samma meny och väljer <ui>{noGroup}</ui>. Passen behåller alla sina uppgifter."
           },
           "change": {
             "heading": "Lägg till och ändra rubriker",
-            "emails": "Om en ändring här flyttar ett pass till ett annat datum kan de som är anmälda till det få ett mejl om det.",
-            "addSlot": "Vill du lägga till ett pass under en rubrik väljer du <ui>{addSlot}</ui> under den. Det nya passet har redan rubrikens dag, lag eller plats.",
+            "emails": "Om du ändrar datumet för ett pass, eller datumrubriken det ligger under, kan de som är anmälda till passet få ett mejl.",
+            "addSlot": "Vill du lägga till ett pass under en rubrik väljer du <ui>{addSlot}</ui> under den. Det nya passet har redan rubrikens dag, lag eller lokal.",
             "addDate": "Grupperar du efter datum väljer du <ui>{addDate}</ui> för en dag till. En rubrik med texten <ui>{setDate}</ui> visas. Välj den och ange dagen innan du lägger till fler.",
             "rename": "Vill du ändra en rubrik väljer du den. Då ändras alla pass under den.",
-            "drag": "På en dator flyttar du ett pass till en annan rubrik genom att dra det till ett pass under den. På en telefon öppnar du passet och ändrar datum, lag eller plats.",
-            "empty": "Pass där den uppgiften saknas hamnar tillsammans under en egen rubrik."
+            "drag": "Vill du flytta ett pass till en annan rubrik öppnar du det och ändrar datum, lag eller lokal. På en dator kan du också ta tag i punkterna till vänster om passet och dra det till ett pass under den rubriken.",
+            "empty": "Pass där du inte har fyllt i datum, lag eller lokal hamnar tillsammans under en egen rubrik."
           },
           "order": {
             "heading": "Kontrollera ordningen som andra ser",
-            "differs": "Andra kan se rubrikerna i en annan ordning än du. Du ser datum i tidsordning och ord från A till Ö. Andra ser rubriken för ditt första pass först.",
-            "preview": "Välj <ui>{preview}</ui> högst upp på sidan för att kontrollera. På en telefon väljer du först de tre prickarna bredvid anmälningslistans titel.",
+            "differs": "Andra kan se rubrikerna i en annan ordning än du. Du ser datum i tidsordning och ord från A till Ö. Andra ser dem i den ordning passen har när de inte är grupperade.",
+            "preview": "Välj <ui>{preview}</ui> högst upp på sidan för att kontrollera. På en telefon väljer du de tre punkterna bredvid anmälningslistans titel och sedan <ui>{preview}</ui>.",
             "change": "Följ de här stegen för att ändra ordningen som andra ser. Tills du är klar ser de passen utan rubriker.",
             "ungroup": "Välj <ui>{noGroup}</ui> i samma meny som förut.",
-            "move": "<link>Flytta det första passet</link> för varje rubrik, så att rubrikerna kommer i den ordning du vill ha.",
+            "move": "<link>Flytta passen</link> till den ordning du vill ha på rubrikerna. Bara det första passet för varje rubrik spelar roll.",
             "regroup": "Gruppera passen igen."
           }
         },
@@ -1300,7 +1300,7 @@
           "summary": "Spara en lista över alla som har anmält sig, som en fil du kan öppna i ett kalkylprogram.",
           "description": "Spara en CSV-fil över alla som har anmält sig, med namn, e-postadresser, pass och kommentarer. Öppna den i ett kalkylprogram.",
           "intro": "Du kan spara en CSV-fil över alla som har anmält sig. Den öppnas i ett kalkylprogram, till exempel Excel eller Google Kalkylark, så att du kan sortera den, skriva ut den eller spara en kopia.",
-          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match.",
+          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser som folk kan ta.",
           "download": {
             "heading": "Ladda ned filen",
             "private": "Filen innehåller namn, e-postadresser och kommentarer. Dela den bara med dem som behöver den.",
@@ -1313,15 +1313,15 @@
           },
           "count": {
             "heading": "Innan du räknar eller mejlar",
-            "status": "I filen finns också de som inte längre är anmälda. Under <ui>{status}</ui> står det <ui>{confirmed}</ui> om personen fortfarande är anmäld, <ui>{cancelled}</ui> om personen har avbokat och <ui>{removed}</ui> om en arrangör har tagit bort personen.",
-            "confirmedOnly": "Mejla bara dem där det står <ui>{confirmed}</ui>. Vill du se hur många platser som är tagna lägger du ihop siffrorna under <ui>{spots}</ui> för dem.",
-            "held": "På vissa webbplatser kan det också stå <ui>{held}</ui>, för en plats som är tagen men inte bekräftad än. Räkna med de platserna också."
+            "status": "I filen finns också de som inte längre är anmälda. I kolumnen <ui>{status}</ui> står det <ui>{confirmed}</ui> om personen fortfarande är anmäld, <ui>{cancelled}</ui> om personen har avbokat och <ui>{removed}</ui> om en arrangör har tagit bort personen.",
+            "confirmedOnly": "Mejla bara dem där det står <ui>{confirmed}</ui>. Vill du se hur många platser som är upptagna lägger du ihop siffrorna i kolumnen <ui>{spots}</ui> för dem, eftersom en person kan ta flera.",
+            "held": "På vissa webbplatser kan det också stå <ui>{held}</ui>, för en plats som är upptagen men inte bekräftad än. Räkna med de platserna också."
           },
           "inside": {
             "heading": "Vad som finns i filen",
             "rows": "Varje rad är en person på ett pass, i den ordning de anmälde sig. Den som är anmäld till två pass har två rader.",
             "fields": "De första kolumnerna är passets uppgifter, till exempel <ui>{what}</ui> och <ui>{date}</ui>.",
-            "person": "Sedan kommer <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> och <ui>{notes}</ui>. <ui>{spots}</ui> är hur många platser personen tog, eftersom en person kan ta flera.",
+            "person": "Sedan kommer <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> och <ui>{notes}</ui>.",
             "signedUp": "<ui>{signedUp}</ui> är när personen anmälde sig. Klockslaget kan skilja sig från din klocka, eftersom det står i världstid (UTC).",
             "site": "Vissa webbplatser lägger till egna kolumner sist.",
             "emptySlots": "Pass som ingen har tagit finns inte i filen. Inte heller personer på pass som du har raderat."
@@ -1436,7 +1436,7 @@
           "control": "Du ser vad den ber om att få göra innan du tillåter det, och du kan koppla från den när som helst.",
           "can": {
             "heading": "Vad en assistent kan göra",
-            "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är en plats i ett pass. Med de behörigheter du tillåter kan en assistent arbeta med dina anmälningslistor på samma sätt som du:",
+            "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är utrymme för en person i ett pass. Med de behörigheter du tillåter kan en assistent:",
             "see": "Se dina anmälningslistor, deras pass och hur många platser i varje pass som är tagna.",
             "make": "Skapa en ny anmälningslista med alla dess pass. Den börjar som ett utkast, så ingen kan anmäla sig förrän den är publicerad.",
             "copy": "Kopiera en anmälningslista för att <link>köra den igen</link>. Assistenten kan flytta kopians datum så att de börjar en dag som du väljer. Kopian är ett nytt utkast, och ingen som har anmält sig följer med.",

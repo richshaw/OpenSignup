@@ -52,6 +52,7 @@ export function GroupYourSlots({ locale }: { locale: CatalogLocale }) {
             <Screenshot
               src={helpImagePath(locale, SLUG, 'menu')}
               alt={t('choose.menuAlt', {
+                fields: names.fields,
                 groupBy: names.groupBy,
                 noGroup: names.noGroup,
                 what: names.what,
