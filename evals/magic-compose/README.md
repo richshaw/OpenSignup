@@ -4,7 +4,7 @@ Developer evals for OpenSignup's Magic Compose feature (natural-language to sign
 
 ## Files
 
-- `dev-evals.json` — 55-case developer eval suite, shared by the Magic Compose and MCP runners, covering each `fieldType`, cross-product/groupBy correctness, capacity instead of duplicate rows, edge cases, multilingual input, which language a draft is written in, hostile prompts, when Magic Compose asks questions instead of drafting, and the server invariants that hold regardless of model output.
+- `dev-evals.json` — 59-case developer eval suite, shared by the Magic Compose and MCP runners, covering each `fieldType`, cross-product/groupBy correctness, capacity instead of duplicate rows, edge cases, multilingual input, which language a draft is written in, hostile prompts, when Magic Compose asks questions instead of drafting, and the server invariants that hold regardless of model output.
 
 The user-facing starter prompts (School, Sports, Volunteering) shipped in the UI as click-to-try chips live in the Magic Compose UI code, not as a JSON file in this directory.
 
@@ -19,9 +19,10 @@ These evals are written against the shape Magic Compose actually produces — no
   fields: Array<{
     ref: string,                              // lowercase-kebab
     label: string,
-    fieldType: 'text' | 'date' | 'time' | 'number' | 'enum',
+    fieldType: 'text' | 'date' | 'time' | 'number' | 'money' | 'enum',
     required?: boolean,
-    choices?: string[]                        // required iff fieldType === 'enum'
+    choices?: string[],                       // required iff fieldType === 'enum'
+    currency?: string | null                  // money only: its ISO 4217 code; null = the organizer's own
   }>,
   slots: Array<{
     values: Record<fieldRef, value>,          // must include a value for every field ref
@@ -38,6 +39,7 @@ Value formats per `fieldType`:
 | `date`    | `"YYYY-MM-DD"`               |
 | `time`    | `"HH:MM"` (24h)              |
 | `number`  | finite number                |
+| `money`   | the amount alone, a number   |
 | `enum`    | one of the field's `choices` |
 | `text`    | trimmed string, ≤200 chars   |
 
@@ -84,6 +86,8 @@ Expectations are structural, not literal-text:
 - `slots.count_range: [min, max]` — inclusive integer bounds.
 - `must_express_target_via_one_of` — accepts either `capacity` or a dedicated number field. The generator gets to choose; the assertion accepts both.
 - `slots.capacity_for_label` — `capacity: null` asks for no limit.
+- `fields.money_currency_must_be` — a currency code: the draft has a money field, and every one is in that currency.
+- `slot_amounts.set_must_equal` — the different amounts in the slots' money fields, in any order.
 
 ### Questions
 
@@ -175,4 +179,5 @@ When adding a case:
 - Questions, not placeholder rows, for a prompt that doesn't say what people sign up for (`ev_008`, which drafted 1-6 slots until #570, and `ev_028`–`ev_031`); drafts for near misses (`ev_032`, `ev_033`); questions about when, without "what", for a prompt that says what but whose every slot would be a "TBD:" placeholder (`ev_034`, `ev_035`, which drafted those rows until #687, and `ev_040`, `ev_041`); drafts from the answers (`ev_036`, `ev_037`); questions about what, and not when, for an occasion with a date but nothing to sign up for (`ev_051`, `ev_052`, which drafted a list of dates or made up tasks until #1029); and drafts for a role or items with dates (`ev_053`–`ev_055`).
 - Several people for the same thing is one slot with a capacity, not a row per person: shifts that each need several volunteers, several parents per game, and the "Classroom or school" starter prompt word for word, whose potluck is one slot per dish type (`ev_005`, `ev_006`, `ev_026`, `ev_027`). `ev_025` is the counter-case, one parent per game at capacity 1. Run them together with `--tag=capacity_not_duplicate_rows`.
 - A draft in the description's language, or the one it asks for, with names, places and titles kept as written, and in the organizer's language when the description is too short to tell (`ev_042`–`ev_045`).
+- A Money field for what a slot costs, in the currency the description shows, also when every slot costs the same (`ev_056`, `ev_057`, `ev_059`), and none for a fundraising goal (`ev_058`). Run them together with `--tag=field_type:money`.
 - Swedish in everyday use (`ev_046`–`ev_050`, `--tag=swedish`): a Swedish organizer's potluck with Swedish dates, 24-hour times and column names; Swedish shifts and a range of Saturdays, with no column that only numbers the Saturdays; the questions flow asked in Swedish; and an English description that only names Swedish things, which stays English for a Swedish organizer.

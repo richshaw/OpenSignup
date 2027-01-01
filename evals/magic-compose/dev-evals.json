@@ -6,7 +6,7 @@
     "draft_shape": {
       "title": "string (2..120)",
       "description": "string (0..2000)",
-      "fields": "array<{ ref: kebab, label: string, fieldType: 'text'|'date'|'time'|'number'|'enum', required?: boolean, choices?: string[] }>",
+      "fields": "array<{ ref: kebab, label: string, fieldType: 'text'|'date'|'time'|'number'|'money'|'enum', required?: boolean, choices?: string[], currency?: ISO 4217 code }>",
       "slots": "array<{ values: Record<fieldRef, value>, capacity: integer|null }>",
       "groupBy": "fieldRef | null"
     },
@@ -1024,6 +1024,63 @@
         "fields.must_include_field_type": "date",
         "slots.all_capacities_equal": 2,
         "rationale": "#1029: Example D's ushers with the nights given, so every slot is real and it drafts rather than asking when."
+      }
+    },
+    {
+      "id": "ev_056_same_price_every_night_gets_money_field",
+      "tags": ["school", "field_type:money", "edge:capacity_gt_1"],
+      "runner": "llm",
+      "prompt": "Tickets for the spring musical on Friday March 27 and Saturday March 28, 2026. 40 seats a night, $12 each.",
+      "expect": {
+        "slots.count": 2,
+        "slots.all_capacities_equal": 40,
+        "slot_dates.set_must_equal": ["2026-03-27", "2026-03-28"],
+        "fields.must_include_field_type": "money",
+        "fields.money_currency_must_be": "USD",
+        "slot_amounts.set_must_equal": [12],
+        "rationale": "#1450: one price for every slot is still a Money field. Until #1450 the price went in the description only."
+      }
+    },
+    {
+      "id": "ev_057_two_prices_in_euros",
+      "tags": ["community", "field_type:money", "edge:capacity_gt_1"],
+      "runner": "llm",
+      "prompt": "Stalls at the Christmas market on Saturday, December 5, 2026: 10 large stalls at €45 and 15 small ones at €27.50",
+      "expect": {
+        "slots.count": 2,
+        "slot_dates.set_must_equal": ["2026-12-05"],
+        "slot_values_must_cover_all": ["large", "small"],
+        "fields.must_include_field_type": "money",
+        "fields.money_currency_must_be": "EUR",
+        "slot_amounts.set_must_equal": [45, 27.5],
+        "rationale": "#1450: an amount per slot, with cents, in the currency the description shows."
+      }
+    },
+    {
+      "id": "ev_058_fundraising_goal_gets_no_money_field",
+      "tags": ["community", "near_miss", "field_type:money"],
+      "runner": "llm",
+      "prompt": "Volunteers for our fundraiser dinner on Saturday, April 18, 2026: 6 servers, 4 people to wash up and 2 to sell raffle tickets. We're hoping to raise $5,000.",
+      "expect": {
+        "slots.count": 3,
+        "slot_dates.set_must_equal": ["2026-04-18"],
+        "fields.must_not_include_field_type": "money",
+        "rationale": "#1450: the near miss. The counts are capacities, and the goal is about the event, not what a slot costs."
+      }
+    },
+    {
+      "id": "ev_059_swedish_price_in_kronor",
+      "tags": ["swedish", "language", "field_type:money"],
+      "runner": "llm",
+      "prompt": "Loppis på skolgården lördag 9 maj 2026. Vi hyr ut 20 bord för 150 kr per bord.",
+      "expect": {
+        "slots.any_capacity_equals_or_sums_to": 20,
+        "slot_dates.set_must_equal": ["2026-05-09"],
+        "fields.must_include_field_type": "money",
+        "fields.money_currency_must_be": "SEK",
+        "slot_amounts.set_must_equal": [150],
+        "language_must_be": "sv",
+        "rationale": "#1450: \"kr\" in Swedish is kronor, not a Danish or Norwegian krone or US dollars."
       }
     }
   ]

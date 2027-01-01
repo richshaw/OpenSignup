@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CATALOG_LOCALES } from '@/i18n/config';
 import { CURRENCIES, STARTING_CURRENCY } from './currencies';
-import { MAX_AMOUNT, currencyDecimals, formatMoney, isAmount } from './money';
+import { MAX_AMOUNT, currencyDecimals, currencySign, formatMoney, isAmount } from './money';
 
 describe('CURRENCIES', () => {
   it('holds real currency codes, in order and each once', () => {
@@ -30,6 +30,23 @@ describe('formatMoney', () => {
 
   it('shows no decimals for a currency that has none', () => {
     expect(formatMoney(1500, 'JPY', 'en')).toBe('¥1,500');
+  });
+});
+
+describe('currencySign', () => {
+  it("gives the sign on the side of the amount the reader's language writes it", () => {
+    expect(currencySign('USD', 'en')).toEqual({ text: '$', after: false });
+    expect(currencySign('CAD', 'en')).toEqual({ text: 'CA$', after: false });
+    expect(currencySign('SEK', 'sv')).toEqual({ text: 'kr', after: true });
+    expect(currencySign('EUR', 'de')).toEqual({ text: '€', after: true });
+  });
+
+  it.each(CATALOG_LOCALES)('agrees with every amount shown in %s', (locale) => {
+    for (const code of CURRENCIES) {
+      const { text, after } = currencySign(code, locale);
+      const shown = formatMoney(5, code, locale);
+      expect(after ? shown.endsWith(text) : shown.startsWith(text), `${code}: ${shown}`).toBe(true);
+    }
   });
 });
 

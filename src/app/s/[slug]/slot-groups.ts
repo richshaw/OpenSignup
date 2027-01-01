@@ -18,10 +18,14 @@ interface SlotGroup {
   slots: SignupViewSlot[];
 }
 
+/** The key of the group for slots with no value in the group field. */
+const UNSET_KEY = '__unset__';
+
 /**
- * The slots under their group field's values, the groups in the order of
- * their first slot; one group with no label when the signup isn't grouped.
- * Slots with no value for the group field go under "(no date)".
+ * The slots under their group field's values; one group with no label when
+ * the signup isn't grouped. Days come in order whatever order their slots are
+ * in, as they do on the Build tab, with slots that have no date last, under
+ * "(no date)". Any other groups come in the order of their first slot.
  */
 function groupSlots(
   slots: SignupViewSlot[],
@@ -35,7 +39,7 @@ function groupSlots(
   const map = new Map<string, SlotGroup>();
   for (const slot of slots) {
     const raw = slot.values[groupField.ref];
-    const key = isBlankSlotValue(raw) ? '__unset__' : String(raw);
+    const key = isBlankSlotValue(raw) ? UNSET_KEY : String(raw);
     const label = formatGroupLabel(groupField, raw, locale, tSlot);
     const existing = map.get(key);
     if (existing) {
@@ -44,7 +48,15 @@ function groupSlots(
       map.set(key, { key, label, slots: [slot] });
     }
   }
-  return [...map.values()];
+  const groups = [...map.values()];
+  return groupField.fieldType === 'date' ? groups.sort(byDay) : groups;
+}
+
+/** Earliest day first, then the group with none. A day's key is YYYY-MM-DD, so its text sorts in order. */
+function byDay(a: SlotGroup, b: SlotGroup): number {
+  if (a.key === UNSET_KEY) return 1;
+  if (b.key === UNSET_KEY) return -1;
+  return a.key < b.key ? -1 : 1;
 }
 
 /** How a signup's slots are laid out: which field groups them, which titles each, and the groups. */

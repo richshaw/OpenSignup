@@ -1,6 +1,7 @@
 import { Type, Banknote, Calendar, Clock, Hash, List } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { DATE_INPUT_MAX, DATE_INPUT_MIN } from '@/lib/reminder-fields';
+import type { Currency } from '@/lib/currencies';
 import type { FieldType, SlotFieldConfig } from '@/schemas/slot-fields';
 
 /** Each field type's icon. Its name is `organizer.build.fieldType.<type>` in the catalog. */
@@ -33,6 +34,8 @@ export type FieldValueInput = {
   step?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
   maxLength?: number;
+  /** A Money field's, whose sign shows in the box with the amount (`ValueInput`). */
+  currency?: Currency;
 };
 
 type InputFieldType = Exclude<FieldType, 'enum' | 'time'>;
@@ -70,6 +73,12 @@ export function fieldValueControl(config: SlotFieldConfig): FieldValueControl {
         kind: 'input',
         fieldType: 'text',
         input: { ...FIELD_VALUE_INPUTS.text, maxLength: config.maxLength },
+      };
+    case 'money':
+      return {
+        kind: 'input',
+        fieldType: 'money',
+        input: { ...FIELD_VALUE_INPUTS.money, currency: config.currency },
       };
     default:
       return {

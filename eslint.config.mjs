@@ -90,6 +90,8 @@ const TRANSLATED = [
   'src/help/articles/close-or-reopen-a-signup.tsx',
   'src/help/articles/run-a-signup-again.tsx',
   'src/help/articles/connect-an-ai-assistant.tsx',
+  'src/help/articles/group-your-slots.tsx',
+  'src/help/articles/download-who-signed-up.tsx',
 ];
 
 /**

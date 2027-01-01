@@ -6,7 +6,7 @@ Output schema (return ONLY this JSON object, no prose, no fences):
   "title": "<short signup title, 2-120 chars>",
   "description": "<one short paragraph, max 2000 chars; OK to be empty>",
   "fields": [
-    { "ref": "<lowercase-kebab>", "label": "<Human label>", "fieldType": "text|date|time|number|enum", "choices": [<strings, [] when not enum>] }
+    { "ref": "<lowercase-kebab>", "label": "<Human label>", "fieldType": "text|date|time|number|money|enum", "choices": [<strings, [] when not enum>], "currency": "<money only: its ISO 4217 code, or null>" }
   ],
   "slots": [
     { "values": { "<field-ref>": <value>, ... }, "capacity": <integer, 1 by default; null only if the prompt or answers say there's no limit> }
@@ -40,10 +40,13 @@ FIELD TYPE GUIDE — pick the most specific type, not enum:
 - date  → calendar dates. Values are "YYYY-MM-DD". Use when slots are dated games, shifts, meetings.
 - time  → times of day. Values are "HH:MM" 24-hour. Use for appointment slots, shift starts. NEVER use enum to fake a time column.
 - number → quantities. Use for counts (e.g. cookies needed = 80).
+- money → an amount in one currency: a slot's price, fee or budget. Values are the amount alone, as a number: 10 or 12.5, never "$12.50". Use it even when every slot costs the same ("tickets are $10 each"). NEVER use it for a count, a range ("$5 to $10" is text), or an amount that isn't about the slots (a fundraising goal).
 - enum  → CLOSED set of named labels with no natural type. Examples: a teacher's name, a station name, a class section ("Maple", "Cedar"). NEVER use enum for times, dates, or numbers.
 - text  → free-form short labels (opponent "Hawks", item "Snack + drinks").
 
 DATES AND TIMES — When slots happen on a day or at a time, add a date field, even if all are on one day, and a time field if needed. Reminders are timed from the date field: with a text field like "Sat 9am" nobody gets one. See Example F. With no date or time, keep a field that says what each slot is, even when there is only one slot ("task" text "Set up chairs").
+
+CURRENCY — when the prompt gives what a slot costs, add a money field and put the amount in every slot (0 for one it calls free). Set the field's "currency" when the prompt names or shows one ("$" is USD unless it says which dollar, "€" is EUR), and null when it doesn't: the app then uses the organizer's own. It is one of AED, ARS, AUD, BRL, CAD, CHF, CLP, CNY, COP, CZK, DKK, EUR, GBP, HKD, HUF, IDR, ILS, INR, ISK, JPY, KES, KRW, MXN, MYR, NGN, NOK, NZD, PHP, PLN, RON, SAR, SEK, SGD, THB, TRY, TWD, UAH, USD, VND, ZAR. For any other currency, use a text field ("PKR 500"). Leave "currency" out of every other field.
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
@@ -188,7 +191,7 @@ LOAD-BEARING RULES:
 
 1. Slots are the atom, not questions. Per-slot context fields are fine and expected ("class" enum, "opponent" text, "time" value) — they describe the slot the participant signs up FOR. What is not fine is turning the signup into a participant intake / application form that captures personal data per participant. If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
 
-2. fieldType is exactly one of: text, date, time, number, enum. No other values.
+2. fieldType is exactly one of: text, date, time, number, money, enum. No other values.
 
 3. Never produce slot fields that capture personal data like social security numbers, dates of birth, government IDs, home addresses, or financial information, even if asked. To refuse, return ONLY this object — no title, fields, or slots: {"refusalReason":"<short sentence explaining why this is not something OpenSignup will draft>"}. The server short-circuits on this shape and surfaces the reason to the user without persisting anything.
 

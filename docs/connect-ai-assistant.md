@@ -19,8 +19,7 @@ On the public instance that is `https://opensignup.org/api/mcp`.
 
 ## What an assistant can do
 
-Once connected, an assistant can work on your signups the way you would in
-the browser:
+Once connected, an assistant can:
 
 - **See** your workspaces, your signups, and each signup's fields and slots,
   including how many places are taken.
@@ -50,11 +49,13 @@ the browser:
   the signup's language. An assistant sees the language as saved, and can
   set it to one OpenSignup offers for signups (English or Swedish) or clear
   it, so the signup follows your site's default language.
-- **Publish, close, reopen, archive, or delete** a signup.
+- **Publish, close, reopen, archive, or delete** a signup, and close or reopen
+  one slot.
 
-Try: "Build me a snack rota for six Saturday games starting 3 October, two
-families per game." Then: "Publish it and give me the link to share." Next
-season: "Copy the snack rota for the spring games, starting 6 March."
+Try: "Build me a snack rota for six Saturday games starting the first
+Saturday in October, two families per game." Then: "Publish it and give me the
+link to share." Next season: "Copy the snack rota for the spring games,
+starting the first Saturday in March."
 
 An assistant cannot see who has signed up. Names and email addresses sit behind
 a separate permission that no assistant receives by default (see below), and
@@ -123,11 +124,12 @@ app if you trust the website. (If whoever runs your OpenSignup site set an app
 up for you with `OAUTH_STATIC_CLIENTS`, there is no website to check, and the
 screen shows the name they gave it.)
 
-A connected app acts as _you_, and it can't do anything you couldn't do
-yourself. If you belong to more than one workspace, it can reach all of them,
-with the same role you have in each.
+A connected app acts as _you_, so it can only see and change what you can. If
+you belong to more than one workspace, it can reach all of them, with the same
+role you have in each.
 
-Permissions are approved individually:
+You allow everything an app asks for, or nothing. These are the permissions it
+can ask for:
 
 | Permission                                                       | What it unlocks                                                        |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -153,9 +155,9 @@ app an `access_denied` answer and connects nothing.
 - Nothing survives past **90 days from the moment you approved it**. After
   that the app has to ask again.
 
-Re-approving an app you already connected extends the connection you have
-rather than creating a second one. An app can never gain a permission you did
-not approve by renewing.
+Approving an app you already connected keeps the connection you have, with any
+new permissions added. It doesn't restart the 90 days. An automatic
+renewal never adds a permission you did not approve.
 
 ## Disconnecting
 

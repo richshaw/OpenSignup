@@ -10,9 +10,6 @@
  * in its own folder.
  */
 import { expect, test, type APIRequestContext, type BrowserContext } from '@playwright/test';
-import { and, eq, inArray } from 'drizzle-orm';
-import { getDb } from '@/db/client';
-import { slotFields } from '@/db/schema/slot-fields';
 import { FROM_CATALOG, PICTURED, UI } from '@/help/articles/create-and-publish-a-signup.ui';
 import { helpImagePath } from '@/help/screenshots';
 import { uiNamesIn } from '@/help/ui-names';
@@ -30,7 +27,7 @@ import { helpElementShot } from '../helpers/help-shots';
 import {
   createOrganizerIn,
   messagesIn,
-  storeSignupLanguage,
+  startSignupIn,
   type OrganizerIn,
 } from '../helpers/organizer-language';
 import { createPublishedSignup } from '../helpers/signups';
@@ -100,24 +97,6 @@ for (const locale of CATALOG_LOCALES) {
     return organizer;
   }
 
-  /**
-   * A new signup starts in its organizer's language, its first two fields
-   * named in it, once that language has shipped (`newSignupLocale`). Before
-   * then, the signup is put into it here, and its fields named as they will
-   * be, so the steps read what the article says.
-   */
-  async function inArticleLanguage(signupId: string) {
-    if (locale === 'en' || isShipped('participant', locale)) return;
-    await storeSignupLanguage(signupId, locale);
-    const defaults = messagesIn(locale, 'participant.defaults');
-    for (const ref of ['what', 'date'] as const) {
-      await getDb()
-        .update(slotFields)
-        .set({ label: defaults(ref) })
-        .where(and(eq(slotFields.signupId, signupId), inArray(slotFields.ref, [ref])));
-    }
-  }
-
   /** A signup's slots' dates, in the order people see them. */
   async function datesInOrder(request: APIRequestContext, id: string) {
     const listed = await request.get(`/api/signups/${id}/slots`);
@@ -162,7 +141,7 @@ for (const locale of CATALOG_LOCALES) {
       await page.getByRole('button', { name: ui.createSignup }).click();
       await page.waitForURL(/\/build$/);
       const signupId = /\/app\/signups\/(sig_\w+)\/build$/.exec(page.url())?.[1] ?? '';
-      await inArticleLanguage(signupId);
+      await startSignupIn(signupId, locale);
       await page.reload();
       const made = await page.request.get(`/api/signups/${signupId}`);
       const slug = (await made.json()).data.slug as string;
@@ -260,10 +239,37 @@ for (const locale of CATALOG_LOCALES) {
       await expect(rows).toHaveCount(2);
       await expect(page.getByText(ui.saved, { exact: true })).toBeVisible();
 
-      // Reminders: on for a new signup, switched off from the date field.
+      // Add a time or a place
       await page.getByRole('button', { name: new RegExp(`^${literal(ui.fields)}`) }).click();
-      // One dialog; its name changes to "Edit field" once a field is chosen.
+      // One dialog; its name changes to "New field" and "Edit field".
       const fields = page.getByRole('dialog');
+      await fields.getByRole('button', { name: ui.addField }).click();
+      await fields.getByRole('textbox', { name: build('fieldForm.nameLabel') }).fill(ui.time);
+      await fields.getByRole('button', { name: ui.time, exact: true }).click();
+      await fields.getByRole('button', { name: ui.addField }).click();
+      const removeTime = fields.getByRole('button', {
+        name: build('fields.delete', { field: ui.time }),
+      });
+      await expect(removeTime).toBeVisible();
+      // "close the box with the cross at its top"
+      await fields.getByRole('button', { name: ui.closeFields, exact: true }).click();
+      await expect(fields).toBeHidden();
+      // "Open each slot and fill in the new field"
+      await page
+        .getByRole('button', { name: rowFor(WHAT) })
+        .first()
+        .click();
+      await expect(
+        slotEditor.getByLabel(build('editor.startTime', { field: ui.time })),
+      ).toBeVisible();
+      await slotEditor.getByRole('button', { name: ui.done }).click();
+
+      // Without it again, the pictures show the fields a new signup has.
+      await page.getByRole('button', { name: new RegExp(`^${literal(ui.fields)}`) }).click();
+      await removeTime.click();
+      await expect(removeTime).toHaveCount(0);
+
+      // Reminders: on for a new signup, switched off from the date field.
       await fields.getByRole('button', { name: ui.date, exact: true }).click();
       await expect(fields.getByRole('checkbox', { name: ui.reminderToggle })).toBeChecked();
       await expect(fields.getByRole('button', { name: ui.save })).toBeVisible();
@@ -539,7 +545,7 @@ for (const locale of CATALOG_LOCALES) {
         title: `${TITLE} ${Date.now()}`,
         slot: { values: { what: WHAT, date: '2030-04-06' }, capacity: 2 },
       });
-      await inArticleLanguage(signup.id);
+      await startSignupIn(signup.id, locale);
       const shipped = locale === 'en' || isShipped('organizer', locale);
 
       // "To see or change it, choose your email address at the top of any page.
@@ -591,7 +597,7 @@ for (const locale of CATALOG_LOCALES) {
         });
         expect(created.ok()).toBe(true);
         const id = (await created.json()).data.id as string;
-        await inArticleLanguage(id);
+        await startSignupIn(id, locale);
 
         await page.goto(`/app/signups/${id}/build`);
         await expect(

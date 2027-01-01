@@ -59,6 +59,22 @@ describe('magicComposeToTemplate', () => {
     expect(dropped.coercionFailures.map((f) => f.reason)).toEqual(['money', 'money']);
   });
 
+  it('puts a money field with no currency in the one the caller starts from', () => {
+    const draft = FullDraftSchema.parse({
+      title: 'Bake sale',
+      fields: [
+        { ref: 'price', label: 'Price', fieldType: 'money', currency: 'EUR' },
+        { ref: 'deposit', label: 'Deposit', fieldType: 'money' },
+      ],
+      slots: [{ values: { price: 12, deposit: 5 } }],
+    });
+    const { template } = magicComposeToTemplate(draft, { startingCurrency: 'SEK' });
+    expect(template.fields.map((f) => f.config)).toEqual([
+      { fieldType: 'money', currency: 'EUR' },
+      { fieldType: 'money', currency: 'SEK' },
+    ]);
+  });
+
   it('fills config deterministically per fieldType', () => {
     const t = parse({
       title: 'My signup',

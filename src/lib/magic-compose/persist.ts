@@ -1,4 +1,5 @@
 import type { Db } from '@/db/client';
+import type { Currency } from '@/lib/currencies';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import { log } from '@/lib/log';
 import type { Actor } from '@/lib/policy';
@@ -37,6 +38,10 @@ export interface PersistedDraft {
  * settings, where `createSignup` refuses one that hasn't shipped. Without it
  * the signup starts in `organizer`'s language for new signups
  * (`createSignup` decides).
+ *
+ * `startingCurrency` is what a money field the draft gives no currency is in.
+ * Magic Compose sends the one the Build tab would start from; the MCP tools
+ * leave it out, since their descriptions promise US dollars.
  */
 export async function persistDraft(
   db: Db,
@@ -48,13 +53,14 @@ export async function persistDraft(
     strict?: boolean;
     logContext?: Record<string, unknown>;
     locale?: string;
+    startingCurrency?: Currency;
     organizer: { locale: string | null };
   },
 ): Promise<Result<PersistedDraft, ServiceError>> {
-  const { template, groupByFieldRefs, dropped } = magicComposeToTemplate(
-    draft,
-    opts.templateId ? { templateId: opts.templateId } : {},
-  );
+  const { template, groupByFieldRefs, dropped } = magicComposeToTemplate(draft, {
+    templateId: opts.templateId,
+    startingCurrency: opts.startingCurrency,
+  });
   const warnings = draftWarnings(dropped);
   if (opts.strict) {
     const valuelessFields = fieldsWithNoValue(template, dropped);

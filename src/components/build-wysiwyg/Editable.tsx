@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { usePageLeave } from '@/hooks/usePageLeave';
-import { FIELD_VALUE_INPUT_CLASS, type FieldValueInput } from '../build-shared/fieldTypes';
+import type { FieldValueInput } from '../build-shared/fieldTypes';
+import { ValueInput } from './ValueInput';
 
 type EditableProps = {
   value: string;
@@ -101,12 +102,13 @@ export function Editable({
       placeholder,
       maxLength,
       'aria-label': ariaLabel,
-      className: `${className} bg-brand-soft rounded outline-none w-full font-[inherit] resize-none border-none`,
     };
+    const textClass = `${className} bg-brand-soft rounded outline-none w-full font-[inherit] resize-none border-none`;
     if (multiline) {
       return (
         <textarea
           {...sharedProps}
+          className={textClass}
           ref={(el) => {
             inputRef.current = el;
           }}
@@ -121,27 +123,28 @@ export function Editable({
         />
       );
     }
-    return (
-      <input
-        {...input}
-        {...sharedProps}
-        {...(input ? { className: FIELD_VALUE_INPUT_CLASS } : {})}
-        ref={(el) => {
-          inputRef.current = el;
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            refocusRef.current = true;
-            commit();
-          }
-          if (e.key === 'Escape') {
-            e.preventDefault();
-            refocusRef.current = true;
-            cancel();
-          }
-        }}
-      />
+    const inputProps = {
+      ...sharedProps,
+      ref: (el: HTMLInputElement | null) => {
+        inputRef.current = el;
+      },
+      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          refocusRef.current = true;
+          commit();
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          refocusRef.current = true;
+          cancel();
+        }
+      },
+    };
+    return input ? (
+      <ValueInput {...input} {...inputProps} />
+    ) : (
+      <input {...inputProps} className={textClass} />
     );
   }
 
