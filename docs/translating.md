@@ -621,12 +621,10 @@ row of this table against it.
    out that a pattern can catch.
 3. **Give it a home page address.** Copy `src/app/(home)/sv/` to
    `src/app/(home)/<code>/` and change the code in its files (the home page's
-   three, and help's in `help/`), and give
-   `/<code>` a line in `budgets.json` beside `/`'s, and `/<code>/help/[slug]`
-   one beside `/help/[slug]`'s. The page shows only once
-   the language ships to `site` (`SHIPPED.site`), and is the site's 404 until
-   then; `src/app/(home)/localized-home.test.ts` fails while a language with
-   a catalog has no folder.
+   three, and help's in `help/`). The page shows only once the language ships
+   to `site` (`SHIPPED.site`), and is the site's 404 until then;
+   `src/app/(home)/localized-home.test.ts` fails while a language with a
+   catalog has no folder.
 4. **Translate** with the `translate` skill, namespace by namespace, for all
    three audiences: participant text (`participant`, `email` and `common`),
    organizer text (`to-translate.mjs <code> --audience organizer`), and the

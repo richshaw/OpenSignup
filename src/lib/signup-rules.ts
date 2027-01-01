@@ -14,6 +14,7 @@ export const FIELD_TYPE_GUIDE = `FIELD TYPE GUIDE — pick the most specific typ
 - date  → calendar dates. Values are "YYYY-MM-DD". Use when slots are dated games, shifts, meetings.
 - time  → times of day. Values are "HH:MM" 24-hour. Use for appointment slots, shift starts. NEVER use enum to fake a time column.
 - number → quantities. Use for counts (e.g. cookies needed = 80).
+- money → an amount in one currency: a slot's price, fee or budget. Values are the amount alone, as a number: 10 or 12.5, never "$12.50". Use it even when every slot costs the same ("tickets are $10 each"). NEVER use it for a count, a range ("$5 to $10" is text), or an amount that isn't about the slots (a fundraising goal).
 - enum  → CLOSED set of named labels with no natural type. Examples: a teacher's name, a station name, a class section ("Maple", "Cedar"). NEVER use enum for times, dates, or numbers.
 - text  → free-form short labels (opponent "Hawks", item "Snack + drinks").`;
 

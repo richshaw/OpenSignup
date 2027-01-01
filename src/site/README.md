@@ -387,7 +387,7 @@ Two kinds of line of your own on a signup's Build tab: `CellLine`, under each ce
 - **A control in `FieldLine` saves through a route of your own**, which checks for itself, as [a card's](#settings-cardstsx) action does. Once it has saved, call `router.refresh()` (`useRouter` from `next/navigation`): that runs `load` again, and every line shows the new data. Nothing the organizer was halfway through typing is lost. Hide the control when `canWrite` is false, though the route still has to refuse a viewer.
 - **`load` isn't run again when the organizer adds, renames or removes a field.** Decide from the `field` a line is given, not from the fields `load` saw.
 - **A screen reader isn't told when a line changes.** If it should be, put `role="status"` on an element that is always there, and change the words in it.
-- **Import only types from `build-tab.tsx`**, or from any other server code. The lines are part of the tab's JavaScript, which has [a budget](#budgets).
+- **Import only types from `build-tab.tsx`**, or from any other server code. The lines are part of the tab's JavaScript, which has [a limit](#budgets).
 
 ## `settings-cards.tsx`
 
@@ -456,7 +456,7 @@ Lines of your own where people sign up, so they know a rule before it turns them
 
 - **`Lines`** shows above the sheet's buttons, and also gets the `quantity` typed so far (1 until it's changed, or where the sheet doesn't ask), so it can change as the person types. Return null for nothing. A screen reader isn't told when it changes: put `role="status"` on an element that is always there, and change the words in it, if it should be.
 - **`ButtonLabel`** is the words of the sheet's sign-up button. It also gets ours as `children`: return them for a slot you have nothing to say about. While the sign-up is being sent, the button says ours ("Signing up…").
-- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the JavaScript of every page that has it, each with [a budget](#budgets).
+- **Import only types from `signup-page.tsx`**, or from any other server code. The sheet is part of the JavaScript of every page that has it, each with [a limit](#budgets).
 
 ```tsx
 // src/site/signup-page.tsx
@@ -505,13 +505,11 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 ## Budgets
 
-`budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's, as its `firstLoadJsKb` numbers are for page sizes.
+`budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's.
 
-The lines in `build-lines.tsx` add to the Build tab's JavaScript, which OpenSignup keeps right at its budget. After a build, `pnpm budgets` says what the tab weighs with them: put that number under `firstLoadJsKb`, as `/app/signups/[id]/build`.
+What `load` in `signup-page.tsx` reads counts there, against `GET /s/[slug]`, `GET /s/[slug], signed in as its organizer` and `GET /s/[slug]/embed`.
 
-The sheet's lines in `sheet-extras.tsx` add to every page that has the sign-up sheet: a signup's page (`/s/[slug]`), its embed (`/s/[slug]/embed`), the organizer's preview (`/app/signups/[id]/preview`), and the home page in each language, for the example signup on it (`/`, `/sv` and `/de`). `pnpm budgets` names each one that is over, with what it weighs: give each its own line under `firstLoadJsKb`.
-
-What `load` in `signup-page.tsx` reads counts under `queries`, against `GET /s/[slug]`, `GET /s/[slug], signed in as its organizer` and `GET /s/[slug]/embed`.
+`budgets.json` also has limits on how much JavaScript a page loads, which `pnpm budgets` checks after a build. The lines in `build-lines.tsx` add to the Build tab's, and the sheet's lines in `sheet-extras.tsx` to the one page that has the sign-up sheet, a signup's own page. Its embed, the organizer's preview and the home page's example signup show no sheet, and don't load it. The limits leave room for lines like these, and a page of your own needs no line there. If a page does go over, look first for a library that came with an import. If it needs all it loads, give it a limit of its own in `budgets.instance.json`, under `firstLoadJsKb`; `pnpm budgets` says which number.
 
 ## Tests
 

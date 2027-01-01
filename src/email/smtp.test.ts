@@ -36,9 +36,10 @@ describe('smtpTransportOptions', () => {
     expect(options.connectionTimeout).toBeLessThanOrEqual(10_000);
   });
 
-  it('sets no greeting or socket timeout of its own', () => {
-    // A send that times out after the relay accepted it is retried, so a tight
-    // socket limit here would turn a slow relay into duplicate reminders.
+  it('leaves the greeting and socket timeouts unset', () => {
+    // A send that timed out after the mail server had accepted the email would
+    // be tried again, and people would get it twice. `connectionTimeout`
+    // already covers a server that never says hello.
     const options = smtpTransportOptions(cfg);
     expect(options.greetingTimeout).toBeUndefined();
     expect(options.socketTimeout).toBeUndefined();

@@ -97,8 +97,6 @@ function renderSlot(overrides: RenderProps = {}) {
       onDelete={onDelete}
       moved={false}
       refusedTaken={undefined}
-      focusOnOpen={false}
-      onFocused={vi.fn()}
       reorder={NO_REORDER}
     />,
   );

@@ -86,9 +86,16 @@ export const UI = {
   signUp: 'Sign up',
   // The button reads "Fields (2)"; the count changes, so the test matches the start.
   fields: 'Fields',
+  // Opens the form for a new field, and adds it; then one of its types.
+  addField: 'Add field',
+  time: 'Time',
+  // An icon-only button: the article says "the cross"; the test uses this.
+  closeFields: 'Close',
   reminderToggle: 'Send a reminder email before this date',
   // The Fields dialog's button, and the Settings tab's.
   save: 'Save',
+  // The tab with the slots and Fields.
+  build: 'Build',
   // The Settings tab, and its choice of whether people must give an email.
   settings: 'Settings',
   signupForm: 'Sign-up form',
@@ -190,8 +197,12 @@ export const FROM_CATALOG: {
   share: 'organizer.share.button',
   signUp: 'participant.dialog.signUp',
   fields: 'organizer.build.fields.label',
+  addField: ['organizer.build.fields.add', 'organizer.build.fieldForm.add'],
+  time: 'organizer.build.fieldType.time',
+  closeFields: 'organizer.build.fields.close',
   reminderToggle: 'organizer.build.fieldForm.reminder',
   save: ['organizer.build.fieldForm.save', 'organizer.signupSettings.save'],
+  build: 'organizer.signup.tabs.build',
   settings: 'organizer.signup.tabs.settings',
   signupForm: 'organizer.signupSettings.signupForm.title',
   askForEmail: 'organizer.signupSettings.signupForm.askForEmail',

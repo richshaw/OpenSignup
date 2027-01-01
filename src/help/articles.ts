@@ -30,7 +30,9 @@ export interface HelpArticleMeta {
 
 export const HELP_ARTICLES = [
   { slug: 'create-and-publish-a-signup', key: 'createAndPublishASignup', translated: true },
+  { slug: 'group-your-slots', key: 'groupYourSlots', translated: true },
   { slug: 'put-a-signup-on-your-website', key: 'putASignupOnYourWebsite', translated: false },
+  { slug: 'download-who-signed-up', key: 'downloadWhoSignedUp', translated: true },
   { slug: 'take-someone-off-a-slot', key: 'takeSomeoneOffASlot', translated: true },
   { slug: 'close-or-reopen-a-signup', key: 'closeOrReopenASignup', translated: true },
   { slug: 'run-a-signup-again', key: 'runASignupAgain', translated: true },

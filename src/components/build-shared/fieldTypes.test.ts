@@ -25,7 +25,7 @@ describe('fieldValueControl', () => {
     expect(fieldValueControl({ fieldType: 'money', currency: 'USD' })).toMatchObject({
       kind: 'input',
       fieldType: 'money',
-      input: { type: 'number', inputMode: 'decimal', min: '0', step: 'any' },
+      input: { type: 'number', inputMode: 'decimal', min: '0', step: 'any', currency: 'USD' },
     });
   });
 

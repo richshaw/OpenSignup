@@ -10,7 +10,7 @@ import {
   allOf,
   commitmentFinalAt,
   joinCommitmentTables,
-  moveOfSlot,
+  moveOfThisSlot,
   notifiableRules,
   slotMovedSinceTold,
   slotSettled,
@@ -25,8 +25,8 @@ const leadInterval = sql`make_interval(hours => ${REMINDER_LEAD_HOURS})`;
 
 /**
  * Whether a reminder.sent row still stands for the slot as it is now, so no
- * other reminder goes out. `reminder` is the row's payload and time, `slot`
- * the slot's id and time.
+ * other reminder goes out. It reads the activity row aliased `a` that
+ * `reminderNotRecorded` opens, and the slot in the joined query.
  *
  * A row stands for the time it reminded about, so a slot the organizer moves
  * after its reminder went out is reminded again for the new time. Rows
@@ -38,19 +38,14 @@ const leadInterval = sql`make_interval(hours => ${REMINDER_LEAD_HOURS})`;
  * moving it (see `slotTimeFromMove`), and the participant already has their
  * reminder for that slot.
  */
-function reminderStands(
-  reminder: { payload: SQL; occurredAt: SQL },
-  slot: { slotId: SQL; slotAt: SQL },
-): SQL {
-  return sql`(
-    coalesce((${reminder.payload}->>'slotAt')::timestamptz = ${slotTimeAsLogged(slot.slotAt)}, true)
-    OR NOT EXISTS (
-      SELECT 1 FROM activity m
-      WHERE ${moveOfSlot(slot.slotId)}
-        AND m.occurred_at > ${reminder.occurredAt}
-    )
-  )`;
-}
+const reminderStands = sql`(
+  coalesce((a.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged}, true)
+  OR NOT EXISTS (
+    SELECT 1 FROM activity m
+    WHERE ${moveOfThisSlot}
+      AND m.occurred_at > a.occurred_at
+  )
+)`;
 
 /**
  * No `eventType` row stands for the commitment in the row's join (see
@@ -65,13 +60,7 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
     SELECT 1 FROM activity a
     WHERE a.event_type = ${sql.raw(`'${eventType}'`)}
       AND (a.payload->>'commitmentId') = ${commitments.id}
-      AND ${reminderStands(
-        { payload: sql`a.payload`, occurredAt: sql`a.occurred_at` },
-        {
-          slotId: sql`${slots.id}`,
-          slotAt: sql`${slots.slotAt}`,
-        },
-      )}
+      AND ${reminderStands}
   )`;
 }
 
@@ -85,9 +74,10 @@ function reminderNotRecorded(eventType: 'reminder.sent' | 'reminder.refused'): S
  * stopped or backed up. In that gap the organizer can archive the signup, turn
  * reminders off or move the slot, the participant can unsubscribe, and the
  * slot can pass. One set of rules means the two cannot disagree on any of it,
- * and the names let the job log which rule a skipped reminder failed.
+ * and the names let the job log which rule a skipped reminder failed, and
+ * `pnpm reminders:due` print them (scripts/dev-reminders.ts).
  */
-const reminderDueRules = {
+export const reminderDueRules = {
   ...notifiableRules,
   // Inside the reminder lead time.
   'slot beyond the lead time': sql`${slots.slotAt} <= now() + ${leadInterval}`,

@@ -1,8 +1,8 @@
 /**
  * What the confirmation email (`notify.ts`) and the worker's reminder and
  * slot-change jobs (`src/jobs/reminders.ts`, `src/jobs/slot-changes.ts`) read
- * about a commitment before emailing its participant, and the props those
- * emails share.
+ * about a commitment before emailing its participant, the props those emails
+ * share, and the activity row that records one went out.
  */
 import { and, eq, type SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
@@ -13,6 +13,7 @@ import { slots } from '@/db/schema/slots';
 import type { CatalogLocale } from '@/i18n/config';
 import { localeOfSignup } from '@/i18n/locale';
 import { commitmentFinalAt, joinCommitmentTables } from '@/jobs/notify-rules';
+import { recordActivity, type ActivityActor } from '@/lib/activity';
 import { commitmentName } from '@/lib/commitment-name';
 import { commitmentEditUrl } from '@/lib/links';
 import { slotDetails, type SlotDetail } from '@/lib/slot-label';
@@ -67,6 +68,56 @@ export async function commitmentEmailProps(db: Db, row: CommitmentRow, editToken
     notes: row.commitment.notes,
     quantity: row.commitment.quantity,
   };
+}
+
+/** The events that record an email to a participant about their commitment. */
+type CommitmentEmailEvent =
+  | 'commitment.confirmation_sent'
+  | 'reminder.sent'
+  | 'reminder.refused'
+  | 'slot.change_sent'
+  | 'slot.change_refused';
+
+/**
+ * The payload of a `CommitmentEmailEvent` row. `toldDifferentTime`,
+ * `alreadyRecorded` and the activity indexes in src/db/concurrent-indexes.ts
+ * read `commitmentId` and `slotAt` from it by name, so every such row is
+ * written by `recordCommitmentEmail`, with this shape.
+ */
+type CommitmentEmailPayload = {
+  commitmentId: string;
+  participantId: string;
+  channel: 'email';
+  /** The slot time the email named. The confirmation names none. */
+  slotAt?: string;
+};
+
+/**
+ * Records that the email `eventType` names went out to `row`'s participant
+ * (or was refused for good), as `actor`: the participant for the
+ * confirmation of a sign-up they just made, the system for the worker's
+ * emails, which also give the `slotAt` they named.
+ */
+export async function recordCommitmentEmail(
+  db: Db,
+  row: CommitmentRow,
+  eventType: CommitmentEmailEvent,
+  actor: ActivityActor,
+  slotAt?: Date,
+): Promise<void> {
+  const payload: CommitmentEmailPayload = {
+    commitmentId: row.commitment.id,
+    participantId: row.participant.id,
+    channel: 'email',
+    ...(slotAt ? { slotAt: slotAt.toISOString() } : {}),
+  };
+  await recordActivity(db, {
+    signupId: row.signup.id,
+    workspaceId: row.signup.workspaceId,
+    actor,
+    eventType,
+    payload,
+  });
 }
 
 /**

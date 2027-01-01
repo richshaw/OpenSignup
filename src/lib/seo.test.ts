@@ -32,7 +32,9 @@ describe('buildSitemap', () => {
       'https://example.test/cookies',
       'https://example.test/help',
       'https://example.test/help/create-and-publish-a-signup',
+      'https://example.test/help/group-your-slots',
       'https://example.test/help/put-a-signup-on-your-website',
+      'https://example.test/help/download-who-signed-up',
       'https://example.test/help/take-someone-off-a-slot',
       'https://example.test/help/close-or-reopen-a-signup',
       'https://example.test/help/run-a-signup-again',
@@ -71,6 +73,8 @@ describe('buildSitemap', () => {
       'https://example.test/sv',
       'https://example.test/sv/help',
       'https://example.test/sv/help/create-and-publish-a-signup',
+      'https://example.test/sv/help/group-your-slots',
+      'https://example.test/sv/help/download-who-signed-up',
       'https://example.test/sv/help/take-someone-off-a-slot',
       'https://example.test/sv/help/close-or-reopen-a-signup',
       'https://example.test/sv/help/run-a-signup-again',
@@ -258,17 +262,18 @@ describe('pageMetadata', () => {
     });
   });
 
-  it('uses the title as-is when absoluteTitle is set', () => {
-    const absolute = pageMetadata({
+  it('leaves an absolute title as written, in the tab and in previews', () => {
+    const title = 'Acme Signups: rotas without the reply-all';
+    const home = pageMetadata({
       path: '/',
-      title: 'Acme Signups',
-      description: 'Short guides.',
+      title,
+      description: 'Share a list, see who is coming.',
       siteName: 'Acme Signups',
       absoluteTitle: true,
     });
-    expect(absolute.title).toEqual({ absolute: 'Acme Signups' });
-    expect(absolute.openGraph?.title).toBe('Acme Signups');
-    expect(absolute.twitter?.title).toBe('Acme Signups');
+    expect(home.title).toEqual({ absolute: title });
+    expect(home.openGraph?.title).toBe(title);
+    expect(home.twitter?.title).toBe(title);
   });
 
   it('is English with no alternates unless told otherwise', () => {

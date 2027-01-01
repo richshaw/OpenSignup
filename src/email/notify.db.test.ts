@@ -133,12 +133,28 @@ async function confirmationRows(db: Db, commitmentId: string): Promise<number> {
   return rows.length;
 }
 
+/** Sets when a sign-up was made and when its slot is. */
+async function setTimes(db: Db, commitmentId: string, createdAt: Date, slotAt: Date) {
+  const [signUp] = await db
+    .update(commitments)
+    .set({ createdAt })
+    .where(eq(commitments.id, commitmentId))
+    .returning({ slotId: commitments.slotId });
+  if (!signUp) throw new Error('commitment not found');
+  await db.update(slots).set({ slotAt }).where(eq(slots.id, signUp.slotId));
+}
+
+async function stopReminders(db: Db, participantId: string): Promise<void> {
+  await db
+    .update(participants)
+    .set({ remindersOptedOutAt: new Date() })
+    .where(eq(participants.id, participantId));
+}
+
 /**
- * Commits once with the slot `slotInHours` out (by default three days, far
- * enough ahead that a reminder is genuinely promiseable), then sends the
- * confirmation and returns what the receipt itself says, html and text
- * together. `optedOut` records the participant's "Stop reminders" first, the
- * state #423 is about.
+ * Signs someone up `slotInHours` before their slot, and returns the
+ * confirmation they are sent: its HTML, then its text. Unless told otherwise
+ * the slot is three days away, far enough ahead for a reminder to be promised.
  */
 async function receiptBody(
   fx: Fixture,
@@ -147,29 +163,16 @@ async function receiptBody(
   slotInHours = 72,
 ): Promise<string> {
   const { commitmentId, participantId, editToken } = await commitOnce(fx, title);
-  if (optedOut) {
-    await fx.db
-      .update(participants)
-      .set({ remindersOptedOutAt: new Date() })
-      .where(eq(participants.id, participantId));
-  }
-  const [row] = await fx.db
-    .select({ slotId: commitments.slotId })
-    .from(commitments)
-    .where(eq(commitments.id, commitmentId));
-  if (!row) throw new Error('commitment vanished');
-
-  const createdAt = new Date();
-  const slotAt = new Date(createdAt.getTime() + slotInHours * 3_600_000);
-  await fx.db.update(commitments).set({ createdAt }).where(eq(commitments.id, commitmentId));
-  await fx.db.update(slots).set({ slotAt }).where(eq(slots.id, row.slotId));
+  if (optedOut) await stopReminders(fx.db, participantId);
+  const now = Date.now();
+  await setTimes(fx.db, commitmentId, new Date(now), new Date(now + slotInHours * 3_600_000));
 
   const send = vi.spyOn(getEmailTransport(), 'send');
   try {
     await notifyCommitmentCreated(fx.db, commitmentId, editToken);
     expect(send).toHaveBeenCalledTimes(1);
-    const mail = send.mock.calls[0]?.[0];
-    return `${mail?.html ?? ''}\n${mail?.text ?? ''}`;
+    const { html, text } = send.mock.calls[0]![0];
+    return `${html}\n${text}`;
   } finally {
     send.mockRestore();
   }
@@ -396,23 +399,21 @@ describe('notifyCommitmentCreated (db)', () => {
     });
   });
 
-  describe('the reminder promise printed in the receipt', () => {
-    // The receipt reads the participant's opt-out straight from the row the
-    // commitment joins, so "Stop reminders" has to silence it: a promise the
-    // dispatcher can never keep is the bug in #423.
-    const PROMISE = /reminder the day before/i;
+  // Someone who stopped reminders never gets one, so a receipt that promised
+  // one would be untrue (issue #423).
+  describe('what the receipt says about a reminder', () => {
+    const promise = /reminder the day before/i;
 
-    it('is in the receipt while the participant has not opted out', async () => {
-      expect(await receiptBody(fx, 'Receipt with promise', false)).toMatch(PROMISE);
+    it('promises one the day before to someone who gets reminders', async () => {
+      expect(await receiptBody(fx, 'Bake sale', false)).toMatch(promise);
     });
 
-    it('is gone from the receipt once the participant opted out', async () => {
-      expect(await receiptBody(fx, 'Receipt without promise', true)).not.toMatch(PROMISE);
+    it('promises none to someone who has stopped them', async () => {
+      expect(await receiptBody(fx, 'Book swap', true)).not.toMatch(promise);
     });
 
-    it('is not in the receipt for a sign-up 6 hours before the slot', async () => {
-      // No reminder follows a sign-up made less than a day ahead.
-      expect(await receiptBody(fx, 'Receipt the day itself', false, 6)).not.toMatch(/reminder/i);
+    it('never mentions one to someone who signs up on the day', async () => {
+      expect(await receiptBody(fx, 'Beach clean', false, 6)).not.toMatch(/reminder/i);
     });
   });
 
@@ -430,39 +431,24 @@ describe('notifyCommitmentCreated (db)', () => {
       opts: { optedOut?: boolean } = {},
     ): Promise<{ promised: boolean; dispatched: boolean }> {
       const { commitmentId, participantId } = await commitOnce(fx, title);
-      // Opt out before reading, so `promised` starts from the same row the
-      // receipt reads (`notifyCommitmentCreated` joins the participant).
-      if (opts.optedOut) {
-        await fx.db
-          .update(participants)
-          .set({ remindersOptedOutAt: new Date() })
-          .where(eq(participants.id, participantId));
-      }
-      const [row] = await fx.db
-        .select({
-          slotId: commitments.slotId,
-          remindersOptedOutAt: participants.remindersOptedOutAt,
-        })
-        .from(commitments)
-        .innerJoin(participants, eq(participants.id, commitments.participantId))
-        .where(eq(commitments.id, commitmentId));
-      if (!row) throw new Error('commitment vanished');
+      if (opts.optedOut) await stopReminders(fx.db, participantId);
+      const signedUpAt = new Date(Date.now() - hoursSinceSignup * 3_600_000);
+      const slotAt = new Date(signedUpAt.getTime() + slotMinutesAfterSignup * 60_000);
+      await setTimes(fx.db, commitmentId, signedUpAt, slotAt);
 
-      const createdAt = new Date(Date.now() - hoursSinceSignup * 3_600_000);
-      const slotAt = new Date(createdAt.getTime() + slotMinutesAfterSignup * 60_000);
-      await fx.db.update(commitments).set({ createdAt }).where(eq(commitments.id, commitmentId));
-      await fx.db.update(slots).set({ slotAt }).where(eq(slots.id, row.slotId));
-
+      const [participant] = await fx.db
+        .select({ remindersOptedOutAt: participants.remindersOptedOutAt })
+        .from(participants)
+        .where(eq(participants.id, participantId));
+      if (!participant) throw new Error('participant not found');
+      const promised = willSendReminder({
+        sendReminders: true,
+        slotAt,
+        finalAt: signedUpAt,
+        remindersOptedOutAt: participant.remindersOptedOutAt,
+      });
       const due = await selectDueReminders(fx.db);
-      return {
-        promised: willSendReminder({
-          sendReminders: true,
-          slotAt,
-          finalAt: createdAt,
-          remindersOptedOutAt: row.remindersOptedOutAt,
-        }),
-        dispatched: due.some((d) => d.commitmentId === commitmentId),
-      };
+      return { promised, dispatched: due.some((d) => d.commitmentId === commitmentId) };
     }
 
     it('does not promise one for a slot too soon after signing up', async () => {
@@ -493,12 +479,14 @@ describe('notifyCommitmentCreated (db)', () => {
       expect(dispatched).toBe(false);
     });
 
-    it('promises none, and the dispatcher sends none, once the participant opted out', async () => {
-      // "Stop reminders" and then a re-sign-up: the participant row keeps the
-      // timestamp, so the promise and the dispatcher have to agree on nothing.
-      const { promised, dispatched } = await agreesWithDispatcher('Opted out', 26 * 60, 8, {
-        optedOut: true,
-      });
+    it('promises none to someone who stopped reminders, and sends none', async () => {
+      // The timing of the 26-hour test above, where a reminder does go out.
+      const { promised, dispatched } = await agreesWithDispatcher(
+        'Slot 26h out, reminders stopped',
+        26 * 60,
+        8,
+        { optedOut: true },
+      );
       expect(promised).toBe(false);
       expect(dispatched).toBe(false);
     });

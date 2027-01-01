@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
 import { serviceError } from '@/lib/errors';
 import { err, ok } from '@/lib/result';
+import type { OptOutTarget } from '@/services/reminder-optout';
 
-const previewReminderOptOut = vi.fn();
+/** What the token opens: each test says, in place of the service that reads the row. */
+const previewReminderOptOut = vi.hoisted(() => vi.fn());
+
 // The instance's DEFAULT_LOCALE (none unless a test sets one), and the
 // language of the signup the path names, for a link with no row to read.
 const request = vi.hoisted(() => ({
@@ -15,10 +18,14 @@ const request = vi.hoisted(() => ({
   pathLocale: 'en',
 }));
 
-vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
+vi.mock('@/services/reminder-optout', () => ({ previewReminderOptOut }));
 vi.mock('@/db/client', () => ({ getDb: () => ({}) }));
-vi.mock('@/services/reminder-optout', () => ({
-  previewReminderOptOut: (...args: unknown[]) => previewReminderOptOut(...args),
+// Next's own ends the render by throwing, and so does this. No page here should
+// get that far: every one is opened at its signup's own slug.
+vi.mock('next/navigation', () => ({
+  redirect: (to: string) => {
+    throw new Error(`unexpected redirect to ${to}`);
+  },
 }));
 // English from the catalog; any other language answers with the key it was
 // asked for and the language (`getTestServerTranslator`).
@@ -30,90 +37,64 @@ vi.mock('../signup-locale', () => ({ requestedSignupLocale: async () => request.
 
 const { default: UnsubscribePage, generateMetadata } = await import('./page');
 
-const ON_ERROR = "We couldn't turn your reminders back on. Please try again.";
-const OFF_ERROR = "We couldn't turn off your reminders. Please try again.";
+const TURN_ON_FAILED = "We couldn't turn your reminders back on. Please try again.";
+const TURN_OFF_FAILED = "We couldn't turn off your reminders. Please try again.";
 
-const optedOutTarget = {
+/** Someone who still gets reminders. */
+const optedInTarget: OptOutTarget = {
   participantId: 'par_1',
   participantEmail: 'dana@example.test',
   signupTitle: 'Bake sale',
   signupSlug: 'bake-sale',
-  signupLocale: null as string | null,
-  optedOut: true,
-};
-
-describe('unsubscribe page — opted out', () => {
-  beforeEach(() => {
-    previewReminderOptOut.mockReset();
-    previewReminderOptOut.mockResolvedValue(ok(optedOutTarget));
-  });
-
-  it('shows the failure message when error=on after a failed opt-in', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok', error: 'on' }),
-    });
-    const { container } = render(page);
-    expect(container.textContent).toContain(ON_ERROR);
-  });
-
-  it('does not show the failure message for a stale error=off on the opted-out page', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok', error: 'off' }),
-    });
-    const { container } = render(page);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it('ignores legacy error=1 beside a successful opt-out', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok', done: 'off', error: '1' }),
-    });
-    const { container } = render(page);
-    expect(container.textContent).toContain('Reminders turned off');
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-  });
-
-  it('does not show the failure message without error', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok' }),
-    });
-    const { container } = render(page);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.textContent).toContain('Reminders are off');
-  });
-});
-
-const optedInTarget = {
-  ...optedOutTarget,
+  signupLocale: null,
   optedOut: false,
 };
 
-describe('unsubscribe page — opted in', () => {
-  beforeEach(() => {
+/** The same person once they've turned them off. */
+const optedOutTarget: OptOutTarget = { ...optedInTarget, optedOut: true };
+
+// The address can outlive what it reports: someone presses Back, or tries again
+// and it works. So a failure shows only while the reminders are still as they
+// were before the press.
+describe('unsubscribe page — when a change failed', () => {
+  afterEach(() => {
     previewReminderOptOut.mockReset();
-    previewReminderOptOut.mockResolvedValue(ok(optedInTarget));
   });
 
-  it('shows the failure message when error=off after a failed opt-out', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok', error: 'off' }),
-    });
-    const { container } = render(page);
-    expect(container.textContent).toContain(OFF_ERROR);
+  it.each([
+    ['turn them back on, and they are still off', optedOutTarget, 'on', TURN_ON_FAILED],
+    ['turn them off, and they are still on', optedInTarget, 'off', TURN_OFF_FAILED],
+  ])('says it couldn’t %s', async (_, target, error, message) => {
+    previewReminderOptOut.mockResolvedValue(ok(target));
+    await renderPage({ p: 'par_1', token: 'tok', error });
+    expect(screen.getByRole('alert').textContent).toBe(message);
   });
 
-  it('does not show the failure message for a stale error=on on the confirm page', async () => {
-    const page = await UnsubscribePage({
-      params: Promise.resolve({ slug: 'bake-sale' }),
-      searchParams: Promise.resolve({ p: 'par_1', token: 'tok', error: 'on' }),
-    });
-    const { container } = render(page);
-    expect(container.querySelector('[role="alert"]')).toBeNull();
+  it.each<[string, OptOutTarget, Record<string, string>, string]>([
+    [
+      'the reminders went off after a failed try',
+      optedOutTarget,
+      { error: 'off' },
+      'Reminders are off',
+    ],
+    [
+      'they came back on after a failed try',
+      optedInTarget,
+      { error: 'on' },
+      'Stop reminder emails?',
+    ],
+    [
+      'an old link’s error=1 sits beside a change that worked',
+      optedOutTarget,
+      { done: 'off', error: '1' },
+      'Reminders turned off',
+    ],
+    ['the address reports nothing', optedOutTarget, {}, 'Reminders are off'],
+  ])('shows no failure when %s', async (_, target, params, heading) => {
+    previewReminderOptOut.mockResolvedValue(ok(target));
+    await renderPage({ p: 'par_1', token: 'tok', ...params });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(heading);
   });
 });
 

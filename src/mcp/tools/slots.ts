@@ -19,7 +19,7 @@ import {
 } from '@/services/slots';
 import { defineTool } from '../registry';
 import { slotOut } from './signups-read';
-import { SLOT_VALUE_FORMATS, SLOT_VALUES_GUIDE } from './guides';
+import { SLOT_VALUE_FORMATS, SLOT_VALUES_GUIDE, keysTaken } from './guides';
 
 /**
  * Like the REST bulk row, but an omitted capacity means 1, as it does in
@@ -29,9 +29,12 @@ import { SLOT_VALUE_FORMATS, SLOT_VALUES_GUIDE } from './guides';
  * Strict, so a sortOrder from an assistant that remembers the old input is
  * refused: dropping it would put the slot last and report a success.
  */
-const SlotRowSchema = SlotBulkRowSchema.omit({ sortOrder: true })
-  .extend({ capacity: SlotCreateInputSchema.shape.capacity })
-  .strict('A row takes values and capacity only. To place rows, pass beforeSlotId.');
+const SlotRowShape = SlotBulkRowSchema.omit({ sortOrder: true }).extend({
+  capacity: SlotCreateInputSchema.shape.capacity,
+});
+const SlotRowSchema = SlotRowShape.strict(
+  `A row takes ${keysTaken(SlotRowShape.shape)} only. To place rows, pass beforeSlotId.`,
+);
 
 export const addSlotsTool = defineTool({
   name: 'add_slots',
@@ -59,9 +62,10 @@ export const addSlotsTool = defineTool({
  * tie with another's. The browser sends both halves of a swap; an assistant
  * sent one, so it gets reorder_slots, which takes the whole order.
  */
-const SlotUpdateSchema = SlotUpdateInputSchema.omit({ sortOrder: true })
-  .extend({ slotId: z.string() })
-  .strict('update_slot takes values, capacity and status. To reorder, call reorder_slots.');
+const SlotUpdateInput = SlotUpdateInputSchema.omit({ sortOrder: true });
+const SlotUpdateSchema = SlotUpdateInput.extend({ slotId: z.string() }).strict(
+  `update_slot takes ${keysTaken(SlotUpdateInput.shape)}. To reorder, call reorder_slots.`,
+);
 
 export const updateSlotTool = defineTool({
   name: 'update_slot',
@@ -78,9 +82,15 @@ export const updateSlotTool = defineTool({
   },
 });
 
-/** update_slot's input for each slot, strict for the same reason. */
-const SlotUpdateRowToolSchema = SlotUpdateRowSchema.strict(
-  'A row takes slotId, values, capacity and status. To reorder, call reorder_slots.',
+/**
+ * update_slot's input for each slot, strict for the same reason. Built with
+ * slotId first, so the refusal names it first, as a row is written.
+ */
+const SlotUpdateRowShape = z
+  .object({ slotId: SlotUpdateRowSchema.shape.slotId })
+  .extend(SlotUpdateRowSchema.omit({ slotId: true }).shape);
+const SlotUpdateRowToolSchema = SlotUpdateRowShape.strict(
+  `A row takes ${keysTaken(SlotUpdateRowShape.shape)}. To reorder, call reorder_slots.`,
 );
 
 export const updateSlotsTool = defineTool({
@@ -123,7 +133,7 @@ export const reorderSlotsTool = defineTool({
   scope: 'signups:write',
   title: 'Reorder slots',
   description:
-    "Put a signup's slots in a new order in one call. Pass every slot id of the signup exactly once, in the order the organizer wants them shown. Get the ids from get_signup, or from the result of create_signup or add_slots. A list that leaves a slot out or names one twice is refused and nothing changes.",
+    "Put a signup's slots in a new order in one call. Pass every slot id of the signup exactly once, in the order the organizer wants them shown. When the signup is grouped by a date field, its days still show earliest first, and this order applies within each day. Get the ids from get_signup, or from the result of create_signup or add_slots. A list that leaves a slot out or names one twice is refused and nothing changes.",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: SlotReorderInputSchema.extend({ signupId: z.string() }),
   handler: async (ctx, input) => {

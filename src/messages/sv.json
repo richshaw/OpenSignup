@@ -976,7 +976,6 @@
     },
     "settings": {
       "title": "Inställningar",
-      "signedInAs": "Inloggad som <account>{email}</account>.",
       "connectedApps": {
         "title": "Anslutna appar",
         "description": "AI-assistenter och andra appar som du har gett åtkomst till ditt konto, och hur du kopplar från dem."
@@ -1179,18 +1178,26 @@
             "open": "Öppna passet genom att välja det där det står <ui>{emptySlot}</ui>.",
             "what": "I rutan <ui>{what}</ui> skriver du vad passet gäller, till exempel ”{example}”.",
             "date": "Ange ett datum i rutan <ui>{date}</ui>.",
-            "spots": "I rutan <ui>{spots}</ui> skriver du hur många platser passet har. Om två familjer tar med fika till varje match skriver du 2. Lämna rutan tom för obegränsat antal.",
+            "spots": "I rutan <ui>{spots}</ui> skriver du hur många platser passet har. Om två familjer tar med fika till varje match skriver du 2. Töm rutan för obegränsat antal.",
             "slotAlt": "Ett pass som håller på att ändras, där {what} är {example}, ett datum är valt och {spots} är 2.",
             "done": "Välj <ui>{done}</ui> för att stänga passet. Ändringarna sparas medan du arbetar.",
             "addSlot": "Välj <ui>{addSlot}</ui> för nästa pass. Det nya passet öppnas, så att du kan fylla i det på samma sätt.",
-            "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under det, så att du kan ändra datumet.",
-            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. Du kan också dra i punkterna till vänster om passet. Om passen är grupperade efter datum kan ett pass bara flyttas inom sitt datum.",
+            "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under det, så att du kan ändra datumet. Har passet ett obegränsat antal platser, börjar det nya med 1 plats.",
+            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. På en dator kan du också peka på ett pass och dra i punkterna till vänster om det. Om passen är <link>grupperade efter datum</link> ser folk dagarna i tidsordning, och drar du ett pass till ett annat datum ändras passets datum.",
             "delete": "Du kan inte ångra att du raderar ett pass. Vill du ta bort ett pass du inte behöver, öppnar du det och väljer <ui>{delete}</ui>. Har folk anmält sig till det, raderas deras anmälningar också för gott. De försvinner från fliken <ui>{responses}</ui>, och vi mejlar dem inte om det. Lämna inte ett pass tomt: folk ser det som <ui>{untitledSlot}</ui>."
+          },
+          "fields": {
+            "heading": "Lägg till en tid eller lokal",
+            "lead": "Ett fält är en uppgift som varje pass har, till exempel datum. Så här lägger du till ett, till exempel för tid eller lokal:",
+            "open": "På fliken <ui>{build}</ui> väljer du <ui>{fields}</ui> och sedan <ui>{addField}</ui>.",
+            "name": "Skriv ett namn. För en tid väljer du typen <ui>{time}</ui>. För en lokal låter du typen vara som den är.",
+            "add": "Välj <ui>{addField}</ui> igen. Stäng sedan rutan med krysset högst upp.",
+            "fill": "Öppna varje pass och fyll i det nya fältet."
           },
           "publish": {
             "heading": "Publicera och dela länken",
             "preview": "Du kan kontrollera anmälningslistan först. Välj <ui>{preview}</ui> högst upp på sidan. På en telefon väljer du de tre punkterna högst upp och sedan <ui>{preview}</ui>. Den öppnas i en ny flik och visar det som folk kommer att se.",
-            "publish": "När du publicerar kan alla som har länken anmäla sig. Välj <ui>{publish}</ui> högst upp på sidan. På en telefon finns den längst ner på skärmen.",
+            "publish": "När du publicerar kan alla som har länken anmäla sig. Du kan stänga anmälningslistan senare, men den kan inte bli ett utkast igen. Välj <ui>{publish}</ui> högst upp på sidan. På en telefon finns knappen längst ner på skärmen.",
             "nothingYet": "Är alla pass tomma, ser du <ui>{nothingYet}</ui>, och anmälningslistan publiceras inte. Välj <ui>{fillItIn}</ui> för att öppna det första passet. Fyll i det och välj sedan <ui>{publish}</ui> igen.",
             "sendTheLink": "När den är publicerad ser du <ui>{sendTheLink}</ui>. Ingen har länken förrän du skickar den.",
             "panelAlt": "Rutan som öppnas när du har publicerat, med länken, {copyLink}, ett meddelande att skicka, {copyMessage}, {emailIt}, en QR-kod, {printSheet} och kod för en webbplats med {copyCode}.",
@@ -1200,7 +1207,7 @@
             "shareMenu": "På de flesta telefoner finns <ui>{shareOnPhone}</ui> i stället för de två knapparna. Den öppnar telefonens delningsmeny med meddelandet och länken.",
             "qr": "Till en affisch eller ett bord där folk anmäler sig väljer du <ui>{downloadQr}</ui> för att spara en QR-kod för länken, med anmälningslistans titel under. På en telefon väljer du <ui>{qrOnPhone}</ui> för att visa koden och sedan <ui>{saveImage}</ui>. De flesta telefoner öppnar då delningsmenyn, där du kan spara bilden eller skicka den. Välj <ui>{hideQrCode}</ui> för att dölja koden igen.",
             "print": "Vill du sätta upp ett anslag, väljer du <ui>{printSheet}</ui>. Då öppnas en sida att skriva ut, i en ny flik. Sidan har anmälningslistans titel och pass. Den visar hur många platser som är kvar i varje pass med begränsat antal platser. Den har också en QR-kod för länken, men visar aldrig vem som har anmält sig. Välj <ui>{print}</ui> för att skriva ut den. På sidan står vilken dag siffrorna gäller, eftersom papper inte ändras när folk anmäler sig.",
-            "website": "Vill du visa passen på din egen webbplats, letar du upp <ui>{putOnWebsite}</ui> och väljer <ui>{copyCode}</ui>. Klistra in koden på en sida på din webbplats. Där ser folk passen, och de anmäler sig på anmälningslistans egen sida.",
+            "website": "Du kan visa passen på din egen webbplats, om {instance} erbjuder det. Under <ui>{putOnWebsite}</ui> väljer du <ui>{copyCode}</ui> och klistrar in koden på en sida på din webbplats. Där ser folk passen, och de anmäler sig på anmälningslistans egen sida.",
             "again": "Vill du skicka länken igen senare, väljer du <ui>{share}</ui>. Den finns högst upp på sidan, eller längst ner på skärmen på en telefon. Du kan också välja kopieringsknappen bredvid <ui>{publicLink}</ui>.",
             "open": "Anmälningslistan är markerad som <ui>{open}</ui> högst upp på sidan. Vid varje pass ser du hur många av platserna som är upptagna.",
             "publishedAlt": "Överst på en anmälningslista som är markerad som {open}, med den offentliga länken och kopieringsknappen."
@@ -1217,7 +1224,7 @@
             "lead": "Har ett pass ett datum, får de som anmäler sig till det och anger en e-postadress ett påminnelsemejl {leadHours, plural, =24 {dagen innan} one {# timme innan} other {# timmar innan}}. Den som anmäler sig mindre än {cutoffHours, plural, one {# timme} other {# timmar}} innan passet får ingen påminnelse, eftersom bekräftelsemejlet redan har alla uppgifter. I varje påminnelse finns en länk för att stänga av dem.",
             "moved": "Ändrar du datum eller tid för ett pass som folk har anmält sig till, får de ett mejl. Det kommer ungefär {minutes, plural, one {# minut} other {# minuter}} efter din senaste ändring, med de nya uppgifterna. Det hör ihop med påminnelserna: stänger du av påminnelserna, får ingen veta när du flyttar ett pass.",
             "onByDefault": "Påminnelser är påslagna för varje ny anmälningslista. Så stänger du av dem:",
-            "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
+            "fields": "På fliken <ui>{build}</ui> väljer du <ui>{fields}</ui>.",
             "date": "Välj <ui>{date}</ui>.",
             "clear": "Avmarkera <ui>{reminderToggle}</ui> och välj sedan <ui>{save}</ui>.",
             "check": "Vill du se om påminnelserna är påslagna, tittar du under <ui>{reminders}</ui> på anmälningslistans flik <ui>{settings}</ui>."
@@ -1246,10 +1253,79 @@
             "already": "De som redan har anmält sig ser också det nya språket: på anmälningslistans sida och i de mejl de får från och med nu."
           }
         },
+        "groupYourSlots": {
+          "title": "Gruppera passen under rubriker",
+          "summary": "Lägg passen under rubriker, till exempel en för varje dag, så att folk hittar det pass de söker.",
+          "description": "Lägg passen på din anmälningslista under rubriker, till exempel en för varje dag eller lag, så att folk hittar rätt. Du kan ändra eller ta bort dem när som helst.",
+          "intro": "Har din anmälningslista många pass kan du lägga dem under rubriker, till exempel en för varje dag. Även de som anmäler sig ser rubrikerna.",
+          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som varje pass har, till exempel datum.",
+          "choose": {
+            "heading": "Välj vad du vill gruppera efter",
+            "lead": "Varje rubrik kommer från ett fält. Grupperar du efter datum hamnar pass på samma dag tillsammans. Det hjälper mest när flera pass har samma dag, lag eller lokal.",
+            "signup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>. Den öppnas på fliken <ui>{build}</ui>.",
+            "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
+            "menu": "Välj menyn bredvid <ui>{groupBy}</ui>. Där står det <ui>{noGroup}</ui> tills du har valt ett fält.",
+            "field": "Välj ett fält, till exempel <ui>{date}</ui>. Det går inte att gruppera efter en tid, ett tal eller ett belopp.",
+            "menuAlt": "Rutan {fields} med en öppen meny bredvid {groupBy}. Menyn har alternativen {noGroup}, {what} och {date}.",
+            "close": "Stäng rutan med krysset högst upp. Nu ligger passen under rubriker, och ändringen är sparad.",
+            "groupedAlt": "Tre pass på fliken {build} under två datumrubriker, med {addSlot} under varje rubrik och {addDate} längst ner.",
+            "stop": "Vill du ta bort rubrikerna öppnar du samma meny och väljer <ui>{noGroup}</ui>. Passen behåller alla sina uppgifter."
+          },
+          "change": {
+            "heading": "Lägg till och ändra rubriker",
+            "emails": "Om du ändrar datumet för ett pass, eller datumrubriken det ligger under, kan de som är anmälda till passet få ett mejl.",
+            "addSlot": "Vill du lägga till ett pass under en rubrik väljer du <ui>{addSlot}</ui> under den. Det nya passet har redan rubrikens dag, lag eller lokal.",
+            "addDate": "Grupperar du efter datum väljer du <ui>{addDate}</ui> för en dag till. En rubrik med texten <ui>{setDate}</ui> visas. Välj den och ange dagen innan du lägger till fler.",
+            "rename": "Vill du ändra en rubrik väljer du den. Då ändras alla pass under den.",
+            "drag": "Vill du flytta ett pass till en annan rubrik öppnar du det och ändrar datum, lag eller lokal. På en dator kan du också ta tag i punkterna till vänster om passet och dra det till ett pass under den rubriken.",
+            "empty": "Pass där du inte har fyllt i datum, lag eller lokal hamnar tillsammans under en egen rubrik."
+          },
+          "order": {
+            "heading": "Kontrollera ordningen som andra ser",
+            "differs": "Grupperar du efter datum ser andra dagarna i tidsordning, precis som du. Är rubrikerna inte datum kan andra se dem i en annan ordning än du. Du ser dem från A till Ö, och andra ser dem i den ordning passen har när de inte är grupperade.",
+            "preview": "Välj <ui>{preview}</ui> högst upp på sidan för att kontrollera. På en telefon väljer du de tre punkterna bredvid anmälningslistans titel och sedan <ui>{preview}</ui>.",
+            "change": "Följ de här stegen för att ändra ordningen på rubriker som inte är datum. Tills du är klar ser andra passen utan rubriker.",
+            "ungroup": "Välj <ui>{noGroup}</ui> i samma meny som förut.",
+            "move": "<link>Flytta passen</link> till den ordning du vill ha på rubrikerna. Bara det första passet för varje rubrik spelar roll.",
+            "regroup": "Gruppera passen igen."
+          }
+        },
         "putASignupOnYourWebsite": {
           "title": "Lägg ut en anmälningslista på din webbplats",
           "summary": "Länka till din anmälningslista från din webbplats, visa passen där eller lägg upp ett kort meddelande.",
           "description": "Lägg ut din anmälningslista på din egen webbplats: länka till den, visa passen och platserna som är kvar på en sida eller lägg upp ett kort meddelande om den."
+        },
+        "downloadWhoSignedUp": {
+          "title": "Ladda ned en lista över alla anmälda",
+          "summary": "Spara en lista över alla som har anmält sig, som en fil du kan öppna i ett kalkylprogram.",
+          "description": "Spara en CSV-fil över alla som har anmält sig, med namn, e-postadresser, pass och kommentarer. Öppna den i ett kalkylprogram.",
+          "intro": "Du kan spara en CSV-fil över alla som har anmält sig. Den öppnas i ett kalkylprogram, till exempel Excel eller Google Kalkylark, så att du kan sortera den, skriva ut den eller spara en kopia.",
+          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Varje pass har en eller flera platser som folk kan ta.",
+          "download": {
+            "heading": "Ladda ned filen",
+            "private": "Filen innehåller namn, e-postadresser och kommentarer. Dela den bara med dem som behöver den.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseResponses": "Välj fliken <ui>{responses}</ui> under anmälningslistans titel.",
+            "chooseDownload": "Välj <ui>{downloadCsv}</ui> ovanför listan med personer. Länken visas när någon har anmält sig.",
+            "alt": "Fliken {responses} med två anmälda personer och {downloadCsv} ovanför dem.",
+            "open": "Öppna filen bland dina nedladdningar. Ser den inte rätt ut importerar du den i kalkylprogrammet i stället.",
+            "again": "Filen ändras inte när fler anmäler sig. Ladda ned den igen för att få den senaste."
+          },
+          "count": {
+            "heading": "Innan du räknar eller mejlar",
+            "status": "I filen finns också de som inte längre är anmälda. I kolumnen <ui>{status}</ui> står det <ui>{confirmed}</ui> om personen fortfarande är anmäld, <ui>{cancelled}</ui> om personen har avbokat och <ui>{removed}</ui> om en arrangör har tagit bort personen.",
+            "confirmedOnly": "Mejla bara dem där det står <ui>{confirmed}</ui>. Vill du se hur många platser som är upptagna lägger du ihop siffrorna i kolumnen <ui>{spots}</ui> för dem, eftersom en person kan ta flera.",
+            "held": "På vissa webbplatser kan det också stå <ui>{held}</ui>, för en plats som är upptagen men inte bekräftad än. Räkna med de platserna också."
+          },
+          "inside": {
+            "heading": "Vad som finns i filen",
+            "rows": "Varje rad är en person på ett pass, i den ordning de anmälde sig. Den som är anmäld till två pass har två rader.",
+            "fields": "De första kolumnerna är passets uppgifter, till exempel <ui>{what}</ui> och <ui>{date}</ui>.",
+            "person": "Sedan kommer <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> och <ui>{notes}</ui>.",
+            "signedUp": "<ui>{signedUp}</ui> är när personen anmälde sig. Klockslaget kan skilja sig från din klocka, eftersom det står i världstid (UTC).",
+            "site": "Vissa webbplatser lägger till egna kolumner sist.",
+            "emptySlots": "Pass som ingen har tagit finns inte i filen. Inte heller personer på pass som du har raderat."
+          }
         },
         "takeSomeoneOffASlot": {
           "title": "Ta bort någon från ett pass",
@@ -1268,7 +1344,7 @@
           },
           "next": {
             "heading": "Vad som händer sedan",
-            "spotOpens": "Platsen blir ledig. Så länge anmälningslistan är öppen kan någon annan anmäla sig till platsen. Hade personen flera platser, blir alla lediga.",
+            "spotOpens": "Platsen blir ledig. Så länge anmälningslistan är öppen kan vem som helst anmäla sig till platsen, även personen du tog bort. Hade personen flera platser, blir alla lediga.",
             "staysListed": "Personen finns kvar på fliken <ui>{responses}</ui>, markerad som <ui>{removed}</ui>. Antalet på fliken minskar med ett.",
             "noEmail": "Personen får inget mejl om det. Ingen påminnelse heller, utom om den redan hade skickats när du tog bort personen.",
             "theirLink": "Öppnar personen sin länk för att ändra eller avboka, står det <ui>{removedPage}</ui>, med passets namn."
@@ -1360,15 +1436,16 @@
           "control": "Du ser vad den ber om att få göra innan du tillåter det, och du kan koppla från den när som helst.",
           "can": {
             "heading": "Vad en assistent kan göra",
-            "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är en plats i ett pass. Med de behörigheter du tillåter kan en assistent arbeta med dina anmälningslistor på samma sätt som du:",
+            "lead": "Ett pass är en sak som folk kan anmäla sig till. En plats är utrymme för en person i ett pass. Med de behörigheter du tillåter kan en assistent:",
             "see": "Se dina anmälningslistor, deras pass och hur många platser i varje pass som är tagna.",
             "make": "Skapa en ny anmälningslista med alla dess pass. Den börjar som ett utkast, så ingen kan anmäla sig förrän den är publicerad.",
             "copy": "Kopiera en anmälningslista för att <link>köra den igen</link>. Assistenten kan flytta kopians datum så att de börjar en dag som du väljer. Kopian är ett nytt utkast, och ingen som har anmält sig följer med.",
             "change": "Ändra en anmälningslistas titel, beskrivning, stängningstid, påminnelsemejl, fält och pass. Ett fält är en uppgift som varje pass har, till exempel datum.",
             "email": "Göra e-postadressen valfri för dem som anmäler sig, eller obligatorisk igen. Den som inte fyller i den får inga mejl.",
             "status": "Publicera, stänga, öppna igen, arkivera eller radera en anmälningslista. Att arkivera eller radera går inte att ångra.",
+            "slots": "Stänga ett enskilt pass eller öppna det igen, eller stänga varje pass ett visst antal timmar innan det börjar. Det kan du inte göra själv i {instance}, så vill du ändra tillbaka får du be assistenten om det.",
             "noPeople": "Den kan inte se namn eller e-postadresser för dem som anmäler sig.",
-            "actsAsYou": "Den agerar i ditt namn, så den kan inte göra något som du inte kan göra själv. Det den läser i dina anmälningslistor går till den som driver assistenten, precis som allt du skriver till den."
+            "actsAsYou": "Den agerar i ditt namn, så den kan bara se och ändra anmälningslistor som du själv kan se och ändra. Det den läser i dina anmälningslistor går till den som driver assistenten, precis som allt du skriver till den."
           },
           "add": {
             "heading": "Lägg till {instance} i din assistent",
@@ -1420,14 +1497,14 @@
             "heading": "Prova",
             "chatgpt": "Skriv @ i ditt meddelande i ChatGPT och välj pluginet. Gör det igen i varje senare meddelande som behöver {instance}.",
             "ask": "Be om en anmälningslista med dina egna ord. Till exempel:",
-            "snacks": "Skapa en anmälningslista för fikaansvar till sex lördagsmatcher, med start den 3 oktober. Två familjer tar med fika till varje match.",
+            "snacks": "Skapa en anmälningslista för fikaansvar till sex lördagsmatcher, med start den första lördagen i oktober. Två familjer tar med fika till varje match.",
             "conferences": "Lägg upp utvecklingssamtal den 11 mars: pass på 15 minuter från 15.30 till 17.00, en familj per pass.",
             "draft": "Assistenten skapar den som ett utkast. Du hittar den på sidan <ui>{yourSignups}</ui>, markerad som utkast. Kontrollera alla pass där innan du publicerar.",
             "publish": "När den ser rätt ut publicerar du den själv eller ber assistenten göra det. Då är den öppen, och alla som har länken kan anmäla sig.",
             "later": "Senare kan du fråga hur det går för en anmälningslista, eller ändra den. Till exempel:",
             "foodDrive": "Vilka pass på min anmälningslista för matinsamlingen har fortfarande lediga platser? Lägg till ett pass från 15.00 till 18.00 den 17 april, för sex personer.",
             "again": "Vill du köra samma anmälningslista igen, till exempel nästa säsong, ber du assistenten om en kopia:",
-            "copy": "Kopiera min anmälningslista för fikaansvar till vårens matcher, med start den 6 mars.",
+            "copy": "Kopiera min anmälningslista för fikaansvar till vårens matcher, med start den första lördagen i mars.",
             "copyDraft": "Kopian är ett nytt utkast, och du hittar den också på sidan <ui>{yourSignups}</ui>. Anmälningslistan du kopierade ändras inte."
           },
           "lasts": {

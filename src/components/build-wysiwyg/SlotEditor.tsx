@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Copy, Hash, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -15,6 +15,7 @@ import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
 import { SiteCellLine } from './site-lines';
+import { ValueInput } from './ValueInput';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type SlotEditorProps = {
@@ -25,10 +26,6 @@ type SlotEditorProps = {
    */
   label: string;
   fields: BuildField[];
-  /** Focus the first field's control when the editor opens. */
-  focusOnOpen?: boolean;
-  /** Called once the editor has taken focus, so the request can be cleared. */
-  onFocused?: () => void;
   /** Spots taken on this slot when the page loaded (`committedBySlot`). */
   taken: number;
   /**
@@ -111,8 +108,6 @@ export function SlotEditor({
   row,
   label,
   fields,
-  focusOnOpen = false,
-  onFocused,
   taken,
   held = 0,
   remindersOn,
@@ -130,13 +125,6 @@ export function SlotEditor({
 }: SlotEditorProps) {
   const t = useTranslations('organizer.build');
   const { locale, lang } = useSignupLanguage();
-  const gridRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!focusOnOpen) return;
-    gridRef.current?.querySelector<HTMLElement>('input, select, button')?.focus();
-    onFocused?.();
-  }, [focusOnOpen, onFocused]);
-
   // Move up and Move down, the keyboard's way to reorder slots (the grip is
   // for dragging only). Each says on the status line where the slot went, or
   // that it's already at that end. At an end its button is aria-disabled,
@@ -201,7 +189,8 @@ export function SlotEditor({
       className="px-3.5 pb-3.5 pt-3"
       data-testid={`slot-editor-${row.id}`}
       // Where BuildWysiwyg finds the editor, and each field's box in it, to
-      // put focus in when Publish's check opens this slot.
+      // put focus in when the editor opens by keyboard, by Add a slot, by
+      // Duplicate or from Publish's check.
       data-slot-editor={row.id}
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
@@ -285,7 +274,7 @@ export function SlotEditor({
       <span role="status" className="sr-only">
         {needsNote ?? (willEmailMove ? movedNote : '')}
       </span>
-      <div ref={gridRef} className={FIELD_GRID}>
+      <div className={FIELD_GRID}>
         {fields.map((f) => {
           const fieldType = f.config.fieldType;
           const TypeIcon = FIELD_TYPE_META[fieldType].icon;
@@ -331,12 +320,11 @@ export function SlotEditor({
                   className={FIELD_VALUE_INPUT_CLASS}
                 />
               ) : (
-                <input
+                <ValueInput
                   {...control.input}
                   placeholder={t(`placeholder.${control.fieldType}`)}
                   value={row.values[f.ref] ?? ''}
                   onChange={(e) => onCellChange(f.ref, e.target.value)}
-                  className={FIELD_VALUE_INPUT_CLASS}
                   aria-label={t('editor.value', { field: f.name })}
                 />
               )}

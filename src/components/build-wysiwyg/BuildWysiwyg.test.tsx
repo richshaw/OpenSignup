@@ -237,52 +237,65 @@ describe('BuildWysiwyg — group headers', () => {
     expect(screen.queryByRole('button', { name: /Group header.*Sat, Nov 21/ })).toBeNull();
   });
 
-  it('renames exactly the slots its empty group shows', async () => {
-    const fetchMock = vi.fn().mockImplementation(
-      async () =>
-        new Response(JSON.stringify({ data: {} }), {
+  // `__empty__` is the code's own name for the group with no value, so a slot
+  // whose team really is that text shows there, and has to be saved with the rest.
+  it('names every slot in the empty group when its header is filled in, and no other slot', async () => {
+    const saves: { url: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        saves.push({ url, body: JSON.parse(String(init?.body)) });
+        return new Response(JSON.stringify({ data: {} }), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
-        }),
+        });
+      }),
     );
-    vi.stubGlobal('fetch', fetchMock);
     render(
       <BuildWysiwyg
         {...baseProps}
         initialFields={[
           {
-            id: 'f-who',
-            ref: 'who',
-            label: 'Who',
+            id: 'f-team',
+            ref: 'team',
+            label: 'Team',
             fieldType: 'text',
             sortOrder: 0,
             config: { fieldType: 'text', maxLength: 200 },
           },
         ]}
-        initialSettings={{ ...settings, groupByFieldRefs: ['who'] }}
+        initialSettings={{ ...settings, groupByFieldRefs: ['team'] }}
         initialSlots={[
-          { id: 'slot_blank', capacity: 1, sortOrder: 0, values: { who: '' } },
-          { id: 'slot_unset', capacity: 1, sortOrder: 1, values: {} },
-          { id: 'slot_literal', capacity: 1, sortOrder: 2, values: { who: '__empty__' } },
-          { id: 'slot_named', capacity: 1, sortOrder: 3, values: { who: 'Ann' } },
+          { id: 'slot_greeter', capacity: 2, sortOrder: 0, values: { team: '__empty__' } },
+          { id: 'slot_dishwasher', capacity: 3, sortOrder: 1, values: { team: 'Kitchen' } },
+          { id: 'slot_usher', capacity: 4, sortOrder: 2, values: {} },
+          { id: 'slot_cloakroom', capacity: 1, sortOrder: 3, values: { team: '' } },
         ]}
       />,
     );
+    const headers = () =>
+      screen
+        .getAllByRole('button', { name: /Group header/ })
+        .map((button) => button.getAttribute('aria-label'));
+    expect(headers()).toEqual(['Group header — Kitchen', 'Group header — Set team']);
 
-    const headers = screen.getAllByRole('button', { name: /Group header/ });
-    // Ann's group sorts first; the empty group, holding the literal `__empty__` too, last.
-    fireEvent.click(headers[headers.length - 1]!);
-    const input = screen.getByRole('textbox', { name: /Group header/ });
-    fireEvent.change(input, { target: { value: 'Bea' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group header — Set team' }));
+    const input = screen.getByRole('textbox', { name: 'Group header — Set team' });
+    fireEvent.change(input, { target: { value: 'Front of house' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const patched = fetchMock.mock.calls
-      .map(([url]) => String(url))
-      .filter((url) => url.startsWith('/api/slots/'))
-      .map((url) => url.slice('/api/slots/'.length))
-      .sort();
-    expect(patched).toEqual(['slot_blank', 'slot_literal', 'slot_unset']);
+    // Shown once every save has landed, so a stray one would be in by now.
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
+    const body = { values: { team: 'Front of house' } };
+    expect(saves).toHaveLength(3);
+    expect(saves).toEqual(
+      expect.arrayContaining([
+        { url: '/api/slots/slot_greeter', body },
+        { url: '/api/slots/slot_usher', body },
+        { url: '/api/slots/slot_cloakroom', body },
+      ]),
+    );
+    expect(headers()).toEqual(['Group header — Front of house', 'Group header — Kitchen']);
   });
 
   it('puts a slot whose group value is only spaces in the empty group, as the public page does', () => {
@@ -564,6 +577,23 @@ describe('BuildWysiwyg — Add a slot', () => {
     const editor = await screen.findByTestId('slot-editor-slot_new');
     expect(screen.queryByTestId('slot-editor-slot_a')).toBeNull();
     expect(editor.querySelector('input[aria-label="Name value"]')).toHaveFocus();
+  });
+
+  it('scrolls the new slot to the middle of the screen', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      vi.stubGlobal('fetch', answerAdd({ id: 'slot_new', values: {} }));
+      render(<BuildWysiwyg {...baseProps} initialFields={[nameField]} initialSlots={[]} />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Add a slot' }));
+      });
+      const editor = await screen.findByTestId('slot-editor-slot_new');
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' });
+      expect(scrollIntoView.mock.contexts[0]).toBe(editor);
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it('puts focus in the first field without a value when the slot is added under a group', async () => {
@@ -1005,6 +1035,21 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     expect(
       within(screen.getByTestId('slot-editor-slot_a')).getByRole('textbox', { name: 'What value' }),
     ).toHaveFocus();
+  });
+
+  it('scrolls a slot opened by keyboard only as far as its focused box needs', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      renderBuild();
+      fireEvent.click(screen.getByRole('button', { name: /^Edit slot — Cleanup, / }), {
+        detail: 0,
+      });
+      expect(screen.getByRole('textbox', { name: 'What value' })).toHaveFocus();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it('leaves focus alone when a click or tap opens a slot, so a phone keeps its keyboard down', () => {

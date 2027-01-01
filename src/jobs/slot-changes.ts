@@ -55,12 +55,12 @@ const moveUntoldRules = {
   // The mail server refused this email for good for the slot's time now, so
   // another try would be refused again. Kept out of toldDifferentTime: the
   // participant never got it, so a reminder still says the time changed.
-  // Not scoped to the signup, for the reason `moveOfSlot` gives.
+  // Not scoped to the signup, for the reason `moveOfThisSlot` gives.
   'address refused for this time': sql`NOT EXISTS (
     SELECT 1 FROM activity r
     WHERE r.event_type = 'slot.change_refused'
       AND (r.payload->>'commitmentId') = ${commitments.id}
-      AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged()}
+      AND (r.payload->>'slotAt')::timestamptz = ${slotTimeAsLogged}
   )`,
 } satisfies Record<string, SQL>;
 

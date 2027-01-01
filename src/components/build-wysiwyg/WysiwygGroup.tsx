@@ -1,5 +1,6 @@
 'use client';
 
+import { memo, useMemo, useRef, type RefObject } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { parseTimeValue } from '@/lib/reminder-fields';
@@ -37,10 +38,6 @@ type WysiwygGroupProps = {
   /** The spots taken a slot's refused Spots number was below (`capacityRefusal`). */
   capacityRefusal: (rowId: string) => number | undefined;
   expandedRowId: string | null;
-  /** The row whose editor takes focus when it opens: a copy just made by Duplicate. */
-  focusRowId: string | null;
-  /** Called once that row's editor has taken focus. */
-  onRowFocused: () => void;
   /** Opens a row's editor (`byKeyboard` as `WysiwygSlot`'s `onExpand`), or closes it with null. */
   onExpandRow: (rowId: string | null, byKeyboard?: boolean) => void;
   onEditCell: (rowId: string, fieldRef: string, value: string) => void;
@@ -72,8 +69,6 @@ export function WysiwygGroup({
   slotMoved,
   capacityRefusal,
   expandedRowId,
-  focusRowId,
-  onRowFocused,
   onExpandRow,
   onEditCell,
   onSetCapacity,
@@ -89,7 +84,23 @@ export function WysiwygGroup({
   const t = useTranslations('organizer.build');
   // Non-group fields in organizer order. WysiwygSlot treats index 0 as the
   // collapsed row's anchor — order matters, no type-based promotion here.
-  const displayFields = fields.filter((f) => f.ref !== groupField?.ref);
+  const groupRef = groupField?.ref;
+  const displayFields = useMemo(() => fields.filter((f) => f.ref !== groupRef), [fields, groupRef]);
+  // The handlers above are new on most renders of the tab. Each row reads
+  // them from here when it's used, so a row's props stay the same while
+  // nothing about it changed, and typing in one slot renders that slot alone.
+  const latest: RowHandlers = {
+    rows: group.rows,
+    onExpandRow,
+    onEditCell,
+    onSetCapacity,
+    onAddEnumOption,
+    onMoveRow,
+    onDuplicateRow,
+    onDeleteRow,
+  };
+  const handlers = useRef(latest);
+  handlers.current = latest;
 
   return (
     <div>
@@ -115,7 +126,7 @@ export function WysiwygGroup({
           rounded-lg (14px) less the 1px border. */}
       <div className="flex flex-col gap-0 rounded-lg border border-surface-sunk bg-white">
         {group.rows.map((row, i) => (
-          <WysiwygSlot
+          <GroupRow
             key={row.id}
             row={row}
             taken={takenBySlot[row.id] ?? 0}
@@ -126,22 +137,10 @@ export function WysiwygGroup({
             fields={fields}
             displayFields={displayFields}
             expanded={expandedRowId === row.id}
-            focusOnOpen={focusRowId === row.id}
-            onFocused={onRowFocused}
-            onExpand={(byKeyboard) => onExpandRow(row.id, byKeyboard)}
-            onCollapse={() => onExpandRow(null)}
-            onEditCell={(ref, v) => onEditCell(row.id, ref, v)}
-            onSetCapacity={(c) => onSetCapacity(row.id, c)}
-            onAddEnumOption={onAddEnumOption}
             position={i + 1}
             groupSize={group.rows.length}
-            onMove={(direction) => {
-              const neighborId = neighborInGroup(group.rows, row.id, direction);
-              if (neighborId) onMoveRow(row.id, neighborId);
-            }}
-            onDuplicate={() => onDuplicateRow(row.id)}
-            onDelete={() => onDeleteRow(row.id)}
             reorder={reorder}
+            handlers={handlers}
           />
         ))}
         <button
@@ -160,6 +159,56 @@ export function WysiwygGroup({
     </div>
   );
 }
+
+/** What a group's rows call back, as the group last rendered it. */
+type RowHandlers = Pick<
+  WysiwygGroupProps,
+  | 'onExpandRow'
+  | 'onEditCell'
+  | 'onSetCapacity'
+  | 'onAddEnumOption'
+  | 'onMoveRow'
+  | 'onDuplicateRow'
+  | 'onDeleteRow'
+> & { rows: BuildRow[] };
+
+type GroupRowProps = Omit<
+  Parameters<typeof WysiwygSlot>[0],
+  | 'onExpand'
+  | 'onCollapse'
+  | 'onEditCell'
+  | 'onSetCapacity'
+  | 'onAddEnumOption'
+  | 'onMove'
+  | 'onDuplicate'
+  | 'onDelete'
+> & { handlers: RefObject<RowHandlers> };
+
+/**
+ * One slot row of a group, rendered again only when its own props change.
+ * Its callbacks read the group's handlers when they're called, not when the
+ * row rendered, so a row that skipped a render never calls an old one.
+ */
+const GroupRow = memo(function GroupRow({ handlers, ...props }: GroupRowProps) {
+  const id = props.row.id;
+  const h = () => handlers.current;
+  return (
+    <WysiwygSlot
+      {...props}
+      onExpand={(byKeyboard) => h().onExpandRow(id, byKeyboard)}
+      onCollapse={() => h().onExpandRow(null)}
+      onEditCell={(ref, v) => h().onEditCell(id, ref, v)}
+      onSetCapacity={(c) => h().onSetCapacity(id, c)}
+      onAddEnumOption={(fieldId, value) => h().onAddEnumOption(fieldId, value)}
+      onMove={(direction) => {
+        const neighborId = neighborInGroup(h().rows, id, direction);
+        if (neighborId) h().onMoveRow(id, neighborId);
+      }}
+      onDuplicate={() => h().onDuplicateRow(id)}
+      onDelete={() => h().onDeleteRow(id)}
+    />
+  );
+});
 
 /** A header's type, which a time header's dash takes too. */
 const HEADER_TYPE = 'text-lg font-semibold tracking-tight text-ink';

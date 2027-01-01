@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { PgSelect } from 'drizzle-orm/pg-core';
 import type { Db, Queryable } from '@/db/client';
 import { commitments } from '@/db/schema/commitments';
@@ -8,20 +8,34 @@ import { slots } from '@/db/schema/slots';
 import { SLOT_CHANGE_SETTLE_MINUTES } from '@/lib/reminder-eligibility';
 
 /**
- * Who the worker may email about a slot they hold, as named SQL rules over a
- * query joining commitments, participants, slots and signups. Reminders and
- * slot-change emails both start from these, so the reminders setting and a
- * participant's unsubscribe silence both, and a change to one rule is a
- * change to both. Each rule holds when the email may go out, and its name says
- * why it can't when it doesn't.
+ * Who may be emailed about a commitment at all, as named SQL rules over a
+ * query joining commitments, participants, slots and signups: the confirmation
+ * email applies these, and the worker's emails apply them as part of
+ * `notifiableRules`. Each rule holds when the email may go out, and its name
+ * says why it can't when it doesn't.
+ */
+export const sendableRules = {
+  // Not a held one (`tentative`): it may never become final, and its site
+  // says what it has to say (src/services/held-commitments.ts). Nor a
+  // cancelled one.
+  'commitment not confirmed': eq(commitments.status, 'confirmed'),
+  'signup deleted': isNull(signups.deletedAt),
+  // Participants who gave no email: there is nowhere to send one.
+  'participant has no email': isNotNull(participants.email),
+} satisfies Record<string, SQL>;
+
+/**
+ * Who the worker may email about a slot they hold: `sendableRules` and the
+ * rules below. Reminders and slot-change emails both start from these, so the
+ * reminders setting and a participant's unsubscribe silence both, and a
+ * change to one rule is a change to both. None of the rules below applies to
+ * the confirmation, which acknowledges a sign-up just made.
  *
  * The confirmation's promise of a reminder is the TypeScript side of the same
  * switches (`willSendReminder` in src/lib/reminder-eligibility.ts).
  */
 export const notifiableRules = {
-  // Not a held one (`tentative`): it may never become final, and its site
-  // says what it has to say (src/services/held-commitments.ts).
-  'commitment not confirmed': eq(commitments.status, 'confirmed'),
+  ...sendableRules,
   // 'closed' too, not just 'open'. Closing a signup means "no longer
   // collecting responses" — the commitments already made stay valid and
   // their participants still need the reminder. Excluding it silently
@@ -30,14 +44,11 @@ export const notifiableRules = {
   // closing the evening before the event now lands inside the window.
   // 'draft' and 'archived' stay excluded — never public, and put away.
   'signup not open or closed': or(eq(signups.status, 'open'), eq(signups.status, 'closed'))!,
-  'signup deleted': isNull(signups.deletedAt),
   'slot has no date': isNotNull(slots.slotAt),
   'slot passed': sql`${slots.slotAt} > now()`,
   'reminders off': sql`COALESCE((${signups.settings}->>'sendReminders')::boolean, true) = true`,
   // Participants who unsubscribed from this signup's reminders.
   'participant opted out': isNull(participants.remindersOptedOutAt),
-  // Participants who gave no email: there is nowhere to send one.
-  'participant has no email': isNotNull(participants.email),
 } satisfies Record<string, SQL>;
 
 /**
@@ -61,7 +72,7 @@ export function joinCommitmentTables<T extends PgSelect>(query: T) {
  * reminder's own timing count from this, so the two can't disagree.
  *
  * The row is found through `activity_confirmed_lookup`, by the commitment
- * alone, for the reason `moveOfSlot` gives.
+ * alone, for the reason `moveOfThisSlot` gives.
  */
 export const commitmentFinalAt = sql`coalesce(
   (
@@ -73,8 +84,8 @@ export const commitmentFinalAt = sql`coalesce(
 )`.mapWith(commitments.createdAt);
 
 /**
- * A `slot.rescheduled` row, aliased `m`, for the slot `slotId`, found through
- * `activity_move_lookup`.
+ * A `slot.rescheduled` row, aliased `m`, for the slot in the joined query,
+ * found through `activity_move_lookup`.
  *
  * Not scoped to the slot's signup, on purpose: a slot id is unique, and a move
  * is always recorded under its own slot's signup, so the result is the same,
@@ -82,13 +93,8 @@ export const commitmentFinalAt = sql`coalesce(
  * a reason to walk `activity_by_signup_occurred`, the signup's whole history,
  * page views included, for every commitment it checks.
  */
-export function moveOfSlot(slotId: SQL): SQL {
-  return sql`m.event_type = 'slot.rescheduled'
-  AND (m.payload->>'slotId') = ${slotId}`;
-}
-
-/** A `slot.rescheduled` row, aliased `m`, for the slot in the joined query. */
-export const moveOfThisSlot = moveOfSlot(sql`${slots.id}`);
+export const moveOfThisSlot: SQL = sql`m.event_type = 'slot.rescheduled'
+  AND (m.payload->>'slotId') = ${slots.id}`;
 
 /**
  * A slot's time cut to milliseconds, ready to compare with a time an activity
@@ -96,12 +102,9 @@ export const moveOfThisSlot = moveOfSlot(sql`${slots.id}`);
  * milliseconds, while `slots.slot_at` is a `timestamptz` that can hold
  * microseconds, so a comparison of the two must cut the column first or stop
  * matching. Wraps only the cut, so callers choose `=` or `IS DISTINCT FROM`.
- * `slotAt` is the joined slot's time unless given: any SQL expression, such as
- * a bound time.
+ * It reads the slot in the joined query.
  */
-export function slotTimeAsLogged(slotAt: SQLWrapper = slots.slotAt): SQL {
-  return sql`date_trunc('milliseconds', ${slotAt})`;
-}
+export const slotTimeAsLogged: SQL = sql`date_trunc('milliseconds', ${slots.slotAt})`;
 
 /**
  * The slot's time now is one the organizer moved it to: the newest move's `to`
@@ -119,7 +122,7 @@ export const slotTimeFromMove: SQL = sql`(
     WHERE ${moveOfThisSlot}
     ORDER BY m.occurred_at DESC
     LIMIT 1
-  ) = ${slotTimeAsLogged()}
+  ) = ${slotTimeAsLogged}
 )`;
 
 /**
@@ -189,7 +192,7 @@ const TOLD_EVENTS = sql`('commitment.confirmation_sent', 'reminder.sent', 'slot.
  * same way. The slot's side is compared as `slotTimeAsLogged`.
  */
 export const toldDifferentTime: SQL = (() => {
-  // Not scoped to the signup, for the reason `moveOfSlot` gives: the
+  // Not scoped to the signup, for the reason `moveOfThisSlot` gives: the
   // commitment id alone finds its rows, through `activity_told_lookup`.
   const lastTold = (column: SQL) => sql`(
     SELECT ${column} FROM activity t
@@ -209,7 +212,7 @@ export const toldDifferentTime: SQL = (() => {
     ORDER BY m.occurred_at ASC
     LIMIT 1
   )`;
-  const now = slotTimeAsLogged();
+  const now = slotTimeAsLogged;
   return sql`(CASE
     WHEN ${toldSlotAt} IS NOT NULL
       THEN (${toldSlotAt} #>> '{}')::timestamptz IS DISTINCT FROM ${now}

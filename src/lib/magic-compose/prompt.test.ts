@@ -3,7 +3,12 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RULES_IN_BOTH } from '@/lib/signup-rules';
 import { SignupCreateInputSchema } from '@/schemas/signups';
-import { REF_MAX_LENGTH, RefSchema, SlotFieldInputSchema } from '@/schemas/slot-fields';
+import {
+  FIELD_TYPES,
+  REF_MAX_LENGTH,
+  RefSchema,
+  SlotFieldInputSchema,
+} from '@/schemas/slot-fields';
 import { buildFollowUpMessages } from './follow-up';
 import { WHAT_OPTION_MAX_LENGTH, WHAT_OPTIONS_MAX, WHAT_OPTIONS_MIN } from './limits';
 import {
@@ -23,7 +28,7 @@ describe('system prompt', () => {
   const sys = buildMessages('x', { fallbackLocale: 'en' })[0]!.content;
 
   it('lists the closed fieldType enum', () => {
-    expect(sys).toContain('text, date, time, number, enum');
+    expect(sys).toContain(FIELD_TYPES.join(', '));
   });
 
   it('contains the "slots are the atom" rule', () => {
@@ -50,8 +55,17 @@ describe('system prompt', () => {
   it('caps fields and slots', () => {
     expect(sys).toContain(String(MAX_FIELDS));
     expect(sys).toContain(String(MAX_SLOTS));
-    expect(sys).toContain(`max ${REF_MAX_LENGTH} chars`);
-    expect(sys).toContain(`exceed ${MAX_SLOTS} slots`);
+  });
+
+  // Looked for in its own rule, since the same number can stand elsewhere in the prompt.
+  it.each([
+    ['ref must be', `max ${REF_MAX_LENGTH} chars`],
+    ['At least 1 field', `exceed ${MAX_SLOTS} slots`],
+  ])('gives the limit in the numbered rule that starts "%s"', (start, limit) => {
+    const rules = sys.split('\n').flatMap((line) => /^\d+\. (.*)/.exec(line)?.[1] ?? []);
+    expect(rules.filter((rule) => rule.startsWith(start))).toEqual([
+      expect.stringContaining(limit),
+    ]);
   });
 
   it('describes the structured refusal pattern', () => {
@@ -340,6 +354,39 @@ describe('MagicComposeDraftSchema', () => {
   it('rejects a title of only spaces', () => {
     const r = MagicComposeDraftSchema.safeParse({ ...valid, title: '   ' });
     expect(r.success).toBe(false);
+  });
+
+  describe('a money field', () => {
+    const moneyField = (currency?: unknown) => {
+      const r = MagicComposeDraftSchema.parse({
+        ...valid,
+        fields: [{ ref: 'price', label: 'Price', fieldType: 'money', currency }],
+        slots: [{ values: { price: 10 } }],
+      });
+      if (!('fields' in r)) throw new Error('expected a draft');
+      return r.fields[0];
+    };
+
+    it('keeps its currency, however the model cased it', () => {
+      expect(moneyField('EUR')).toMatchObject({ fieldType: 'money', currency: 'EUR' });
+      expect(moneyField(' eur ')).toMatchObject({ fieldType: 'money', currency: 'EUR' });
+    });
+
+    it.each([undefined, null, ''])('has none when the model gives %j', (currency) => {
+      expect(moneyField(currency)).toEqual({ ref: 'price', label: 'Price', fieldType: 'money' });
+    });
+
+    it.each(['PKR', '€'])('becomes a number in %s, which no money field can be in', (currency) => {
+      expect(moneyField(currency)).toEqual({ ref: 'price', label: 'Price', fieldType: 'number' });
+    });
+  });
+
+  it("ignores a currency on a field that isn't money", () => {
+    const r = MagicComposeDraftSchema.safeParse({
+      ...valid,
+      fields: [{ ref: 'item', label: 'Item', fieldType: 'text', currency: 'none' }],
+    });
+    expect(r.success).toBe(true);
   });
 
   it('accepts a structured refusal payload (no fields or slots required)', () => {

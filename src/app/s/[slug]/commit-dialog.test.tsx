@@ -317,18 +317,17 @@ describe('<CommitDialog /> sheet', () => {
     expect(await screen.findByLabelText('Spots', {}, settle)).toHaveValue(1);
   });
 
-  it('caps the spots at what is left, and at the shared maximum on an unlimited slot', async () => {
-    openSheet({ spotsLeft: 3, capacity: 5 });
-    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute('max', '3');
-    cleanup();
-
-    // An unlimited slot has no spots left to cap at, so the shared QUANTITY_MAX
-    // is the cap — the server enforces the same number (commitments.ts).
-    openSheet({ spotsLeft: null, capacity: null });
-    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute(
-      'max',
-      String(QUANTITY_MAX),
-    );
+  it.each([
+    [3, 'when 3 of 5 are left', { spotsLeft: 3, capacity: 5 }],
+    [QUANTITY_MAX, 'when the slot has no limit', { spotsLeft: null, capacity: null }],
+    [
+      QUANTITY_MAX,
+      'when even more are left',
+      { spotsLeft: QUANTITY_MAX + 1, capacity: QUANTITY_MAX + 1 },
+    ],
+  ])('lets one person ask for at most %i spots %s', async (most, _, slot) => {
+    openSheet(slot);
+    expect(await screen.findByLabelText('Spots', {}, settle)).toHaveAttribute('max', String(most));
   });
 
   // The row's own count is behind the sheet and hidden from assistive tech

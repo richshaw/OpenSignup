@@ -65,6 +65,22 @@ export function formatMoney(amount: number, currency: Currency, locale: CatalogL
 }
 
 /**
+ * The sign `formatMoney` writes `currency` with in `locale`, and whether it
+ * goes after the amount: "$" before it in English, "kr" after it in Swedish.
+ */
+export function currencySign(
+  currency: Currency,
+  locale: CatalogLocale,
+): { text: string; after: boolean } {
+  const parts = moneyFormat(currency, locale).formatToParts(0);
+  const at = parts.findIndex((part) => part.type === 'currency');
+  return {
+    text: parts[at]?.value ?? currency,
+    after: at > parts.findIndex((part) => part.type === 'integer'),
+  };
+}
+
+/**
  * Whether `value` is an amount `currency` can be written with: a number from 0
  * to `MAX_AMOUNT`, with no more decimals than the currency has. One with more
  * would show as a different amount from the one stored.

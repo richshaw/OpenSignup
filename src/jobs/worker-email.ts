@@ -7,7 +7,6 @@
  */
 import type { SQL } from 'drizzle-orm';
 import type { Db } from '@/db/client';
-import { recordActivity } from '@/lib/activity';
 import { isPermanentSendFailure } from '@/email/send-error';
 import { log } from '@/lib/log';
 import { reminderUnsubscribePostUrl, reminderUnsubscribeUrl } from '@/lib/links';
@@ -16,6 +15,7 @@ import { reminderOptOutTokenFor } from '@/services/reminder-optout';
 import {
   commitmentEmailProps,
   loadCommitmentRow,
+  recordCommitmentEmail,
   type CommitmentRow,
 } from '@/email/commitment-row';
 import { allOf, skipReasons } from './notify-rules';
@@ -112,16 +112,5 @@ async function recordWorkerEmail(
   eventType: WorkerEmailEvents['sent'] | WorkerEmailEvents['refused'],
   slotAt: Date,
 ): Promise<void> {
-  await recordActivity(db, {
-    signupId: row.signup.id,
-    workspaceId: row.signup.workspaceId,
-    actor: { actorId: null, actorType: 'system' },
-    eventType,
-    payload: {
-      commitmentId: row.commitment.id,
-      participantId: row.participant.id,
-      channel: 'email',
-      slotAt: slotAt.toISOString(),
-    },
-  });
+  await recordCommitmentEmail(db, row, eventType, { actorId: null, actorType: 'system' }, slotAt);
 }

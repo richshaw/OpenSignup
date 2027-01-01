@@ -58,15 +58,7 @@ export default async function SettingsPage({ searchParams }: PageProps) {
 
   return (
     <section className="space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <p className="text-sm text-ink-muted">
-          {t.rich('signedInAs', {
-            email: session.email,
-            account: (chunks) => <span className="font-medium text-ink">{chunks}</span>,
-          })}
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
       <ul className="divide-y divide-surface-sunk rounded-xl border border-surface-sunk bg-white">
         {sections(t).map((s) => (
           <li key={s.href}>

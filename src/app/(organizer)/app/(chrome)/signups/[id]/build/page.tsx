@@ -52,11 +52,10 @@ export default async function BuildTab({ params, searchParams }: PageParams) {
   // A draft just made from a site's example (`?exampleDraft=1`, from New
   // signup's Make my copy) says its slots are still the example's and how to
   // change them, as Magic Compose's draft says it's the AI's. Rendered here,
-  // with no script of its own, since the tab's JavaScript is at its budget:
-  // its Dismiss is a link to the tab without the flag, and it isn't a live
-  // region, since it's there when the page loads and nothing changes it
-  // after. Its margin is twice the gap it leaves, since the tab's sheet pulls
-  // itself up by one gap to meet the tabs.
+  // since nothing in it needs a script: its Dismiss is a link to the tab
+  // without the flag, and it isn't a live region, since it's there when the
+  // page loads and nothing changes it after. Its margin is twice the gap it
+  // leaves, since the tab's sheet pulls itself up by one gap to meet the tabs.
   const notice = exampleDraft === '1' && sig.status === 'draft';
   const n = getServerTranslator(organizerLocale, 'organizer.starter.notice');
   const siteLines = await loadSiteLines({

@@ -99,8 +99,6 @@ function renderGroup(
       onRenameGroup={onRenameGroup}
       slotMoved={() => false}
       capacityRefusal={() => undefined}
-      focusRowId={null}
-      onRowFocused={vi.fn()}
       renameFailed={false}
       reorder={NO_REORDER}
     />,
@@ -267,6 +265,26 @@ describe('WysiwygGroup', () => {
     expect(onRenameGroup).toHaveBeenCalledWith('3', '4');
   });
 
+  it("edits a Money header beside its currency's sign, as the slot editor does", () => {
+    const { onRenameGroup } = renderGroup({
+      group: { key: '10', rawValue: '10', rows: [makeRow()] },
+      groupField: makeField({
+        ref: 'price',
+        name: 'Price',
+        config: { fieldType: 'money', currency: 'USD' },
+      }),
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Group header.*10/ }));
+    const input = screen.getByLabelText(/Group header/);
+    const sign = input.previousElementSibling!;
+    expect(sign.textContent).toBe('$');
+    // Pressing the sign leaves focus in the input, so the edit goes on.
+    expect(fireEvent.mouseDown(sign)).toBe(false);
+    fireEvent.change(input, { target: { value: '12' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(onRenameGroup).toHaveBeenCalledWith('10', '12');
+  });
+
   it('leaves a Number header alone when the input holds no number', () => {
     const { onRenameGroup } = renderGroup({
       group: { key: '3', rawValue: '3', rows: [makeRow()] },
@@ -377,8 +395,6 @@ describe('WysiwygGroup', () => {
         onRenameGroup={vi.fn()}
         slotMoved={() => false}
         capacityRefusal={() => undefined}
-        focusRowId={null}
-        onRowFocused={vi.fn()}
         renameFailed
         reorder={NO_REORDER}
       />,
@@ -448,8 +464,6 @@ describe('WysiwygGroup — moving a slot from its editor', () => {
         onRenameGroup={vi.fn()}
         slotMoved={() => false}
         capacityRefusal={() => undefined}
-        focusRowId={null}
-        onRowFocused={vi.fn()}
         renameFailed={false}
         reorder={NO_REORDER}
       />

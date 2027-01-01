@@ -27,7 +27,7 @@ Authoritative build plan: `docs/plans/2026-04-19-signup-v1.md` (local-only — `
 pnpm dev                # Next.js on :3000
 pnpm worker             # pg-boss reminder worker (separate process; required for jobs)
 pnpm build / pnpm start
-pnpm budgets            # page JavaScript against budgets.json (after pnpm build)
+pnpm budgets            # every page's JavaScript, against the limits in budgets.json (after pnpm build)
 pnpm lint               # eslint (flat config, next/core-web-vitals + TS strict)
 pnpm typecheck          # tsc --noEmit
 pnpm knip               # files, exports and dependencies nothing uses
@@ -179,7 +179,7 @@ From `CONTRIBUTING.md` and the v1 plan:
 - **TDD for pure logic** (capacity, slugs, IDs, email-typo suggestion, policy, env). UI is not TDD'd; covered by Playwright smokes.
 - **No vendor lock-in.** Anything requiring an external account (Resend, Sentry, PostHog) must be opt-in via env var with a console/noop default.
 - **Activity log is append-only and writes inside the same transaction as the mutation.** Telemetry-only events that don't describe a mutation (page views, auth funnel, attempt-failed) are an exception: write them outside the tx (or via a SAVEPOINT helper if the only entry point is inside one) so a transient activity-insert failure never aborts the user's actual operation. See `safeRecordAttemptFailed` in `src/services/commitments.ts` and the `workspace.created` write in `src/auth/adapter.ts` for the patterns.
-- **Fast, and no bigger than it needs to be.** `budgets.json` caps each page's first-load JavaScript (`scripts/check-budgets.mjs`, run by `pnpm budgets` after a build) and the statements the public signup page and the sign-up request send to Postgres (`src/app/query-budget.db.test.ts`). Both run in CI and fail when a number goes over. Raise a budget only with a reason in the PR; when a change comes in under, lower it to match. `pnpm knip` fails on unused files, exports and dependencies: delete them, and give anything added to `knip.jsonc` a comment saying why.
+- **Fast, and no bigger than it needs to be.** `budgets.json` caps a page's first-load JavaScript (`scripts/check-budgets.mjs`, run by `pnpm budgets` after a build) and the statements the public signup page and the sign-up request send to Postgres (`src/app/query-budget.db.test.ts`). Both run in CI and fail when a number goes over; raise one only with a reason in the PR. The JavaScript limits are loose, in steps of 5 kB with 5 kB or more to spare, to catch a whole library landing on a page by mistake: never make code or wording worse to save a few bytes, and don't lower one when a page gets smaller. A new page needs no line of its own. The statement counts are exact, so lower one when a change sends fewer. `pnpm knip` fails on unused files, exports and dependencies: delete them, and give anything added to `knip.jsonc` a comment saying why.
 - **`pnpm lint && pnpm format:check && pnpm typecheck && pnpm knip && pnpm test` must pass before any PR.**
 
 ## Test layout
