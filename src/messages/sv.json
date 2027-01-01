@@ -1183,7 +1183,7 @@
             "done": "Välj <ui>{done}</ui> för att stänga passet. Ändringarna sparas medan du arbetar.",
             "addSlot": "Välj <ui>{addSlot}</ui> för nästa pass. Det nya passet öppnas, så att du kan fylla i det på samma sätt.",
             "duplicate": "Vill du ha ett likadant pass till, öppnar du passet och väljer <ui>{duplicate}</ui>. Det nya passet öppnas under det, så att du kan ändra datumet. Har passet ett obegränsat antal platser, börjar det nya med 1 plats.",
-            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. På en dator kan du också peka på ett pass och dra i punkterna till vänster om det. Om passen är <link>grupperade efter datum</link> och du drar ett pass till ett annat datum, ändras passets datum.",
+            "order": "Folk ser passen i den ordning du har lagt dem. Vill du ändra ordningen, öppnar du ett pass och väljer <ui>{moveUp}</ui> eller <ui>{moveDown}</ui>. På en telefon är det pilarna upp och ner. På en dator kan du också peka på ett pass och dra i punkterna till vänster om det. Om passen är <link>grupperade efter datum</link> ser folk dagarna i tidsordning, och drar du ett pass till ett annat datum ändras passets datum.",
             "delete": "Du kan inte ångra att du raderar ett pass. Vill du ta bort ett pass du inte behöver, öppnar du det och väljer <ui>{delete}</ui>. Har folk anmält sig till det, raderas deras anmälningar också för gott. De försvinner från fliken <ui>{responses}</ui>, och vi mejlar dem inte om det. Lämna inte ett pass tomt: folk ser det som <ui>{untitledSlot}</ui>."
           },
           "fields": {
@@ -1282,9 +1282,9 @@
           },
           "order": {
             "heading": "Kontrollera ordningen som andra ser",
-            "differs": "Andra kan se rubrikerna i en annan ordning än du. Du ser datum i tidsordning och ord från A till Ö. Andra ser dem i den ordning passen har när de inte är grupperade.",
+            "differs": "Grupperar du efter datum ser andra dagarna i tidsordning, precis som du. Är rubrikerna inte datum kan andra se dem i en annan ordning än du. Du ser dem från A till Ö, och andra ser dem i den ordning passen har när de inte är grupperade.",
             "preview": "Välj <ui>{preview}</ui> högst upp på sidan för att kontrollera. På en telefon väljer du de tre punkterna bredvid anmälningslistans titel och sedan <ui>{preview}</ui>.",
-            "change": "Följ de här stegen för att ändra ordningen som andra ser. Tills du är klar ser de passen utan rubriker.",
+            "change": "Följ de här stegen för att ändra ordningen på rubriker som inte är datum. Tills du är klar ser andra passen utan rubriker.",
             "ungroup": "Välj <ui>{noGroup}</ui> i samma meny som förut.",
             "move": "<link>Flytta passen</link> till den ordning du vill ha på rubrikerna. Bara det första passet för varje rubrik spelar roll.",
             "regroup": "Gruppera passen igen."

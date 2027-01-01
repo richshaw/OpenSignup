@@ -107,6 +107,8 @@ function sheetMaxWidthClass(fieldCount: number): string {
 /**
  * Bucket rows by the group field's value, in `locale`'s alphabetical order.
  * Empty / missing values go into `__empty__`, last.
+ * Dates are YYYY-MM-DD, so they come out earliest first, as the signup's page
+ * lists them (`groupSlots` in `src/app/s/[slug]/slot-groups.ts`).
  */
 function partitionRows(
   rows: BuildRow[],

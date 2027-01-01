@@ -133,7 +133,7 @@ export const reorderSlotsTool = defineTool({
   scope: 'signups:write',
   title: 'Reorder slots',
   description:
-    "Put a signup's slots in a new order in one call. Pass every slot id of the signup exactly once, in the order the organizer wants them shown. Get the ids from get_signup, or from the result of create_signup or add_slots. A list that leaves a slot out or names one twice is refused and nothing changes.",
+    "Put a signup's slots in a new order in one call. Pass every slot id of the signup exactly once, in the order the organizer wants them shown. When the signup is grouped by a date field, its days still show earliest first, and this order applies within each day. Get the ids from get_signup, or from the result of create_signup or add_slots. A list that leaves a slot out or names one twice is refused and nothing changes.",
   annotations: { readOnlyHint: false, destructiveHint: true },
   inputSchema: SlotReorderInputSchema.extend({ signupId: z.string() }),
   handler: async (ctx, input) => {

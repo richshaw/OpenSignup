@@ -1183,7 +1183,7 @@
             "done": "Choose <ui>{done}</ui> to close the slot. Your changes save as you go.",
             "addSlot": "For the next slot, choose <ui>{addSlot}</ui>. The new slot opens, ready for you to fill in the same way.",
             "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date. If the slot has no limit, its copy starts with 1 spot.",
-            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. On a computer, you can also point at a slot and drag it by the dots at its left. If your slots are <link>grouped by date</link>, dragging one to another date changes its date.",
+            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. On a computer, you can also point at a slot and drag it by the dots at its left. If your slots are <link>grouped by date</link>, people see the days from first to last, and dragging a slot to another date changes its date.",
             "delete": "You can't undo deleting a slot. To remove one you don't need, open it and choose <ui>{delete}</ui>. If people have signed up for it, their sign-ups are permanently deleted too. They're gone from the <ui>{responses}</ui> tab, and we don't email them about it. Don't leave a slot empty: people see it as <ui>{untitledSlot}</ui>."
           },
           "fields": {
@@ -1282,9 +1282,9 @@
           },
           "order": {
             "heading": "Check the order people see",
-            "differs": "People may see the headings in a different order from you. You see dates from first to last, and words from A to Z. People see them in the order your slots are in when they aren't grouped.",
+            "differs": "If you group by date, people see the days from first to last, as you do. For other headings, people may see a different order from you. You see them from A to Z, and people see them in the order your slots are in when they aren't grouped.",
             "preview": "To check, choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots next to your signup's title, then <ui>{preview}</ui>.",
-            "change": "To change the order people see, follow these steps. Until you finish, people see your slots without headings.",
+            "change": "To change the order of headings that aren't dates, follow these steps. Until you finish, people see your slots without headings.",
             "ungroup": "Choose <ui>{noGroup}</ui> in the same menu as before.",
             "move": "<link>Move your slots</link> into the order you want the headings. Only the first slot for each heading matters.",
             "regroup": "Group them again."

@@ -1183,7 +1183,7 @@
             "done": "Wähl <ui>{done}</ui>, um die Aufgabe zuzuklappen. Deine Änderungen werden laufend gespeichert.",
             "addSlot": "Für die nächste Aufgabe wählst du <ui>{addSlot}</ui>. Die neue Aufgabe öffnet sich, und du kannst sie genauso ausfüllen.",
             "duplicate": "Um eine Aufgabe zu duplizieren, öffne sie und wähl <ui>{duplicate}</ui>. Die neue Aufgabe öffnet sich darunter, und du kannst ihr Datum ändern. Hat die Aufgabe keine Grenze, beginnt die neue mit 1 Platz.",
-            "order": "Leute sehen deine Aufgaben in der Reihenfolge, in der du sie anordnest. Um sie zu ändern, öffne eine Aufgabe und wähl <ui>{moveUp}</ui> oder <ui>{moveDown}</ui>. Auf dem Handy sind das die Pfeile nach oben und unten. Am Computer kannst du auch auf eine Aufgabe zeigen und sie an den Punkten links davon ziehen. Sind deine Aufgaben <link>nach Datum gruppiert</link> und ziehst du eine zu einem anderen Datum, ändert sich ihr Datum.",
+            "order": "Leute sehen deine Aufgaben in der Reihenfolge, in der du sie anordnest. Um sie zu ändern, öffne eine Aufgabe und wähl <ui>{moveUp}</ui> oder <ui>{moveDown}</ui>. Auf dem Handy sind das die Pfeile nach oben und unten. Am Computer kannst du auch auf eine Aufgabe zeigen und sie an den Punkten links davon ziehen. Sind deine Aufgaben <link>nach Datum gruppiert</link>, sehen Leute die Tage vom frühesten bis zum spätesten. Ziehst du dann eine Aufgabe zu einem anderen Datum, ändert sich ihr Datum.",
             "delete": "Das Löschen einer Aufgabe lässt sich nicht rückgängig machen. Um eine Aufgabe zu löschen, die du nicht brauchst, öffne sie und wähl <ui>{delete}</ui>. Haben sich Leute dafür eingetragen, werden ihre Einträge ebenfalls endgültig gelöscht. Die Einträge verschwinden aus dem Tab <ui>{responses}</ui>, und wir schicken den Leuten keine E-Mail dazu. Lass keine Aufgabe leer: Leute sehen sie als <ui>{untitledSlot}</ui>."
           },
           "fields": {
@@ -1282,9 +1282,9 @@
           },
           "order": {
             "heading": "Die Reihenfolge prüfen, die andere sehen",
-            "differs": "Andere sehen die Überschriften vielleicht in einer anderen Reihenfolge als du. Du siehst Datumsangaben von der frühesten bis zur spätesten und Wörter von A bis Z. Andere sehen sie in der Reihenfolge, die deine Aufgaben ohne Gruppierung haben.",
+            "differs": "Gruppierst du nach Datum, sehen andere die Tage vom frühesten bis zum spätesten, genau wie du. Sind die Überschriften keine Datumsangaben, sehen andere sie vielleicht in einer anderen Reihenfolge als du. Du siehst sie von A bis Z, andere in der Reihenfolge, die deine Aufgaben ohne Gruppierung haben.",
             "preview": "Zum Prüfen wählst du oben auf der Seite <ui>{preview}</ui>. Auf dem Handy wählst du die drei Punkte neben dem Titel deiner Liste und dann <ui>{preview}</ui>.",
-            "change": "So änderst du die Reihenfolge, die andere sehen. Bis du fertig bist, sehen sie deine Aufgaben ohne Überschriften.",
+            "change": "So änderst du die Reihenfolge von Überschriften, die kein Datum sind. Bis du fertig bist, sehen andere deine Aufgaben ohne Überschriften.",
             "ungroup": "Wähl im selben Menü wie vorher <ui>{noGroup}</ui>.",
             "move": "<link>Verschieb deine Aufgaben</link> in die Reihenfolge, die die Überschriften haben sollen. Dabei zählt nur die erste Aufgabe für jede Überschrift.",
             "regroup": "Gruppier die Aufgaben wieder."

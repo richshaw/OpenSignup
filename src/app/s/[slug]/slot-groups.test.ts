@@ -39,6 +39,23 @@ describe('slotLayout', () => {
     expect(layout.groups.map((g) => g.slots.map((s) => s.id))).toEqual([['a', 'c'], ['b']]);
   });
 
+  it('puts days in order whatever order their slots are in, and slots without one last', () => {
+    const late = slot('late', { item: 'Cups', day: '2026-06-09' });
+    const none = slot('none', { item: 'Plates', day: '' });
+    const layout = slotLayout(fields, 'day', [none, late, ...slots], 'en', tSlot);
+    expect(layout.groups.map((g) => g.slots.map((s) => s.id))).toEqual([
+      ['a', 'c'],
+      ['b'],
+      ['late'],
+      ['none'],
+    ]);
+  });
+
+  it('keeps any other groups in the order of their first slot', () => {
+    const layout = slotLayout(fields, 'item', slots, 'en', tSlot);
+    expect(layout.groups.map((g) => g.label)).toEqual(['Cake', 'Tea', 'Pie']);
+  });
+
   it('puts every slot in one group, titled by the first field, when not grouped', () => {
     const layout = slotLayout(fields, null, slots, 'en', tSlot);
     expect(layout.groupField).toBeNull();
