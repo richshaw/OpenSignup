@@ -4,6 +4,7 @@ import { toActor } from '@/auth/organizer-session';
 import { getOrganizerSession } from '@/auth/session';
 import { getDb, type Db } from '@/db/client';
 import { newSignupLocale } from '@/i18n/locale';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { activityActor, recordActivityBestEffort } from '@/lib/activity';
 import { getEnv, magicComposeEnabled } from '@/lib/env';
 import { fail, handle, ok, readJson } from '@/lib/api-response';
@@ -327,6 +328,7 @@ export async function POST(req: NextRequest) {
     const persisted = await persistDraft(db, actor, workspaceId, draft.data, {
       logContext: { promptLength: userPrompt.length },
       organizer: session,
+      startingCurrency: STARTING_CURRENCY[context.fallbackLocale],
     });
     if (!persisted.ok) {
       await recordFailed(db, actor, workspaceId, 'not_saved');

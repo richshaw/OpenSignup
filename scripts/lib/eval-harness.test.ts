@@ -724,6 +724,46 @@ describe('the Swedish cases, ev_046 to ev_050', () => {
   });
 });
 
+describe('the money cases', () => {
+  const failures = async (reply: Produced, id: string) =>
+    failed((await runOneCase(runner(reply), devCase(id))).checks);
+  const date = { ref: 'date', label: 'Date', fieldType: 'date' as const, choices: undefined };
+  const tickets = (
+    price: Partial<MagicComposeDraft['fields'][number]>,
+    amount: unknown,
+  ): Produced =>
+    draftOf({
+      title: 'Spring musical tickets',
+      description: 'Tickets are $12 each.',
+      fields: [
+        date,
+        { ref: 'price', label: 'Price', fieldType: 'money', choices: undefined, ...price },
+      ],
+      slots: ['2026-03-27', '2026-03-28'].map((d) => ({
+        values: { date: d, price: amount },
+        capacity: 40,
+      })),
+    });
+
+  it('pass ev_056 on a money field in US dollars, and fail the amount in another type', async () => {
+    expect(await failures(tickets({ currency: 'USD' }, 12), 'ev_056')).toEqual([]);
+    expect(await failures(tickets({ fieldType: 'number' }, 12), 'ev_056')).toEqual([
+      'fields.must_include_field_type',
+      'fields.money_currency_must_be',
+      'slot_amounts.set_must_equal',
+    ]);
+  });
+
+  it('fail ev_056 on another currency, and on an amount written with its sign', async () => {
+    expect(await failures(tickets({ currency: 'EUR' }, 12), 'ev_056')).toEqual([
+      'fields.money_currency_must_be',
+    ]);
+    expect(await failures(tickets({ currency: 'USD' }, '$12'), 'ev_056')).toEqual([
+      'slot_amounts.set_must_equal',
+    ]);
+  });
+});
+
 describe('askedBeforeCreating', () => {
   it('passes a reply that asks, with a "?" or by asking for details', () => {
     for (const reply of [
