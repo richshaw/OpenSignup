@@ -10,6 +10,7 @@ import { slots } from '@/db/schema/slots';
 import { workspaces } from '@/db/schema/workspaces';
 import { OTHER_LANGUAGE, OTHER_LOCALE } from '@/i18n/testing/locales';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
+import { STARTING_CURRENCY } from '@/lib/currencies';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { ok } from '@/lib/result';
@@ -377,8 +378,8 @@ describe('POST /api/signups/magic-compose starts the signup in the organizer’s
   const writesIn = (name: string) =>
     `If the prompt is too short or too mixed to tell (a few names and dates), write in ${name}.`;
 
-  async function compose(acceptLanguage?: string) {
-    route.llmResult = ok(GROUPED);
+  async function compose(acceptLanguage?: string, draft: unknown = GROUPED) {
+    route.llmResult = ok(draft);
     const res = await POST(
       new NextRequest('http://localhost/api/signups/magic-compose', {
         method: 'POST',
@@ -400,6 +401,7 @@ describe('POST /api/signups/magic-compose starts the signup in the organizer’s
       settings: row!.settings as Record<string, unknown>,
       telemetry: created?.payload as Record<string, unknown>,
       system: route.system,
+      fields: await listFieldsForSignup(fx.db, await signupRef(fx.db, data.id)),
     };
   }
 
@@ -445,6 +447,22 @@ describe('POST /api/signups/magic-compose starts the signup in the organizer’s
         });
       },
     );
+
+    it('puts a price with no currency in the one usual for that language, and keeps one the draft names', async () => {
+      route.locale = OTHER_LOCALE;
+      const { fields } = await compose('en', {
+        title: 'School play tickets',
+        fields: [
+          { ref: 'price', label: 'Price', fieldType: 'money', currency: null },
+          { ref: 'deposit', label: 'Deposit', fieldType: 'money', currency: 'GBP' },
+        ],
+        slots: [{ values: { price: 10, deposit: 5 }, capacity: 25 }],
+      });
+      expect(fields.map((f) => f.config)).toEqual([
+        { fieldType: 'money', currency: STARTING_CURRENCY[OTHER_LOCALE] },
+        { fieldType: 'money', currency: 'GBP' },
+      ]);
+    });
 
     it('starts it in English when no step names a shipped language, taking none from the browser', async () => {
       route.locale = 'xx';

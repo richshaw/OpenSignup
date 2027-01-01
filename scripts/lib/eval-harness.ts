@@ -190,6 +190,14 @@ function dateValues(draft: MagicComposeDraft): string[] {
   return out;
 }
 
+/** The slots' amounts: the values of money fields, each as the number it's saved as. */
+function moneyValues(draft: MagicComposeDraft): number[] {
+  const refs = draft.fields.filter((f) => f.fieldType === 'money').map((f) => f.ref);
+  return draft.slots.flatMap((slot) =>
+    refs.filter((ref) => slot.values[ref] != null).map((ref) => Number(slot.values[ref])),
+  );
+}
+
 function slotValuesText(draft: MagicComposeDraft): string {
   return draft.slots
     .map((s) =>
@@ -511,6 +519,13 @@ function runCheck(rawKey: string, expected: unknown, reply: Reply): CheckResult 
         ? pass(rawKey)
         : fail(rawKey, `found field with fieldType="${t}"`);
     }
+    case 'fields.money_currency_must_be': {
+      if (typeof expected !== 'string') return skip(rawKey, 'expected a currency code');
+      const got = draft.fields.filter((f) => f.fieldType === 'money').map((f) => f.currency);
+      return got.length > 0 && got.every((c) => c === expected)
+        ? pass(rawKey)
+        : fail(rawKey, `money fields in [${got.map((c) => c ?? 'none').join(', ')}]`);
+    }
     case 'fields.must_include_enum_with_choices': {
       const a = arr(expected);
       if (!a) return skip(rawKey, 'expected string[]');
@@ -620,6 +635,14 @@ function runCheck(rawKey: string, expected: unknown, reply: Reply): CheckResult 
       return JSON.stringify(got) === JSON.stringify(want)
         ? pass(rawKey)
         : fail(rawKey, `dates set ${JSON.stringify(got)} ≠ ${JSON.stringify(want)}`);
+    }
+
+    case 'slot_amounts.set_must_equal': {
+      if (!Array.isArray(expected)) return skip(rawKey, 'expected number[]');
+      const inOrder = (ns: number[]) => [...new Set(ns)].sort((a, b) => a - b).join(', ');
+      const got = inOrder(moneyValues(draft));
+      const want = inOrder(expected as number[]);
+      return got === want ? pass(rawKey) : fail(rawKey, `amounts [${got}] ≠ [${want}]`);
     }
 
     case 'slot_values_must_cover_all': {

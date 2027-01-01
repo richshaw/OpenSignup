@@ -7,6 +7,7 @@ import {
   TITLE_MIN_LENGTH,
   TitleSchema,
 } from '@/schemas/signups';
+import { CURRENCIES } from '@/lib/currencies';
 import { CHOICE_MAX_LENGTH } from '@/schemas/slot-field-basics';
 import {
   CurrencySchema,
@@ -169,14 +170,41 @@ function withoutNullKeys(value: unknown): unknown {
 }
 
 /**
+ * A model's field with a `currency` the schema takes, so a wrong one doesn't
+ * fail the whole draft: read in any case, and left out when blank or on a field
+ * that isn't money. A money field in a currency we don't have becomes a number,
+ * because without its code it would be shown in another currency.
+ */
+function withKnownCurrency(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('currency' in value)) return value;
+  const { currency, ...field } = value;
+  if (!('fieldType' in field) || field.fieldType !== 'money') return field;
+  const code = typeof currency === 'string' ? currency.trim().toUpperCase() : '';
+  if (code === '') return field;
+  const known = CurrencySchema.safeParse(code);
+  return known.success ? { ...field, currency: known.data } : { ...field, fieldType: 'number' };
+}
+
+/**
  * A refusal still wins, as it always has (`RefusalSchema` isn't strict). A
  * reply carrying `questions` is a questions reply and nothing else, so the
- * draft arm refuses that key; `FullDraftSchema` itself stays as it is, since
- * the MCP `create_signup` tool validates with it.
+ * draft arm refuses that key, and it puts right a field's currency;
+ * `FullDraftSchema` itself stays as it is, since the MCP `create_signup` tool
+ * validates with it, and a tool's caller can send the call again.
  */
 export const MagicComposeDraftSchema = z.preprocess(
   withoutNullKeys,
-  z.union([RefusalSchema, QuestionsSchema, FullDraftSchema.extend({ questions: z.undefined() })]),
+  z.union([
+    RefusalSchema,
+    QuestionsSchema,
+    FullDraftSchema.extend({
+      fields: boundedArray(z.preprocess(withKnownCurrency, DraftFieldSchema), {
+        min: 1,
+        max: MAX_FIELDS,
+      }),
+      questions: z.undefined(),
+    }),
+  ]),
 );
 
 export type MagicComposeDraft = z.infer<typeof FullDraftSchema>;
@@ -214,7 +242,7 @@ Output schema (return ONLY this JSON object, no prose, no fences):
   "title": "<short signup title, ${TITLE_MIN_LENGTH}-${TITLE_MAX_LENGTH} chars>",
   "description": "<one short paragraph, max ${DESCRIPTION_MAX_LENGTH} chars; OK to be empty>",
   "fields": [
-    { "ref": "<lowercase-kebab>", "label": "<Human label>", "fieldType": "text|date|time|number|enum", "choices": [<strings, [] when not enum>] }
+    { "ref": "<lowercase-kebab>", "label": "<Human label>", "fieldType": "${FIELD_TYPES.join('|')}", "choices": [<strings, [] when not enum>], "currency": "<money only: its ISO 4217 code, or null>" }
   ],
   "slots": [
     { "values": { "<field-ref>": <value>, ... }, "capacity": <integer, 1 by default; null only if the prompt or answers say there's no limit> }
@@ -246,6 +274,8 @@ LANGUAGE — write the title, description, field labels, enum choices, text valu
 ${FIELD_TYPE_GUIDE}
 
 DATES AND TIMES — ${USE_DATE_AND_TIME_FIELDS} See Example F. With no date or time, keep a field that says what each slot is, even when there is only one slot ("task" text "Set up chairs").
+
+CURRENCY — when the prompt gives what a slot costs, add a money field and put the amount in every slot (0 for one it calls free). Set the field's "currency" when the prompt names or shows one ("$" is USD unless it says which dollar, "€" is EUR), and null when it doesn't: the app then uses the organizer's own. It is one of ${CURRENCIES.join(', ')}. For any other currency, use a text field ("PKR 500"). Leave "currency" out of every other field.
 
 CROSS-PRODUCT EXPANSION — most important rule:
 
@@ -390,7 +420,7 @@ LOAD-BEARING RULES:
 
 1. ${SLOTS_ARE_THE_ATOM} Per-slot context fields are fine and expected ("class" enum, "opponent" text, "time" value) — they describe the slot the participant signs up FOR. ${NO_INTAKE_FORMS} If the prompt asks for an intake or application form (essay questions, child profile, multi-question application, contact rosters, broad medical/emergency-info collection), refuse using the rule 3 refusal pattern — OpenSignup coordinates participation, not per-participant data capture. Individual field names are not inherently bad; the prompt's *shape* (coordination vs intake) is what determines refusal.
 
-2. fieldType is exactly one of: text, date, time, number, enum. No other values.
+2. fieldType is exactly one of: ${FIELD_TYPES.join(', ')}. No other values.
 
 3. ${NO_PERSONAL_DATA} To refuse, return ONLY this object — no title, fields, or slots: {"refusalReason":"<short sentence explaining why this is not something OpenSignup will draft>"}. The server short-circuits on this shape and surfaces the reason to the user without persisting anything.
 

@@ -1,4 +1,5 @@
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
+import type { Currency } from '@/lib/currencies';
 import type { SignupTemplate, SignupTemplateSlot } from '@/lib/signup-templates';
 import { slotValueFits } from '@/services/slot-fields';
 import {
@@ -99,7 +100,11 @@ function hasUsableGrouping(slots: SignupTemplateSlot[], fieldRef: string): boole
 
 export function magicComposeToTemplate(
   draft: MagicComposeDraft,
-  opts: { templateId?: string } = {},
+  opts: {
+    templateId?: string | undefined;
+    /** What a money field with no currency is in. US dollars when left out (`configFor`). */
+    startingCurrency?: Currency | undefined;
+  } = {},
 ): MagicComposeConversion {
   const seenRefs = new Set<string>();
   const fields: SlotFieldInput[] = [];
@@ -123,7 +128,7 @@ export function magicComposeToTemplate(
       fieldType = 'text';
       choices = undefined;
     }
-    const config = configFor(fieldType, choices, f.currency);
+    const config = configFor(fieldType, choices, f.currency ?? opts.startingCurrency);
     fields.push({
       ref: f.ref,
       label: f.label,
