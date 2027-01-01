@@ -14,5 +14,13 @@
     "where": "https://github.com/richshaw/OpenSignup/pull/1427",
     "version": "1.0",
     "text": "https://github.com/richshaw/OpenSignup/blob/cc6b56669eb0aed4f126328e56d1539686b78972/CONTRIBUTOR-AGREEMENT.md"
+  },
+  {
+    "id": 51772450,
+    "login": "DominicABrooks",
+    "agreedAt": "2027-01-01T07:55:05Z",
+    "where": "https://github.com/richshaw/OpenSignup/pull/1559",
+    "version": "1.0",
+    "text": "https://github.com/richshaw/OpenSignup/blob/4d132a763665ecf1dbc60584574d6037fa374db9/CONTRIBUTOR-AGREEMENT.md"
   }
 ]
