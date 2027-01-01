@@ -5,7 +5,7 @@ import { rememberNewCommitment } from '@/lib/returning-participant';
 import { heldNextPath } from '@/lib/held-next';
 import { commitmentLinks, link } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
-import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
+import { consumeRateLimit, ipCharges, RateLimits } from '@/lib/rate-limit';
 import { normalizeEmail } from '@/schemas/common';
 import { commitToSlot } from '@/services/commitments';
 import { extractClientIp } from '@/auth/request-context';
@@ -14,7 +14,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   return handle(async () => {
     const { id: slotId } = await ctx.params;
     const db = getDb();
-    await consumeRateLimit(db, RateLimits.commitmentPerIp, ipSubject(extractClientIp(req.headers)));
+    for (const [policy, subject] of ipCharges(
+      RateLimits.commitmentPerIp,
+      extractClientIp(req.headers),
+    )) {
+      await consumeRateLimit(db, policy, subject);
+    }
     const body = await readJson(req);
     // Per-address limit as well as per-IP, consumed before commitToSlot so a
     // rejected request never reaches the send. The address is unverified and

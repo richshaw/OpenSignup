@@ -4,8 +4,8 @@
     "GET /s/[slug], signed in as its organizer": 6,
     "GET /s/[slug]/print": 4,
     "GET /s/[slug]/embed": 4,
-    "POST /api/slots/[id]/commitments": 14,
-    "POST /api/slots/[id]/commitments, without an email": 12
+    "POST /api/slots/[id]/commitments": 15,
+    "POST /api/slots/[id]/commitments, without an email": 13
   },
   "firstLoadJsKb": {
     "*": 140,

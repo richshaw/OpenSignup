@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { NextRequest } from 'next/server';
 import { getDb } from '@/db/client';
 import { workspaceMembers } from '@/db/schema/members';
@@ -12,7 +12,8 @@ import type { ErrorReason } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { NAME_MAX_LENGTH } from '@/lib/participant-limits';
-import { RateLimits } from '@/lib/rate-limit';
+import { RateLimits, ipCharges, ipSubject } from '@/lib/rate-limit';
+import { clearIpRateLimits, freshTestIp } from '@/lib/testing/fresh-ip';
 import { parseReturningCommits } from '@/lib/returning-participant';
 import { confirmHeldCommitment } from '@/services/held-commitments';
 import type { HeldNext, NewSignUpRule } from '@/services/site-rules';
@@ -53,7 +54,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   const workspaceId = makeId('ws');
   // A fresh documentation address each run keeps reruns clear of the per-IP
   // limit; afterAll deletes its row, since rate_limits has no tie to the workspace.
-  const ip = `2001:db8::${Math.floor(Math.random() * 0xffff).toString(16)}`;
+  const ip = freshTestIp();
   const wsSlug = `cp-${workspaceId.slice(-8).toLowerCase()}`;
   const actor: Actor = {
     kind: 'organizer',
@@ -120,11 +121,34 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   afterAll(async () => {
     await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     await db.delete(organizers).where(eq(organizers.id, organizerId));
-    await db
-      .delete(rateLimits)
-      .where(
-        and(eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket), eq(rateLimits.subject, ip)),
-      );
+    await clearIpRateLimits(db, RateLimits.commitmentPerIp, [ip]);
+  });
+
+  it('charges a sign-up to its address, and to its /64 once the address is within its limit', async () => {
+    const network = freshTestIp().replace(/::1$/, '');
+    const [first, second] = [`${network}::a`, `${network}::b`];
+    const slotId = await newSlot(null);
+    try {
+      await signUp(slotId, {}, first);
+      await signUp(slotId, {}, second);
+      const counts = new Map<string, number>();
+      for (const from of [first, second]) {
+        for (const [policy, subject] of ipCharges(RateLimits.commitmentPerIp, from)) {
+          const [row] = await db
+            .select({ count: rateLimits.count })
+            .from(rateLimits)
+            .where(and(eq(rateLimits.bucket, policy.bucket), eq(rateLimits.subject, subject)));
+          counts.set(`${policy.bucket} ${subject}`, row?.count ?? 0);
+        }
+      }
+      expect(Object.fromEntries(counts)).toEqual({
+        [`commit.ip ${ipSubject(first)}`]: 1,
+        [`commit.ip ${ipSubject(second)}`]: 1,
+        [`commit.ip.net ${network}::/64`]: 2,
+      });
+    } finally {
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [first, second]);
+    }
   });
 
   // Someone without an email who signs up months ahead has only this browser
@@ -213,7 +237,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   describe("the link to the site's own page for a held sign-up", () => {
     // Its own address, so these stay clear of the per-IP limit the tests above
     // spend.
-    const heldIp = `2001:db8::2:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+    const heldIp = freshTestIp();
 
     beforeEach(() => {
       site.rule = async () => ({ kind: 'hold' });
@@ -225,14 +249,7 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
     });
 
     afterAll(async () => {
-      await db
-        .delete(rateLimits)
-        .where(
-          and(
-            eq(rateLimits.bucket, RateLimits.commitmentPerIp.bucket),
-            eq(rateLimits.subject, heldIp),
-          ),
-        );
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [heldIp]);
     });
 
     it('is there for as long as it is held, and on no other sign-up', async () => {
@@ -279,19 +296,17 @@ describe('POST /api/slots/[id]/commitments (db)', () => {
   describe('a refused sign-up', () => {
     // Its own address, so these stay clear of the per-IP limit the tests above
     // spend, and a fresh email each run for the per-address one.
-    const refusedIp = `2001:db8::1:${Math.floor(Math.random() * 0xffff).toString(16)}`;
+    const refusedIp = freshTestIp();
     const email = `pat-${randomBytes(4).toString('hex')}@localhost`;
 
     afterAll(async () => {
+      await clearIpRateLimits(db, RateLimits.commitmentPerIp, [refusedIp]);
       await db
         .delete(rateLimits)
         .where(
           and(
-            inArray(rateLimits.bucket, [
-              RateLimits.commitmentPerIp.bucket,
-              RateLimits.commitmentPerEmail.bucket,
-            ]),
-            inArray(rateLimits.subject, [refusedIp, email]),
+            eq(rateLimits.bucket, RateLimits.commitmentPerEmail.bucket),
+            eq(rateLimits.subject, email),
           ),
         );
     });

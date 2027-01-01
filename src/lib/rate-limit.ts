@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { lt, sql } from 'drizzle-orm';
 import { rateLimits } from '@/db/schema/rate-limits';
 import type { Db } from '@/db/client';
@@ -16,9 +17,98 @@ export interface RateLimitPolicy {
  * or set to something that isn't a bare IP, such as one with a port) is
  * charged to one shared bucket rather than skipping the limit, so a missing
  * or odd header degrades to a shared cap, never to no cap at all.
+ *
+ * Each address is written one way, so the same IPv6 address spelled
+ * differently (`2001:DB8::1`, `2001:db8:0:0::1`) is one subject, and an IPv4
+ * address carried in IPv6, mapped (`::ffff:203.0.113.5`) or through NAT64's
+ * well-known prefix (`64:ff9b::203.0.113.5`), is charged as itself.
  */
 export function ipSubject(ip: string | null): string {
-  return ip ?? 'unknown';
+  const address = readIp(ip);
+  return typeof address === 'string' ? address : address.map((g) => g.toString(16)).join(':');
+}
+
+/**
+ * How many times a per-IP limit the /64 an IPv6 address is in may spend in
+ * all (`ipCharges`). Everyone on one network, a school's or a venue's Wi-Fi,
+ * shares a /64, and a room signing up from a QR code at once can be dozens of
+ * phones, so it is many addresses' worth. (Behind IPv4 NAT, the same room
+ * shares one address's.) What it bounds is one client rotating through
+ * 2^64 addresses.
+ */
+const IPV6_NETWORK_SHARE = 16;
+
+/**
+ * The charges a per-IP limit makes for a request from `ip`, to be made in
+ * order, stopping at the first that is over. The first is the address itself
+ * (`ipSubject`). For an IPv6 address the second is its /64, under the same
+ * bucket name with `.net` added and `IPV6_NETWORK_SHARE` times the limit: one
+ * subscriber, home or phone, is usually given a whole /64 and can send from
+ * any address in it, so without it each address would be a fresh quota.
+ * Since the /64 is charged only after the address is within its limit, one
+ * device sending too much spends no more of its network's quota than its own.
+ */
+export function ipCharges(policy: RateLimitPolicy, ip: string | null): [RateLimitPolicy, string][] {
+  const address = readIp(ip);
+  const charges: [RateLimitPolicy, string][] = [[policy, ipSubject(ip)]];
+  if (typeof address !== 'string') {
+    const network = `${address
+      .slice(0, 4)
+      .map((group) => group.toString(16))
+      .join(':')}::/64`;
+    charges.push([
+      {
+        bucket: `${policy.bucket}.net`,
+        max: policy.max * IPV6_NETWORK_SHARE,
+        windowSeconds: policy.windowSeconds,
+      },
+      network,
+    ]);
+  }
+  return charges;
+}
+
+/**
+ * `ip` as a string when it is charged as written (an IPv4 address, IPv4
+ * carried in IPv6, or the shared bucket when there is none), else the eight
+ * 16-bit groups of an IPv6 address.
+ */
+function readIp(ip: string | null): string | number[] {
+  if (ip === null) return 'unknown';
+  if (isIP(ip) !== 6) return ip;
+  const groups = ipv6Groups(ip);
+  if (!groups) return ip;
+  const [g0, g1, g2, g3, g4, g5, high = 0, low = 0] = groups;
+  const zeroes = g2 === 0 && g3 === 0 && g4 === 0;
+  const mapped = g0 === 0 && g1 === 0 && zeroes && g5 === 0xffff;
+  const nat64 = g0 === 0x64 && g1 === 0xff9b && zeroes && g5 === 0;
+  if (mapped || nat64) return [high >> 8, high & 0xff, low >> 8, low & 0xff].join('.');
+  return groups;
+}
+
+/**
+ * The eight 16-bit groups of an IPv6 address that `isIP` accepted, or null if
+ * it can't be read: `::` filled in, a trailing dotted IPv4 part turned into
+ * two groups, and a zone (`%eth0`) dropped.
+ */
+function ipv6Groups(ip: string): number[] | null {
+  let address = ip.split('%')[0] ?? '';
+  const dotted = /(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(address);
+  if (dotted) {
+    const [a, b, c, d] = dotted.slice(1).map(Number) as [number, number, number, number];
+    address = `${address.slice(0, dotted.index)}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+  const halves = address.split('::');
+  if (halves.length > 2) return null;
+  const toGroups = (part: string | undefined) =>
+    part ? part.split(':').map((group) => parseInt(group, 16)) : [];
+  const head = toGroups(halves[0]);
+  const tail = toGroups(halves[1]);
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0;
+  const groups = [...head, ...Array<number>(fill).fill(0), ...tail];
+  return groups.length === 8 && groups.every((group) => group >= 0 && group <= 0xffff)
+    ? groups
+    : null;
 }
 
 /**

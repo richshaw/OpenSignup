@@ -15,6 +15,7 @@ import { getEnv } from '@/lib/env';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
 import { RateLimits } from '@/lib/rate-limit';
+import { clearIpRateLimits, freshTestIp } from '@/lib/testing/fresh-ip';
 import { readQueryBudgets, type QueryBudgetName } from '@/lib/testing/query-budgets';
 import { COMMIT_COOKIE_NAME, serializeReturningCommits } from '@/lib/returning-participant';
 import { commitToSlot } from '@/services/commitments';
@@ -99,7 +100,7 @@ describe('query budgets for the participant hot path (db)', () => {
   // The sign-up request charges both commit limits. A fresh documentation
   // address each run keeps reruns clear of the per-IP limit, and afterAll
   // deletes both rows, since rate_limits has no tie to the workspace.
-  const ip = `2001:db8::${Math.floor(Math.random() * 0xffff).toString(16)}`;
+  const ip = freshTestIp();
   const email = `sam-${makeId('par').slice(-8).toLowerCase()}@example.test`;
 
   beforeAll(async () => {
@@ -153,10 +154,8 @@ describe('query budgets for the participant hot path (db)', () => {
     const db = getDb();
     await db.delete(workspaces).where(eq(workspaces.id, workspaceId));
     await db.delete(organizers).where(eq(organizers.id, organizerId));
-    for (const [policy, subject] of [
-      [RateLimits.commitmentPerIp, ip],
-      [RateLimits.commitmentPerEmail, email],
-    ] as const) {
+    await clearIpRateLimits(db, RateLimits.commitmentPerIp, [ip]);
+    for (const [policy, subject] of [[RateLimits.commitmentPerEmail, email]] as const) {
       await db
         .delete(rateLimits)
         .where(and(eq(rateLimits.bucket, policy.bucket), eq(rateLimits.subject, subject)));

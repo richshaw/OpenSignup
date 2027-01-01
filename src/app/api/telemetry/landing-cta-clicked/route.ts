@@ -4,7 +4,7 @@ import { getDb } from '@/db/client';
 import { extractClientIp } from '@/auth/request-context';
 import { handle } from '@/lib/api-response';
 import { LANDING_CTAS } from '@/lib/landing-cta';
-import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
+import { consumeRateLimit, ipCharges, RateLimits } from '@/lib/rate-limit';
 import { readRequestSignals, recordLandingCtaClicked } from '@/lib/view-tracker';
 
 export const runtime = 'nodejs';
@@ -16,11 +16,12 @@ export async function POST(request: Request) {
   return handle(async () => {
     // Unauthenticated write into the activity log — meter it per IP so a
     // script can't bloat the append-only table.
-    await consumeRateLimit(
-      getDb(),
+    for (const [policy, subject] of ipCharges(
       RateLimits.telemetryPerIp,
-      ipSubject(extractClientIp(request.headers)),
-    );
+      extractClientIp(request.headers),
+    )) {
+      await consumeRateLimit(getDb(), policy, subject);
+    }
     const url = new URL(request.url);
     const cta = ctaSchema.parse(url.searchParams.get('cta') ?? undefined);
     const signals = readRequestSignals(await headers());

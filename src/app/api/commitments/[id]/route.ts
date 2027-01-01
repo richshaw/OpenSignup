@@ -6,7 +6,7 @@ import { fail, handle, ok, readJson, respond } from '@/lib/api-response';
 import { serviceError, ServiceException } from '@/lib/errors';
 import { commitmentLinks } from '@/lib/links';
 import { notifyCommitmentCreated } from '@/email/notify';
-import { consumeRateLimit, ipSubject, RateLimits } from '@/lib/rate-limit';
+import { consumeRateLimit, ipCharges, RateLimits } from '@/lib/rate-limit';
 import {
   COMMIT_COOKIE_NAME,
   rememberNewCommitment,
@@ -22,11 +22,12 @@ function readToken(req: NextRequest): string | null {
 /** Anonymous, token-authenticated endpoint: meter per IP before any token
  *  verification or DB lookup happens, then return the edit token or refuse. */
 async function authorizeTokenOp(db: Db, req: NextRequest): Promise<string> {
-  await consumeRateLimit(
-    db,
+  for (const [policy, subject] of ipCharges(
     RateLimits.commitmentTokenOpsPerIp,
-    ipSubject(extractClientIp(req.headers)),
-  );
+    extractClientIp(req.headers),
+  )) {
+    await consumeRateLimit(db, policy, subject);
+  }
   const token = readToken(req);
   if (!token) {
     throw new ServiceException(

@@ -1,7 +1,7 @@
 import { AuthError } from 'next-auth';
 import type { Db } from '@/db/client';
 import { log } from '@/lib/log';
-import { RateLimits, chargeRateLimit, ipSubject, type RateLimitPolicy } from '@/lib/rate-limit';
+import { RateLimits, chargeRateLimit, ipCharges, type RateLimitPolicy } from '@/lib/rate-limit';
 import { extractEmailDomain } from './email-domain';
 
 /**
@@ -36,7 +36,7 @@ export async function consumeMagicLinkRateLimits(
   // IP bucket first: a misbehaving IP exhausts its own quota
   // before it can degrade any victim's per-email quota.
   const charges: [RateLimitPolicy, string][] = [
-    [RateLimits.magicLinkPerIp, ipSubject(ip)],
+    ...ipCharges(RateLimits.magicLinkPerIp, ip),
     [RateLimits.magicLinkPerEmail, email],
   ];
   for (const [policy, subject] of charges) {
