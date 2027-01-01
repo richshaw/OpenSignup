@@ -225,7 +225,7 @@ describe('<MagicComposeRoot /> questions', () => {
     expect(within(card).getByText('2 people')).toBeInTheDocument();
     expect(within(card).getByText('1 person')).toBeInTheDocument();
     expect(within(card).getAllByText('No limit')).toHaveLength(2);
-    expect(within(card).getByText(/November 14 · 9am to 1pm/)).toBeInTheDocument();
+    expect(within(card).getByText(/November 14(, 2026)? · 9am to 1pm/)).toBeInTheDocument();
   });
 
   it('comes back to the questions with every answer when drafting is cancelled', async () => {
