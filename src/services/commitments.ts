@@ -1445,34 +1445,40 @@ const endedCommitmentId = sql<string | null>`case when ${activity.eventType} = '
     then ${activity.payload}->>'from' else ${activity.payload}->>'commitmentId' end`;
 
 /**
- * How one cancelled commitment ended, from the same rows and the same reading
- * of them as `howCommitmentsEnded`, with `movedTo` the `to` of a move: null
- * when it was the participant's own cancel. A commitment has at most one such
- * row, since each is written only as an active commitment is cancelled
- * (removing one already cancelled writes nothing, only a held one can be
- * released, and a held one can't be moved), so `limit 1` needs no order.
+ * How each of a signup's cancelled commitments ended, when it was not the
+ * participant's own cancel, keyed by commitment id, with `movedTo` the `to` of
+ * a move (null for the other endings). A commitment has at most one such row,
+ * since each is written only as an active commitment is cancelled (removing
+ * one already cancelled writes nothing, only a held one can be released, and
+ * a held one can't be moved), so which row a key keeps needs no order.
+ * Guard-free: call it only for a signup already checked.
  */
-async function howCommitmentEnded(
+async function endingsOf(
   db: Db,
-  signupId: string,
-  commitmentId: string,
-): Promise<{ ending: CommitmentEnding; movedTo: string | null } | null> {
-  const [row] = await db
+  signup: { id: string; workspaceId: string | null },
+): Promise<Map<string, { ending: CommitmentEnding; movedTo: string | null }>> {
+  const rows = await db
     .select({
       eventType: activity.eventType,
+      commitmentId: endedCommitmentId,
       movedTo: sql<string | null>`${activity.payload}->>'to'`,
     })
     .from(activity)
     .where(
       and(
-        eq(activity.signupId, signupId),
+        eq(activity.signupId, signup.id),
+        inWorkspace(activity.workspaceId, signup.workspaceId),
         inArray(activity.eventType, [...ENDING_BY_EVENT.keys()]),
-        sql`${endedCommitmentId} = ${commitmentId}`,
       ),
-    )
-    .limit(1);
-  const ending = row && ENDING_BY_EVENT.get(row.eventType);
-  return ending ? { ending, movedTo: row.movedTo } : null;
+    );
+  const out = new Map<string, { ending: CommitmentEnding; movedTo: string | null }>();
+  for (const r of rows) {
+    const ending = ENDING_BY_EVENT.get(r.eventType);
+    if (r.commitmentId && ending) {
+      out.set(r.commitmentId, { ending, movedTo: ending === 'moved' ? r.movedTo : null });
+    }
+  }
+  return out;
 }
 
 /**
@@ -1489,21 +1495,8 @@ export async function howCommitmentsEnded(
   db: Db,
   signup: { id: string; workspaceId: string | null },
 ): Promise<Map<string, CommitmentEnding>> {
-  const rows = await db
-    .select({ eventType: activity.eventType, commitmentId: endedCommitmentId })
-    .from(activity)
-    .where(
-      and(
-        eq(activity.signupId, signup.id),
-        inWorkspace(activity.workspaceId, signup.workspaceId),
-        inArray(activity.eventType, [...ENDING_BY_EVENT.keys()]),
-      ),
-    );
   const out = new Map<string, CommitmentEnding>();
-  for (const r of rows) {
-    const ending = ENDING_BY_EVENT.get(r.eventType);
-    if (r.commitmentId && ending) out.set(r.commitmentId, ending);
-  }
+  for (const [id, { ending }] of await endingsOf(db, signup)) out.set(id, ending);
   return out;
 }
 
@@ -1718,14 +1711,16 @@ const MAX_MOVES_FOLLOWED = 10;
  * `locale`.
  *
  * Guard-free, like `editLimitsForCommitment`: call it only with a commitment
- * that `getOwnCommitment` has already verified against its edit token. Each
- * read of the activity log and of commitments is scoped to its signup, which a
- * move never leaves; the slot is read by id alone, since it comes from a
- * commitment already checked against that signup.
+ * that `getOwnCommitment` has already verified against its edit token. The
+ * activity log is read once, for the signup's endings in its workspace (the
+ * Responses tab's read), and the moves are followed through that; each read of
+ * commitments is scoped to the signup, which a move never leaves; the slot is
+ * read by id alone, since it comes from a commitment already checked against
+ * that signup.
  */
 export async function cancelledCommitmentState(
   db: Db,
-  commitment: { id: string; signupId: string; slotId: string },
+  commitment: { id: string; signupId: string; workspaceId: string | null; slotId: string },
   locale: CatalogLocale,
 ): Promise<
   | { movedTo: string }
@@ -1738,12 +1733,17 @@ export async function cancelledCommitmentState(
       slotName: string;
     }
 > {
+  // The signup's endings, read once, with the moves followed through them.
+  const endings = await endingsOf(db, {
+    id: commitment.signupId,
+    workspaceId: commitment.workspaceId,
+  });
   let lastId = commitment.id;
-  let ended = await howCommitmentEnded(db, commitment.signupId, lastId);
+  let ended = endings.get(lastId);
   for (let moves = 0; moves < MAX_MOVES_FOLLOWED; moves++) {
     if (ended?.ending !== 'moved' || !ended.movedTo) break;
     lastId = ended.movedTo;
-    ended = await howCommitmentEnded(db, commitment.signupId, lastId);
+    ended = endings.get(lastId);
   }
   // Past the last move followed, `ended` can still say `moved`: that reads as
   // neither removed nor released below, so as a cancel of the slot it held.
