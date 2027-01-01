@@ -1253,10 +1253,79 @@
             "already": "Auch wer schon eingetragen ist, sieht die neue Sprache: auf der Seite der Liste und in den E-Mails, die ab dann kommen."
           }
         },
+        "groupYourSlots": {
+          "title": "Aufgaben unter Überschriften gruppieren",
+          "summary": "Ordne deine Aufgaben unter Überschriften, z. B. eine für jeden Tag, damit alle die passende finden.",
+          "description": "Ordne deine Aufgaben unter Überschriften, z. B. eine für jeden Tag, damit alle die passende finden. Du kannst die Überschriften jederzeit ändern oder entfernen.",
+          "intro": "Hat deine Liste viele Aufgaben, kannst du sie unter Überschriften ordnen, z. B. eine für jeden Tag. Andere sehen die Überschriften auch.",
+          "terms": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel. Ein Feld ist eine Angabe, die jede Aufgabe hat, z. B. ihr Datum.",
+          "choose": {
+            "heading": "Auswählen, wonach gruppiert wird",
+            "lead": "Jede Überschrift kommt aus einem Feld. Gruppierst du nach Datum, stehen Aufgaben am selben Tag zusammen. Das hilft am meisten, wenn mehrere Aufgaben denselben Tag, dasselbe Team oder denselben Ort haben.",
+            "signup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus. Sie öffnet sich im Tab <ui>{build}</ui>.",
+            "fields": "Wähl oben in deiner Liste <ui>{fields}</ui>.",
+            "menu": "Wähl das Menü neben <ui>{groupBy}</ui>. Dort steht <ui>{noGroup}</ui>, bis du ein Feld auswählst.",
+            "field": "Wähl ein Feld aus, z. B. <ui>{date}</ui>. Uhrzeiten, Zahlen und Geldbeträge stehen nicht im Menü, weil du nicht danach gruppieren kannst.",
+            "menuAlt": "Das Fenster „Felder“ mit offenem Menü neben „{groupBy}“. Zur Auswahl stehen „{noGroup}“, „{what}“ und „{date}“.",
+            "close": "Schließ das Fenster mit dem Kreuz oben. Deine Aufgaben stehen jetzt unter Überschriften, und die Änderung ist gespeichert.",
+            "groupedAlt": "Drei Aufgaben im Tab {build} unter zwei Datumsüberschriften, mit {addSlot} unter jeder Überschrift und {addDate} am Ende.",
+            "stop": "Um die Überschriften zu entfernen, öffne dasselbe Menü und wähl <ui>{noGroup}</ui>. Deine Aufgaben behalten alle Angaben."
+          },
+          "change": {
+            "heading": "Überschriften hinzufügen und ändern",
+            "emails": "Verschiebt eine Änderung hier eine Aufgabe auf ein anderes Datum, bekommen die Leute, die dafür eingetragen sind, möglicherweise eine E-Mail dazu.",
+            "addSlot": "Um eine Aufgabe unter einer Überschrift hinzuzufügen, wähl darunter <ui>{addSlot}</ui>. Die neue Aufgabe hat schon den Tag, das Team oder den Ort der Überschrift.",
+            "addDate": "Gruppierst du nach Datum, wähl für einen weiteren Tag <ui>{addDate}</ui>. Eine Überschrift mit dem Text <ui>{setDate}</ui> erscheint. Wähl sie aus und leg den Tag fest, bevor du noch einen hinzufügst.",
+            "rename": "Um eine Überschrift zu ändern, wähl sie aus. Damit änderst du jede Aufgabe darunter.",
+            "drag": "Am Computer ziehst du eine Aufgabe auf eine Aufgabe unter einer anderen Überschrift, um sie dorthin zu verschieben. Auf dem Handy öffnest du die Aufgabe und änderst Datum, Team oder Ort.",
+            "empty": "Aufgaben, bei denen diese Angabe fehlt, stehen zusammen unter einer eigenen Überschrift."
+          },
+          "order": {
+            "heading": "Die Reihenfolge prüfen, die andere sehen",
+            "differs": "Andere sehen die Überschriften vielleicht in einer anderen Reihenfolge als du. Du siehst Datumsangaben von der frühesten bis zur spätesten und Wörter von A bis Z. Andere sehen die Überschrift deiner ersten Aufgabe zuerst.",
+            "preview": "Zum Prüfen wählst du oben auf der Seite <ui>{preview}</ui>. Auf dem Handy wählst du vorher die drei Punkte neben dem Titel deiner Liste.",
+            "change": "So änderst du die Reihenfolge, die andere sehen. Bis du fertig bist, sehen sie deine Aufgaben ohne Überschriften.",
+            "ungroup": "Wähl im selben Menü wie vorher <ui>{noGroup}</ui>.",
+            "move": "<link>Verschieb die Aufgaben</link>, die unter jeder Überschrift zuerst standen, in die gewünschte Reihenfolge.",
+            "regroup": "Gruppier die Aufgaben wieder."
+          }
+        },
         "putASignupOnYourWebsite": {
           "title": "Eine Liste auf deiner Website zeigen",
           "summary": "Verlink deine Liste auf deiner Website, zeig dort ihre Aufgaben oder poste einen kurzen Text dazu.",
           "description": "Zeig deine Liste auf deiner eigenen Website: Verlink sie, zeig ihre Aufgaben und die freien Plätze auf einer Seite oder poste einen kurzen Text dazu."
+        },
+        "downloadWhoSignedUp": {
+          "title": "Alle Eingetragenen als Datei herunterladen",
+          "summary": "Speichere die Einträge als Datei, die du in einem Tabellenprogramm öffnen kannst.",
+          "description": "Speichere Namen, E-Mail-Adressen, Aufgaben und Anmerkungen aller Eingetragenen als CSV-Datei, um sie zu sortieren, zu drucken oder aufzuheben.",
+          "intro": "Du kannst die Daten aller Eingetragenen als CSV-Datei speichern. Sie öffnet sich in einem Tabellenprogramm wie Excel oder Google Tabellen. Dort kannst du sie sortieren, drucken oder als Kopie aufheben.",
+          "slots": "Eine Aufgabe ist eine Sache, für die man sich eintragen kann, z. B. Snacks für ein Spiel.",
+          "download": {
+            "heading": "Die Datei herunterladen",
+            "private": "Die Datei enthält Namen, E-Mail-Adressen und Anmerkungen. Gib sie nur an Personen weiter, die sie brauchen.",
+            "chooseSignup": "Wähl auf der Seite <ui>{yourSignups}</ui> deine Liste aus.",
+            "chooseResponses": "Wähl unter dem Titel deiner Liste den Tab <ui>{responses}</ui>.",
+            "chooseDownload": "Wähl über den Einträgen <ui>{downloadCsv}</ui>. Den Link siehst du, sobald sich jemand eingetragen hat.",
+            "alt": "Der Tab {responses} mit zwei eingetragenen Personen und {downloadCsv} darüber.",
+            "open": "Öffne die Datei aus deinen Downloads. Sieht sie nicht richtig aus, importier sie stattdessen in deinem Tabellenprogramm.",
+            "again": "Die Datei ändert sich nicht, wenn sich weitere Leute eintragen. Lade sie noch einmal herunter, um den neuesten Stand zu bekommen."
+          },
+          "count": {
+            "heading": "Bevor du zählst oder E-Mails schreibst",
+            "status": "In der Datei stehen auch Leute, die nicht mehr eingetragen sind. Unter <ui>{status}</ui> steht <ui>{confirmed}</ui>, wenn eine Person noch eingetragen ist, <ui>{cancelled}</ui>, wenn sie sich ausgetragen hat, und <ui>{removed}</ui>, wenn sie entfernt wurde.",
+            "confirmedOnly": "Schreib nur an Personen mit dem Status <ui>{confirmed}</ui>. Um zu sehen, wie viele Plätze belegt sind, zähl ihre <ui>{spots}</ui> zusammen.",
+            "held": "Auf manchen Websites gibt es auch <ui>{held}</ui>, für einen Platz, der belegt, aber noch nicht bestätigt ist. Zähl diese Plätze mit."
+          },
+          "inside": {
+            "heading": "Was in der Datei steht",
+            "rows": "Jede Zeile ist eine Person in einer Aufgabe, in der Reihenfolge der Einträge. Wer für zwei Aufgaben eingetragen ist, hat zwei Zeilen.",
+            "fields": "Die ersten Spalten sind die Angaben der Aufgabe, z. B. <ui>{what}</ui> und <ui>{date}</ui>.",
+            "person": "Dann kommen <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> und <ui>{notes}</ui>. Unter <ui>{spots}</ui> steht, wie viele Plätze die Person genommen hat, denn eine Person kann mehrere nehmen.",
+            "signedUp": "Unter <ui>{signedUp}</ui> steht, wann sich die Person eingetragen hat. Die Uhrzeit kann von deiner abweichen, weil sie in koordinierter Weltzeit (UTC) angegeben ist.",
+            "site": "Manche Websites fügen am Ende eigene Spalten hinzu.",
+            "emptySlots": "Aufgaben, für die sich niemand eingetragen hat, stehen nicht in der Datei. Auch Personen aus Aufgaben, die du gelöscht hast, fehlen."
+          }
         },
         "takeSomeoneOffASlot": {
           "title": "Jemanden aus einer Aufgabe entfernen",

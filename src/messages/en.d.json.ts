@@ -1256,10 +1256,79 @@ declare const messages: {
             "already": "People who already signed up see the new language too: on the signup page, and in the emails they get from then on."
           }
         },
+        "groupYourSlots": {
+          "title": "Group your slots under headings",
+          "summary": "Put your slots under headings, like one for each day, so people can find the one they want.",
+          "description": "Put your signup's slots under headings, like one for each day or each team, so people can find the one they want. You can change or remove them at any time.",
+          "intro": "If your signup has a lot of slots, you can put them under headings, like one for each day. People see the headings too.",
+          "terms": "A slot is one thing people can sign up for, like snacks for one game. A field is a detail every slot has, like its date.",
+          "choose": {
+            "heading": "Choose what to group by",
+            "lead": "Each heading comes from a field. Group by date, and slots on the same day go together. Grouping helps most when several slots share a day, a team or a place.",
+            "signup": "On the <ui>{yourSignups}</ui> page, choose your signup. It opens on its <ui>{build}</ui> tab.",
+            "fields": "Choose <ui>{fields}</ui> at the top of your signup.",
+            "menu": "Choose the menu next to <ui>{groupBy}</ui>. It says <ui>{noGroup}</ui> until you choose a field.",
+            "field": "Choose a field, like <ui>{date}</ui>. Times, numbers and amounts of money aren't in the menu, because you can't group by them.",
+            "menuAlt": "The Fields box, with the menu next to {groupBy} open. It offers {noGroup}, {what} and {date}.",
+            "close": "Close the box with the cross at its top. Your slots are now under headings, and the change is saved.",
+            "groupedAlt": "Three slots on the {build} tab under two date headings, with {addSlot} under each heading and {addDate} at the end.",
+            "stop": "To remove the headings, open the same menu and choose <ui>{noGroup}</ui>. Your slots keep all their details."
+          },
+          "change": {
+            "heading": "Add and change headings",
+            "emails": "If a change here moves a slot to another date, the people signed up for it can get an email about it.",
+            "addSlot": "To add a slot under a heading, choose <ui>{addSlot}</ui> below it. The new slot already has that heading's day, team or place.",
+            "addDate": "If you group by date, choose <ui>{addDate}</ui> for another day. A heading called <ui>{setDate}</ui> appears. Choose it to set the day, before you add another.",
+            "rename": "To change a heading, choose it. This changes every slot under it.",
+            "drag": "On a computer, drag a slot onto one under another heading to move it there. On a phone, open the slot and change its date, team or place.",
+            "empty": "Slots with that detail left empty go together under a heading of their own."
+          },
+          "order": {
+            "heading": "Check the order people see",
+            "differs": "People may see the headings in a different order from you. You see dates from first to last, and words from A to Z. People see the heading of your first slot first.",
+            "preview": "To check, choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots next to your signup's title first.",
+            "change": "To change the order people see, follow these steps. Until you finish, people see your slots without headings.",
+            "ungroup": "Choose <ui>{noGroup}</ui> in the same menu as before.",
+            "move": "<link>Move the first slot</link> of each heading into the order you want.",
+            "regroup": "Group them again."
+          }
+        },
         "putASignupOnYourWebsite": {
           "title": "Put a signup on your website",
           "summary": "Link to your signup from your website, show its slots there, or post a short message.",
           "description": "Put your signup on your own website: link to it, show its slots and the spots left on a page, or post a short message about it."
+        },
+        "downloadWhoSignedUp": {
+          "title": "Download a list of who signed up",
+          "summary": "Save everyone who signed up as a file you can open in a spreadsheet.",
+          "description": "Save everyone who signed up as a CSV file, with their names, email addresses, slots and notes. Open it in a spreadsheet to sort it, print it or keep it.",
+          "intro": "You can save everyone who signed up as a CSV file. It opens in a spreadsheet, like Excel or Google Sheets, so you can sort it, print it or keep a copy.",
+          "slots": "A slot is one thing people can sign up for, like snacks for one game.",
+          "download": {
+            "heading": "Download the file",
+            "private": "The file has people's names, email addresses and notes in it. Share it only with people who need it.",
+            "chooseSignup": "On the <ui>{yourSignups}</ui> page, choose your signup.",
+            "chooseResponses": "Under your signup's title, choose the <ui>{responses}</ui> tab.",
+            "chooseDownload": "Choose <ui>{downloadCsv}</ui>, above the list of people. It's there once someone has signed up.",
+            "alt": "The {responses} tab with two people signed up, and {downloadCsv} above them.",
+            "open": "Open the file from your downloads. If it doesn't look right, import it from inside your spreadsheet app instead.",
+            "again": "The file doesn't change when more people sign up. Download it again to get the latest."
+          },
+          "count": {
+            "heading": "Before you count or email people",
+            "status": "The file also lists people who are no longer signed up. <ui>{status}</ui> says <ui>{confirmed}</ui> if they still are, <ui>{cancelled}</ui> if they cancelled, and <ui>{removed}</ui> if an organizer took them off.",
+            "confirmedOnly": "Email only the <ui>{confirmed}</ui> people. To see how many spots are taken, add up their <ui>{spots}</ui>.",
+            "held": "Some sites also use <ui>{held}</ui>, for a spot that's taken but not final yet. Count those too."
+          },
+          "inside": {
+            "heading": "What's in the file",
+            "rows": "Each row is one person on one slot, in the order they signed up. Someone on two slots has two rows.",
+            "fields": "The first columns are the slot's details, like <ui>{what}</ui> and <ui>{date}</ui>.",
+            "person": "Then come <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> and <ui>{notes}</ui>. <ui>{spots}</ui> is how many spots they took, since one person can take several.",
+            "signedUp": "<ui>{signedUp}</ui> is when they signed up. The hour may differ from your clock, because it's in world standard time (UTC).",
+            "site": "Some sites add columns of their own at the end.",
+            "emptySlots": "Slots nobody has taken aren't in the file. Nor are people on a slot you've deleted."
+          }
         },
         "takeSomeoneOffASlot": {
           "title": "Take someone off a slot",

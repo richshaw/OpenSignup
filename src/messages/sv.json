@@ -1253,10 +1253,79 @@
             "already": "De som redan har anmält sig ser också det nya språket: på anmälningslistans sida och i de mejl de får från och med nu."
           }
         },
+        "groupYourSlots": {
+          "title": "Gruppera passen under rubriker",
+          "summary": "Lägg passen under rubriker, till exempel en för varje dag, så att folk hittar det pass de söker.",
+          "description": "Lägg passen på din anmälningslista under rubriker, till exempel en för varje dag eller lag, så att folk hittar rätt. Du kan ändra eller ta bort dem när som helst.",
+          "intro": "Har din anmälningslista många pass kan du lägga dem under rubriker, till exempel en för varje dag. Även de som anmäler sig ser rubrikerna.",
+          "terms": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match. Ett fält är en uppgift som alla pass har, till exempel datum.",
+          "choose": {
+            "heading": "Välj vad du vill gruppera efter",
+            "lead": "Varje rubrik kommer från ett fält. Grupperar du efter datum hamnar pass på samma dag tillsammans. Det hjälper mest när flera pass har samma dag, lag eller plats.",
+            "signup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>. Den öppnas på fliken <ui>{build}</ui>.",
+            "fields": "Välj <ui>{fields}</ui> högst upp på anmälningslistan.",
+            "menu": "Välj menyn bredvid <ui>{groupBy}</ui>. Där står det <ui>{noGroup}</ui> tills du har valt ett fält.",
+            "field": "Välj ett fält, till exempel <ui>{date}</ui>. Tider, tal och belopp finns inte i menyn, eftersom det inte går att gruppera efter dem.",
+            "menuAlt": "Rutan Fält med en öppen meny bredvid {groupBy}. Menyn har alternativen {noGroup}, {what} och {date}.",
+            "close": "Stäng rutan med krysset högst upp. Nu ligger passen under rubriker, och ändringen är sparad.",
+            "groupedAlt": "Tre pass på fliken {build} under två datumrubriker, med {addSlot} under varje rubrik och {addDate} längst ner.",
+            "stop": "Vill du ta bort rubrikerna öppnar du samma meny och väljer <ui>{noGroup}</ui>. Passen behåller alla sina uppgifter."
+          },
+          "change": {
+            "heading": "Lägg till och ändra rubriker",
+            "emails": "Om en ändring här flyttar ett pass till ett annat datum kan de som är anmälda till det få ett mejl om det.",
+            "addSlot": "Vill du lägga till ett pass under en rubrik väljer du <ui>{addSlot}</ui> under den. Det nya passet har redan rubrikens dag, lag eller plats.",
+            "addDate": "Grupperar du efter datum väljer du <ui>{addDate}</ui> för en dag till. En rubrik med texten <ui>{setDate}</ui> visas. Välj den och ange dagen innan du lägger till fler.",
+            "rename": "Vill du ändra en rubrik väljer du den. Då ändras alla pass under den.",
+            "drag": "På en dator flyttar du ett pass till en annan rubrik genom att dra det till ett pass under den. På en telefon öppnar du passet och ändrar datum, lag eller plats.",
+            "empty": "Pass där den uppgiften saknas hamnar tillsammans under en egen rubrik."
+          },
+          "order": {
+            "heading": "Kontrollera ordningen som andra ser",
+            "differs": "Andra kan se rubrikerna i en annan ordning än du. Du ser datum i tidsordning och ord från A till Ö. Andra ser rubriken för ditt första pass först.",
+            "preview": "Välj <ui>{preview}</ui> högst upp på sidan för att kontrollera. På en telefon väljer du först de tre prickarna bredvid anmälningslistans titel.",
+            "change": "Följ de här stegen för att ändra ordningen som andra ser. Tills du är klar ser de passen utan rubriker.",
+            "ungroup": "Välj <ui>{noGroup}</ui> i samma meny som förut.",
+            "move": "<link>Flytta det första passet</link> för varje rubrik, så att rubrikerna kommer i den ordning du vill ha.",
+            "regroup": "Gruppera passen igen."
+          }
+        },
         "putASignupOnYourWebsite": {
           "title": "Lägg ut en anmälningslista på din webbplats",
           "summary": "Länka till din anmälningslista från din webbplats, visa passen där eller lägg upp ett kort meddelande.",
           "description": "Lägg ut din anmälningslista på din egen webbplats: länka till den, visa passen och platserna som är kvar på en sida eller lägg upp ett kort meddelande om den."
+        },
+        "downloadWhoSignedUp": {
+          "title": "Ladda ned en lista över alla anmälda",
+          "summary": "Spara en lista över alla som har anmält sig, som en fil du kan öppna i ett kalkylprogram.",
+          "description": "Spara en CSV-fil över alla som har anmält sig, med namn, e-postadresser, pass och kommentarer. Öppna den i ett kalkylprogram.",
+          "intro": "Du kan spara en CSV-fil över alla som har anmält sig. Den öppnas i ett kalkylprogram, till exempel Excel eller Google Kalkylark, så att du kan sortera den, skriva ut den eller spara en kopia.",
+          "slots": "Ett pass är en sak som folk kan anmäla sig till, till exempel fika till en match.",
+          "download": {
+            "heading": "Ladda ned filen",
+            "private": "Filen innehåller namn, e-postadresser och kommentarer. Dela den bara med dem som behöver den.",
+            "chooseSignup": "Välj din anmälningslista på sidan <ui>{yourSignups}</ui>.",
+            "chooseResponses": "Välj fliken <ui>{responses}</ui> under anmälningslistans titel.",
+            "chooseDownload": "Välj <ui>{downloadCsv}</ui> ovanför listan med personer. Länken visas när någon har anmält sig.",
+            "alt": "Fliken {responses} med två anmälda personer och {downloadCsv} ovanför dem.",
+            "open": "Öppna filen bland dina nedladdningar. Ser den inte rätt ut importerar du den i kalkylprogrammet i stället.",
+            "again": "Filen ändras inte när fler anmäler sig. Ladda ned den igen för att få den senaste."
+          },
+          "count": {
+            "heading": "Innan du räknar eller mejlar",
+            "status": "I filen finns också de som inte längre är anmälda. Under <ui>{status}</ui> står det <ui>{confirmed}</ui> om personen fortfarande är anmäld, <ui>{cancelled}</ui> om personen har avbokat och <ui>{removed}</ui> om en arrangör har tagit bort personen.",
+            "confirmedOnly": "Mejla bara dem där det står <ui>{confirmed}</ui>. Vill du se hur många platser som är tagna lägger du ihop siffrorna under <ui>{spots}</ui> för dem.",
+            "held": "På vissa webbplatser kan det också stå <ui>{held}</ui>, för en plats som är tagen men inte bekräftad än. Räkna med de platserna också."
+          },
+          "inside": {
+            "heading": "Vad som finns i filen",
+            "rows": "Varje rad är en person på ett pass, i den ordning de anmälde sig. Den som är anmäld till två pass har två rader.",
+            "fields": "De första kolumnerna är passets uppgifter, till exempel <ui>{what}</ui> och <ui>{date}</ui>.",
+            "person": "Sedan kommer <ui>{name}</ui>, <ui>{email}</ui>, <ui>{status}</ui>, <ui>{spots}</ui> och <ui>{notes}</ui>. <ui>{spots}</ui> är hur många platser personen tog, eftersom en person kan ta flera.",
+            "signedUp": "<ui>{signedUp}</ui> är när personen anmälde sig. Klockslaget kan skilja sig från din klocka, eftersom det står i världstid (UTC).",
+            "site": "Vissa webbplatser lägger till egna kolumner sist.",
+            "emptySlots": "Pass som ingen har tagit finns inte i filen. Inte heller personer på pass som du har raderat."
+          }
         },
         "takeSomeoneOffASlot": {
           "title": "Ta bort någon från ett pass",
