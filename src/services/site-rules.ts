@@ -9,6 +9,7 @@ import type { Namespace } from '@/i18n/translator';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import type { Actor } from '@/lib/policy';
 import type { PublicCommitment } from '@/lib/public-commitment';
+import { isSiteReason } from '@/lib/site-refusal';
 import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { ListedCommitment, OwnCommitment } from './commitments';
 import type { SignupWithSlots } from './signups';
@@ -55,7 +56,7 @@ export function isSitePath(path: string): boolean {
  * a site's mistake, which undoes the change as any thrown error does.
  */
 export function siteRefusalError(refusal: SiteRefusal | PublishRefusal): ServiceError {
-  if (!/^site\.[A-Za-z0-9_]+$/.test(refusal.reason)) {
+  if (!isSiteReason(refusal.reason)) {
     throw new Error(
       `a site's refusal needs a reason like site.members_only, not ${refusal.reason}`,
     );

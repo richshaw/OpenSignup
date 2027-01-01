@@ -37,6 +37,16 @@ export interface SiteWords {
 }
 
 /**
+ * Whether `reason` is a site's own (`site.<name>`, the name letters, digits
+ * and underscores). The one place that rule is written: making a site's
+ * refusal, wording it on a screen, carrying it in a page's address and
+ * recording a refused publish all ask here.
+ */
+export function isSiteReason(reason: unknown): reason is `site.${string}` {
+  return typeof reason === 'string' && /^site\.\w+$/.test(reason);
+}
+
+/**
  * A refusal by a site's own rule (`details.reason` `site.<name>`), as a
  * screen words it: `line` is the site's words for it, filled in with the
  * refusal's `details.values` that are strings or numbers, or null when the
@@ -48,8 +58,9 @@ export function siteRefusal(
   words: SiteWords | undefined,
   details: { reason?: unknown; values?: unknown } | undefined,
 ): { line: string | null } | null {
-  const name = /^site\.(\w+)$/.exec(String(details?.reason))?.[1];
-  if (!name) return null;
+  const reason = details?.reason;
+  if (!isSiteReason(reason)) return null;
+  const name = reason.slice('site.'.length);
   if (!words?.has(name)) return { line: null };
   const values = Object.entries(details?.values ?? {}).filter(
     ([, value]) => typeof value === 'string' || typeof value === 'number',
