@@ -183,6 +183,24 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
         </p>
       </HelpSection>
 
+      <HelpSection title={t('fields.heading')}>
+        <p>{t('fields.lead')}</p>
+        <Steps>
+          <Step>
+            <p>{t.rich('fields.open', { ui, fields: names.fields, addField: names.addField })}</p>
+          </Step>
+          <Step>
+            <p>{t.rich('fields.name', { ui, time: names.time })}</p>
+          </Step>
+          <Step>
+            <p>{t.rich('fields.add', { ui, addField: names.addField })}</p>
+          </Step>
+          <Step>
+            <p>{t('fields.fill')}</p>
+          </Step>
+        </Steps>
+      </HelpSection>
+
       <HelpSection title={t('publish.heading')}>
         <Steps>
           <Step>
@@ -240,6 +258,7 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
               <li>
                 {t.rich('publish.website', {
                   ui,
+                  instance,
                   putOnWebsite: names.putOnWebsite,
                   copyCode: names.copyCode,
                 })}
@@ -284,7 +303,7 @@ export function CreateAndPublishASignup({ locale }: { locale: CatalogLocale }) {
         <p>{t('reminders.onByDefault')}</p>
         <Steps>
           <Step>
-            <p>{t.rich('reminders.fields', { ui, fields: names.fields })}</p>
+            <p>{t.rich('reminders.fields', { ui, build: names.build, fields: names.fields })}</p>
           </Step>
           <Step>
             <p>{t.rich('reminders.date', { ui, date: names.date })}</p>

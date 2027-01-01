@@ -1181,18 +1181,26 @@ declare const messages: {
             "open": "Choose the slot marked <ui>{emptySlot}</ui> to open it.",
             "what": "In <ui>{what}</ui>, type what the slot is for, like “{example}”.",
             "date": "Set the <ui>{date}</ui>.",
-            "spots": "In <ui>{spots}</ui>, type how many spots this slot has. If two families bring snacks to each game, type 2. Leave it blank for no limit.",
+            "spots": "In <ui>{spots}</ui>, type how many spots this slot has. If two families bring snacks to each game, type 2. For no limit, clear the box.",
             "slotAlt": "A slot being edited, with {what} set to {example}, a date set, and {spots} set to 2.",
             "done": "Choose <ui>{done}</ui> to close the slot. Your changes save as you go.",
             "addSlot": "For the next slot, choose <ui>{addSlot}</ui>. The new slot opens, ready for you to fill in the same way.",
-            "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date.",
-            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. You can also drag a slot by the dots at its left. If your slots are grouped by date, a slot moves only within its date.",
+            "duplicate": "To copy a slot, open it and choose <ui>{duplicate}</ui>. The copy opens below it, ready for you to change its date. If the slot has no limit, its copy starts with 1 spot.",
+            "order": "People see your slots in the order you put them in. To change it, open a slot and choose <ui>{moveUp}</ui> or <ui>{moveDown}</ui>. On a phone, they're the up and down arrows. On a computer, you can also point at a slot and drag it by the dots at its left. If your slots are grouped by date, dragging one to another date changes its date. <ui>{moveUp}</ui> and <ui>{moveDown}</ui> keep it on the same date.",
             "delete": "You can't undo deleting a slot. To remove one you don't need, open it and choose <ui>{delete}</ui>. If people have signed up for it, their sign-ups are permanently deleted too. They're gone from the <ui>{responses}</ui> tab, and we don't email them about it. Don't leave a slot empty: people see it as <ui>{untitledSlot}</ui>."
+          },
+          "fields": {
+            "heading": "Add a time or a place",
+            "lead": "A field is a detail every slot has, like its date. To add one, like a time or a place:",
+            "open": "Choose <ui>{fields}</ui> at the top of your signup, then <ui>{addField}</ui>.",
+            "name": "Type its name, and choose its type, like <ui>{time}</ui>.",
+            "add": "Choose <ui>{addField}</ui> again. Then close the box with the cross at its top.",
+            "fill": "Open each slot and fill in the new field."
           },
           "publish": {
             "heading": "Publish and share the link",
             "preview": "You can check your signup first. Choose <ui>{preview}</ui> at the top of the page. On a phone, choose the three dots at the top, then <ui>{preview}</ui>. It opens in a new tab and shows what people will see.",
-            "publish": "When you publish, anyone with the link can sign up. Choose <ui>{publish}</ui> at the top of the page. On a phone, it's at the bottom of the screen.",
+            "publish": "When you publish, anyone with the link can sign up. You can close your signup later, but you can't turn it back into a draft. Choose <ui>{publish}</ui> at the top of the page. On a phone, it's at the bottom of the screen.",
             "nothingYet": "If every slot is empty, you'll see <ui>{nothingYet}</ui>, and your signup isn't published. Choose <ui>{fillItIn}</ui> to open the first slot. Fill it in, then choose <ui>{publish}</ui> again.",
             "sendTheLink": "Once it's published, you'll see <ui>{sendTheLink}</ui>. Nobody has the link until you send it.",
             "panelAlt": "The panel that opens after publishing, with the link, {copyLink}, a message to send, {copyMessage}, {emailIt}, a QR code, {printSheet}, and code for a website with {copyCode}.",
@@ -1202,7 +1210,7 @@ declare const messages: {
             "shareMenu": "On most phones, <ui>{shareOnPhone}</ui> is there instead of those two. It opens your phone's share menu, with the message and the link.",
             "qr": "For a flyer or a sign-up table, choose <ui>{downloadQr}</ui> to save a QR code of the link, with your signup's title under it. On a phone, choose <ui>{qrOnPhone}</ui> to show the code, then <ui>{saveImage}</ui>. Most phones then open their share menu, where you can save the picture or send it. Choose <ui>{hideQrCode}</ui> to put the code away.",
             "print": "To put up a notice, choose <ui>{printSheet}</ui>. It opens a page to print, in a new tab. The page has your signup's title and its slots. It shows how many spots are left in each slot with a limit. It has a QR code of the link too, but never shows who signed up. Choose <ui>{print}</ui> to print it. It says which day its counts are from, since paper doesn't change when people sign up.",
-            "website": "To show your slots on your own website, find <ui>{putOnWebsite}</ui> and choose <ui>{copyCode}</ui>. Paste the code into a page on your website. People see the slots there, and sign up on your signup's own page.",
+            "website": "You can show your slots on your own website, if {instance} offers it. Under <ui>{putOnWebsite}</ui>, choose <ui>{copyCode}</ui>, and paste the code into a page on your website. People see the slots there, and sign up on your signup's own page.",
             "again": "To send the link again later, choose <ui>{share}</ui>. It's at the top of the page, or at the bottom of the screen on a phone. Or, next to <ui>{publicLink}</ui>, choose the copy button.",
             "open": "Your signup is marked <ui>{open}</ui> at the top of the page. Each slot shows how many of its spots are taken.",
             "publishedAlt": "The top of a signup marked {open}, with the public link and its copy button."
@@ -1219,7 +1227,7 @@ declare const messages: {
             "lead": "If a slot has a date, people who take it and gave an email address get a reminder email {leadHours, plural, =24 {the day before} one {# hour before} other {# hours before}}. Someone who signs up less than {cutoffHours, plural, one {# hour} other {# hours}} before their slot doesn't get one, because their confirmation email already has the details. Each reminder has a link to stop them.",
             "moved": "If you change the date or time of a slot people have taken, they get an email. It comes about {minutes, plural, one {# minute} other {# minutes}} after your last change, with the new details. This goes with reminders: if you turn reminders off, nobody is told when you move a slot.",
             "onByDefault": "Reminders are on for every new signup. To turn them off:",
-            "fields": "Choose <ui>{fields}</ui> at the top of your signup.",
+            "fields": "On the <ui>{build}</ui> tab, choose <ui>{fields}</ui>.",
             "date": "Choose <ui>{date}</ui>.",
             "clear": "Clear <ui>{reminderToggle}</ui>, then choose <ui>{save}</ui>.",
             "check": "To check whether reminders are on, look under <ui>{reminders}</ui> on your signup's <ui>{settings}</ui> tab."
@@ -1270,7 +1278,7 @@ declare const messages: {
           },
           "next": {
             "heading": "What happens next",
-            "spotOpens": "Their spot opens up. While the signup is open, someone else can sign up for it. If they took more than one spot, all of them open up.",
+            "spotOpens": "Their spot opens up. While the signup is open, anyone can sign up for it, even the person you removed. If they took more than one spot, all of them open up.",
             "staysListed": "They stay on the <ui>{responses}</ui> tab, marked <ui>{removed}</ui>. The number on the tab goes down by one.",
             "noEmail": "They get no email about it. They get no reminder either, unless it went out before you removed them.",
             "theirLink": "If they open their link to change or cancel, it says <ui>{removedPage}</ui>, and names the slot."
@@ -1369,8 +1377,9 @@ declare const messages: {
             "change": "Change a signup's title, description, closing time, reminder emails, fields and slots. A field is a detail every slot has, like its date.",
             "email": "Make the email address optional for people who sign up, or required again. Anyone who leaves it out gets no emails.",
             "status": "Publish, close, reopen, archive or delete a signup. Archiving or deleting can't be undone.",
+            "slots": "Close or reopen one slot, or close each slot a set number of hours before it starts. You can't do this in {instance} yourself, so ask your assistant to undo it too.",
             "noPeople": "It can't see the names or email addresses of people who sign up.",
-            "actsAsYou": "It acts as you, so it can't do anything you couldn't do yourself. What it reads from your signups goes to whoever runs the assistant, the same as anything you type to it."
+            "actsAsYou": "It acts as you, so it can only see and change signups that you can. What it reads from your signups goes to whoever runs the assistant, the same as anything you type to it."
           },
           "add": {
             "heading": "Add {instance} to your assistant",
@@ -1422,14 +1431,14 @@ declare const messages: {
             "heading": "Try it",
             "chatgpt": "In ChatGPT, type @ in your message and choose the plugin. Do it again in each later message that needs {instance}.",
             "ask": "Ask for a signup in your own words. For example:",
-            "snacks": "Make a snack duty signup for six Saturday games, starting 3 October. Two families bring snacks to each game.",
+            "snacks": "Make a snack duty signup for six Saturday games, starting the first Saturday in October. Two families bring snacks to each game.",
             "conferences": "Set up parent-teacher conferences on 11 March: 15-minute slots from 3:30pm to 5pm, one family per slot.",
             "draft": "The assistant makes it as a draft. You'll find it on the <ui>{yourSignups}</ui> page, marked draft. Check every slot there before you publish.",
             "publish": "When it looks right, publish it yourself or ask the assistant to. Then it's open, and anyone with the link can sign up.",
             "later": "Later, ask how a signup is going, or change it. For example:",
             "foodDrive": "Which slots on my food drive signup still have spots free? Add a shift from 3pm to 6pm on 17 April, for six people.",
             "again": "To run the same signup again, like next season, ask the assistant for a copy:",
-            "copy": "Copy my snack duty signup for the spring games, starting 6 March.",
+            "copy": "Copy my snack duty signup for the spring games, starting the first Saturday in March.",
             "copyDraft": "The copy is a new draft, also on the <ui>{yourSignups}</ui> page. The signup you copied stays as it is."
           },
           "lasts": {

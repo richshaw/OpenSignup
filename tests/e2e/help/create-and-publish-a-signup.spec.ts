@@ -260,10 +260,37 @@ for (const locale of CATALOG_LOCALES) {
       await expect(rows).toHaveCount(2);
       await expect(page.getByText(ui.saved, { exact: true })).toBeVisible();
 
-      // Reminders: on for a new signup, switched off from the date field.
+      // Add a time or a place
       await page.getByRole('button', { name: new RegExp(`^${literal(ui.fields)}`) }).click();
-      // One dialog; its name changes to "Edit field" once a field is chosen.
+      // One dialog; its name changes to "New field" and "Edit field".
       const fields = page.getByRole('dialog');
+      await fields.getByRole('button', { name: ui.addField }).click();
+      await fields.getByRole('textbox', { name: build('fieldForm.nameLabel') }).fill(ui.time);
+      await fields.getByRole('button', { name: ui.time, exact: true }).click();
+      await fields.getByRole('button', { name: ui.addField }).click();
+      const removeTime = fields.getByRole('button', {
+        name: build('fields.delete', { field: ui.time }),
+      });
+      await expect(removeTime).toBeVisible();
+      // "close the box with the cross at its top"
+      await fields.getByRole('button', { name: ui.closeFields, exact: true }).click();
+      await expect(fields).toBeHidden();
+      // "Open each slot and fill in the new field"
+      await page
+        .getByRole('button', { name: rowFor(WHAT) })
+        .first()
+        .click();
+      await expect(
+        slotEditor.getByLabel(build('editor.startTime', { field: ui.time })),
+      ).toBeVisible();
+      await slotEditor.getByRole('button', { name: ui.done }).click();
+
+      // Without it again, the pictures show the fields a new signup has.
+      await page.getByRole('button', { name: new RegExp(`^${literal(ui.fields)}`) }).click();
+      await removeTime.click();
+      await expect(removeTime).toHaveCount(0);
+
+      // Reminders: on for a new signup, switched off from the date field.
       await fields.getByRole('button', { name: ui.date, exact: true }).click();
       await expect(fields.getByRole('checkbox', { name: ui.reminderToggle })).toBeChecked();
       await expect(fields.getByRole('button', { name: ui.save })).toBeVisible();
