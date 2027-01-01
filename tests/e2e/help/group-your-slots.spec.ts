@@ -127,7 +127,8 @@ for (const locale of CATALOG_LOCALES) {
       const addDate = page.getByRole('button', { name: ui.addDate, exact: true });
       await helpShot(page, SLUG, [early, addSlot.last(), addDate], 'headings', 16, locale);
 
-      // "People see them in the order your slots are in when they aren't grouped."
+      // "People see the days from first to last, as you do", though the later
+      // day's slot is the first one.
       const headingsPeopleSee = async () => {
         const [preview] = await Promise.all([
           page.waitForEvent('popup'),
@@ -138,7 +139,7 @@ for (const locale of CATALOG_LOCALES) {
         await preview.close();
         return shown;
       };
-      expect(await headingsPeopleSee()).toEqual([day(LATER), day(EARLIER)]);
+      expect(await headingsPeopleSee()).toEqual([day(EARLIER), day(LATER)]);
 
       // Add and change headings: a slot added under one has its day already.
       await addSlot.first().click();
@@ -196,8 +197,9 @@ for (const locale of CATALOG_LOCALES) {
       await page.getByRole('button').filter({ hasText: FIRST }).first().click();
       await editor.getByRole('button', { name: build('editor.moveDown'), exact: true }).click();
       await expect.poll(async () => (await stored(page, id))[0]?.[0]).toBe(SECOND);
-      await (await groupBy(page, ui.noGroup, ui.date)).pick();
-      expect((await headingsPeopleSee())[0]).toBe(day('2030-05-25'));
+      // by something that isn't a date.
+      await (await groupBy(page, ui.noGroup, ui.what)).pick();
+      expect((await headingsPeopleSee()).slice(0, 2)).toEqual([SECOND, FIRST]);
     });
 
     test.describe('on a phone', () => {
