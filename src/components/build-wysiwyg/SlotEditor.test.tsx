@@ -2,6 +2,8 @@
 import { describe, it, expect, vi, type Mock } from 'vitest';
 import { render as renderUi, screen, fireEvent, within } from '@testing-library/react';
 import { SlotEditor } from './SlotEditor';
+import { SignupLanguage } from './signup-language';
+import { ValueInput } from './ValueInput';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 import type { ReactElement } from 'react';
 import { englishMessages } from '@/i18n/testing/client-messages';
@@ -425,6 +427,33 @@ describe('SlotEditor', () => {
     const qty = screen.getByLabelText('Quantity value') as HTMLInputElement;
     expect(qty.type).toBe('number');
     expect(qty.inputMode).toBe('numeric');
+  });
+
+  it("shows a Money field's currency sign in the box, and types the amount alone", () => {
+    const { onCellChange } = renderEditor({
+      fields: [
+        makeField({ ref: 'price', name: 'Price', config: { fieldType: 'money', currency: 'USD' } }),
+      ],
+      row: makeRow({ values: { price: '10' } }),
+    });
+    const price = screen.getByLabelText('Price value') as HTMLInputElement;
+    expect(price.parentElement?.textContent).toBe('$');
+    expect(price.previousElementSibling?.textContent).toBe('$');
+    expect(price.value).toBe('10');
+    expect(document.getElementById(price.getAttribute('aria-describedby')!)?.textContent).toBe('$');
+    fireEvent.change(price, { target: { value: '12.5' } });
+    expect(onCellChange).toHaveBeenCalledWith('price', '12.5');
+  });
+
+  it("writes the sign after the amount where the signup's language does", () => {
+    render(
+      <SignupLanguage.Provider value="sv">
+        <ValueInput type="number" currency="SEK" aria-label="Pris" defaultValue="10" />
+      </SignupLanguage.Provider>,
+    );
+    const price = screen.getByLabelText('Pris');
+    expect(price.previousElementSibling).toBeNull();
+    expect(price.nextElementSibling?.textContent).toBe('kr');
   });
 
   it('saves a time picked from the Time cell', () => {

@@ -15,6 +15,7 @@ import { TimeRangeSelect } from '../build-shared/TimeRangeSelect';
 import { EnumPicker } from './EnumPicker';
 import { useSignupLanguage } from './signup-language';
 import { SiteCellLine } from './site-lines';
+import { ValueInput } from './ValueInput';
 import type { BuildField, BuildRow } from '../build-shared/useBuildState';
 
 type SlotEditorProps = {
@@ -319,12 +320,11 @@ export function SlotEditor({
                   className={FIELD_VALUE_INPUT_CLASS}
                 />
               ) : (
-                <input
+                <ValueInput
                   {...control.input}
                   placeholder={t(`placeholder.${control.fieldType}`)}
                   value={row.values[f.ref] ?? ''}
                   onChange={(e) => onCellChange(f.ref, e.target.value)}
-                  className={FIELD_VALUE_INPUT_CLASS}
                   aria-label={t('editor.value', { field: f.name })}
                 />
               )}
