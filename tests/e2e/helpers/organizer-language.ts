@@ -1,12 +1,13 @@
 import type { Locator } from '@playwright/test';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { getDb, type Db } from '@/db/client';
 import { workspaceMembers } from '@/db/schema/members';
 import { oauthRecords } from '@/db/schema/oauth';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
+import { slotFields } from '@/db/schema/slot-fields';
 import { workspaces } from '@/db/schema/workspaces';
-import type { CatalogLocale } from '@/i18n/config';
+import { isShipped, type CatalogLocale } from '@/i18n/config';
 import { getTranslator, type Namespace } from '@/i18n/translator';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
@@ -302,4 +303,22 @@ export async function storeSignupLanguage(signupId: string, locale: CatalogLocal
     .update(signups)
     .set({ settings: { ...row?.settings, locale } })
     .where(eq(signups.id, signupId));
+}
+
+/**
+ * Puts a signup just made by an organizer who stores `locale` into that
+ * language, its first two fields named in it, as it starts once the language
+ * has shipped (`newSignupLocale`). Nothing to do for one that has, or for
+ * English.
+ */
+export async function startSignupIn(signupId: string, locale: CatalogLocale): Promise<void> {
+  if (locale === 'en' || isShipped('participant', locale)) return;
+  await storeSignupLanguage(signupId, locale);
+  const defaults = messagesIn(locale, 'participant.defaults');
+  for (const ref of ['what', 'date'] as const) {
+    await getDb()
+      .update(slotFields)
+      .set({ label: defaults(ref) })
+      .where(and(eq(slotFields.signupId, signupId), eq(slotFields.ref, ref)));
+  }
 }

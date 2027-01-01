@@ -89,6 +89,7 @@ export function ConnectAnAiAssistant({ locale }: { locale: CatalogLocale }) {
           <li>{t('can.change')}</li>
           <li>{t('can.email')}</li>
           <li>{t('can.status')}</li>
+          <li>{t('can.slots', { instance })}</li>
         </Bullets>
         <p>{t('can.noPeople')}</p>
         <p>{t('can.actsAsYou')}</p>

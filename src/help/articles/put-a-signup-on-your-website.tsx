@@ -148,7 +148,7 @@ export function PutASignupOnYourWebsite() {
             <p>
               Choose <Ui>{UI.copyMessage}</Ui>. On most phones, choose <Ui>{UI.shareOnPhone}</Ui> at
               the top of the panel instead. It opens your phone&apos;s share menu, with the message
-              and the link.
+              and the link. Copy them from there.
             </p>
           </Step>
           <Step>
