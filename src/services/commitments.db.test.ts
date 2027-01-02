@@ -2645,6 +2645,34 @@ describe('cancelledCommitmentState (db)', () => {
     }
   });
 
+  it('reads the activity log once however many moves it follows', async () => {
+    const sent: string[] = [];
+    const client = postgres(getEnv().DATABASE_URL, {
+      max: 1,
+      prepare: false,
+      connection: SESSION_SETTINGS,
+      debug: (_connection, query) => {
+        sent.push(query);
+      },
+    });
+    try {
+      const db: Db = drizzle(client, { schema, casing: 'snake_case' });
+      const s = await signedUp('Moved three times, activity read once');
+      let id = s.commitment.id;
+      let token = s.editToken;
+      for (let i = 1; i <= 3; i++) {
+        const next = await moved(id, token, i % 2 === 1 ? s.otherSlotId : s.slotId);
+        id = next.id;
+        token = editTokenFor(next.id);
+      }
+      sent.length = 0;
+      expect(await cancelledCommitmentState(db, s.commitment, 'en')).toEqual({ movedTo: id });
+      expect(sent.filter((q) => /\bfrom "activity"/.test(q))).toHaveLength(1);
+    } finally {
+      await client.end();
+    }
+  });
+
   it('reads as a cancel when the sign-up it moved to was cancelled too', async () => {
     const s = await signedUp('Moved, then cancelled');
     const first = await moved(s.commitment.id, s.editToken, s.otherSlotId);
