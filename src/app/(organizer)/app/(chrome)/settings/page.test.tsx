@@ -54,7 +54,11 @@ vi.mock('@/i18n/server', async () => {
 });
 vi.mock('@/auth/session', () => ({
   getOrganizerSession: async () => ({ email: 'pat@example.com', locale: request.saved }),
-  requireOrganizerSession: async () => ({ email: 'pat@example.com', locale: request.saved }),
+  requireOrganizerSession: async () => ({
+    organizerId: 'org_1',
+    email: 'pat@example.com',
+    locale: request.saved,
+  }),
   toActor: () => ({ kind: 'organizer', id: 'org_1' }),
 }));
 // The server actions need a database, and so does the read of the
@@ -146,7 +150,7 @@ describe('Account Settings', () => {
     };
     await renderPage();
     expect(within(screen.getByRole('list')).getAllByRole('link')).toHaveLength(1);
-    expect(logged).toHaveBeenCalledWith({ err }, expect.any(String));
+    expect(logged).toHaveBeenCalledWith({ err, organizerId: 'org_1' }, expect.any(String));
     logged.mockRestore();
   });
 });

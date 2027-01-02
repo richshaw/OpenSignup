@@ -416,7 +416,7 @@ export const accountSections: AccountSections | null = (_db, { locale }) => {
 
 - It is given a database handle, and the organizer's `session` and language (`locale`). Return an empty list for someone with nothing to see there.
 - **The page checks for itself.** Anyone can open its address without the row, so it calls `requireOrganizerSession` and a policy guard, as any organizer page does.
-- **For a trail in the header that leads back to Settings**, as Connected apps has, add a page to `src/app/(organizer)/app/(chrome)/@crumbs/` at the same path as yours. `@crumbs/settings/connected-apps/page.tsx` shows how.
+- **Give your page a trail in the header too**, one that leads back to Settings as Connected apps has: a page in `src/app/(organizer)/app/(chrome)/@crumbs/` at the same path as yours. Without one, the header goes on showing Settings' own trail to someone who came from the row, as if they were still there. `@crumbs/settings/connected-apps/page.tsx` shows how. Its words come from `crumbTranslator`, which has only OpenSignup's, so get your page's name with `getServerTranslator(locale, 'organizer.extensions.<yours>')`.
 
 ## `responses.tsx`
 

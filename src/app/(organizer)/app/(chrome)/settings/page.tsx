@@ -57,9 +57,13 @@ async function sections(
 async function siteSections(session: OrganizerSession): Promise<readonly AccountSection[]> {
   if (!accountSections) return [];
   try {
-    return await accountSections(getDb(), { session, locale: localeOfOrganizer(session) });
+    // Spread here, so an answer that isn't a list fails inside the try too.
+    return [...(await accountSections(getDb(), { session, locale: localeOfOrganizer(session) }))];
   } catch (err) {
-    log.error({ err }, "account settings: the site's own sections failed");
+    log.error(
+      { err, organizerId: session.organizerId },
+      "account settings: the site's own sections failed",
+    );
     return [];
   }
 }
