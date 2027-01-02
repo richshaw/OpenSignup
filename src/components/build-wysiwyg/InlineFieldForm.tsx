@@ -17,7 +17,7 @@ import { buildLines } from '@/site/build-lines';
 import type { BuildField, FieldPatch } from '../build-shared/useBuildState';
 import { LengthCount } from './LengthCount';
 import { useSignupLanguage } from './signup-language';
-import { SiteFieldLine } from './site-lines';
+import { SiteFieldLine, SiteNewFieldLine } from './site-lines';
 
 /** `field` is the field as it is now, which can change while its form is open. */
 type InlineFieldFormMode = { mode: 'edit'; field: BuildField } | { mode: 'create' };
@@ -42,9 +42,10 @@ type InlineFieldFormProps = {
   /**
    * Given a new field's name and config, or only what was changed of a saved
    * one, which can be nothing. `reminder` is whether a saved date field should
-   * be the one reminders are sent for.
+   * be the one reminders are sent for. `siteAnswer` is what was answered to a
+   * site's own question about a new field.
    */
-  onSave: (input: FieldPatch & { reminder?: boolean }) => void;
+  onSave: (input: FieldPatch & { reminder?: boolean; siteAnswer?: string }) => void;
   onCancel: () => void;
   onDelete?: () => void;
 };
@@ -79,6 +80,9 @@ export function InlineFieldForm({
   // never sends back a value it only showed (#1490).
   const [changed, setChanged] = useState<Partial<FormValues>>({});
   const { name, type, currency, reminder } = { ...current, ...changed };
+  // What was answered to a site's own question about a new field of this type,
+  // which another type, or another currency, asks again.
+  const [siteAnswer, setSiteAnswer] = useState<string | null>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const reminderTitleId = useId();
   const reminderHelpId = useId();
@@ -95,6 +99,7 @@ export function InlineFieldForm({
     nameRef.current?.select();
   }, []);
 
+  const config = configFor(type, [defaults.firstChoice], currency);
   const save = () => {
     // The box stops at the limit; the cut covers a value set some other way.
     const trimmed = (name.trim() || defaults.name).slice(0, LABEL_MAX_LENGTH);
@@ -108,10 +113,9 @@ export function InlineFieldForm({
     // a placeholder option that the organizer renames (or replaces).
     onSave({
       ...((!field || renamed) && { name: trimmed }),
-      ...((!field || reconfigured) && {
-        config: configFor(type, [defaults.firstChoice], currency),
-      }),
+      ...((!field || reconfigured) && { config }),
       ...(showReminder && reminder !== current.reminder && { reminder }),
+      ...(!field && siteAnswer !== null && { siteAnswer }),
     });
   };
 
@@ -169,7 +173,10 @@ export function InlineFieldForm({
               <button
                 key={option}
                 type="button"
-                onClick={() => setChanged({ ...changed, type: option })}
+                onClick={() => {
+                  setChanged({ ...changed, type: option });
+                  if (option !== type) setSiteAnswer(null);
+                }}
                 aria-pressed={active}
                 className={
                   'inline-flex items-center gap-1.5 rounded-md border px-1.5 py-1 text-[11px] font-medium transition-colors duration-180 ' +
@@ -191,7 +198,10 @@ export function InlineFieldForm({
           <span className="text-[11px] font-medium text-ink-muted">{t('fieldForm.currency')}</span>
           <select
             value={currency}
-            onChange={(e) => setChanged({ ...changed, currency: e.target.value as Currency })}
+            onChange={(e) => {
+              setChanged({ ...changed, currency: e.target.value as Currency });
+              setSiteAnswer(null);
+            }}
             className="mt-0.5 w-full rounded-md border border-surface-sunk bg-white px-2 py-1 text-xs text-ink outline-none focus:border-brand"
           >
             {currencies.map(({ code, label }) => (
@@ -249,6 +259,10 @@ export function InlineFieldForm({
           )}
         </div>
       )}
+
+      {buildLines && !field ? (
+        <SiteNewFieldLine config={config} answer={siteAnswer} onAnswer={setSiteAnswer} />
+      ) : null}
 
       <div className="mt-3 flex items-center justify-between">
         <div>

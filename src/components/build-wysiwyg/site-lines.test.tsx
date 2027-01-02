@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import type { BuildLines, CellLineProps, FieldLineProps } from '@/services/site-rules';
+import type {
+  BuildLines,
+  CellLineProps,
+  FieldLineProps,
+  NewFieldLineProps,
+} from '@/services/site-rules';
 import { englishMessages } from '@/i18n/testing/client-messages';
+import { getTestTranslator } from '@/i18n/testing/translator';
 import { BuildWysiwyg } from './BuildWysiwyg';
 import { BUILD_TAB_NAMESPACES } from './client-namespaces';
 import type { SiteLinesData } from './site-lines';
 
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
   usePathname: () => '/app/signups/sig_1/build',
 }));
 
@@ -172,6 +179,123 @@ describe("a site's line in a field's form", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Room' }));
     expect(screen.getByText('Room list: 1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a room' })).toBeNull();
+  });
+});
+
+describe("a site's question in a new field's form", () => {
+  function NewFieldLine({ config, data, answer, onAnswer }: NewFieldLineProps<Rooms>) {
+    if (config.fieldType !== 'text') return null;
+    return (
+      <button aria-pressed={answer === 'keys'} onClick={() => onAnswer('keys')}>
+        Needs one of {data.rooms.length} keys
+      </button>
+    );
+  }
+  const question = () => screen.queryByRole('button', { name: 'Needs one of 2 keys' });
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  const added = { ...text('hall', 'Hall', 2), signupId: 'sig_1' };
+  /** What the tab sends, in order, each field's save answered with the field. */
+  let sent: string[];
+  let saveAnswer: ReturnType<typeof vi.fn<NonNullable<BuildLines<Rooms>['saveAnswer']>>>;
+
+  beforeEach(() => {
+    sent = [];
+    refresh.mockClear();
+    saveAnswer = vi.fn(async () => {
+      sent.push('the answer');
+      return json({ data: {} });
+    });
+    site.lines = { ...LINES, NewFieldLine, saveAnswer };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        sent.push(`${init?.method} ${url}`);
+        return json({ data: added }, 201);
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function newField() {
+    show(withRooms(['Oak', 'Elm']));
+    openFields();
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+  }
+  const add = async () => {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Field name' }), {
+      target: { value: 'Hall' },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    });
+  };
+
+  it('is asked by type, and its answer goes with the field, then the lines are read again', async () => {
+    newField();
+    expect(question()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(question()!);
+    expect(question()).toHaveAttribute('aria-pressed', 'true');
+    await add();
+    expect(sent).toEqual(['POST /api/signups/sig_1/fields', 'the answer']);
+    expect(saveAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'f-hall', ref: 'hall', name: 'Hall', config: added.config }),
+      'keys',
+      { fieldRef: 'room', rooms: ['Oak', 'Elm'] },
+    );
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('sends nothing for a question nobody answered', async () => {
+    newField();
+    await add();
+    expect(sent).toEqual(['POST /api/signups/sig_1/fields']);
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('forgets the answer when another type is picked', async () => {
+    newField();
+    fireEvent.click(question()!);
+    fireEvent.click(screen.getByRole('button', { name: 'Number' }));
+    expect(question()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Short text' }));
+    expect(question()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('says so when the answer is refused, with the field added all the same', async () => {
+    saveAnswer.mockImplementation(async () =>
+      json({ error: { code: 'forbidden', message: 'not you' } }, 403),
+    );
+    newField();
+    fireEvent.click(question()!);
+    await add();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Fields (3)' })).toBeInTheDocument();
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(
+      screen.getByText(getTestTranslator('organizer.errors')('code.forbidden')),
+    ).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // A refresh with no connection would leave the tab, and what's typed there.
+  it('neither sends the answer nor reads the page again when the field didn’t save', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    newField();
+    fireEvent.click(question()!);
+    await add();
+    expect(saveAnswer).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('isn’t in a saved field’s form', () => {
+    show(withRooms(['Oak', 'Elm']));
+    openFields();
+    fireEvent.click(screen.getByRole('button', { name: 'Room' }));
+    expect(question()).toBeNull();
   });
 });
 

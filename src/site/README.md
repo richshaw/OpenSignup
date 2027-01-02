@@ -11,6 +11,8 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `sign-up-changes.ts`  | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
 | `edit-page.tsx`       | When someone opens the page to change or cancel their sign-up: what the site adds there.                     |
 | `publish-rule.ts`     | Before a signup is published or reopened: once every check of the service's passed.                          |
+| `publish-answers.ts`  | When the organizer answers a question of the site's in Publish's panel, before the signup is published.      |
+| `signup-notice.tsx`   | When an organizer opens a signup or its preview: a notice of the site's own over it.                         |
 | `build-tab.tsx`       | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
 | `build-lines.tsx`     | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
 | `settings-cards.tsx`  | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
@@ -20,13 +22,14 @@ Each file here asks one question and exports one value, `null` in OpenSignup. A 
 | `held-next.ts`        | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
 | `signup-page.tsx`     | When a signup's page, preview or embed is shown: the site's lines, the sheet's data, slots needing an email. |
 | `sheet-extras.tsx`    | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
+| `assistant-notice.ts` | After a connected AI assistant reads or changes a signup: what the site tells the assistant about it.        |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
-4. An error it throws undoes the change and is a 500, like any other. Five files differ, and their errors are logged: `account-sections.ts`, whose page then shows without the site's rows, `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, `edit-page.tsx`, whose page then shows without anything of the site's, so people can always cancel, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
+4. An error it throws undoes the change and is a 500, like any other. Seven files differ, and their errors are logged: `account-sections.ts`, whose page then shows without the site's rows, `signup-notice.tsx`, whose signup then shows without the notice, `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, `edit-page.tsx`, whose page then shows without anything of the site's, so people can always cancel, `held-next.ts`, which is asked once the sign-up is made, so its link is left out, and `assistant-notice.ts`, which is asked once the assistant's change is made, so its result goes without the notice.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -346,13 +349,67 @@ In the web app the refusal opens the panel OpenSignup's own checks use, beside P
 }
 ```
 
-`action` is the words of the link to `href`: with either one missing, there's no link. Without `dismiss`, the other button says "Not now" in the organizer's language. Reopen signup has no panel, so there the `title`, the `body` and the link show under the button, where its other refusals do. All four can print the refusal's `values`. With no `title` and `body` for a reason, the screen says its general line ("Couldn't publish. Try again."), which tells the organizer nothing useful, so write them.
+`action` is the words of the link to `href`: with either one missing, there's no link, unless the button [answers a question](#publish-answersts). Without `dismiss`, the other button says "Not now" in the organizer's language. Reopen signup has no panel, so there the `title`, the `body` and the link show under the button, where its other refusals do. All four can print the refusal's `values`. With no `title` and `body` for a reason, the screen says its general line ("Couldn't publish. Try again."), which tells the organizer nothing useful, so write them.
 
 The Publish button makes a few checks of its own first (no slots, no fields, every slot empty), so your rule isn't asked about a draft those stop. The API and the AI connector check only that there is a slot, so your rule can be asked there about a signup whose slots are all empty.
 
+## `publish-answers.ts`
+
+A refusal can be a question: "Two slots have no host. Publish anyway?" This file says which buttons of the panel answer it, and stores the answer. The rule in `publish-rule.ts` still decides, so it has to read what this stores:
+
+```ts
+import { ok } from '@/lib/result';
+import type { PublishAnswers } from '@/services/site-rules';
+import { goWithoutHosts } from '../hosts/hosts';
+
+/** "Publish anyway", the panel's `dismiss`, for a signup whose slots have no host. */
+export const publishAnswers: PublishAnswers | null = {
+  buttons: { hosts_missing: ['dismiss'] },
+  give: async (db, { signupId, organizer }) => {
+    const done = await goWithoutHosts(db, organizer, signupId);
+    return done.ok ? ok({}) : done;
+  },
+};
+```
+
+- **`buttons`** is by the refusal's name, what follows `site.` in its `reason`, and says `'action'`, `'dismiss'` or both. Each needs its words in the catalog, or it doesn't answer. An `action` whose refusal has an `href` stays a link. Any other button does what it did: closes the panel. So do Escape and ✕, so never take them for an answer.
+- **`give`** stores the answer, with no transaction open. The organizer may change the signup by then, but it calls a service that checks for itself (`withSignupWriteLock`), as any write does. Then the signup is published, and your rule is asked again.
+- **The panel can have been open a while.** Somebody else may have answered, or changed what the question was about, so check that it still stands before you store the answer, or an old answer replaces a newer one. Returning `ok({})` instead has your rule asked again, and a `conflict` with the reason `status_changed` says that the signup has changed.
+- **`goTo`**, in what it returns (`ok({ goTo: '/app/hosts' })`), takes the organizer to a page of yours instead, and the signup stays a draft. It starts with one `/`. Anything else is a mistake, and throws.
+- **An error it returns** shows where Publish's own refusals do, in the words your catalog has for its reason as a refused publish, or else in Publish's general line.
+- **Only the web app's Publish asks.** Reopen has no panel, and the REST API and the AI connector get the refusal alone, which doesn't say that it's a question. Say in its `message` where the organizer can answer.
+
+## `signup-notice.tsx`
+
+A notice over a signup, for its organizer: above the tabs, so on every one of them, and under the Preview banner on its preview. Participants never see it. It has two parts, both on the server:
+
+```tsx
+import { Banner } from '@/components/banner';
+import { getServerTranslator } from '@/i18n/server';
+import type { SignupNotice } from '@/services/site-rules';
+
+/** Says how many slots have nobody to host them. */
+export const signupNotice: SignupNotice<{ title: string; body: string }> | null = {
+  load: async (_db, { signup, locale }) => {
+    const host = signup.fields.find((field) => field.label === 'Host');
+    const without = host ? signup.slots.filter((slot) => !slot.values[host.ref]).length : 0;
+    if (without === 0) return null;
+    const t = getServerTranslator(locale, 'organizer.extensions.hosts');
+    return { title: t('title', { count: without }), body: t('body') };
+  },
+  show: ({ title, body }) => <Banner kind="held" live={false} title={title} body={body} />,
+};
+```
+
+- **`load`** reads what the notice needs, and returns null when there is nothing to say. It is given a database handle, the signup with its fields and slots, the organizer's `session`, whether they may change the signup (`canWrite`), and the language their screens are in (`locale`). It is asked only once the organizer has been let in to the signup.
+- **`show`** returns the notice, from what `load` returned and `place`, `'tabs'` or `'preview'`. An error in a component it returns isn't caught, and takes every tab of the signup down with it, so do anything that can fail in `load`.
+- **`load` isn't run again as the organizer moves between the tabs, or as the Build tab saves.** For a notice that follows their edits, have `show` return a client component that listens with `onSaved` from `useBuildBridge()` (`@/components/signup/BuildBridge`): it is called each time the tab's saves have all been answered, and the component reads again from a route of yours, which checks for itself. Have it read again when it is shown again too: with the browser's Back the page comes back as it was first loaded. `openSlot` there opens a slot on the Build tab, and on a draft its Done then moves the focus to Publish and share. On the preview neither does anything.
+- **`router.refresh()` runs `load` again**, and so does Publish. Call it after a control in the notice has saved something.
+- A client component's words have to be sent to it: put it in `ClientMessages` (`@/i18n/ClientMessages`), or word it in `load`, as above.
+
 ## Words for a refusal
 
-These are the words for every refusal but a publish's or a reopen's, which are above.
+These are the words for every refusal but a publish's or a reopen's, which are [above](#publish-rulets).
 
 Screens word a refusal from the site's catalog, `src/messages/extensions/<language>.json` (see [its README](../messages/extensions/README.md)), by the name after `site.`:
 
@@ -374,17 +431,19 @@ Some organizer actions, deleting a signup among them, come back to their page wi
 
 ## `build-tab.tsx` and `build-lines.tsx`
 
-Two kinds of line of your own on a signup's Build tab: `CellLine`, under each cell of the slot being edited, and `FieldLine`, at the end of a field's form in the Fields dialog. It takes two files, because one runs on the server and the other in the browser. Fill in both: with `buildTab` `null`, no line shows. [Lines of your own on the Build tab](../../docs/extending.md#lines-of-your-own-on-the-build-tab) in `docs/extending.md` has an example.
+Lines of your own on a signup's Build tab: `CellLine`, under each cell of the slot being edited, `FieldLine`, at the end of a saved field's form in the Fields dialog, and `NewFieldLine`, in the form for a new one. It takes two files, because one runs on the server and the other in the browser. Fill in both: with `buildTab` `null`, no line shows. [Lines of your own on the Build tab](../../docs/extending.md#lines-of-your-own-on-the-build-tab) in `docs/extending.md` has an example.
 
 **`build-tab.tsx`** has two parts:
 
 - **`load`** reads what the lines need. It is given a database handle and the signup, its fields, whether the organizer may change the signup (`canWrite`, false for a viewer) and the language their screens are in (`locale`). It is asked only once the organizer has been let in to the signup, but everything it returns goes to their browser, so return plain data, for this signup and its workspace only.
 - **`messages`** names the sections of your catalog the lines read with `useTranslations`, such as `['organizer.extensions.rooms']`. The browser gets no others.
 
-**`build-lines.tsx`** has the lines, as client components, either or both. Each gets the `field`, the `data` that `load` returned, and `canWrite`, and returns null when it has nothing to say.
+**`build-lines.tsx`** has the lines, as client components, any or all of them. Each gets the `data` that `load` returned, and returns null when it has nothing to say. `CellLine` and `FieldLine` also get the `field` and `canWrite`.
 
 - **`CellLine`** also gets the `value` as typed so far, so it can change with each key. The tab saves by itself as the organizer types, whatever the line says. To stop a signup opening with a value you don't want, use [`publish-rule.ts`](#publish-rulets) as well. Keep it to words, or a link. A box or a button belongs in `FieldLine`.
 - **`FieldLine`** shows only for a field that is saved already, not in the form for a new one, and gets the field as the tab's list has it, not as it's being changed in the form. While a save of it is on its way, that is the field as last sent. It is below the form's own buttons, because Save there doesn't save anything of yours.
+- **`NewFieldLine`** asks something about a field as it's added, above the form's buttons. It gets the `config` picked so far (the type, and a list's choices or an amount's currency), not a field, because there isn't one yet, and the `answer` so far with `onAnswer` to change it, a string of your own choosing. The form forgets the answer when another type or currency is picked. Nobody has to answer, so have a sensible default and somewhere else to change it.
+- **`saveAnswer`**, a function beside the lines, sends that answer to a route of your own once the field is saved: `(field, answer, data) => fetch(…)`. It is part of the field's own save, so the tab says "Saved" once both are, or words your route's refusal [from your catalog](#words-for-a-refusal), with the field added all the same. Then `load` runs again. It isn't called for a field added without an answer.
 - **A control in `FieldLine` saves through a route of your own**, which checks for itself, as [a card's](#settings-cardstsx) action does. Once it has saved, call `router.refresh()` (`useRouter` from `next/navigation`): that runs `load` again, and every line shows the new data. Nothing the organizer was halfway through typing is lost. Hide the control when `canWrite` is false, though the route still has to refuse a viewer.
 - **`load` isn't run again when the organizer adds, renames or removes a field.** Decide from the `field` a line is given, not from the fields `load` saw.
 - **A screen reader isn't told when a line changes.** If it should be, put `role="status"` on an element that is always there, and change the words in it.
@@ -522,6 +581,29 @@ Run it again makes a copy of a signup, and copies only what OpenSignup knows abo
 
 [A setting of your own](../../docs/extending.md#a-setting-of-your-own-on-a-signup) in `docs/extending.md` uses both files together.
 
+## `assistant-notice.ts`
+
+An organizer can work on a signup through a connected AI assistant, and never see what your files put on OpenSignup's screens. This tells the assistant, in the result of each tool that read or changed one signup:
+
+```ts
+import { buildPageUrl } from '@/lib/links';
+import type { AssistantNotice } from '@/services/site-rules';
+import { slotsWithoutHosts } from '../hosts/hosts';
+
+/** Says how many slots have nobody to host them, and where to choose. */
+export const assistantNotice: AssistantNotice | null = async (db, { signupId, organizer }) => {
+  const without = await slotsWithoutHosts(db, organizer, signupId);
+  if (without === 0) return null;
+  return `${without} slots have no host yet, and this signup can't be published until each has one. The organizer chooses them at ${buildPageUrl(signupId)}.`;
+};
+```
+
+- What it returns goes in the tool's result as `notice`, in English, which the assistant puts in its own words. Null adds nothing.
+- It is given a database handle, the signup's id, the `tool` that was called, such as `update_slot`, and the `organizer` the assistant acts for. The tool's own service has checked that the signup is theirs, but a service of yours that reads checks again.
+- **Say how things stand and where the organizer changes them, not what the assistant should do.** Directories of AI connectors turn down one whose tools give the assistant orders.
+- It is asked after every such tool, and the assistant waits for it, so keep it quick, and to what the organizer needs to hear about now. It isn't asked when the tool was refused, for `list_signups` and the like, or about a signup just deleted.
+- It is asked once the change is made, with no transaction open, so it can't refuse anything. To stop a signup opening, use [`publish-rule.ts`](#publish-rulets).
+
 ## Budgets
 
 `budgets.json` caps the statements the sign-up request and a signup's page send to Postgres, and `pnpm test:db` fails when one sends more. A rule that reads a table of its own sends more, so give your numbers in `budgets.instance.json` beside it, under `queries` with the same names. Its numbers are used over OpenSignup's.
@@ -543,7 +625,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards, and the account Settings page's for `account-sections.ts`. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` (with `publish-answers.ts`), `src/services/site-copied-signup.db.test.ts` and `src/mcp/site-notice.db.test.ts` (for `assistant-notice.ts`) test OpenSignup's side this way, `src/lib/site-notice.test.ts` does for `signup-notice.tsx`, and the Settings tab's `page.test.tsx` does for its cards, and the account Settings page's for `account-sections.ts`. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 

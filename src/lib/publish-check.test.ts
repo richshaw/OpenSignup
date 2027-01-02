@@ -6,6 +6,7 @@ import {
   checkBeforePublish,
   publishCheckCopy,
   publishCheckTarget,
+  readPublishAnswer,
   sitePublishAnswer,
   sitePublishRefusal,
   type PublishCheck,
@@ -213,8 +214,10 @@ describe('sitePublishRefusal', () => {
 
   it("gives the site's words, filled in from the refusal's values, and its link", () => {
     expect(sitePublishRefusal(words, details)).toEqual({
+      name: 'no_venue',
       title: 'Add a venue first',
       body: '2 slots have no venue.',
+      action: 'Add a venue',
       link: { href: '/app/venues', label: 'Add a venue' },
       dismiss: 'Later',
     });
@@ -224,8 +227,10 @@ describe('sitePublishRefusal', () => {
     const noPage = { reason: details.reason, values: details.values };
     expect(sitePublishRefusal(words, noPage)?.link).toBeNull();
     expect(sitePublishRefusal(words, { reason: 'site.not_today', href: '/app/venues' })).toEqual({
+      name: 'not_today',
       title: 'Not today',
       body: 'Come back tomorrow.',
+      action: null,
       link: null,
       dismiss: null,
     });
@@ -261,4 +266,45 @@ describe('sitePublishRefusal', () => {
       target: null,
     });
   });
+
+  it('has its buttons answer where the site says so, but not one with no words, nor a link', () => {
+    const noPage = sitePublishRefusal(words, { ...details, href: undefined })!;
+    expect(sitePublishAnswer(noPage, en, ['action', 'dismiss'])).toMatchObject({
+      copy: { fix: 'Add a venue', secondary: 'Later' },
+      answers: { fix: 'no_venue.action', secondary: 'no_venue.dismiss' },
+    });
+    const withPage = sitePublishAnswer(sitePublishRefusal(words, details)!, en, [
+      'action',
+      'dismiss',
+    ]);
+    expect(withPage).toMatchObject({
+      href: '/app/venues',
+      answers: { secondary: 'no_venue.dismiss' },
+    });
+    expect(withPage.answers).not.toHaveProperty('fix');
+    const plain = sitePublishRefusal(words, { reason: 'site.not_today' })!;
+    expect(sitePublishAnswer(plain, en, ['action', 'dismiss'])).not.toHaveProperty('answers');
+  });
+});
+
+describe('readPublishAnswer', () => {
+  const buttons = { no_venue: ['action', 'dismiss'], not_today: ['dismiss'] } as const;
+
+  it('reads back what a button sends', () => {
+    expect(readPublishAnswer('no_venue.action', buttons)).toEqual({
+      name: 'no_venue',
+      button: 'action',
+    });
+    expect(readPublishAnswer('not_today.dismiss', buttons)).toEqual({
+      name: 'not_today',
+      button: 'dismiss',
+    });
+  });
+
+  it.each(['not_today.action', 'other.dismiss', 'no_venue', '', null, undefined])(
+    'takes %j for no answer',
+    (sent) => {
+      expect(readPublishAnswer(sent, buttons)).toBeNull();
+    },
+  );
 });

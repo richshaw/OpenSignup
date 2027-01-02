@@ -69,14 +69,21 @@ const answer = (check: PublishCheck) => ({
 });
 
 /** What the action answers when the site's own rule refused, in the site's words. */
-const bySite = sitePublishAnswer(
-  {
-    title: 'Add a venue first',
-    body: '2 slots have no venue.',
-    link: { href: '/app/venues', label: 'Add a venue' },
-    dismiss: 'Later',
-  },
+const NO_VENUE = {
+  name: 'no_venue',
+  title: 'Add a venue first',
+  body: '2 slots have no venue.',
+  action: 'Add a venue',
+  link: { href: '/app/venues', label: 'Add a venue' },
+  dismiss: 'Later',
+};
+const bySite = sitePublishAnswer(NO_VENUE, getTestTranslator('organizer.signup.check'));
+
+/** The same refusal as a question: each button is an answer, and the first goes nowhere. */
+const asking = sitePublishAnswer(
+  { ...NO_VENUE, link: null },
   getTestTranslator('organizer.signup.check'),
+  ['action', 'dismiss'],
 );
 
 /** A window this wide; jsdom has no matchMedia of its own. */
@@ -474,6 +481,64 @@ describe('a refusal by the site’s own rule', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(publish).toHaveFocus());
+  });
+
+  it.each([
+    ['desktop', 1280, 'Add a venue', 'no_venue.action'],
+    ['desktop', 1280, 'Later', 'no_venue.dismiss'],
+    ['phone', 390, 'Later', 'no_venue.dismiss'],
+  ] as const)(
+    'on a %s, when it asks something, publishes with the button pressed: %s, %s',
+    async (where, width, button, sent) => {
+      windowWidth(width);
+      const action = vi.fn<StatusAction>(async (form) =>
+        form.has('answer') ? { published: true } : asking,
+      );
+      const flushPendingSaves = vi.fn(async () => true);
+      render(<Header action={action} buildTab={{ flushPendingSaves, openSlot: () => false }} />);
+      await press(publishIn(where));
+      const panel = await screen.findByRole('dialog', { name: 'Add a venue first' });
+      expect(action.mock.calls[0]![0].get('answer')).toBeNull();
+
+      await press(within(panel).getByRole('button', { name: button }));
+      await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+      expect(action.mock.calls[1]![0].get('answer')).toBe(sent);
+      // An answer publishes as a press of the button does: the tab's edits first.
+      expect(flushPendingSaves).toHaveBeenCalledTimes(2);
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Add a venue first' })).toBeNull(),
+      );
+    },
+  );
+
+  it.each([
+    ['desktop', 1280],
+    ['phone', 390],
+  ] as const)(
+    'on a %s, ignores the repeats of the Enter that opened it, so holding it answers nothing',
+    async (where, width) => {
+      windowWidth(width);
+      render(<Header action={async () => asking} />);
+      await press(publishIn(where));
+      const panel = await screen.findByRole('dialog', { name: 'Add a venue first' });
+      for (const name of ['Add a venue', 'Later']) {
+        const button = within(panel).getByRole('button', { name });
+        // fireEvent says false when the default was prevented: no click follows.
+        expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+        expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+      }
+    },
+  );
+
+  it('only closes on Escape, whatever its buttons answer', async () => {
+    windowWidth(1280);
+    const action = vi.fn<StatusAction>(async () => asking);
+    render(<Header action={action} />);
+    await press(publishIn('desktop'));
+    await screen.findByRole('dialog', { name: 'Add a venue first' });
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(action).toHaveBeenCalledTimes(1);
   });
 });
 

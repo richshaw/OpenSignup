@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { BuildLineField, BuildLines } from '@/services/site-rules';
+import type { BuildLineField, BuildLines, NewFieldLineProps } from '@/services/site-rules';
 import { buildLines } from '@/site/build-lines';
 
 // A site's own lines on the Build tab, which OpenSignup has none of. Whatever
@@ -42,6 +42,30 @@ export function SiteFieldLine(props: { field: BuildLineField }) {
   return site && FieldLine ? (
     <div className="mt-3 break-words border-t border-surface-sunk pt-3 text-[11px] text-ink-muted empty:hidden">
       <FieldLine {...props} data={site.data as never} canWrite={site.canWrite} />
+    </div>
+  ) : null;
+}
+
+/**
+ * Sends the answer to a site's own question about `field`, which has just been
+ * added, when the site keeps answers and its data could be read.
+ */
+export async function saveSiteAnswer(
+  site: SiteLinesData | undefined,
+  field: BuildLineField,
+  answer: string,
+): Promise<Response | undefined> {
+  const { saveAnswer } = (buildLines ?? {}) as BuildLines<never>;
+  return site && saveAnswer?.(field, answer, site.data as never);
+}
+
+/** A site's question in a new field's form, above its buttons: Add field sends the answer. */
+export function SiteNewFieldLine(props: Omit<NewFieldLineProps, 'data'>) {
+  const site = useContext(SiteLines);
+  const { NewFieldLine } = (buildLines ?? {}) as BuildLines<never>;
+  return site && NewFieldLine ? (
+    <div className="mb-2.5 break-words text-[11px] text-ink-muted empty:hidden">
+      <NewFieldLine {...props} data={site.data as never} />
     </div>
   ) : null;
 }

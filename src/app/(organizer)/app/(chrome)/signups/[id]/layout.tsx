@@ -8,6 +8,7 @@ import { canWriteWorkspace } from '@/lib/policy';
 import { lastSlotAt, signupFinished } from '@/lib/run-again';
 import { shownSignupStatus } from '@/lib/signup-closing';
 import { shareMessage } from '@/lib/share-message';
+import { siteNoticeFor } from '@/lib/site-notice';
 import { spotCounts } from '@/lib/spot-counts';
 import { BuildBridge } from '@/components/signup/BuildBridge';
 import { ClosedNotice } from '@/components/signup/ClosedNotice';
@@ -58,9 +59,10 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
   const sig = result.value;
   // Spots taken, which a draft's header doesn't show. The Build tab reads
   // them through the same cached read.
-  const [responsesCount, filled] = await Promise.all([
+  const [responsesCount, filled, siteNotice] = await Promise.all([
     countFinalCommitmentsForSignup(getDb(), sig),
     sig.status === 'draft' ? null : loadSpotsBySlotForOrganizer(actor, id),
+    siteNoticeFor(sig, session, 'tabs'),
   ]);
   if (filled && !filled.ok) {
     return (
@@ -164,6 +166,8 @@ export default async function SignupDetailLayout({ children, params }: LayoutPro
             status === 'draft' ? messagesFor(locale, 'organizer.aiDraft.warnings') : null
           }
         />
+        {/* A site's own notice, which OpenSignup has none of. */}
+        {siteNotice}
         <TabsNav signupId={id} counts={{ responses: responsesCount }} labels={text.tabs} />
         <div>{children}</div>
       </div>

@@ -12,12 +12,19 @@ import { workspaceMembers } from '@/db/schema/members';
 import { organizers } from '@/db/schema/organizers';
 import { signups } from '@/db/schema/signups';
 import { workspaces } from '@/db/schema/workspaces';
+import { serviceError } from '@/lib/errors';
 import { makeId } from '@/lib/ids';
 import type { Actor } from '@/lib/policy';
+import { err, ok } from '@/lib/result';
 import { connectTestClient } from '@/mcp/testing/client';
 import { contextForOrganizer } from '@/mcp/testing/context';
 import { TOOLS } from '@/mcp/tools';
-import type { OpeningSignup, PublishRefusal, PublishRule } from '@/services/site-rules';
+import type {
+  OpeningSignup,
+  PublishAnswers,
+  PublishRefusal,
+  PublishRule,
+} from '@/services/site-rules';
 import {
   archiveSignup,
   closeSignup,
@@ -29,10 +36,24 @@ import {
 import { addSlot } from '@/services/slots';
 
 // The site's rule, which each test sets, in place of vitest.db.setup.ts's null.
-const site = vi.hoisted(() => ({ rule: null as PublishRule | null }));
+const site = vi.hoisted(() => ({
+  rule: null as PublishRule | null,
+  answers: null as PublishAnswers | null,
+}));
 vi.mock('@/site/publish-rule', () => ({
   get publishRule() {
     return site.rule;
+  },
+}));
+vi.mock('@/site/publish-answers', () => ({
+  get publishAnswers() {
+    return site.answers;
+  },
+}));
+// As Next.js does it, by throwing. Any other use of it would fail a test.
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw new Error(`redirected to ${path}`);
   },
 }));
 
@@ -116,6 +137,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   site.rule = null;
+  site.answers = null;
   session.actor = actor;
   revalidatePath.mockClear();
 });
@@ -459,5 +481,86 @@ describe("a site's rule for publishing, from each way in (db)", () => {
     expect(await reopenAction(toReopen)).toEqual({
       error: "Couldn't reopen the signup. Try again.",
     });
+  });
+});
+
+describe("an answer given in Publish's panel (db)", () => {
+  const ASKING: PublishRefusal = { ...REFUSAL, href: undefined };
+  const answering = (answer: string) => {
+    const form = new FormData();
+    form.set('answer', answer);
+    return form;
+  };
+  /** A rule that refuses until an answer is given, and the answers it was given. */
+  function asks(give: PublishAnswers['give'] = async () => ok({})) {
+    let answered = false;
+    site.rule = async () => (answered ? null : ASKING);
+    const given = vi.fn<PublishAnswers['give']>(async (...args) => {
+      const result = await give(...args);
+      answered = result.ok;
+      return result;
+    });
+    site.answers = { buttons: { no_venue: ['action', 'dismiss'] }, give: given };
+    return given;
+  }
+
+  it('is offered by the buttons the site names, and given to the site, then publishes', async () => {
+    const id = await draft();
+    const given = asks();
+    const asked = await publishAction(id, new FormData());
+    expect(asked).toMatchObject({
+      copy: { fix: 'Add a venue', secondary: 'Later' },
+      answers: { fix: 'no_venue.action', secondary: 'no_venue.dismiss' },
+    });
+    expect(given).not.toHaveBeenCalled();
+
+    expect(await publishAction(id, answering('no_venue.dismiss'))).toEqual({ published: true });
+    expect(given.mock.calls.map(([, answer]) => answer)).toEqual([
+      { signupId: id, name: 'no_venue', button: 'dismiss', organizer: actor },
+    ]);
+    expect(await statusOf(id)).toBe('open');
+  });
+
+  it('can go to a page of the site instead, and the signup stays a draft', async () => {
+    const id = await draft();
+    asks(async () => ok({ goTo: '/app/venues' }));
+    await expect(publishAction(id, answering('no_venue.action'))).rejects.toThrow(
+      'redirected to /app/venues',
+    );
+    expect(await statusOf(id)).toBe('draft');
+    // What was answered shows when they come back.
+    expect(revalidatePath).toHaveBeenCalledWith(`/app/signups/${id}`, 'layout');
+
+    asks(async () => ok({ goTo: 'https://elsewhere.example/venues' }));
+    await expect(publishAction(id, answering('no_venue.action'))).rejects.toThrow('goTo');
+  });
+
+  it('says why when the site refuses the answer, and publishes nothing', async () => {
+    const id = await draft();
+    asks(async () => err(serviceError('conflict', 'taken', { details: {} })));
+    expect(await publishAction(id, answering('no_venue.action'))).toEqual({
+      error: expect.any(String),
+    });
+    expect(await statusOf(id)).toBe('draft');
+  });
+
+  it("isn't given one that no button sends, or for a signup it can't be for", async () => {
+    const [id, open] = [await draft(), await published(null)];
+    const given = asks();
+    for (const sent of ['no_venue.other', 'elsewhere.action', '']) {
+      expect(await publishAction(id, answering(sent))).toMatchObject({ check: { kind: 'site' } });
+    }
+    // Open already: Publish says it changed, as it does without an answer.
+    expect(await publishAction(open, answering('no_venue.action'))).toHaveProperty('error');
+    session.actor = { ...actor, workspaceRoles: { [workspaceId]: 'viewer' } };
+    expect(await publishAction(id, answering('no_venue.action'))).toHaveProperty('error');
+    expect(given).not.toHaveBeenCalled();
+  });
+
+  it("keeps the site's question out of what API callers are told", async () => {
+    const id = await draft();
+    asks();
+    const refused = await (await post(postPublish, id, 'publish')).json();
+    expect(refused.error.details).toEqual({ reason: 'site.no_venue', values: { count: 2 } });
   });
 });

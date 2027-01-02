@@ -25,11 +25,14 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Act on, or refuse, a sign-up being cancelled         | `src/site/sign-up-changes.ts` ([below](#a-say-before-a-sign-up-changes))                   |
 | Say something of your own where people cancel        | `src/site/edit-page.tsx` ([below](#something-of-your-own-on-the-edit-page))                |
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
+| Ask the organizer something before it opens          | `src/site/publish-answers.ts` ([README](../src/site/README.md#publish-answersts))          |
+| Show a notice of your own over a signup              | `src/site/signup-notice.tsx` ([README](../src/site/README.md#signup-noticetsx))            |
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
 | Link a page of your own from account Settings        | `src/site/account-sections.ts` ([README](../src/site/README.md#account-sectionsts))        |
 | Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 | Show what you know about each sign-up on Responses   | `src/site/responses.tsx` ([below](#something-of-your-own-on-responses))                    |
+| Tell a connected AI assistant about a signup         | `src/site/assistant-notice.ts` ([README](../src/site/README.md#assistant-noticets))        |
 
 There is no place for a column of your own on one of OpenSignup's tables. Put it in a table of yours that refers to that one, or propose the column here.
 
@@ -932,6 +935,8 @@ export const publishRule: PublishRule | null = async (_tx, { signup }) =>
 
 Null lets it go ahead. A refusal is a `409` with `details.reason` `site.no_description`, and an AI assistant reads its `message`, so say there what to do. In the web app it opens the panel by Publish and share, in the words of `organizer.extensions.publish.no_description` in your catalog: `title`, `body`, and, when the refusal has an `href` to a page of yours that puts it right, `action` for the link. The rule runs with the signup and its slots locked, so it reads through the `tx` it is given and calls no service. [The folder's README](../src/site/README.md) has the rest.
 
+Nobody should first hear of a rule like this when they press Publish. `src/site/signup-notice.tsx` can say it over the signup from the start, and `src/site/assistant-notice.ts` says it to a connected AI assistant, for an organizer who isn't looking at OpenSignup at all. When the refusal is really a question ("Publish without one?"), `src/site/publish-answers.ts` lets a button in the panel answer it and go on to publish. The README has an example of each.
+
 ### Lines of your own on the Build tab
 
 A rule like that is easier to follow when the organizer hears about it while they build. Two files in `src/site/`, both `null` here, put lines of yours on the Build tab: one under each cell of the slot being edited, which changes as they type, and one at the end of a saved field's form. This example, built and run in a copy of this repository first, checks a field called Room against the rooms a club has, kept in a table of its own (`siteRooms`, with a `workspaceId` and a `name`; [how](#a-table-of-your-own)).
@@ -983,6 +988,8 @@ A rule like that is easier to follow when the organizer hears about it while the
      },
    };
    ```
+
+A third kind of line, `NewFieldLine`, asks something in the form for a new field, and `saveAnswer` beside it sends the answer to a route of yours once the field is saved.
 
 A line only says something. The tab still saves whatever is typed, so to stop a signup opening with an unknown room, check for it in `src/site/publish-rule.ts` as well. The lines add to the tab's JavaScript, which has a limit ([Budgets](../src/site/README.md#budgets)). [The folder's README](../src/site/README.md) has the rest, including a control of your own in a field's form.
 

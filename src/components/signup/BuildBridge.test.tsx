@@ -6,6 +6,7 @@ import {
   BuildBridge,
   useBuildBridge,
   useRegisterBuildTab,
+  useReportSaves,
   useReportSlotCount,
 } from './BuildBridge';
 import { signupHeaderText } from './header-text';
@@ -34,9 +35,12 @@ function Header({ onReady }: { onReady: (bridge: Bridge) => void }) {
 
 // What the Build tab got back to hand the focus to Publish and share with.
 let handBack: () => boolean = () => false;
+// What it calls as its saves are answered.
+let reportSaves: () => void = () => {};
 
 function BuildTab(tab: Tab) {
   handBack = useRegisterBuildTab(tab);
+  reportSaves = useReportSaves();
   return null;
 }
 
@@ -189,6 +193,17 @@ describe('BuildBridge', () => {
       form.remove();
       expect(buildArrives(show)).not.toHaveBeenCalled();
     });
+  });
+
+  it('tells whoever listens that the tab’s saves were answered, until they stop', () => {
+    const { bridge } = renderBridge(idleTab());
+    const heard = vi.fn();
+    const stop = bridge().onSaved(heard);
+    reportSaves();
+    expect(heard).toHaveBeenCalledOnce();
+    stop();
+    reportSaves();
+    expect(heard).toHaveBeenCalledOnce();
   });
 
   it('saves nothing and says so off the Build tab', async () => {

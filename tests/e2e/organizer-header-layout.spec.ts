@@ -71,8 +71,10 @@ for (const locale of CATALOG_LOCALES) {
     const crumbs = messagesIn(locale, 'organizer.crumbs');
     const dashboard = messagesIn(locale, 'organizer.dashboard');
 
-    test.beforeAll(async ({}, testInfo) => {
-      organizer = await createOrganizerIn(locale, `header-${testInfo.project.name}`);
+    // Under its worker's number too: these tests run side by side, and making an
+    // organizer replaces the last one with the same name.
+    test.beforeAll(async ({}, { project, parallelIndex }) => {
+      organizer = await createOrganizerIn(locale, `header-${project.name}-${parallelIndex}`);
       // Long enough to fill the trail, so its current crumb has to shorten.
       await retitleSignup(organizer.open.id, LONG_TITLE);
     });

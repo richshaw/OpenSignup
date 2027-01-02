@@ -32,9 +32,10 @@ function useBuildState(
   slots: BuildSlot[],
   settings: SignupSettings,
   meta = { title: '', description: '' },
+  onSavesAnswered?: () => void,
 ) {
   const [own] = useState(() => ({ id: Object(signupId) as string, slots: [...slots] }));
-  return useTheHook(own.id, fields, own.slots, settings, meta);
+  return useTheHook(own.id, fields, own.slots, settings, meta, onSavesAnswered);
 }
 
 const makeField = (overrides: Partial<BuildField> = {}): BuildField => ({
@@ -494,6 +495,37 @@ function jsonResponse(body: unknown, init: { ok?: boolean; status?: number } = {
 function renderBuild(initialFields: SlotFieldDefinition[]) {
   return renderHook(() => useBuildState('sig_test', initialFields, [], defaultSettings));
 }
+
+describe('useBuildState, telling when its saves are answered', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tells once the last save under way is answered, saved or refused', async () => {
+    const answers: ((res: Response) => void)[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>((resolve) => answers.push(resolve))),
+    );
+    const answered = vi.fn();
+    const { result } = renderHook(() =>
+      useBuildState('sig_test', [], [], defaultSettings, undefined, answered),
+    );
+    await act(async () => {
+      void result.current.addField('One', { fieldType: 'text', maxLength: 200 });
+      void result.current.addField('Two', { fieldType: 'text', maxLength: 200 });
+    });
+    const one = makeApiField({ id: 'one', ref: 'one', label: 'One' });
+    await act(async () => answers[0]!(jsonResponse({ data: one })));
+    // The second may be sent only now: one field is added at a time.
+    expect(answers).toHaveLength(2);
+    expect(answered).not.toHaveBeenCalled();
+    await act(async () =>
+      answers[1]!(jsonResponse({ error: { code: 'internal', message: 'broke' } }, { ok: false })),
+    );
+    expect(answered).toHaveBeenCalledOnce();
+  });
+});
 
 describe('useBuildState moveField', () => {
   afterEach(() => {

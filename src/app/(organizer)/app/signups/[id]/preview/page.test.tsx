@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OTHER_LANGUAGE, OTHER_LOCALE, TEST_LOCALES } from '@/i18n/testing/locales';
 import { ship } from '@/i18n/testing/ship';
@@ -34,6 +34,11 @@ vi.mock('@/services/commitments', () => ({
   spotsBySlot: (...args: unknown[]) => spotsBySlot(...args),
 }));
 vi.mock('@/lib/view-tracker', () => ({ trackOrganizerView: vi.fn() }));
+// A site that has a notice of its own over a signup (src/site/signup-notice.tsx).
+vi.mock('@/lib/site-notice', () => ({
+  siteNoticeFor: async ({ id }: { id: string }, _session: unknown, place: string) =>
+    `${id}, over its ${place}`,
+}));
 // Unit tests have no server environment; the instance sets no language.
 // English from the catalog; any other language answers with the key it was
 // asked for (`getTestServerTranslator`).
@@ -64,6 +69,7 @@ type ViewProps = {
   slots: { id: string; committed: number; held?: number }[];
   locale: string;
   organizerLocale: string;
+  notice: ReactNode;
 };
 
 type PreviewPage = ReactElement<{ lang?: string; children: ReactElement<ViewProps> }>;
@@ -88,6 +94,13 @@ describe('organizer preview page', () => {
       ['slot_a', 1, undefined],
       ['slot_b', 1, 1],
     ]);
+  });
+
+  it('has the site’s own notice', async () => {
+    const page = (await SignupPreviewPage({
+      params: Promise.resolve({ id: 'sig_1' }),
+    })) as PreviewPage;
+    expect(page.props.children.props.notice).toBe('sig_1, over its preview');
   });
 
   // What participants will see, in the language they'll see it in, inside an

@@ -173,8 +173,10 @@ for (const locale of TEST_LOCALES) {
   test.describe(`an organizer who stores ${locale}, on a signup in English`, () => {
     let organizer: OrganizerIn;
 
-    test.beforeAll(async () => {
-      organizer = await createOrganizerIn(locale, `build-${test.info().project.name}`);
+    // Under its worker's number too: these tests run side by side, and making an
+    // organizer replaces the last one with the same name.
+    test.beforeAll(async ({}, { project, parallelIndex }) => {
+      organizer = await createOrganizerIn(locale, `build-${project.name}-${parallelIndex}`);
     });
 
     test.beforeEach(async ({ context }) => {
@@ -230,10 +232,10 @@ for (const signupLocale of CATALOG_LOCALES) {
     let signup: DatedSignup;
     const unshippedHint = howToShow(signupLocale === 'en' ? organizerLocale : signupLocale);
 
-    test.beforeAll(async () => {
+    test.beforeAll(async ({}, { project, parallelIndex }) => {
       organizer = await createOrganizerIn(
         organizerLocale === 'en' ? null : organizerLocale,
-        `dated-${signupLocale}-${test.info().project.name}`,
+        `dated-${signupLocale}-${project.name}-${parallelIndex}`,
       );
       signup = await datedSignupIn(organizer.sessionToken, signupLocale);
     });

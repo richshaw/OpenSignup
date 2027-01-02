@@ -1,4 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { ClientMessages } from '@/i18n/ClientMessages';
 import { isShipped, type CatalogLocale } from '@/i18n/config';
@@ -107,6 +108,8 @@ type SignupViewProps = SignupViewCommonProps &
          * app's for the organizer looking (`localeOfOrganizer`).
          */
         organizerLocale: CatalogLocale;
+        /** A site's own notice to the organizer, under the banner (`siteNoticeFor`). */
+        notice?: ReactNode;
       }
   );
 
@@ -160,6 +163,7 @@ export function SignupViewBody(props: SignupViewProps) {
       ? {
           locale: props.organizerLocale,
           t: getServerTranslator(props.organizerLocale, 'organizer.preview'),
+          notice: props.notice,
         }
       : null;
   const effectiveStatus = isPreview && signup.status === 'draft' ? 'open' : signup.status;
@@ -287,6 +291,7 @@ export function SignupViewBody(props: SignupViewProps) {
             title={preview.t('title')}
             body={preview.t('body', { status: signup.status })}
           />
+          {preview.notice ? <div className="mt-4">{preview.notice}</div> : null}
         </div>
       ) : effectiveStatus === 'closed' ? (
         <>
