@@ -14,7 +14,8 @@ import { signupNotice } from '@/site/signup-notice';
  * already checked to be this organizer's.
  *
  * It never throws: the notice is an extra over every one of the signup's tabs,
- * so an error of the site's is logged and costs only the notice.
+ * so an error of the site's is logged and costs only the notice. That can't be
+ * done for one in a component it returns, which React runs later.
  */
 export async function siteNoticeFor(
   signup: SignupWithSlots,

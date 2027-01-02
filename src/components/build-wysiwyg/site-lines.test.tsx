@@ -278,6 +278,17 @@ describe("a site's question in a new field's form", () => {
     expect(
       screen.getByText(getTestTranslator('organizer.errors')('code.forbidden')),
     ).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  // A refresh with no connection would leave the tab, and what's typed there.
+  it('neither sends the answer nor reads the page again when the field didn’t save', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    newField();
+    fireEvent.click(question()!);
+    await add();
+    expect(saveAnswer).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('isn’t in a saved field’s form', () => {

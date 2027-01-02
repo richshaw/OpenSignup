@@ -848,6 +848,26 @@ describe('BuildWysiwyg — opened by Publish’s check', () => {
     expect(screen.getByRole('textbox', { name: 'What value' })).toHaveFocus();
   });
 
+  it('tells whoever listens on the page over it that its saves have been answered', async () => {
+    const saved = { data: { ...slots[0], values: { what: 'Juice' } } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify(saved), { status: 200 })),
+    );
+    const { bridge } = renderBuild();
+    const heard = vi.fn();
+    bridge().onSaved(heard);
+    act(() => bridge().openSlot('slot_a'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'What value' }), {
+      target: { value: 'Juice' },
+    });
+    expect(heard).not.toHaveBeenCalled();
+    await act(async () => {
+      await bridge().flushPendingSaves();
+    });
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+  });
+
   it('says it can’t open a slot it hasn’t loaded, and opens nothing', () => {
     const { bridge } = renderBuild();
     let opened = true;

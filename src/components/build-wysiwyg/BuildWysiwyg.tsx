@@ -540,10 +540,14 @@ function BuildSheet({
         reminderFieldRef={state.reminderFieldRef}
         onAddField={(name, config, siteAnswer) => {
           if (buildLines && siteAnswer !== undefined) {
-            // The site's lines show what was answered once the page reads it.
-            void addField(name, config, (field) =>
-              saveSiteAnswer(siteLines, field, siteAnswer),
-            ).then(() => router.refresh());
+            void addField(name, config, async (field) => {
+              const res = await saveSiteAnswer(siteLines, field, siteAnswer);
+              // The site's lines show what was answered once the page reads it.
+              // Only then: with no connection a refresh leaves the tab for the
+              // browser's error page.
+              if (res?.ok) router.refresh();
+              return res;
+            });
           } else {
             void addField(name, config);
           }

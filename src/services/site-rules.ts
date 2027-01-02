@@ -259,9 +259,11 @@ export interface PublishAnswers {
    * Called by the web app's Publish, for one of those buttons, with no
    * transaction open, to store the answer. Publish has loaded the signup and
    * checked that the organizer may change it, but a service that writes checks
-   * again. Then the signup is published, which asks `PublishRule` again, unless
-   * this answers with `goTo`: the path of a page on this site to take them to
-   * instead. An error shows as Publish's own refusals do.
+   * again. The panel can have been open a while, so it also checks that the
+   * question still stands: somebody else may have answered it. Then the signup
+   * is published, which asks `PublishRule` again, unless this answers with
+   * `goTo`: the path of a page on this site to take them to instead. An error
+   * shows as Publish's own refusals do.
    */
   give: (db: Db, answer: PublishAnswer) => Promise<Result<{ goTo?: string }, ServiceError>>;
 }
@@ -293,7 +295,11 @@ export interface SignupNotice<Data = unknown> {
    * error is logged and the signup shows without the notice.
    */
   load: (db: Db, opening: SignupNoticeOpening) => Promise<Data | null>;
-  /** The notice: server code, which reads nothing. `place` is where it shows. */
+  /**
+   * The notice: server code, which reads nothing. `place` is where it shows. An
+   * error it throws is logged too, but one in a component it returns isn't
+   * caught, and takes every tab of the signup down with it.
+   */
   show: (data: Data, place: 'tabs' | 'preview') => ReactNode;
 }
 

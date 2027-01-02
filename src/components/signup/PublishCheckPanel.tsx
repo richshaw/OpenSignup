@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, type RefObject } from 'react';
+import { useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { BottomSheet } from '@/components/ui/BottomSheet';
 import { Popover } from '@/components/ui/Popover';
 import type { PublishCheckAnswer } from '@/lib/publish-check';
@@ -119,7 +119,9 @@ export function PublishCheckPanel({
  * longer than one line. `first` is the fix, or the other choice when there's
  * no fix. With an `href` the fix is a link: a plain one, since the page is the
  * site's own and can have a root layout of its own, which closes the panel, as
- * it can lead to a part of this very page.
+ * it can lead to a part of this very page. A held Enter's repeats press nothing,
+ * as on Publish and share: the press that opened the panel put the focus here,
+ * and a button can be an answer that publishes.
  */
 function CheckActions({
   answer: { copy, href, answers },
@@ -141,8 +143,17 @@ function CheckActions({
   const button = `inline-flex items-center justify-center rounded-lg px-3.5 py-1.5 text-center [overflow-wrap:anywhere] ${
     phone ? 'min-h-12 w-full text-[15px]' : 'min-h-[34px] text-[13px]'
   }`;
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat && e.key === 'Enter') e.preventDefault();
+  };
   const fixButton = !copy.fix ? null : href ? (
-    <a ref={first} href={href} onClick={onClose} className={`${button} ${PRIMARY}`}>
+    <a
+      ref={first}
+      href={href}
+      onClick={onClose}
+      onKeyDown={onKeyDown}
+      className={`${button} ${PRIMARY}`}
+    >
       {copy.fix}
     </a>
   ) : (
@@ -150,6 +161,7 @@ function CheckActions({
       ref={first}
       type="button"
       onClick={fixAnswer === undefined ? onFix : () => onAnswer(fixAnswer)}
+      onKeyDown={onKeyDown}
       className={`${button} ${PRIMARY}`}
     >
       {copy.fix}
@@ -160,6 +172,7 @@ function CheckActions({
       ref={copy.fix ? undefined : first}
       type="button"
       onClick={otherAnswer === undefined ? onClose : () => onAnswer(otherAnswer)}
+      onKeyDown={onKeyDown}
       className={`${button} ${OUTLINED} text-ink`}
     >
       {copy.secondary}

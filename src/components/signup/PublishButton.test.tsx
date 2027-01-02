@@ -511,6 +511,25 @@ describe('a refusal by the site’s own rule', () => {
     },
   );
 
+  it.each([
+    ['desktop', 1280],
+    ['phone', 390],
+  ] as const)(
+    'on a %s, ignores the repeats of the Enter that opened it, so holding it answers nothing',
+    async (where, width) => {
+      windowWidth(width);
+      render(<Header action={async () => asking} />);
+      await press(publishIn(where));
+      const panel = await screen.findByRole('dialog', { name: 'Add a venue first' });
+      for (const name of ['Add a venue', 'Later']) {
+        const button = within(panel).getByRole('button', { name });
+        // fireEvent says false when the default was prevented: no click follows.
+        expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+        expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+      }
+    },
+  );
+
   it('only closes on Escape, whatever its buttons answer', async () => {
     windowWidth(1280);
     const action = vi.fn<StatusAction>(async () => asking);

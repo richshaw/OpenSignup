@@ -374,6 +374,7 @@ export const publishAnswers: PublishAnswers | null = {
 
 - **`buttons`** is by the refusal's name, what follows `site.` in its `reason`, and says `'action'`, `'dismiss'` or both. Each needs its words in the catalog, or it doesn't answer. An `action` whose refusal has an `href` stays a link. Any other button does what it did: closes the panel. So do Escape and ✕, so never take them for an answer.
 - **`give`** stores the answer, with no transaction open. The organizer may change the signup by then, but it calls a service that checks for itself (`withSignupWriteLock`), as any write does. Then the signup is published, and your rule is asked again.
+- **The panel can have been open a while.** Somebody else may have answered, or changed what the question was about, so check that it still stands before you store the answer, or an old answer replaces a newer one. Returning `ok({})` instead has your rule asked again, and a `conflict` with the reason `status_changed` says that the signup has changed.
 - **`goTo`**, in what it returns (`ok({ goTo: '/app/hosts' })`), takes the organizer to a page of yours instead, and the signup stays a draft. It starts with one `/`. Anything else is a mistake, and throws.
 - **An error it returns** shows where Publish's own refusals do, in the words your catalog has for its reason as a refused publish, or else in Publish's general line.
 - **Only the web app's Publish asks.** Reopen has no panel, and the REST API and the AI connector get the refusal alone, which doesn't say that it's a question. Say in its `message` where the organizer can answer.
@@ -401,8 +402,8 @@ export const signupNotice: SignupNotice<{ title: string; body: string }> | null 
 ```
 
 - **`load`** reads what the notice needs, and returns null when there is nothing to say. It is given a database handle, the signup with its fields and slots, the organizer's `session`, whether they may change the signup (`canWrite`), and the language their screens are in (`locale`). It is asked only once the organizer has been let in to the signup.
-- **`show`** returns the notice, from what `load` returned and `place`, `'tabs'` or `'preview'`.
-- **`load` isn't run again as the organizer moves between the tabs, or as the Build tab saves.** For a notice that follows their edits, have `show` return a client component that listens with `onSaved` from `useBuildBridge()` (`@/components/signup/BuildBridge`): it is called each time the tab's saves have all been answered, and the component reads again from a route of yours, which checks for itself. `openSlot` there opens a slot on the Build tab. On the preview neither does anything.
+- **`show`** returns the notice, from what `load` returned and `place`, `'tabs'` or `'preview'`. An error in a component it returns isn't caught, and takes every tab of the signup down with it, so do anything that can fail in `load`.
+- **`load` isn't run again as the organizer moves between the tabs, or as the Build tab saves.** For a notice that follows their edits, have `show` return a client component that listens with `onSaved` from `useBuildBridge()` (`@/components/signup/BuildBridge`): it is called each time the tab's saves have all been answered, and the component reads again from a route of yours, which checks for itself. Have it read again when it is shown again too: with the browser's Back the page comes back as it was first loaded. `openSlot` there opens a slot on the Build tab, and on a draft its Done then moves the focus to Publish and share. On the preview neither does anything.
 - **`router.refresh()` runs `load` again**, and so does Publish. Call it after a control in the notice has saved something.
 - A client component's words have to be sent to it: put it in `ClientMessages` (`@/i18n/ClientMessages`), or word it in `load`, as above.
 
@@ -600,7 +601,7 @@ export const assistantNotice: AssistantNotice | null = async (db, { signupId, or
 - What it returns goes in the tool's result as `notice`, in English, which the assistant puts in its own words. Null adds nothing.
 - It is given a database handle, the signup's id, the `tool` that was called, such as `update_slot`, and the `organizer` the assistant acts for. The tool's own service has checked that the signup is theirs, but a service of yours that reads checks again.
 - **Say how things stand and where the organizer changes them, not what the assistant should do.** Directories of AI connectors turn down one whose tools give the assistant orders.
-- It is asked after every such tool, so keep it to what the organizer needs to hear about now. It isn't asked when the tool was refused, for `list_signups` and the like, or about a signup just deleted.
+- It is asked after every such tool, and the assistant waits for it, so keep it quick, and to what the organizer needs to hear about now. It isn't asked when the tool was refused, for `list_signups` and the like, or about a signup just deleted.
 - It is asked once the change is made, with no transaction open, so it can't refuse anything. To stop a signup opening, use [`publish-rule.ts`](#publish-rulets).
 
 ## Budgets
