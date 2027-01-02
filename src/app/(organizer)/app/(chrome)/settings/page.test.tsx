@@ -13,6 +13,8 @@ import {
 import { TEST_LOCALES } from '@/i18n/testing/locales';
 import type { Namespace } from '@/i18n/translator';
 import { ship, shipOnlyEnglish } from '@/i18n/testing/ship';
+import { log } from '@/lib/log';
+import type { AccountSections } from '@/services/site-rules';
 
 // What the page reads around the form: the instance's language (none, unless
 // a test sets one) and the session, with the language stored on the account.
@@ -70,6 +72,14 @@ const openSignupsToSwitch = vi.hoisted(() =>
   })),
 );
 vi.mock('@/services/signups', () => ({ openSignupsToSwitch }));
+// A site's own sections: none unless a test sets some, whatever the copy of
+// OpenSignup this runs in has filled in.
+const site = vi.hoisted(() => ({ sections: null as AccountSections | null }));
+vi.mock('@/site/account-sections', () => ({
+  get accountSections() {
+    return site.sections;
+  },
+}));
 
 const { default: SettingsPage, generateMetadata } = await import('./page');
 
@@ -84,6 +94,7 @@ const checked = () =>
 afterEach(() => {
   cleanup();
   Object.assign(request, { instanceDefault: undefined, saved: null });
+  site.sections = null;
   openSignupsToSwitch.mockClear();
   openSignupsToSwitch.mockResolvedValue({ ok: true, value: { open: 0, toSwitch: [] } });
 });
@@ -109,6 +120,34 @@ describe('Account Settings', () => {
     const card = screen.getByRole('link', { name: new RegExp(ask('connectedApps.title')) });
     expect(card).toHaveTextContent(ask('connectedApps.description'));
     expect(await generateMetadata()).toEqual({ title: ask('title') });
+  });
+
+  it('lists a site’s own sections after Connected apps, asked in the organizer’s language', async () => {
+    const [other] = TEST_LOCALES;
+    ship('organizer', ['en', other!]);
+    request.saved = other!;
+    site.sections = async (_db, { session, locale }) => [
+      { href: '/app/membership', title: `Membership (${locale})`, description: session.email },
+    ];
+    await renderPage();
+    const links = within(screen.getByRole('list')).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      '/app/settings/connected-apps',
+      '/app/membership',
+    ]);
+    expect(links[1]).toHaveTextContent(`Membership (${other})pat@example.com→`);
+  });
+
+  it('shows without a site’s sections when they fail, and logs why', async () => {
+    const logged = vi.spyOn(log, 'error').mockImplementation(() => {});
+    const err = new Error('no such table');
+    site.sections = async () => {
+      throw err;
+    };
+    await renderPage();
+    expect(within(screen.getByRole('list')).getAllByRole('link')).toHaveLength(1);
+    expect(logged).toHaveBeenCalledWith({ err }, expect.any(String));
+    logged.mockRestore();
   });
 });
 

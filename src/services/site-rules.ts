@@ -248,6 +248,26 @@ export interface SettingsCardsProps {
  */
 export type SettingsCards = (props: SettingsCardsProps) => ReactNode | Promise<ReactNode>;
 
+/** A row on the account Settings page, which links to a page of the site's own. */
+export interface AccountSection {
+  /** The page's path, such as `/app/membership`. */
+  href: string;
+  title: string;
+  /** One line under the title that says what's there. */
+  description: string;
+}
+
+/**
+ * A site's own rows on the account Settings page, shown after Connected apps,
+ * or none for an organizer it has nothing for. `locale` is the language their
+ * screens are in. The page a row opens makes its own checks. An error it throws
+ * is logged and costs only the rows.
+ */
+export type AccountSections = (
+  db: Db,
+  opening: { session: OrganizerSession; locale: CatalogLocale },
+) => readonly AccountSection[] | Promise<readonly AccountSection[]>;
+
 /** What a site's `load` for the Responses tab and its CSV is told. */
 export interface ResponsesOpening {
   /** The signup, with its fields and slots. */
