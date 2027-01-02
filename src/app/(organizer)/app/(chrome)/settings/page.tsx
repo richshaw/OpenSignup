@@ -16,9 +16,12 @@ import { localeOfOrganizer, newSignupLocale } from '@/i18n/locale';
 import { getServerTranslator } from '@/i18n/server';
 import type { Translator } from '@/i18n/translator';
 import { refusalAsResult } from '@/lib/errors';
+import { log } from '@/lib/log';
 import { refusalFromQuery } from '@/lib/organizer-errors';
 import { CONNECTED_APPS_PATH } from '@/lib/organizer-paths';
 import { openSignupsToSwitch } from '@/services/signups';
+import type { AccountSection } from '@/services/site-rules';
+import { accountSections } from '@/site/account-sections';
 import { setOrganizerLocaleAction, switchOpenSignupsLocaleAction } from './actions';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,19 +34,38 @@ export const dynamic = 'force-dynamic';
 const ARROW = '→';
 
 /**
- * The settings hub the account link in the header opens. One section today;
- * the list is the place the next ones (profile, workspaces, notifications)
- * go, so each is a card with a name and a one-line description rather than
- * a bare link.
+ * The settings hub the account link in the header opens. One section of ours
+ * today; the list is the place the next ones (profile, workspaces,
+ * notifications) go, so each is a card with a name and a one-line description
+ * rather than a bare link. A site's own come after it.
  */
-function sections(t: Translator<'organizer.settings'>) {
+async function sections(
+  session: OrganizerSession,
+  t: Translator<'organizer.settings'>,
+): Promise<AccountSection[]> {
   return [
     {
       href: CONNECTED_APPS_PATH,
       title: t('connectedApps.title'),
       description: t('connectedApps.description'),
     },
+    ...(await siteSections(session)),
   ];
+}
+
+/** A site's own sections (`src/site/account-sections.ts`). The page does without them when it fails. */
+async function siteSections(session: OrganizerSession): Promise<readonly AccountSection[]> {
+  if (!accountSections) return [];
+  try {
+    // Spread here, so an answer that isn't a list fails inside the try too.
+    return [...(await accountSections(getDb(), { session, locale: localeOfOrganizer(session) }))];
+  } catch (err) {
+    log.error(
+      { err, organizerId: session.organizerId },
+      "account settings: the site's own sections failed",
+    );
+    return [];
+  }
 }
 
 type PageProps = {
@@ -60,7 +82,7 @@ export default async function SettingsPage({ searchParams }: PageProps) {
     <section className="space-y-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
       <ul className="divide-y divide-surface-sunk rounded-xl border border-surface-sunk bg-white">
-        {sections(t).map((s) => (
+        {(await sections(session, t)).map((s) => (
           <li key={s.href}>
             <Link
               href={s.href}

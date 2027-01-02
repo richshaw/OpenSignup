@@ -27,6 +27,7 @@ The aim is to add what you need without editing OpenSignup's files. A file only 
 | Check a signup by a rule of your own before it opens | `src/site/publish-rule.ts` ([README](../src/site/README.md))                               |
 | Say something of your own on the Build tab           | `src/site/build-tab.tsx`, `build-lines.tsx` ([below](#lines-of-your-own-on-the-build-tab)) |
 | Let organizers choose something for each signup      | `src/site/settings-cards.tsx` ([below](#a-setting-of-your-own-on-a-signup))                |
+| Link a page of your own from account Settings        | `src/site/account-sections.ts` ([README](../src/site/README.md#account-sectionsts))        |
 | Keep that choice when a signup is copied             | `src/site/copied-signup.ts` ([below](#a-setting-of-your-own-on-a-signup))                  |
 | Show what you know about each sign-up on Responses   | `src/site/responses.tsx` ([below](#something-of-your-own-on-responses))                    |
 
@@ -1086,6 +1087,8 @@ A new page goes under one of the existing root layouts, never outside them (see 
 - `src/app/(site)/` for static public pages
 
 Give it a path OpenSignup is unlikely to use, and words from your catalog. Several of these folders are covered by the lint that stops hard-coded text (`TRANSLATED` in `eslint.config.mjs`).
+
+To list an organizer page on the account Settings page, name it in [`src/site/account-sections.ts`](../src/site/README.md#account-sectionsts).
 
 A route under `src/app/api/` that anyone can call charges a rate limit before it does any work.
 

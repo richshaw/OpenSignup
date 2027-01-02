@@ -4,28 +4,29 @@ A site that runs its own copy of OpenSignup sometimes needs a rule OpenSignup do
 
 Each file here asks one question and exports one value, `null` in OpenSignup. A site replaces the value with its answer and keeps its code in files of its own (beside these, or in a folder of its own), so merging a new version of OpenSignup changes nothing it wrote. The types of the answers are in `src/services/site-rules.ts`, which OpenSignup can change without touching these files.
 
-| File                 | Asked                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `new-sign-up.ts`     | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
-| `another-sign-up.ts` | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
-| `sign-up-changes.ts` | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
-| `edit-page.tsx`      | When someone opens the page to change or cancel their sign-up: what the site adds there.                     |
-| `publish-rule.ts`    | Before a signup is published or reopened: once every check of the service's passed.                          |
-| `build-tab.tsx`      | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
-| `build-lines.tsx`    | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
-| `settings-cards.tsx` | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
-| `responses.tsx`      | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
-| `copied-signup.ts`   | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
-| `held-next.ts`       | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
-| `signup-page.tsx`    | When a signup's page, preview or embed is shown: the site's lines, the sheet's data, slots needing an email. |
-| `sheet-extras.tsx`   | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
+| File                  | Asked                                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `new-sign-up.ts`      | Before a new sign-up, or a move to another slot, is made: once every check of OpenSignup's passed.           |
+| `another-sign-up.ts`  | When a sign-up asks for another spot on a slot its person already has one on: whether they may have it.      |
+| `sign-up-changes.ts`  | Before a sign-up is cancelled, removed, changed or moved, or its slot or its signup is deleted.              |
+| `edit-page.tsx`       | When someone opens the page to change or cancel their sign-up: what the site adds there.                     |
+| `publish-rule.ts`     | Before a signup is published or reopened: once every check of the service's passed.                          |
+| `build-tab.tsx`       | When a signup's Build tab is shown: what the site's own lines there need from the server.                    |
+| `build-lines.tsx`     | While the tab is open: those lines, under a slot's cells and in a field's form.                              |
+| `settings-cards.tsx`  | When a signup's Settings tab is shown: cards of the site's own, after Reminders and before Run it again.     |
+| `account-sections.ts` | When the account Settings page is shown: links to pages of the site's own, after Connected apps.             |
+| `responses.tsx`       | When a signup's Responses tab is shown, or its CSV downloaded: what the site adds to the table and the file. |
+| `copied-signup.ts`    | When a signup is copied: once the copy, its fields and its slots are written, and before they are committed. |
+| `held-next.ts`        | Once a sign-up is held, and each time one is shown to its person: which page of yours it goes on to.         |
+| `signup-page.tsx`     | When a signup's page, preview or embed is shown: the site's lines, the sheet's data, slots needing an email. |
+| `sheet-extras.tsx`    | While the sign-up sheet is open: the site's own lines above its buttons, and the button's words.             |
 
 ## The rules
 
 1. `null` means exactly today's behaviour, with no extra statement sent to the database.
 2. A file here is asked after OpenSignup's permission and token checks, never in place of them.
 3. While it holds OpenSignup's transaction, it may read what it needs through it, and `copied-signup.ts` and `sign-up-changes.ts` write the site's own rows through it. It never calls another service there, nor another site over the network, because rows can be locked (the slot's, or on a publish the signup's and all its slots') and people signing up wait for them, and nothing outside the transaction sees what it has written yet. Only the `before` part of `sign-up-changes.ts` may, because it is asked with no transaction open.
-4. An error it throws undoes the change and is a 500, like any other. Four files differ, and their errors are logged: `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, `edit-page.tsx`, whose page then shows without anything of the site's, so people can always cancel, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
+4. An error it throws undoes the change and is a 500, like any other. Five files differ, and their errors are logged: `account-sections.ts`, whose page then shows without the site's rows, `build-tab.tsx`, whose tab then shows without the site's lines, `signup-page.tsx`, whose `load` failing leaves the page without them, `edit-page.tsx`, whose page then shows without anything of the site's, so people can always cancel, and `held-next.ts`, which is asked once the sign-up is made, so its link is left out.
 5. OpenSignup changes a file here only on purpose, with a "Before upgrading" note in `CHANGELOG.md`.
 
 ## `new-sign-up.ts`
@@ -399,6 +400,24 @@ A server component, for what an organizer chooses for each signup. It gets the s
 - **Say "Saved", or why it was refused, in the card**, from what the action returns (`useActionState`), not in the address: a refusal there would still show after the next save works. `refusalText(t, error)` (`src/lib/organizer-errors.ts`) words a refusal, with `t` from `getServerTranslator(locale, 'organizer.errors')`, and `FormError` shows it. For a `site.` reason, pass it [your own words](#words-for-a-refusal) too: `refusalText(t, error, {}, siteWords(locale, 'organizer'))`, with `siteWords` from `@/i18n/site-words`. An action gets `locale` from `localeOfOrganizer(session)` (`src/i18n/locale.ts`).
 - **Keep the choice in a table of the site's own** ([how](../../docs/extending.md#a-table-of-your-own)). A signup's `settings` drops any key OpenSignup doesn't know.
 
+## `account-sections.ts`
+
+For a page of your own that is about the organizer's account, not one signup: their membership, say. It gives the account Settings page rows that link there, listed after Connected apps:
+
+```ts
+import { getServerTranslator } from '@/i18n/server';
+import type { AccountSections } from '@/services/site-rules';
+
+export const accountSections: AccountSections | null = (_db, { locale }) => {
+  const t = getServerTranslator(locale, 'organizer.extensions.membership');
+  return [{ href: '/app/membership', title: t('title'), description: t('description') }];
+};
+```
+
+- It is given a database handle, and the organizer's `session` and language (`locale`). Return an empty list for someone with nothing to see there.
+- **The page checks for itself.** Anyone can open its address without the row, so it calls `requireOrganizerSession` and a policy guard, as any organizer page does.
+- **Give your page a trail in the header too**, one that leads back to Settings as Connected apps has: a page in `src/app/(organizer)/app/(chrome)/@crumbs/` at the same path as yours. Without one, the header goes on showing Settings' own trail to someone who came from the row, as if they were still there. `@crumbs/settings/connected-apps/page.tsx` shows how. Its words come from `crumbTranslator`, which has only OpenSignup's, so get your page's name with `getServerTranslator(locale, 'organizer.extensions.<yours>')`.
+
 ## `responses.tsx`
 
 For something your site knows about each sign-up: whether a waiver has come in, a member number, who approved it. It adds to the table on a signup's Responses tab, and to the CSV downloaded there. All of it is server code. Only `load` has to be there, and the rest is optional:
@@ -524,7 +543,7 @@ vi.mock('@/site/new-sign-up', () => ({
 }));
 ```
 
-`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
+`src/services/site-sign-up-rule.db.test.ts`, `src/services/another-sign-up.db.test.ts`, `src/services/site-sign-up-changes.db.test.ts`, `src/services/site-publish-rule.db.test.ts` and `src/services/site-copied-signup.db.test.ts` test OpenSignup's side this way, and the Settings tab's `page.test.tsx` does for its cards, and the account Settings page's for `account-sections.ts`. For the lines on the Build tab, that tab's `page.test.tsx` and `src/components/build-wysiwyg/site-lines.test.tsx` do, and for those where people sign up, `src/app/s/[slug]/site-page.test.tsx`. The Responses tab's `page.test.tsx`, and `route.db.test.ts` beside the CSV's route, do for `responses.tsx`. The edit page's `page.test.tsx` and `src/lib/site-edit-page.db.test.ts` do for `edit-page.tsx`. A database test of your own rule calls `vi.unmock('@/site/new-sign-up')` first (or the path of the file it tests), or it gets the `null` too.
 
 Two things do meet your real rules:
 
