@@ -15,6 +15,8 @@ export interface PublishCheckPanelProps {
   onClose: () => void;
   /** Opens the slot the check is about; false when it can't, and focus comes back here. */
   onFix: () => boolean;
+  /** Publishes with an answer to the site's own question, which closes this. */
+  onAnswer: (answer: string) => void;
   /** The sheet's ✕ on a phone, from the server. */
   closeLabel: string;
 }
@@ -25,7 +27,9 @@ export interface PublishCheckPanelProps {
  * text, focus on its first button. Escape, the sheet's ✕ or Not now puts
  * focus back on Publish and share; the fix leaves it where the fix puts it,
  * or gives it back when the slot isn't one this page has. A refusal by the
- * site's own rule shows here too, and its fix is a link (`answer.href`).
+ * site's own rule shows here too: its fix is a link (`answer.href`), and when it
+ * asks something, either button can be an answer that publishes
+ * (`answer.answers`).
  */
 export function PublishCheckPanel({
   variant,
@@ -33,6 +37,7 @@ export function PublishCheckPanel({
   triggerRef,
   onClose,
   onFix,
+  onAnswer,
   closeLabel,
 }: PublishCheckPanelProps) {
   const first = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
@@ -59,6 +64,7 @@ export function PublishCheckPanel({
           giveFocusBack.current = !onFix();
         }}
         onClose={onClose}
+        onAnswer={onAnswer}
       />
     </>
   ) : null;
@@ -112,30 +118,40 @@ export function PublishCheckPanel({
  * don't fit side by side take a line each, and a button grows for a label
  * longer than one line. `first` is the fix, or the other choice when there's
  * no fix. With an `href` the fix is a link: a plain one, since the page is the
- * site's own and can have a root layout of its own.
+ * site's own and can have a root layout of its own, which closes the panel, as
+ * it can lead to a part of this very page.
  */
 function CheckActions({
-  answer: { copy, href },
+  answer: { copy, href, answers },
   phone,
   first,
   onFix,
   onClose,
+  onAnswer,
 }: {
   answer: PublishCheckAnswer;
   phone: boolean;
   first: RefObject<(HTMLButtonElement & HTMLAnchorElement) | null>;
   onFix: () => void;
   onClose: () => void;
+  onAnswer: (answer: string) => void;
 }) {
+  const fixAnswer = answers?.fix;
+  const otherAnswer = answers?.secondary;
   const button = `inline-flex items-center justify-center rounded-lg px-3.5 py-1.5 text-center [overflow-wrap:anywhere] ${
     phone ? 'min-h-12 w-full text-[15px]' : 'min-h-[34px] text-[13px]'
   }`;
   const fixButton = !copy.fix ? null : href ? (
-    <a ref={first} href={href} className={`${button} ${PRIMARY}`}>
+    <a ref={first} href={href} onClick={onClose} className={`${button} ${PRIMARY}`}>
       {copy.fix}
     </a>
   ) : (
-    <button ref={first} type="button" onClick={onFix} className={`${button} ${PRIMARY}`}>
+    <button
+      ref={first}
+      type="button"
+      onClick={fixAnswer === undefined ? onFix : () => onAnswer(fixAnswer)}
+      className={`${button} ${PRIMARY}`}
+    >
       {copy.fix}
     </button>
   );
@@ -143,7 +159,7 @@ function CheckActions({
     <button
       ref={copy.fix ? undefined : first}
       type="button"
-      onClick={onClose}
+      onClick={otherAnswer === undefined ? onClose : () => onAnswer(otherAnswer)}
       className={`${button} ${OUTLINED} text-ink`}
     >
       {copy.secondary}

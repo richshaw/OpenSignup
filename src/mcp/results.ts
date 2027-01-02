@@ -11,6 +11,7 @@ import { parseInputSafe } from '@/lib/parse';
 import type { ToolContext } from './context';
 import { recordFailedCall } from './failed-calls';
 import type { ToolDefinition } from './registry';
+import { siteNoticeOn } from './site-notice';
 
 /** `structuredContent` plus the same JSON as one compact text block, which is what current clients render. */
 export function toolSuccess(value: Record<string, unknown>): CallToolResult {
@@ -87,8 +88,11 @@ export async function runTool(
   const parsed = parseInputSafe(def.inputSchema, args, def.inputReasons);
   if (!parsed.ok) return fail(parsed.error);
   try {
+    const withSiteNotice = await siteNoticeOn(ctx, def.name, parsed.value);
     const result = await def.handler(ctx, parsed.value);
-    return result.ok ? finish('ok', toolSuccess(result.value)) : await fail(result.error);
+    return result.ok
+      ? finish('ok', toolSuccess(await withSiteNotice(result.value)))
+      : await fail(result.error);
   } catch (error) {
     const se = serviceErrorFromThrown(error);
     if (se) return fail(se);

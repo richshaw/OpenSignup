@@ -11,11 +11,12 @@ import { sitePublishWords, siteWords } from '@/i18n/site-words';
 import type { StatusRefusal } from '@/components/signup/StatusActionForm';
 import { refusalAsResult, type ServiceError } from '@/lib/errors';
 import { refusalQuery } from '@/lib/organizer-errors';
-import { requireWorkspaceWrite } from '@/lib/policy';
+import { requireOrganizer, requireWorkspaceWrite } from '@/lib/policy';
 import {
   checkBeforePublish,
   publishCheckCopy,
   publishCheckTarget,
+  readPublishAnswer,
   sitePublishAnswer,
   sitePublishRefusal,
   type PublishCheckAnswer,
@@ -34,6 +35,8 @@ import {
   reopenSignup,
   updateSignup,
 } from '@/services/signups';
+import { isSitePath } from '@/services/site-rules';
+import { publishAnswers } from '@/site/publish-answers';
 import { removeRefusal } from './responses/remove-refusal';
 import { copyRefusalPath } from '@/lib/copy-refusal';
 import { siteRefusalLine } from './site-refusal-line';
@@ -98,10 +101,14 @@ function refusal(
  *
  * The service does ask the site's own rule (`src/site/publish-rule.ts`), last.
  * Its refusal shows in the check's panel, in the site's words, or as a general
- * line when the site has none for it.
+ * line when the site has none for it. When the panel asks something, the button
+ * pressed there comes back in `form` as `answer`: the site stores it
+ * (`src/site/publish-answers.ts`), then this publishes, or goes to the page the
+ * site names.
  */
 export async function publishAction(
   signupId: string,
+  form?: FormData,
 ): Promise<StatusRefusal | { published: true } | PublishCheckAnswer> {
   const { actor, locale } = await requireActorIn();
   const db = getDb();
@@ -119,12 +126,36 @@ export async function publishAction(
       const copy = publishCheckCopy(check, getServerTranslator(locale, 'organizer.signup.check'));
       return { check, copy, target: publishCheckTarget(check) };
     }
+    const answer = publishAnswers
+      ? readPublishAnswer(form?.get('answer'), publishAnswers.buttons)
+      : null;
+    if (publishAnswers && answer) {
+      requireOrganizer(actor); // for its type: the guard above refuses anyone else
+      const { give } = publishAnswers;
+      const given = await refusalAsResult(() =>
+        give(db, { signupId, ...answer, organizer: actor }),
+      );
+      if (!given.ok) return refusal(given.error, 'publish', locale);
+      // What it answered shows on the signup's pages, published or not.
+      revalidateSignup(signupId);
+      const { goTo } = given.value;
+      if (goTo !== undefined) {
+        if (!isSitePath(goTo)) {
+          throw new Error(`a site's publish answer needs a goTo on this site, not ${goTo}`);
+        }
+        redirect(goTo);
+      }
+    }
   }
   const result = await refusalAsResult(() => publishSignup(db, actor, signupId));
   if (!result.ok) {
     const bySite = sitePublishRefusal(sitePublishWords(locale), result.error.details);
     return bySite
-      ? sitePublishAnswer(bySite, getServerTranslator(locale, 'organizer.signup.check'))
+      ? sitePublishAnswer(
+          bySite,
+          getServerTranslator(locale, 'organizer.signup.check'),
+          publishAnswers?.buttons[bySite.name],
+        )
       : refusal(result.error, 'publish', locale);
   }
   revalidateSignup(signupId);

@@ -78,6 +78,8 @@ describe('Reopen signup in a computer’s header', () => {
 
   it('shows a site’s own refusal with its text under its title, and its link after', async () => {
     const error = siteRefusalLine({
+      name: 'no_venue',
+      action: 'Add a venue',
       title: 'Add a venue first',
       body: '2 slots have no venue.',
       link: { href: '/app/venues', label: 'Add a venue' },

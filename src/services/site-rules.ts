@@ -8,6 +8,7 @@ import type { CatalogLocale } from '@/i18n/config';
 import type { Namespace } from '@/i18n/translator';
 import { serviceError, type ServiceError } from '@/lib/errors';
 import type { Actor } from '@/lib/policy';
+import type { Result } from '@/lib/result';
 import type { PublicCommitment } from '@/lib/public-commitment';
 import type { SlotFieldConfig, SlotFieldDefinition } from '@/schemas/slot-fields';
 import type { ListedCommitment, OwnCommitment } from './commitments';
@@ -229,6 +230,94 @@ export interface PublishRefusal extends SiteRefusal {
  */
 export type PublishRule = (tx: Queryable, opening: OpeningSignup) => Promise<PublishRefusal | null>;
 
+/** The two buttons of the panel a site's refusal of a publish opens, by the words they show. */
+export type PublishButtonName = 'action' | 'dismiss';
+
+/** What an organizer answered in the panel by Publish and share. */
+interface PublishAnswer {
+  signupId: string;
+  /** The refusal's name: what follows `site.` in its `reason`. */
+  name: string;
+  /** The button they pressed. */
+  button: PublishButtonName;
+  organizer: OrganizerActor;
+}
+
+/**
+ * Lets the panel a refusal of `PublishRule` opens ask the organizer something,
+ * and go on to publish with their answer. Without it the panel's `action` only
+ * links somewhere, and its `dismiss` only closes it.
+ */
+export interface PublishAnswers {
+  /**
+   * Which buttons answer, by the refusal's name: `{ no_venue: ['dismiss'] }`.
+   * The rest stay as they are. An `action` of a refusal that has an `href` is a
+   * link, whatever this says.
+   */
+  buttons: Readonly<Record<string, readonly PublishButtonName[]>>;
+  /**
+   * Called by the web app's Publish, for one of those buttons, with no
+   * transaction open, to store the answer. Publish has loaded the signup and
+   * checked that the organizer may change it, but a service that writes checks
+   * again. Then the signup is published, which asks `PublishRule` again, unless
+   * this answers with `goTo`: the path of a page on this site to take them to
+   * instead. An error shows as Publish's own refusals do.
+   */
+  give: (db: Db, answer: PublishAnswer) => Promise<Result<{ goTo?: string }, ServiceError>>;
+}
+
+/** What a site is told about a signup whose organizer is looking at it. */
+interface SignupNoticeOpening {
+  /** The signup, with its fields and slots. */
+  signup: SignupWithSlots;
+  /** Who is looking at it. */
+  session: OrganizerSession;
+  /** Whether they may change the signup: false for a viewer. */
+  canWrite: boolean;
+  /** The language their screens are in, for the notice's words. */
+  locale: CatalogLocale;
+}
+
+/**
+ * A site's own notice over a signup, for its organizer: above its tabs, so on
+ * every one of them, and under the Preview banner on its preview. Nobody else
+ * ever sees it.
+ */
+export interface SignupNotice<Data = unknown> {
+  /**
+   * Reads what the notice needs, or null when there's nothing to say. Asked
+   * when the signup is opened and after anything that loads its layout again,
+   * such as Publish or a `router.refresh()`, and not as the organizer goes from
+   * one tab to another, or as the Build tab saves: a client component in the
+   * notice hears of those through `useBuildBridge().onSaved`. If it throws, the
+   * error is logged and the signup shows without the notice.
+   */
+  load: (db: Db, opening: SignupNoticeOpening) => Promise<Data | null>;
+  /** The notice: server code, which reads nothing. `place` is where it shows. */
+  show: (data: Data, place: 'tabs' | 'preview') => ReactNode;
+}
+
+/** What a site is told about a signup an AI assistant has just read or changed. */
+export interface AssistantCall {
+  signupId: string;
+  /** The tool it called, such as `update_slot`. */
+  tool: string;
+  /** The organizer it acts for. */
+  organizer: OrganizerActor;
+}
+
+/**
+ * Asked after a connected AI assistant's tool has worked on a signup, for what
+ * the assistant should know of it that OpenSignup doesn't. The answer goes in
+ * the tool's result as `notice`, or null adds nothing. English, for the
+ * assistant, which puts it in the organizer's words: say how things stand and
+ * where they're changed, not what the assistant should do. Not asked when a tool
+ * was refused, for a tool about no one signup, or about a signup just deleted.
+ * If it throws, the error is logged and the result goes without it: what the
+ * tool did is done.
+ */
+export type AssistantNotice = (db: Db, call: AssistantCall) => Promise<string | null>;
+
 /** What a site's cards on a signup's Settings tab are given. */
 export interface SettingsCardsProps {
   /** The signup, with its fields and slots. */
@@ -438,16 +527,39 @@ export interface CellLineProps<Data = unknown> extends FieldLineProps<Data> {
   value: string;
 }
 
+/** What a question in a new field's form is given. */
+export interface NewFieldLineProps<Data = unknown> {
+  /** The type picked so far, and its settings. The field has no id or ref until it's added. */
+  config: SlotFieldConfig;
+  /** What `load` returned, last time the tab was rendered on the server. */
+  data: Data;
+  /** What the organizer has answered in this form so far, or null. */
+  answer: string | null;
+  /** Keeps their answer with the form, for `saveAnswer`. */
+  onAnswer: (answer: string | null) => void;
+}
+
 /**
  * The browser's half: a site's own lines on the Build tab, client components.
- * Either can be left out, and either can return null to say nothing. They show
- * only while `BuildTab` is filled in too.
+ * Any can be left out, and any can return null to say nothing. They show only
+ * while `BuildTab` is filled in too.
  */
 export interface BuildLines<Data = unknown> {
   /** Shown under each cell of the slot being edited, as its value is typed. */
   CellLine?: (props: CellLineProps<Data>) => ReactNode;
   /** Shown at the end of a saved field's form, in the Fields dialog. */
   FieldLine?: (props: FieldLineProps<Data>) => ReactNode;
+  /** Shown above the buttons of a new field's form, as its type is picked. */
+  NewFieldLine?: (props: NewFieldLineProps<Data>) => ReactNode;
+  /**
+   * Sends the answer given in a new field's form to a route of the site's own,
+   * once the field is added. Not called for a form that kept no answer. It's
+   * part of the field's own save, so the tab says "Saved", or why it was
+   * refused, when this has answered too. A refusal leaves the field added. The
+   * route answers as OpenSignup's own do (`ok` and `fail`,
+   * `@/lib/api-response`).
+   */
+  saveAnswer?: (field: BuildLineField, answer: string, data: Data) => Promise<Response>;
 }
 
 /** What a site is told about a copy OpenSignup has just made. */

@@ -33,6 +33,13 @@ interface HeaderBridge extends BuildTab {
    * while it's the one on screen.
    */
   onHandBack: (focus: () => void) => () => void;
+  /**
+   * Has `heard` run each time the Build tab's saves have all been answered, so
+   * that what's shown of the signup outside the tab can be read again; the
+   * function it returns stops that. Nothing of ours listens: it's for a site's
+   * own notice (`src/site/signup-notice.tsx`).
+   */
+  onSaved: (heard: () => void) => () => void;
 }
 
 interface Bridge extends HeaderBridge {
@@ -47,6 +54,8 @@ interface Bridge extends HeaderBridge {
   dropPending: () => void;
   /** The Build tab: how many slots it has now, and those words for a screen reader. */
   reportSlots: (slots: SlotCount) => void;
+  /** The Build tab: every save under way has been answered. */
+  reportSaves: () => void;
 }
 
 /** How many slots a signup has, and the words a screen reader hears for it. */
@@ -64,6 +73,8 @@ const NO_BUILD_TAB: Bridge = {
   onHandBack: () => () => {},
   handBack: () => false,
   reportSlots: () => {},
+  onSaved: () => () => {},
+  reportSaves: () => {},
 };
 
 const BridgeContext = createContext<Bridge>(NO_BUILD_TAB);
@@ -115,6 +126,7 @@ export function BuildBridge({
   const pending = useRef<{ slotId: string | null } | null>(null);
   const leaving = useRef(SAVED);
   const focusPublish = useRef<(() => void) | null>(null);
+  const savesHeard = useRef(new Set<() => void>());
   const router = useRouter();
   const pathname = usePathname();
   // What the Build tab last reported, until the layout loads again and
@@ -180,6 +192,12 @@ export function BuildBridge({
         return focus !== null;
       },
       reportSlots: setShownSlots,
+      onSaved: (heard) => {
+        const listeners = savesHeard.current;
+        listeners.add(heard);
+        return () => listeners.delete(heard);
+      },
+      reportSaves: () => savesHeard.current.forEach((heard) => heard()),
     }),
     [buildHref, router],
   );
@@ -237,4 +255,9 @@ export function useReportSlotCount(slots: SlotCount): void {
   useEffect(() => {
     reportSlots({ count, spoken });
   }, [reportSlots, count, spoken]);
+}
+
+/** What the Build tab calls each time the saves it had under way have all been answered. */
+export function useReportSaves(): () => void {
+  return useContext(BridgeContext).reportSaves;
 }

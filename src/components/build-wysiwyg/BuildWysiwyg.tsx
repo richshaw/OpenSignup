@@ -4,7 +4,11 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRegisterBuildTab, useReportSlotCount } from '@/components/signup/BuildBridge';
+import {
+  useRegisterBuildTab,
+  useReportSaves,
+  useReportSlotCount,
+} from '@/components/signup/BuildBridge';
 import {
   useBuildState,
   type BuildField,
@@ -18,7 +22,7 @@ import { FieldsPopover } from './FieldsPopover';
 import type { FieldDefaults } from './InlineFieldForm';
 import { WysiwygGroup, type SlotGroup } from './WysiwygGroup';
 import { SignupLanguage, useSignupLanguage } from './signup-language';
-import { SiteLines, type SiteLinesData } from './site-lines';
+import { saveSiteAnswer, SiteLines, type SiteLinesData } from './site-lines';
 import type { CatalogLocale } from '@/i18n/config';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { MAX_CHOICES } from '@/schemas/slot-field-basics';
@@ -165,10 +169,12 @@ function BuildSheet({
   heldBySlot,
   locale,
   fieldDefaults,
+  siteLines,
 }: BuildWysiwygProps) {
   const t = useTranslations('organizer.build.sheet');
   const { lang } = useSignupLanguage();
   const router = useRouter();
+  const reportSaves = useReportSaves();
   const {
     state,
     counted,
@@ -190,7 +196,14 @@ function BuildSheet({
     setCapacity,
     moveRow,
     flushPendingSaves,
-  } = useBuildState(signupId, initialFields, initialSlots, initialSettings, signupMeta);
+  } = useBuildState(
+    signupId,
+    initialFields,
+    initialSlots,
+    initialSettings,
+    signupMeta,
+    reportSaves,
+  );
 
   const [fieldsOpen, setFieldsOpen] = useState(false);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
@@ -525,8 +538,15 @@ function BuildSheet({
         fieldDefaults={fieldDefaults}
         groupByFieldRef={state.groupByFieldRef}
         reminderFieldRef={state.reminderFieldRef}
-        onAddField={(name, config) => {
-          void addField(name, config);
+        onAddField={(name, config, siteAnswer) => {
+          if (buildLines && siteAnswer !== undefined) {
+            // The site's lines show what was answered once the page reads it.
+            void addField(name, config, (field) =>
+              saveSiteAnswer(siteLines, field, siteAnswer),
+            ).then(() => router.refresh());
+          } else {
+            void addField(name, config);
+          }
         }}
         onUpdateField={(fieldId, patch) => {
           void updateField(fieldId, patch);

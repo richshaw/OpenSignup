@@ -13,6 +13,7 @@ import type { Translator } from '@/i18n/translator';
 import { isBlankSlotValue } from '@/lib/blank-slot-value';
 import { siteRefusal, type SITE_PUBLISH_WORDS, type SiteWords } from '@/lib/site-refusal';
 import type { SlotFieldDefinition } from '@/schemas/slot-fields';
+import type { PublishButtonName } from '@/services/site-rules';
 
 type PublishCheckField = Pick<SlotFieldDefinition, 'ref'>;
 
@@ -78,8 +79,12 @@ export function publishCheckCopy(
 
 /** A refusal of a publish or a reopen by the site's own rule, in the site's words. */
 export interface SitePublishRefusal {
+  /** What follows `site.` in its reason. */
+  name: string;
   title: string;
   body: string;
+  /** The words of the panel's first button, whatever it does. */
+  action: string | null;
   /** The link to where the organizer can put it right, when the rule gave one and it has words. */
   link: { href: string; label: string } | null;
   /** The panel's other button; null for ours. */
@@ -110,27 +115,69 @@ export function sitePublishRefusal(
   const title = say('title');
   const body = say('body');
   if (title === null || body === null) return null;
-  const label = say('action');
+  const action = say('action');
   const href = details?.href;
   return {
+    name: String(details?.reason).slice('site.'.length),
     title,
     body,
-    link: label !== null && typeof href === 'string' ? { href, label } : null,
+    action,
+    link: action !== null && typeof href === 'string' ? { href, label: action } : null,
     dismiss: say('dismiss'),
   };
 }
 
-/** `refusal` as Publish's panel shows it, with `t`'s Not now where the site has no words for it. */
+/**
+ * `refusal` as Publish's panel shows it, with `t`'s Not now where the site has
+ * no words for it. `answering` is which of its two buttons answer the site's own
+ * question (`src/site/publish-answers.ts`): one it has no words for never does,
+ * and neither does a first button that is a link.
+ */
 export function sitePublishAnswer(
-  { title, body, link, dismiss }: SitePublishRefusal,
+  { name, title, body, action, link, dismiss }: SitePublishRefusal,
   t: Translator<'organizer.signup.check'>,
+  answering: readonly PublishButtonName[] = [],
 ): PublishCheckAnswer {
+  const fixAnswers = action !== null && !link && answering.includes('action');
+  const otherAnswers = dismiss !== null && answering.includes('dismiss');
   return {
     check: { kind: 'site' },
-    copy: { title, text: body, fix: link?.label ?? null, secondary: dismiss ?? t('notNow') },
+    copy: {
+      title,
+      text: body,
+      fix: link || fixAnswers ? action : null,
+      secondary: dismiss ?? t('notNow'),
+    },
     target: null,
     ...(link ? { href: link.href } : {}),
+    ...(fixAnswers || otherAnswers
+      ? {
+          answers: {
+            ...(fixAnswers ? { fix: publishAnswerKey(name, 'action') } : {}),
+            ...(otherAnswers ? { secondary: publishAnswerKey(name, 'dismiss') } : {}),
+          },
+        }
+      : {}),
   };
+}
+
+/** The button `button` of the site's refusal `name`, as Publish's form sends it. */
+const publishAnswerKey = (name: string, button: PublishButtonName) => `${name}.${button}`;
+
+/**
+ * Which refusal and which of its buttons `sent` answers, from Publish's form,
+ * or null for anything that isn't one of `buttons`, what the site says answer.
+ */
+export function readPublishAnswer(
+  sent: unknown,
+  buttons: Readonly<Record<string, readonly PublishButtonName[]>>,
+): { name: string; button: PublishButtonName } | null {
+  for (const [name, answering] of Object.entries(buttons)) {
+    for (const button of answering) {
+      if (sent === publishAnswerKey(name, button)) return { name, button };
+    }
+  }
+  return null;
 }
 
 /**
@@ -144,6 +191,11 @@ export interface PublishCheckAnswer {
   target: PublishCheckTarget | null;
   /** The page its fix is a link to, for a site's refusal that gives one. */
   href?: string;
+  /**
+   * For a site's refusal that asks something, what a button sends with the next
+   * Publish, which stores the answer and goes on.
+   */
+  answers?: { fix?: string; secondary?: string };
 }
 
 interface PublishCheckTarget {

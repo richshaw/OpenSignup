@@ -161,6 +161,8 @@ describe('FieldsPopover', () => {
     expect(onAddField).toHaveBeenCalledWith(
       'Teacher',
       expect.objectContaining({ fieldType: 'text' }),
+      // No question of a site's own was answered: there is none.
+      undefined,
     );
     expect(screen.getByText(/Fields · 1/)).toBeTruthy();
   });

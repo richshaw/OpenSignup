@@ -47,7 +47,8 @@ interface Publish {
   unsaved: boolean;
   /** What Publish's check found, while its panel is open. */
   check: PublishCheckAnswer | null;
-  publish: () => void;
+  /** `answer` is the one just given in the check's panel, for a site's own question. */
+  publish: (answer?: string) => void;
   closeCheck: () => void;
   /** Opens the slot the check is about, on the Build tab; false when it can't. */
   fix: () => boolean;
@@ -84,7 +85,7 @@ export function PublishState({ children }: { children: ReactNode }) {
   const check = result && 'check' in result && result !== closedOn ? result : null;
   const close = () => setClosedOn(result);
 
-  async function publish() {
+  async function publish(answer?: string) {
     close();
     setUnsaved(false);
     setPressedWith(result);
@@ -103,7 +104,9 @@ export function PublishState({ children }: { children: ReactNode }) {
       setUnsaved(true);
       return;
     }
-    startTransition(() => dispatch?.(new FormData()));
+    const form = new FormData();
+    if (answer !== undefined) form.set('answer', answer);
+    startTransition(() => dispatch?.(form));
   }
 
   const busy = saving || pending;
@@ -118,7 +121,7 @@ export function PublishState({ children }: { children: ReactNode }) {
     showBusy,
     unsaved,
     check,
-    publish: () => void publish(),
+    publish: (answer) => void publish(answer),
     closeCheck: close,
     fix: () => {
       close();
@@ -233,6 +236,7 @@ export function PublishButton({
       triggerRef={trigger}
       onClose={closeCheck}
       onFix={fix}
+      onAnswer={publish}
       closeLabel={text.closeSheet}
     />
   );

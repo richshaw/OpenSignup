@@ -23,7 +23,8 @@ type FieldsPopoverProps = {
   groupByFieldRef: string | null;
   /** Ref of the date field reminders are sent for, or null when they are off. */
   reminderFieldRef: string | null;
-  onAddField: (name: string, config: SlotFieldConfig) => void;
+  /** `siteAnswer` is the answer to a site's own question in the form, if it asked one. */
+  onAddField: (name: string, config: SlotFieldConfig, siteAnswer?: string) => void;
   onUpdateField: (fieldId: string, patch: FieldPatch) => void;
   onDeleteField: (fieldId: string) => void;
   onMoveField: (fieldId: string, toIdx: number) => void;
@@ -95,13 +96,13 @@ function FieldsPopoverBody({
           reminderFieldRef={reminderFieldRef}
           reminderFieldLabel={fields.find((f) => f.ref === reminderFieldRef)?.name ?? null}
           onCancel={showList}
-          onSave={({ reminder, ...patch }) => {
+          onSave={({ reminder, siteAnswer, ...patch }) => {
             const { name, config } = patch;
             if (field) {
               if (name !== undefined || config) onUpdateField(field.id, patch);
               if (reminder !== undefined) onSetReminder(reminder ? field.ref : null);
             } else if (name !== undefined && config) {
-              onAddField(name, config);
+              onAddField(name, config, siteAnswer);
             }
             showList();
           }}

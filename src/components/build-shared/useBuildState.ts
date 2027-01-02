@@ -425,6 +425,8 @@ export function useBuildState(
   initialSlots: BuildSlot[],
   initialSettings: SignupSettings,
   initialMeta: { title: string; description: string },
+  /** Called each time the saves under way have all been answered, saved or refused. */
+  onSavesAnswered?: () => void,
 ) {
   // What the last tab showed of this same page, if there was one. Only the
   // first render reads it.
@@ -612,17 +614,21 @@ export function useBuildState(
     dispatch({ type: 'SET_SAVE_STATUS', status: { kind: 'error', ...err } });
   }
 
-  /** Adds `save` to the saves in flight until it settles, counting it if it fails, and returns it. */
+  /**
+   * Adds `save` to the saves in flight until it settles, counting it if it fails, and returns it.
+   * The last of them to settle is when what's stored is worth reading again.
+   */
   function track<T>(save: Promise<T>): Promise<T> {
     const inFlight = inFlightRef.current;
+    const answered = () => {
+      inFlight.delete(save);
+      if (inFlight.size === 0) onSavesAnswered?.();
+    };
     inFlight.add(save);
-    save.then(
-      () => inFlight.delete(save),
-      () => {
-        failuresRef.current += 1;
-        inFlight.delete(save);
-      },
-    );
+    save.then(answered, () => {
+      failuresRef.current += 1;
+      answered();
+    });
     return save;
   }
 
@@ -766,7 +772,15 @@ export function useBuildState(
   const fieldsUrl = `/api/signups/${signupId}/fields`;
   const showFields = (fields: BuildField[]) => dispatch({ type: 'SET_FIELDS', fields });
 
-  const addField = (name: string, config: SlotFieldConfig): Promise<void> =>
+  /**
+   * Adds a field. `afterwards` sends something about it in the same save, so a
+   * refusal of that shows on the rail too, with the field added all the same.
+   */
+  const addField = (
+    name: string,
+    config: SlotFieldConfig,
+    afterwards?: (field: BuildField) => Promise<Response | undefined>,
+  ): Promise<void> =>
     withSave(async () => {
       const created = await sendForData<SlotFieldDefinition>('POST', fieldsUrl, {
         ref: toFieldRef(
@@ -780,6 +794,8 @@ export function useBuildState(
       const field = toBuildFields([created])[0]!;
       dispatch({ type: 'APPEND_FIELD', field });
       mirrorFieldChange([...stateRef.current.fields, field]);
+      const res = await afterwards?.(field);
+      if (res && !res.ok) throw await parseErrorEnvelope(res);
     });
 
   /** Saves `patch`, which shows straight away and goes back if the server refuses it. */

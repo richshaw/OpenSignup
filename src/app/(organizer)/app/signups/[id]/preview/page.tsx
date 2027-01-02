@@ -2,6 +2,7 @@ import { getOrganizerSession, requireOrganizerSession, toActor } from '@/auth/se
 import { getServerTranslator } from '@/i18n/server';
 import { localeOfOrganizer, localeOfSignup } from '@/i18n/locale';
 import { loadSpotsBySlotForOrganizer, loadSignupForOrganizer } from '@/services/signups.cached';
+import { siteNoticeFor } from '@/lib/site-notice';
 import { trackOrganizerView } from '@/lib/view-tracker';
 import { SignupLoadError, signupNotFoundTitle } from '@/components/signup/SignupLoadError';
 import { toSignupViewProps } from '@/app/s/[slug]/public-signup';
@@ -67,6 +68,8 @@ export default async function SignupPreviewPage({ params }: PageParams) {
   // A site's own lines, as participants will see them. The organizer has no
   // sign-ups of their own here to tell it of.
   const site = await loadSitePage(sig);
+  // And its own notice to the organizer, which participants never see.
+  const notice = await siteNoticeFor(sig, session, 'preview');
   return (
     <main lang={locale} className="flex min-h-[100svh] flex-col py-8">
       <SignupView
@@ -74,6 +77,7 @@ export default async function SignupPreviewPage({ params }: PageParams) {
         locale={locale}
         mode="preview"
         organizerLocale={organizerLocale}
+        notice={notice}
         site={site}
       />
     </main>

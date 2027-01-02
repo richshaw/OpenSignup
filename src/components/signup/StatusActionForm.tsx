@@ -17,8 +17,11 @@ export type StatusRefusal = { error: ReactNode };
  * found (which opens its panel), or nothing.
  */
 type StatusActionState = StatusRefusal | { published: true } | PublishCheckAnswer | null;
-/** Publish, Close signup or Reopen signup, none of which reads a form. */
-export type StatusAction = () => Promise<StatusActionState>;
+/**
+ * Publish, Close signup or Reopen signup. Only Publish reads the form, for an
+ * answer given in its check's panel.
+ */
+export type StatusAction = (form: FormData) => Promise<StatusActionState>;
 /**
  * An action that only changes the signup's status, as Close signup does: it
  * takes no form, and answers null once the status has changed or why it
@@ -46,7 +49,7 @@ export function StatusActionScope({
   action: StatusAction;
   children: ReactNode;
 }) {
-  const scope = useActionState<StatusActionState, FormData>(() => action(), null);
+  const scope = useActionState<StatusActionState, FormData>((_, form) => action(form), null);
   return <StatusActionContext.Provider value={scope}>{children}</StatusActionContext.Provider>;
 }
 

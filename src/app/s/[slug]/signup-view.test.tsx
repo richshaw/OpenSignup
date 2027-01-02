@@ -161,6 +161,29 @@ describe('<SignupViewBody mode="showcase" />', () => {
     expect(button).toHaveClass('opacity-60');
   });
 
+  it("shows a site's own notice under the Preview banner, in the organizer's language", () => {
+    const { container } = render(
+      <SignupViewBody
+        locale="en"
+        signup={{ ...SIGNUP, status: 'draft' }}
+        fields={FIELDS}
+        groupByRef={null}
+        slots={SLOTS}
+        slug="example"
+        mode="preview"
+        organizerLocale={OTHER_LOCALE}
+        notice={<p>The hall is locked</p>}
+      />,
+    );
+    const notice = screen.getByText('The hall is locked');
+    const banner = screen.getByRole('status');
+    expect(banner.compareDocumentPosition(notice)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(notice.closest('[lang]')).toHaveAttribute('lang', OTHER_LOCALE);
+    expect(container.querySelector('h1')!.compareDocumentPosition(notice)).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING,
+    );
+  });
+
   it('demotes the title to h2 so an embedding page keeps a single h1', () => {
     // Showcase mode is embedded in a page that already has its own h1 (the
     // landing hero). Two h1s on one page is an SEO defect.
